@@ -1,0 +1,307 @@
+/**
+ * ============================================================
+ * BACKEND GOOGLE APPS SCRIPT
+ * Checklist/Manual de Concursos e Seleções Docentes SSN — UFF
+ * ============================================================
+ * Versão: 3.1.1  (fix: remoção do addMetaTag theme-color)
+ * Build:  2026-05-06
+ * ============================================================
+ */
+
+const APP_VERSION = '3.2.0';
+const APP_BUILD   = '2026-11-08';
+const APP_TITLE   = 'Checklist/Manual de Concursos e Seleções Docentes SSN';
+const NOME_PASTA_RAIZ = 'CONCURSOS E SELEÇÕES - Google Drive';
+const NOME_ABA_DADOS  = 'Dados_Certame';
+const NOME_ABA_BACKUP = 'Backups_Automaticos';
+
+/* ============================================================
+   1. RENDERIZADOR DO WEB APP (ROTA GET)
+   ============================================================ */
+function doGet(e) {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle(APP_TITLE)
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** Retorna metadados do app (versão, build, título) para o frontend. */
+function getAppInfo() {
+  return { version: APP_VERSION, build: APP_BUILD, title: APP_TITLE };
+}
+
+/* ============================================================
+   2. PERSISTÊNCIA EM PLANILHA
+   ============================================================ */
+function saveCertameData(checklists, candidates, occurrences, params) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(NOME_ABA_DADOS) || ss.insertSheet(NOME_ABA_DADOS);
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(['Data/Hora','Certame_ID','Dados_Checklists_JSON','Dados_Candidatos_JSON','Dados_Ocorrencias_JSON','Parametros_JSON']);
+      sheet.getRange(1,1,1,6).setFontWeight('bold').setBackground('#1E3A2B').setFontColor('#FFFFFF');
+      sheet.setFrozenRows(1);
+    }
+    const certameId=(params&&params.certameId)?params.certameId:'default';
+    const lock=LockService.getScriptLock(); lock.waitLock(30000); let row;
+    try {
+      sheet.appendRow([new Date(),certameId,JSON.stringify(checklists||{}),JSON.stringify(candidates||[]),JSON.stringify(occurrences||[]),JSON.stringify(params||{})]);
+      row=sheet.getLastRow();
+    } finally {lock.releaseLock();}
+    return {sucesso:true,mensagem:'Registro gravado na planilha '+NOME_ABA_DADOS+'.',certameId:certameId,linha:row,salvoEm:new Date().toISOString()};
+  } catch (err) {
+    console.error('Falha ao salvar dados do certame: '+err);
+    return {sucesso:false,erro:err&&err.message?err.message:String(err)};
+  }
+}
+
+/* ============================================================
+   3. CRIAÇÃO AUTOMÁTICA DA HIERARQUIA DE PASTAS NO DRIVE
+   ============================================================ */
+function criarEstruturaPastasCertameDrive(edital, area, sei) {
+  try {
+    const pastasRaiz = DriveApp.getFoldersByName(NOME_PASTA_RAIZ);
+    const pastaPai = pastasRaiz.hasNext() ? pastasRaiz.next() : DriveApp.createFolder(NOME_PASTA_RAIZ);
+
+    let nomePastaCertame = edital + ' - ' + area;
+    if (sei && sei.trim() !== '') {
+      nomePastaCertame += ' (SEI ' + sei.replace(/[^0-9.\-/]/g, '') + ')';
+    }
+
+    const pastaCertame = pastaPai.createFolder(nomePastaCertame);
+
+    const subpastas = [
+      '1. Fase Pré-Certame',
+      '2. Logística - Dia 0',
+      '3. Prova Escrita & Desidentificação',
+      '4. Vista e Recursos',
+      '5. Prova de Títulos e Barema',
+      '6. Prova Didática',
+      '7. Resultado Final e Desempate',
+      '8. Encerramento e Custódia',
+      'Documentos e Atas Consolidadas',
+      'Vistas de Prova (Digitalizações)',
+      'Atas em PDF',
+      'Backups Automáticos'
+    ];
+    subpastas.forEach(nome => pastaCertame.createFolder(nome));
+
+    return { sucesso: true, url: pastaCertame.getUrl(), nome: nomePastaCertame };
+  } catch (err) {
+    return { sucesso: false, erro: err.toString() };
+  }
+}
+
+/* ============================================================
+   4. GERAÇÃO AUTOMÁTICA DE PDF — ATAS
+   ============================================================ */
+function gerarPdfAtaFinal(dados) {
+  try {
+    dados = dados || {};
+    const edital = dados.edital || 'Certame';
+    const area   = dados.area   || 'Área não informada';
+    const sei    = dados.sei    || '—';
+    const datas  = dados.datas  || '—';
+
+    const nomeDoc = 'Ata Final — ' + edital + ' (' + area + ')';
+    const doc = DocumentApp.create(nomeDoc);
+    const body = doc.getBody();
+
+    body.setMarginTop(48).setMarginBottom(48).setMarginLeft(60).setMarginRight(60);
+
+    const h1 = body.appendParagraph('UNIVERSIDADE FEDERAL FLUMINENSE');
+    h1.setAlignment(DocumentApp.HorizontalAlignment.CENTER).setBold(true).setFontSize(13);
+    const h2 = body.appendParagraph('Departamento de Serviço Social de Niterói — SSN');
+    h2.setAlignment(DocumentApp.HorizontalAlignment.CENTER).setFontSize(11);
+    const h3 = body.appendParagraph('ATA FINAL DO PROCESSO SELETIVO DOCENTE');
+    h3.setAlignment(DocumentApp.HorizontalAlignment.CENTER).setBold(true).setFontSize(14);
+    body.appendParagraph('');
+
+    const meta = [
+      ['Edital:', edital],
+      ['Área:', area],
+      ['Processo SEI:', sei],
+      ['Período:', datas],
+      ['Emitida em:', Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm')]
+    ];
+    meta.forEach(([k, v]) => {
+      const p = body.appendParagraph(k + ' ' + v);
+      p.setFontSize(11);
+    });
+    body.appendParagraph('');
+
+    const candTitle = body.appendParagraph('1. RELAÇÃO DE CANDIDATOS E NOTAS FINAIS');
+    candTitle.setBold(true).setFontSize(12);
+    body.appendParagraph('');
+
+    const candidatos = dados.candidatos || [];
+    if (candidatos.length === 0) {
+      body.appendParagraph('Nenhum candidato registrado.').setItalic(true);
+    } else {
+      const table = body.appendTable();
+      const header = table.appendTableRow();
+      ['Candidato', 'Presença', 'Escrita', 'Didática', 'Títulos', 'Média Final', 'Situação']
+        .forEach(txt => {
+          const cell = header.appendTableCell(txt);
+          cell.setBackgroundColor('#e6f0e9').editAsText().setBold(true).setFontSize(10);
+        });
+
+      candidatos.forEach(c => {
+        const pE = Number(dados.params && dados.params.pesoEscrita || 4);
+        const pD = Number(dados.params && dados.params.pesoDidatica || 3);
+        const pT = Number(dados.params && dados.params.pesoTitulos || 3);
+        const somaPesos = (pE + pD + pT) || 1;
+        const esc = Number(c.esc || 0);
+        const did = Number(c.did || 0);
+        const tit = Number(c.tit || 0);
+        const media = ((esc * pE + did * pD + tit * pT) / somaPesos);
+        const hab = esc >= 7.0 && did >= 7.0;
+
+        const row = table.appendTableRow();
+        row.appendTableCell(c.name || '—').setFontSize(10);
+        row.appendTableCell(c.presence || '—').setFontSize(10);
+        row.appendTableCell(fmtBR(esc)).setFontSize(10);
+        row.appendTableCell(fmtBR(did)).setFontSize(10);
+        row.appendTableCell(fmtBR(tit)).setFontSize(10);
+        row.appendTableCell(fmtBR(media)).setFontSize(10).editAsText().setBold(true);
+        row.appendTableCell(hab ? 'Habilitado' : 'Não Habilitado').setFontSize(10);
+      });
+    }
+
+    body.appendParagraph('');
+    body.appendParagraph('');
+    body.appendParagraph('2. OCORRÊNCIAS REGISTRADAS').setBold(true).setFontSize(12);
+    body.appendParagraph('');
+
+    const ocorrencias = dados.ocorrencias || [];
+    if (dados.noOccurrences || ocorrencias.length === 0) {
+      const p = body.appendParagraph(
+        'Não houve qualquer ocorrência registrada neste certame.'
+      );
+      p.setItalic(true).setFontSize(11);
+    } else {
+      ocorrencias.forEach((o, i) => {
+        const p = body.appendParagraph(
+          '#' + (i + 1) + ' [' + (o.etapa || 'Geral') + '] ' + (o.data || '—') +
+          ' — Envolvido: ' + (o.cand || 'Geral') + '\n' +
+          'Fato: ' + (o.text || '—') + '\n' +
+          (o.prov ? 'Providência: ' + o.prov : '')
+        );
+        p.setFontSize(10).setSpacingAfter(6);
+      });
+    }
+
+    body.appendParagraph('');
+    body.appendParagraph('');
+    body.appendParagraph('3. ENCERRAMENTO').setBold(true).setFontSize(12);
+    body.appendParagraph('');
+    body.appendParagraph(
+      'Nada mais havendo a tratar, lavrou-se a presente Ata, que segue assinada ' +
+      'pelos membros da Banca Examinadora e pela Chefia do Departamento.'
+    ).setFontSize(11);
+
+    body.appendParagraph('');
+    body.appendParagraph('');
+    body.appendParagraph('Niterói, ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd \'de\' MMMM \'de\' yyyy'))
+      .setAlignment(DocumentApp.HorizontalAlignment.RIGHT).setFontSize(11);
+
+    body.appendParagraph('');
+    body.appendParagraph('');
+    const linhas = ['__________________________', 'Membro 1 — Banca Examinadora',
+                    '__________________________', 'Membro 2 — Banca Examinadora',
+                    '__________________________', 'Membro 3 — Banca Examinadora'];
+    linhas.forEach(t => body.appendParagraph(t)
+      .setAlignment(DocumentApp.HorizontalAlignment.CENTER).setFontSize(11));
+
+    doc.saveAndClose();
+
+    const file = DriveApp.getFileById(doc.getId());
+    const pdfBlob = file.getAs('application/pdf').setName(nomeDoc + '.pdf');
+
+    let pastaDestino = null;
+    const pastasRaiz = DriveApp.getFoldersByName(NOME_PASTA_RAIZ);
+    if (pastasRaiz.hasNext()) {
+      const pastaPai = pastasRaiz.next();
+      const subpastas = pastaPai.getFoldersByName(nomeDoc.replace(/^Ata Final — /, '').split(' (')[0]);
+      if (subpastas.hasNext()) pastaDestino = subpastas.next();
+    }
+
+    const pdfFile = pastaDestino
+      ? pastaDestino.createFile(pdfBlob)
+      : DriveApp.createFile(pdfBlob);
+
+    file.setTrashed(true);
+
+    return {
+      sucesso: true,
+      url: pdfFile.getUrl(),
+      id: pdfFile.getId(),
+      nome: pdfFile.getName()
+    };
+  } catch (err) {
+    return { sucesso: false, erro: err.toString() };
+  }
+}
+
+/** Formata número no padrão brasileiro com 2 decimais. */
+function fmtBR(v) {
+  return Number(v || 0).toFixed(2).replace('.', ',');
+}
+
+/* ============================================================
+   5. BACKUP AUTOMÁTICO INCREMENTADO
+   ============================================================ */
+function instalarTriggerBackupDiario() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'backupAutomatico') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('backupAutomatico').timeBased().everyDays(1).atHour(2).create();
+  return { sucesso: true, msg: 'Backup diário agendado para 02:00.' };
+}
+
+function backupAutomatico() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheetDados = ss.getSheetByName(NOME_ABA_DADOS);
+    if (!sheetDados || sheetDados.getLastRow() < 2) return;
+
+    const sheetBackup = ss.getSheetByName(NOME_ABA_BACKUP) || ss.insertSheet(NOME_ABA_BACKUP);
+    if (sheetBackup.getLastRow() === 0) {
+      sheetBackup.appendRow(['Data/Hora Backup', 'Snapshot_JSON', 'Linhas_Origem'])
+        .getRange(1, 1, 1, 3).setFontWeight('bold')
+        .setBackground('#B58A3F').setFontColor('#1F4229');
+      sheetBackup.setFrozenRows(1);
+    }
+
+    const lastRow = sheetDados.getLastRow();
+    const data = sheetDados.getRange(1, 1, lastRow, 6).getValues();
+    sheetBackup.appendRow([new Date(), JSON.stringify(data), lastRow - 1]);
+
+    const bkpLastRow = sheetBackup.getLastRow();
+    if (bkpLastRow > 31) {
+      sheetBackup.deleteRows(2, bkpLastRow - 31);
+    }
+  } catch (err) {
+    console.error('Falha no backup automático: ' + err);
+  }
+}
+
+/* ============================================================
+   6. BACKUP MANUAL
+   ============================================================ */
+function gerarBackupManual(payload) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(NOME_ABA_BACKUP) || ss.insertSheet(NOME_ABA_BACKUP);
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(['Data/Hora Backup', 'Snapshot_JSON', 'Origem'])
+        .getRange(1, 1, 1, 3).setFontWeight('bold')
+        .setBackground('#B58A3F').setFontColor('#1F4229');
+      sheet.setFrozenRows(1);
+    }
+    sheet.appendRow([new Date(), JSON.stringify(payload), 'Manual']);
+    return { sucesso: true };
+  } catch (err) {
+    return { sucesso: false, erro: err.toString() };
+  }
+}

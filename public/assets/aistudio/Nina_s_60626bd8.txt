@@ -1,0 +1,710 @@
+/**
+ * SISTEMA DE GESTÃO E AUTOMAÇÃO DE PLENÁRIAS - SSN/UFF
+ * Canal Oficial: ssn.ess@id.uff.br
+ *
+ * Padrão de pastas:
+ *   PLENÁRIAS
+ *    └── PLENÁRIAS 2026
+ *         ├── 5. Julho - Plenária ordinária - 08.07.2026
+ *         ├── 5.1. Julho - Plenária Extraordinária - 22.07.2026
+ *         └── 6. Agosto - Plenária ordinária - 12.08.2026
+ *
+ * Regra de numeração (anual, sequencial):
+ *   Ordinária      → N (maior N de ordinária já existente no ano + 1)
+ *   Extraordinária → N.k (apêndice da ordinária principal do mês;
+ *                          se não houver ordinária no mês, usa a última do ano)
+ *
+ * FONTE DA VERDADE DA NUMERAÇÃO: nomes das pastas no Drive (PLENÁRIAS {ano}).
+ * A planilha é apenas registro/histórico e NÃO define o próximo número.
+ * A numeração também pode ser definida manualmente na criação.
+ */
+
+const ID_PLANILHA_MAE = "SEU_SPREADSHEET_ID_AQUI";
+const ID_PASTA_RAIZ_PLENARIAS = "1QI5wzFxa69O_T2Lkor8FaMQcGd3gmiSB";
+// Pasta já existente informada pelo usuário: PLENÁRIAS 2026.
+// Esta pasta é usada diretamente para a numeração de 2026, evitando
+// uma busca ampla no Drive.
+const ID_PASTA_ANO_2026 = "";
+
+const NOMES_MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+                     'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+/* ------------------------------------------------------------------ */
+/*  Helpers de data / nomenclatura                                     */
+/* ------------------------------------------------------------------ */
+
+function getNomeMes(numeroMes) {
+  return NOMES_MESES[numeroMes - 1];
+}
+
+function formatarDataPasta(dataStr) {
+  const p = String(dataStr).split('-');
+  const ano = Number(p[0]);
+  return ano >= 2027
+    ? `${p[0]}.${p[1]}.${p[2]}`
+    : `${p[2]}.${p[1]}.${p[0]}`;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Bootstrap                                                          */
+/* ------------------------------------------------------------------ */
+
+function doGet() {
+  return HtmlService.createTemplateFromFile('index')
+    .evaluate()
+    .setTitle('Preparação para Plenárias — SSN/UFF')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function getSpreadsheet() {
+  let ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss) return ss;
+
+  if (ID_PLANILHA_MAE && ID_PLANILHA_MAE !== "SEU_SPREADSHEET_ID_AQUI") {
+    try { return SpreadsheetApp.openById(ID_PLANILHA_MAE); } catch (e) {}
+  }
+
+  const arquivos = DriveApp.getFilesByName("Planilha_Mae_Plenarias_SSN");
+  while (arquivos.hasNext()) {
+    const arq = arquivos.next();
+    if (arq.getMimeType() === MimeType.GOOGLE_SHEETS) {
+      return SpreadsheetApp.open(arq);
+    }
+  }
+
+  ss = SpreadsheetApp.create("Planilha_Mae_Plenarias_SSN");
+
+  let abaDoc = ss.getSheetByName("Docentes") || ss.insertSheet("Docentes");
+  if (abaDoc.getLastRow() === 0) {
+    abaDoc.appendRow(["ID", "Nome", "Email", "Categoria", "Status"]);
+
+  }
+
+  let abaCal = ss.getSheetByName("Calendario_Reunioes") || ss.insertSheet("Calendario_Reunioes");
+  if (abaCal.getLastRow() === 0) {
+    abaCal.appendRow(["ID", "Ano", "Numero", "Data", "Horario", "Tipo",
+      "Titulo_Extra", "Local", "ID_Pasta", "ID_Subpasta_Docs", "Url_Pasta"]);
+  }
+
+  return ss;
+}
+
+function getPastaRaizPlenarias() {
+  // Se o ID da raiz estiver configurado, usa-o diretamente.
+  if (ID_PASTA_RAIZ_PLENARIAS && ID_PASTA_RAIZ_PLENARIAS !== "SEU_FOLDER_ID_AQUI") {
+    return DriveApp.getFolderById(ID_PASTA_RAIZ_PLENARIAS);
+  }
+
+  // Na ausência do ID da raiz, usa o pai da pasta PLENÁRIAS 2026 fornecida.
+  // Isso evita DriveApp.getFoldersByName("PLENÁRIAS") em todo o Drive.
+  if (ID_PASTA_ANO_2026) {
+    const pasta2026 = DriveApp.getFolderById(ID_PASTA_ANO_2026);
+    const pais = pasta2026.getParents();
+    if (pais.hasNext()) return pais.next();
+  }
+
+  throw new Error("Configure o ID da pasta raiz PLENÁRIAS.");
+}
+
+/**
+ * Retorna diretamente a pasta do ano.
+ * Para 2026, usa o ID fornecido pelo usuário.
+ * Para os demais anos, procura somente dentro da pasta raiz.
+ */
+function getPastaAno_(ano) {
+  const anoStr = String(ano);
+
+  if (anoStr === '2026' && ID_PASTA_ANO_2026) {
+    return DriveApp.getFolderById(ID_PASTA_ANO_2026);
+  }
+
+  const cache = CacheService.getScriptCache();
+  const key = 'pastaAno:' + anoStr;
+  const cachedId = cache.get(key);
+
+  if (cachedId) {
+    try {
+      return DriveApp.getFolderById(cachedId);
+    } catch (e) {
+      cache.remove(key);
+    }
+  }
+
+  const raiz = getPastaRaizPlenarias();
+  const it = raiz.getFoldersByName(`PLENÁRIAS ${anoStr}`);
+
+  if (it.hasNext()) {
+    const pasta = it.next();
+    cache.put(key, pasta.getId(), 21600); // 6 horas
+    return pasta;
+  }
+
+  return null;
+}
+
+function obterOuCriarPastaAno_(ano) {
+  const existente = getPastaAno_(ano);
+  if (existente) return existente;
+
+  const raiz = getPastaRaizPlenarias();
+  const pasta = raiz.createFolder(`PLENÁRIAS ${ano}`);
+  CacheService.getScriptCache().put('pastaAno:' + String(ano), pasta.getId(), 21600);
+  return pasta;
+}
+
+/** Garante que o cabeçalho da coluna 3 esteja como "Numero". */
+function normalizarCabecalhoCalendario(abaCal) {
+  const h = String(abaCal.getRange(1, 3).getValue()).trim();
+  if (h === "Semestre" || h === "") {
+    abaCal.getRange(1, 3).setValue("Numero");
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Leitura normalizada do calendário (planilha)                       */
+/* ------------------------------------------------------------------ */
+
+function normalizarDataISO_(v, tz) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  const s = String(v || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  return s;
+}
+
+/**
+ * Lê Calendario_Reunioes e devolve objetos 100% serializáveis
+ * (strings apenas — Date não pode ir para o navegador).
+ */
+function lerCalendario_() {
+  const ss = getSpreadsheet();
+  const aba = ss.getSheetByName("Calendario_Reunioes");
+  if (!aba || aba.getLastRow() <= 1) return [];
+
+  const tz = ss.getSpreadsheetTimeZone();
+  const rng = aba.getRange(1, 1, aba.getLastRow(), 11);
+  const vals = rng.getValues();
+  const disp = rng.getDisplayValues();
+
+  const out = [];
+  for (let i = 1; i < vals.length; i++) {
+    const r = vals[i];
+    const d = disp[i];
+    if (!r[0]) continue;
+    out.push({
+      id: String(r[0]),
+      ano: String(r[1]),
+      numero: String(d[2]).trim(),
+      data: normalizarDataISO_(r[3], tz),
+      horario: String(d[4]).trim(),
+      tipo: String(r[5]),
+      tituloExtra: String(r[6] || ''),
+      local: String(r[7] || ''),
+      idPasta: String(r[8] || ''),
+      idSubpastaDocs: String(r[9] || ''),
+      urlPasta: String(r[10] || '')
+    });
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Numeração anual — SOMENTE pastas reais do Drive                    */
+/* ------------------------------------------------------------------ */
+
+// "5. Julho - Plenária ordinária - 08.07.2026" / "5.1. Julho - Plenária Extraordinária - ..."
+const RE_PASTA_REUNIAO = /^\s*(\d+)(?:\.(\d+))?\.\s*([^\-–—]+?)\s*[-–—]\s*Plenária\s+(ordinária|extraordinária)/i;
+const RE_DATA_PASTA = /(\d{2})\.(\d{2})\.(\d{4})\s*$/;
+const RE_NUMERO = /^(\d+)(?:\.(\d+))?$/;
+
+/** Lê as pastas de reunião existentes em "PLENÁRIAS {ano}" no Drive. */
+function listarNumeracaoDrive_(ano) {
+  const itens = [];
+  const pastaAno = getPastaAno_(ano);
+
+  // A pasta do ano não existe: não há numeração no Drive para esse ano.
+  if (!pastaAno) return itens;
+
+  const subs = pastaAno.getFolders();
+
+  while (subs.hasNext()) {
+    const sub = subs.next();
+    const nome = sub.getName();
+    const m = nome.match(RE_PASTA_REUNIAO);
+    if (!m) continue;
+
+    const major = parseInt(m[1], 10);
+    const minor = m[2] !== undefined ? parseInt(m[2], 10) : null;
+    const tipo = /extra/i.test(m[4]) ? 'Extraordinária' : 'Ordinária';
+
+    let mes = null;
+    const md = nome.match(RE_DATA_PASTA);
+    if (md) {
+      mes = parseInt(md[2], 10);
+    } else {
+      const idx = NOMES_MESES.findIndex(
+        n => n.toLowerCase() === m[3].trim().toLowerCase()
+      );
+      if (idx >= 0) mes = idx + 1;
+    }
+
+    itens.push({
+      major: major,
+      minor: minor,
+      tipo: tipo,
+      mes: mes,
+      origem: 'drive'
+    });
+  }
+
+  return itens;
+}
+
+/** Lê a numeração registrada na planilha para o ano. */
+function listarNumeracaoPlanilha_(ano) {
+  const itens = [];
+  const ss = getSpreadsheet();
+  const aba = ss.getSheetByName('Calendario_Reunioes');
+
+  if (!aba || aba.getLastRow() <= 1) return itens;
+
+  const last = aba.getLastRow();
+  // Lê apenas B:F (Ano, Numero, Data, Horário, Tipo), em vez da planilha inteira.
+  const vals = aba.getRange(2, 2, last - 1, 5).getValues();
+
+  vals.forEach(r => {
+    const anoLinha = String(r[0] || '').trim();
+    if (anoLinha !== String(ano)) return;
+
+    const m = String(r[1] == null ? '' : r[1])
+      .replace(',', '.')
+      .trim()
+      .match(RE_NUMERO);
+
+    if (!m) return;
+
+    let mes = null;
+    const data = r[2];
+    if (data instanceof Date) {
+      mes = data.getMonth() + 1;
+    } else {
+      const ds = String(data || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(ds)) {
+        mes = parseInt(ds.split('-')[1], 10);
+      } else {
+        const dm = ds.match(/^(\d{2})[\/.-](\d{2})[\/.-](\d{4})/);
+        if (dm) mes = parseInt(dm[2], 10);
+      }
+    }
+
+    itens.push({
+      major: parseInt(m[1], 10),
+      minor: m[2] !== undefined ? parseInt(m[2], 10) : null,
+      tipo: String(r[4] || '') === 'Extraordinária' ? 'Extraordinária' : 'Ordinária',
+      mes: mes,
+      origem: 'planilha'
+    });
+  });
+
+  return itens;
+}
+
+function coletarNumeracao_(ano, ignorarCache) {
+  const anoStr = String(ano);
+  const cache = CacheService.getScriptCache();
+
+  // A versão v3 impede que qualquer cache antigo (inclusive com números
+  // que só existiam na planilha) seja reutilizado.
+  const key = 'numeracao-drive-v3:' + anoStr;
+
+  if (!ignorarCache) {
+    const cached = cache.get(key);
+    if (cached) {
+      try { return JSON.parse(cached); } catch (e) {}
+    }
+  }
+
+  // IMPORTANTE: somente pastas que EXISTEM fisicamente no Drive
+  // participam da numeração. Registros antigos da planilha, inclusive
+  // reuniões cuja pasta foi apagada, não podem gerar o próximo número.
+  const itens = listarNumeracaoDrive_(anoStr);
+
+  if (!ignorarCache) {
+    cache.put(key, JSON.stringify(itens), 120);
+  }
+
+  return itens;
+}
+
+function limparCacheNumeracao_(ano) {
+  CacheService.getScriptCache().remove('numeracao:' + String(ano));
+}
+
+function calcularNumeroReuniaoAPartirDosItens_(itens, tipo, dataStr) {
+  const ords = itens.filter(i => i.tipo === 'Ordinária');
+  const maiorOrd = ords.reduce((m, i) => Math.max(m, i.major), 0);
+
+  if (tipo !== 'Extraordinária') {
+    return String(maiorOrd + 1);
+  }
+
+  const partes = String(dataStr || '').split('-');
+  const mes = partes.length >= 2 ? parseInt(partes[1], 10) : null;
+  const doMes = ords.filter(i => i.mes === mes);
+  let base = doMes.length > 0
+    ? Math.max.apply(null, doMes.map(i => i.major))
+    : maiorOrd;
+
+  if (base === 0) base = 1;
+
+  const maiorApendice = itens
+    .filter(i => i.tipo === 'Extraordinária' && i.major === base)
+    .reduce((m, i) => Math.max(m, i.minor || 0), 0);
+
+  return `${base}.${maiorApendice + 1}`;
+}
+
+function calcularNumeroReuniao(ano, tipo, dataStr) {
+  return calcularNumeroReuniaoAPartirDosItens_(
+    coletarNumeracao_(ano),
+    tipo,
+    dataStr
+  );
+}
+
+/** Exposta ao frontend: sugestão de número para exibir/pré-visualizar. */
+function sugerirNumeroReuniao(ano, tipo, dataStr) {
+  try {
+    if (!dataStr) {
+      return { sucesso: false, mensagem: 'Data não informada.' };
+    }
+
+    const anoUso = String(dataStr).split('-')[0] || String(ano);
+    const itens = coletarNumeracao_(anoUso);
+    const numero = calcularNumeroReuniaoAPartirDosItens_(itens, tipo, dataStr);
+    const maiorOrd = itens
+      .filter(i => i.tipo === 'Ordinária')
+      .reduce((m, i) => Math.max(m, i.major), 0);
+
+    return {
+      sucesso: true,
+      numero: numero,
+      detalhe: maiorOrd > 0
+        ? `Última ordinária encontrada em ${anoUso}: Nº ${maiorOrd}`
+        : `Nenhuma reunião encontrada em ${anoUso}`
+    };
+  } catch (e) {
+    console.error('sugerirNumeroReuniao:', e);
+    return { sucesso: false, mensagem: e.message };
+  }
+}
+
+/** Valida número digitado manualmente. */
+function validarNumeroManual_(numeroStr, tipo, ano) {
+  const valor = String(numeroStr == null ? '' : numeroStr).trim().replace(',', '.');
+  const m = valor.match(RE_NUMERO);
+  if (!m) {
+    return { ok: false, mensagem: `Número inválido: "${numeroStr}". Use "7" (ordinária) ou "7.1" (extraordinária).` };
+  }
+  const major = parseInt(m[1], 10);
+  const minor = m[2] !== undefined ? parseInt(m[2], 10) : null;
+
+  if (major < 1) return { ok: false, mensagem: "O número deve ser maior que zero." };
+  if (tipo === 'Extraordinária' && minor === null) {
+    return { ok: false, mensagem: 'Extraordinária deve ter o formato "N.k" (ex.: 7.1).' };
+  }
+  if (tipo !== 'Extraordinária' && minor !== null) {
+    return { ok: false, mensagem: 'Ordinária deve ter número inteiro (ex.: 7).' };
+  }
+
+  const normalizado = minor === null ? String(major) : `${major}.${minor}`;
+  const tipoNorm = tipo === 'Extraordinária' ? 'Extraordinária' : 'Ordinária';
+  // A duplicidade é verificada SOMENTE contra as pastas que existem no Drive.
+  // Se uma reunião foi apagada do Drive, o número volta a estar disponível.
+  const duplicado = listarNumeracaoDrive_(ano).some(i =>
+    i.tipo === tipoNorm && i.major === major && (i.minor || 0) === (minor || 0));
+  if (duplicado) {
+    return { ok: false, mensagem: `Já existe uma reunião ${tipoNorm.toLowerCase()} com o número ${normalizado} em ${ano}.` };
+  }
+  return { ok: true, numero: normalizado };
+}
+
+/* ------------------------------------------------------------------ */
+/*  1. Agendar Reunião                                                 */
+/* ------------------------------------------------------------------ */
+
+function criarNovaReuniao(dados) {
+  const lock = LockService.getScriptLock();
+  try {
+    if (!lock.tryLock(5000)) {
+      return { sucesso: false, mensagem: 'O sistema está finalizando outra operação no Drive. Aguarde alguns segundos e tente novamente.' };
+    }
+
+    const pastaRaiz = getPastaRaizPlenarias();
+
+    const partes    = dados.data.split('-');
+    const anoStr    = partes[0];
+    const mesNum    = parseInt(partes[1], 10);
+    const mesNome   = getNomeMes(mesNum);
+    const dataPasta = formatarDataPasta(dados.data);
+
+    // O ano oficial da pasta é o ano da data da reunião.
+    // Se o frontend enviar anoPlenaria, ele deve coincidir com a data.
+    const anoFormulario = String(dados.anoPlenaria || '').trim();
+    if (anoFormulario && anoFormulario !== anoStr) {
+      return {
+        sucesso: false,
+        mensagem: `Ano inconsistente: a data informa ${anoStr}, mas o campo de ano informa ${anoFormulario}.`
+      };
+    }
+
+    // Número: se o frontend informou número manual, ele é a fonte da verdade.
+    // O cálculo automático só é executado quando o campo manual está vazio.
+    const manual = String(dados.numeroManual == null ? '' : dados.numeroManual)
+      .trim()
+      .replace(',', '.');
+
+    let numero;
+    let origemNumero;
+
+    if (manual !== '') {
+      const v = validarNumeroManual_(manual, dados.tipo, anoStr);
+      if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
+      numero = v.numero;
+      origemNumero = 'manual';
+    } else {
+      numero = calcularNumeroReuniao(anoStr, dados.tipo, dados.data);
+      origemNumero = 'automática';
+    }
+
+    // ── Pasta do ano : "PLENÁRIAS 2026" ─────────────────────────────
+    const nomePastaAno = `PLENÁRIAS ${anoStr}`;
+    const pastaAno = obterOuCriarPastaAno_(anoStr);
+
+    // ── Pasta da reunião ────────────────────────────────────────────
+    const rotulo = dados.tipo === 'Extraordinária' ? 'Extraordinária' : 'ordinária';
+    const nomePastaReuniao = `${numero}. ${mesNome} - Plenária ${rotulo} - ${dataPasta}`;
+    const pastaReuniao = pastaAno.createFolder(nomePastaReuniao);
+    const subpastaDocs = pastaReuniao.createFolder("Documentos e Pareceres");
+
+    // ── Ata ─────────────────────────────────────────────────────────
+    const docAta = DocumentApp.create(`Ata_Minuta_${dataPasta}_Plenaria_${dados.tipo}`);
+    const bodyAta = docAta.getBody();
+    const hAta = bodyAta.appendParagraph(
+      "SERVIÇO PÚBLICO FEDERAL\nMINISTÉRIO DA EDUCAÇÃO\nUNIVERSIDADE FEDERAL FLUMINENSE\nDEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI (SSN)"
+    );
+    hAta.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    hAta.setHeading(DocumentApp.ParagraphHeading.HEADING3);
+    bodyAta.appendParagraph(`\nATA DA PLENÁRIA DEPARTAMENTAL ${dados.tipo.toUpperCase()} Nº ${numero} – ${formatarDataBR(dados.data)}`)
+      .setHeading(DocumentApp.ParagraphHeading.HEADING1);
+    bodyAta.appendParagraph(`Aos ${formatarDataExtenso(dados.data)}, às ${dados.horario}, reuniram-se em Plenária Departamental ${dados.tipo} os professores do Departamento de Serviço Social de Niterói, na ${dados.local}, para discutir a seguinte pauta:\n`);
+    docAta.saveAndClose();
+    const fileAta = DriveApp.getFileById(docAta.getId());
+    fileAta.moveTo(pastaReuniao);
+
+    // ── Lista de Presença ───────────────────────────────────────────
+    const docPres = DocumentApp.create(`Lista_Presenca_${dataPasta}_Plenaria_${dados.tipo}`);
+    const bodyPres = docPres.getBody();
+    const hPres = bodyPres.appendParagraph(
+      "UNIVERSIDADE FEDERAL FLUMINENSE - DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI");
+    hPres.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    hPres.setHeading(DocumentApp.ParagraphHeading.HEADING3);
+    bodyPres.appendParagraph(`LISTA DE PRESENÇA - PLENÁRIA ${dados.tipo.toUpperCase()} Nº ${numero} (${formatarDataBR(dados.data)})\n`)
+      .setHeading(DocumentApp.ParagraphHeading.HEADING2);
+    const listaDocentes = getListaTodosDocentes();
+    const tabela = [["Nº", "Nome do Docente", "Categoria", "Assinatura / Registro"]];
+    listaDocentes.forEach((d, i) => tabela.push([(i + 1).toString(), d.nome, d.categoria, ""]));
+    bodyPres.appendTable(tabela);
+    docPres.saveAndClose();
+    const filePres = DriveApp.getFileById(docPres.getId());
+    filePres.moveTo(pastaReuniao);
+
+    // ── Calendário ──────────────────────────────────────────────────
+    const ss = getSpreadsheet();
+    let abaCal = ss.getSheetByName("Calendario_Reunioes");
+    if (!abaCal) abaCal = ss.insertSheet("Calendario_Reunioes");
+    if (abaCal.getLastRow() === 0) {
+      abaCal.appendRow(["ID", "Ano", "Numero", "Data", "Horario", "Tipo",
+        "Titulo_Extra", "Local", "ID_Pasta", "ID_Subpasta_Docs", "Url_Pasta"]);
+    } else {
+      normalizarCabecalhoCalendario(abaCal);
+    }
+
+    // Força a nova linha como TEXTO (evita conversão de data/hora/número)
+    const proxLinha = abaCal.getLastRow() + 1;
+    abaCal.getRange(proxLinha, 1, 1, 11).setNumberFormat('@');
+
+    const idUnico = "REU_" + Date.now();
+    abaCal.appendRow([idUnico, anoStr, numero, dados.data, dados.horario,
+      dados.tipo, dados.tituloExtra || '', dados.local,
+      pastaReuniao.getId(), subpastaDocs.getId(), pastaReuniao.getUrl()]);
+
+    // A próxima sugestão deve enxergar imediatamente a reunião criada.
+    limparCacheNumeracao_(anoStr);
+
+    return {
+      sucesso: true,
+      mensagem: `Reunião nº ${numero} criada (${origemNumero}). Pastas, Ata e Lista de Presença geradas no Drive.`,
+      folderUrl: pastaReuniao.getUrl(),
+      idSubpastaDocs: subpastaDocs.getId(),
+      numero: numero,
+      origemNumero: origemNumero
+    };
+  } catch (e) {
+    return { sucesso: false, mensagem: "Erro ao criar reunião: " + e.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e2) {}
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  2. Rascunho de Email                                               */
+/* ------------------------------------------------------------------ */
+
+function criarRascunhoEmail(dados) {
+  try {
+    const listaEmails = getListaEmailsTodos();
+    if (listaEmails.length === 0) {
+      return { sucesso: false, mensagem: "Nenhum e-mail de docente encontrado na aba 'Docentes'." };
+    }
+    const toList = listaEmails.join(",");
+    const htmlBody = dados.body.replace(/\n/g, "<br>");
+    GmailApp.createDraft(toList, dados.subject, dados.body, {
+      htmlBody: `<div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6;">${htmlBody}</div>`,
+      name: "Departamento de Serviço Social SSN/UFF"
+    });
+    return {
+      sucesso: true,
+      mensagem: "Rascunho criado em ssn.ess@id.uff.br. Acesse os Rascunhos do Gmail para revisar e enviar."
+    };
+  } catch (e) {
+    return { sucesso: false, mensagem: "Erro ao criar rascunho: " + e.message };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  3. Pauta Final (Google Doc)                                        */
+/* ------------------------------------------------------------------ */
+
+function gerarDocumentoPautaFinal(dados) {
+  try {
+    const pasta = DriveApp.getFolderById(dados.idPastaReuniao);
+    const doc = DocumentApp.create(`Pauta_Oficial_Impressao_${formatarDataPasta(dados.data)}`);
+    const body = doc.getBody();
+    const h = body.appendParagraph(
+      "SERVIÇO PÚBLICO FEDERAL\nMINISTÉRIO DA EDUCAÇÃO\nUNIVERSIDADE FEDERAL FLUMINENSE\nDEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI (SSN)");
+    h.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    h.setHeading(DocumentApp.ParagraphHeading.HEADING3);
+    body.appendParagraph("\n");
+    const t = body.appendParagraph(`PAUTA OFICIAL DA PLENÁRIA DEPARTAMENTAL ${dados.tipo.toUpperCase()}\n${formatarDataBR(dados.data)} - ${dados.horario}`);
+    t.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    t.setHeading(DocumentApp.ParagraphHeading.HEADING1);
+    body.appendParagraph(`\nLocal: ${dados.local}\n`);
+    body.appendParagraph("INFORMES E ORDEM DO DIA:").setHeading(DocumentApp.ParagraphHeading.HEADING2);
+    dados.itensPauta.split('\n').forEach(l => { if (l.trim()) body.appendParagraph(l); });
+    body.appendParagraph("\n\n_______________________________________________\nProf. Chefia do Departamento de Serviço Social (SSN/UFF)");
+    doc.saveAndClose();
+
+    const file = DriveApp.getFileById(doc.getId());
+    file.moveTo(pasta);
+    return { sucesso: true, mensagem: "Pauta gerada no Drive.", docUrl: file.getUrl() };
+  } catch (e) {
+    return { sucesso: false, mensagem: "Erro ao gerar Pauta: " + e.message };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+function resolverPastaPlenarias_(entrada) {
+  const root=getPastaRaizPlenarias(), raw=String(entrada||"").trim(); if(!raw)return null;
+  const m=raw.match(/(?:folders\/|id=)([A-Za-z0-9_-]{10,})/)||(/^[A-Za-z0-9_-]{10,}$/.test(raw)?[raw,raw]:null);
+  if(m){let f;try{f=DriveApp.getFolderById(m[1]);}catch(e){return null;}return pertenceARaiz_(f,root.getId())?f:null;}
+  let parts=raw.replace(/^\/+|\/+$/g,"").split("/").filter(Boolean); if(parts[0]===root.getName())parts.shift();let cur=root;
+  for(const name of parts){const it=cur.getFoldersByName(name);if(!it.hasNext())return null;cur=it.next();if(it.hasNext())return null;}return cur;
+}
+function pertenceARaiz_(folder,rootId){let cur=folder;for(let i=0;i<30;i++){if(cur.getId()===rootId)return true;const p=cur.getParents();if(!p.hasNext())return false;cur=p.next();}return false;}
+function listarConteudoDrive(entrada){try{const f=resolverPastaPlenarias_(entrada||ID_PASTA_RAIZ_PLENARIAS);if(!f)return{sucesso:false,mensagem:"Pasta inválida ou fora da raiz autorizada."};const itens=[],sub=f.getFolders();while(sub.hasNext()){const x=sub.next();itens.push({tipo:"folder",nome:x.getName(),caminho:f.getName()+"/"+x.getName()});}const arqs=f.getFiles();while(arqs.hasNext()){const x=arqs.next();itens.push({tipo:"file",nome:x.getName(),url:x.getUrl()});}return{sucesso:true,caminho:f.getName(),itens};}catch(e){return{sucesso:false,mensagem:"Falha ao consultar o Drive: "+e.message};}}
+/*  4. Upload                                                          */
+/* ------------------------------------------------------------------ */
+
+function uploadArquivoParaDrive(dataBase64, nomeArquivo, mimeType, caminhoDestino) {
+  try {
+    const sub = resolverPastaPlenarias_(caminhoDestino);
+    if (!sub) throw new Error("Pasta inválida ou fora da raiz de plenárias.");
+
+    if (!dataBase64 || !String(dataBase64).includes(',')) throw new Error("Arquivo inválido.");
+    const bytes = Utilities.base64Decode(dataBase64.split(',')[1]);
+    if (bytes.length > 10 * 1024 * 1024) throw new Error("Arquivo maior que 10 MB.");
+    if (!/^[A-Za-z0-9._ -]{1,180}$/.test(String(nomeArquivo || ""))) throw new Error("Nome de arquivo inválido.");
+    const tiposPermitidos = ['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','image/png','image/jpeg'];
+    if (mimeType && !tiposPermitidos.includes(mimeType)) throw new Error("Tipo de arquivo não permitido.");
+    const blob = Utilities.newBlob(bytes, mimeType || 'application/octet-stream', nomeArquivo);
+    const arq = sub.createFile(blob);
+    return { sucesso: true, nome: arq.getName(), url: arq.getUrl() };
+  } catch (e) {
+    return { sucesso: false, mensagem: "Erro no upload: " + e.message };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Leitura / Métricas                                                 */
+/* ------------------------------------------------------------------ */
+
+function getListaTodosDocentes() {
+  const ss = getSpreadsheet();
+  let aba = ss.getSheetByName("Docentes");
+  if (!aba) {
+    aba = ss.insertSheet("Docentes");
+    aba.appendRow(["ID", "Nome", "Email", "Categoria", "Status"]);
+  }
+  const dados = aba.getDataRange().getValues();
+  if (dados.length <= 1) return [];
+  dados.shift();
+  return dados.map(r => ({ nome: r[1], email: r[2], categoria: r[3] }))
+    .filter(d => d.nome && d.email);
+}
+
+function getListaEmailsTodos() {
+  return getListaTodosDocentes().map(d => d.email).filter(e => e && e.includes('@'));
+}
+
+/** Retorna a lista de reuniões (somente strings — seguro para google.script.run). */
+function listarReunioes() {
+  return lerCalendario_();
+}
+
+/** Retorna KPIs para o subbar e dashboard */
+function getMetricas() {
+  try {
+    const docentes = getListaTodosDocentes();
+    const reunioes = listarReunioes();
+    return {
+      sucesso: true,
+      totalDocentes: docentes.length,
+      totalReunioes: reunioes.length,
+      totalOrdinarias: reunioes.filter(r => r.tipo === 'Ordinária').length,
+      totalExtraordinarias: reunioes.filter(r => r.tipo === 'Extraordinária').length
+    };
+  } catch (e) {
+    return { sucesso: false, totalDocentes: 0, totalReunioes: 0, totalOrdinarias: 0, totalExtraordinarias: 0 };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Formatação                                                         */
+/* ------------------------------------------------------------------ */
+
+function formatarDataBR(dataStr) {
+  if (!dataStr) return "";
+  const p = String(dataStr).split('-');
+  return `${p[2]}/${p[1]}/${p[0]}`;
+}
+
+function formatarDataExtenso(dataStr) {
+  if (!dataStr) return "";
+  const d = new Date(dataStr + "T00:00:00");
+  return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+

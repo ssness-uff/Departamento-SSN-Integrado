@@ -1,0 +1,1057 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  BookOpen,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  FilePlus2,
+  FileText,
+  FlaskConical,
+  FolderOpen,
+  GitMerge,
+  RefreshCw,
+  ShieldCheck,
+  UploadCloud,
+} from 'lucide-react';
+import JSZip from 'jszip';
+import {
+  ChecklistItem,
+  DriveWorkspaceFile,
+  GoogleDocPreview,
+  LivingManualSection,
+  ModuloHubId,
+  RouteMode,
+  SheetIdsConfig,
+  UnifiedOperationsState,
+} from '../domain/types';
+import { UNIFIED_APPS_SCRIPT_CODE } from '../domain/appsScriptTemplates';
+import { APPS_SCRIPT_REGISTRY } from '../domain/legacyModules';
+import {
+  buildGoogleResourceUrl,
+  extractGoogleResourceId,
+  getWorkspaceResourceKind,
+  WorkspaceResourceKind,
+} from '../domain/workspaceSheetsParsers';
+import { LinkedSheetSyncReportItem } from '../services/googleWorkspaceSync';
+import { sanitizeHttpUrl } from '../utils/security';
+import { GoogleSignInButton } from './GoogleSignInButton';
+import { ManuaisVivosView } from './ManuaisVivosView';
+
+interface WorkspaceIntegracaoViewProps {
+  state: UnifiedOperationsState;
+  userEmail?: string | null;
+  userName?: string | null;
+  hasToken: boolean;
+  isAuthLoading: boolean;
+  isSyncingSheets?: boolean;
+  lastSyncAt?: string | null;
+  lastSyncReport?: LinkedSheetSyncReportItem[];
+  driveFiles: DriveWorkspaceFile[];
+  isDriveLoading: boolean;
+  syncStatusMessage: string | null;
+  activeDocPreview: GoogleDocPreview | null;
+  isDocLoading: boolean;
+  onSignIn: () => void;
+  onSignOut: () => void;
+  onRefreshDrive: () => void;
+  onSyncSheets: () => void;
+  onUpdateSheetId: (key: keyof SheetIdsConfig, value: string) => void;
+  onRequestWriteChecklists: () => void;
+  onRequestCreateBaseSheet: () => void;
+  onRequestPushPlanejamento?: () => void;
+  onRequestPushPatrimonio?: () => void;
+  onRequestPushSei?: () => void;
+  onRequestPushDts?: () => void;
+  onRequestPushMapa?: () => void;
+  onReadGoogleDoc: (documentId: string) => void;
+  onRequestCreateGoogleDoc: (title: string, bodyText: string) => void;
+  onRequestAppendGoogleDoc: (documentId: string, docTitle: string, textToAppend: string) => void;
+  onOpenUnificacaoModal?: () => void;
+  onOpenTestLab?: () => void;
+  onToggleChecklist: (id: string) => void;
+  onNavigateModule: (mod: ModuloHubId) => void;
+  onSwitchRouteMode: (mode: RouteMode) => void;
+  onExportManualToDoc: (manual: LivingManualSection, itens: ChecklistItem[]) => void;
+  activeSubTab?: 'workspace' | 'manuais';
+  onSubTabChange?: (tab: 'workspace' | 'manuais') => void;
+  onNotify: (msg: string) => void;
+}
+
+const SHEET_FIELDS: Array<{
+  key: keyof SheetIdsConfig;
+  label: string;
+  desc: string;
+  kind: WorkspaceResourceKind;
+}> = [
+  { key: 'mapaId', label: 'Mapa de Produção Docente (Projeto 1)', desc: 'Respostas do formulário (46 entregues / pendentes), disciplinas, optativas e extensão', kind: 'sheet' },
+  { key: 'baseId', label: 'Base Integrada do Planejamento (Projeto 2)', desc: 'Grade horária (Aulas), Semestres, Salas e ChecklistOperacional', kind: 'sheet' },
+  { key: 'filaId', label: 'Fila de Interesse em Optativas (Planejamento)', desc: 'Ordem da fila rotativa de optativas e histórico por docente', kind: 'sheet' },
+  { key: 'afastId', label: 'Afastamentos Docentes (Planejamento)', desc: 'Licenças e afastamentos integrados ao Mapa e Planejamento', kind: 'sheet' },
+  { key: 'cadId', label: 'Cadastro de Docentes (Planejamento)', desc: 'Planilha auxiliar de docentes vinculados ao Planejamento', kind: 'sheet' },
+  { key: 'patrimonioId', label: 'Planilha Patrimônio & Compras', desc: 'Inventário (Sala 516 e Sala da Chefia SSN) e lista anual de compras', kind: 'sheet' },
+  { key: 'seiId', label: 'Acompanhamento SEI', desc: 'Planilha Base de processos SEI em tramitação e encaminhados', kind: 'sheet' },
+  { key: 'dtsId', label: 'Planilha DTSs & Comissões', desc: 'Registro de Determinações de Serviço, membros e controle de publicação', kind: 'sheet' },
+  { key: 'scdpId', label: 'Controle SCDP', desc: 'Afastamentos, PCDPs e prestações de contas', kind: 'sheet' },
+  { key: 'plenariasId', label: 'Presença em Plenárias', desc: 'Listas nominais por exercício anual', kind: 'sheet' },
+  { key: 'ementasId', label: 'Controle de Ementas', desc: 'Envios e conformidade com modelo padrão', kind: 'sheet' },
+  { key: 'funcionalId', label: 'Acompanhamento Funcional', desc: 'Progressões e interstícios dos efetivos', kind: 'sheet' },
+  { key: 'gedocDocentesId', label: 'Cadastro Docentes (Gerador de Documentos)', desc: 'Planilha de docentes para listas automáticas de presença e notas', kind: 'sheet' },
+  { key: 'quadroDocId', label: 'Doc Quadro de Horários (Google Docs)', desc: 'Documento oficial do Quadro Horário vinculado ao Drive', kind: 'doc' },
+  { key: 'ensalamentoDocId', label: 'Doc Ensalamento & Infraestrutura (Google Docs)', desc: 'Documento oficial de Ensalamento das 18 salas ESS', kind: 'doc' },
+  { key: 'gedocFolderId', label: 'Pasta Gerador de Documentos no Google Drive', desc: 'Repositório de ofícios, atas, declarações e listas', kind: 'folder' },
+  { key: 'plenariasFolderId', label: 'Pasta Plenárias no Google Drive', desc: 'Diretório raiz PLENÁRIAS/{ano}', kind: 'folder' },
+];
+
+export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = ({
+  state,
+  userEmail,
+  userName,
+  hasToken,
+  isAuthLoading,
+  isSyncingSheets,
+  lastSyncAt,
+  lastSyncReport = [],
+  driveFiles,
+  isDriveLoading,
+  syncStatusMessage,
+  activeDocPreview,
+  isDocLoading,
+  onSignIn,
+  onSignOut,
+  onRefreshDrive,
+  onSyncSheets,
+  onUpdateSheetId,
+  onRequestWriteChecklists,
+  onRequestCreateBaseSheet,
+  onRequestPushPlanejamento,
+  onRequestPushPatrimonio,
+  onRequestPushSei,
+  onRequestPushDts,
+  onRequestPushMapa,
+  onReadGoogleDoc,
+  onRequestCreateGoogleDoc,
+  onRequestAppendGoogleDoc,
+  onOpenUnificacaoModal,
+  onOpenTestLab,
+  onToggleChecklist,
+  onNavigateModule,
+  onSwitchRouteMode,
+  onExportManualToDoc,
+  activeSubTab,
+  onSubTabChange,
+  onNotify,
+}) => {
+  const [internalSubTab, setInternalSubTab] = useState<'workspace' | 'manuais'>('workspace');
+  const currentSubTab = activeSubTab ?? internalSubTab;
+  const setCurrentSubTab = (t: 'workspace' | 'manuais') => {
+    setInternalSubTab(t);
+    onSubTabChange?.(t);
+  };
+  const [linkTargetKey, setLinkTargetKey] = useState<keyof SheetIdsConfig>('baseId');
+  const [docIdInput, setDocIdInput] = useState('');
+  const [appendText, setAppendText] = useState('');
+
+  const appOrigin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://departamento-ssn-integrado.uff.br';
+
+  const targetKind = getWorkspaceResourceKind(linkTargetKey);
+
+  const handleCopyAppsScript = async () => {
+    try {
+      await navigator.clipboard.writeText(UNIFIED_APPS_SCRIPT_CODE);
+      onNotify('Código Apps Script (Code.gs) copiado para a área de transferência.');
+    } catch {
+      onNotify('Não foi possível copiar automaticamente. Selecione o bloco abaixo.');
+    }
+  };
+
+  const handleExportBundleZip = async () => {
+    const zip = new JSZip();
+    zip.file('Code.gs', UNIFIED_APPS_SCRIPT_CODE);
+    zip.file('departamento_ssn_estado.json', JSON.stringify(state, null, 2));
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `departamento_ssn_workspace_${state.semestreAtivo}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify('Pacote ZIP com Code.gs e estado da plataforma exportado.');
+  };
+
+  const handleCreateOperationalSummaryDoc = () => {
+    const pendentes = state.checklists.filter((c) => !c.concluido);
+    const seiAbertos = state.sei.filter((s) => s.situacao !== 'Concluído' && !s.arquivado);
+    const summaryText = [
+      `RELATÓRIO OPERACIONAL SSN/ESS (UFF) — ${state.semestreAtivo}`,
+      `Gerado em: ${new Date().toLocaleDateString('pt-BR')}`,
+      '',
+      `RESUMO DE INDICADORES`,
+      `- Docentes ativos: ${state.docentes.filter((d) => d.ativo).length}`,
+      `- Turmas na grade: ${state.alocacoesGrade.length}`,
+      `- Processos SEI em aberto: ${seiAbertos.length}`,
+      `- Checklists concluídos: ${state.checklists.filter((c) => c.concluido).length}/${state.checklists.length}`,
+      '',
+      `PENDÊNCIAS PRIORITÁRIAS DO CHECKLIST`,
+      ...pendentes
+        .slice(0, 8)
+        .map((c) => `- [${c.prioridade.toUpperCase()}] ${c.titulo} (${c.setor} · Prazo ${c.prazo})`),
+    ].join('\n');
+
+    onRequestCreateGoogleDoc(
+      `Departamento SSN Integrado (UFF) — Relatório Executivo (${state.semestreAtivo})`,
+      summaryText
+    );
+  };
+
+  const getSuggestedTargetForMime = (kindLabel: string): keyof SheetIdsConfig | null => {
+    if (kindLabel === 'Google Docs') return 'quadroDocId';
+    if (kindLabel === 'Pasta Drive') return 'gedocFolderId';
+    if (kindLabel === 'Google Sheets') return 'baseId';
+    return null;
+  };
+
+  const isFileCompatibleWithTarget = (kindLabel: string): boolean => {
+    if (targetKind === 'sheet') return kindLabel === 'Google Sheets';
+    if (targetKind === 'doc') return kindLabel === 'Google Docs';
+    if (targetKind === 'folder') return kindLabel === 'Pasta Drive';
+    return false;
+  };
+
+  const formatFieldLabelShort = (key: keyof SheetIdsConfig): string => {
+    const map: Partial<Record<keyof SheetIdsConfig, string>> = {
+      mapaId: 'Planilha Mapa',
+      baseId: 'Planilha Base',
+      filaId: 'Planilha Fila Optativas',
+      afastId: 'Planilha Afastamentos',
+      cadId: 'Planilha Cadastro',
+      patrimonioId: 'Planilha Patrimônio',
+      seiId: 'Planilha SEI',
+      dtsId: 'Planilha DTS',
+      scdpId: 'Planilha SCDP',
+      plenariasId: 'Planilha Plenárias',
+      ementasId: 'Planilha Ementas',
+      funcionalId: 'Planilha Funcional',
+      quadroDocId: 'Doc Quadro',
+      ensalamentoDocId: 'Doc Ensalamento',
+      gedocFolderId: 'Pasta GEDOC',
+      gedocDocentesId: 'Planilha Docentes GEDOC',
+      plenariasFolderId: 'Pasta Plenárias',
+    };
+    return map[key] || String(key);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Sub-tab Switcher: Google Workspace & Manuais Vivos */}
+      <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--paper-0)] border border-[var(--hairline)]">
+          <button
+            type="button"
+            onClick={() => setCurrentSubTab('workspace')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+              currentSubTab === 'workspace' ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+            }`}
+          >
+            <FolderOpen className="w-3.5 h-3.5" />
+            <span>Google Workspace, Drive &amp; Apps Script</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentSubTab('manuais')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+              currentSubTab === 'manuais' ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Manuais Vivos ({state.manuaisVivos.length})</span>
+          </button>
+        </div>
+
+        <div className="text-xs text-[var(--ink-2)] tabular-nums">
+          Checklists vivos:{' '}
+          <strong className="text-[var(--ink-0)]">
+            {state.checklists.filter((c) => c.concluido).length}/{state.checklists.length}
+          </strong>{' '}
+          concluídos
+        </div>
+      </div>
+
+      {currentSubTab === 'manuais' ? (
+        <ManuaisVivosView
+          state={state}
+          onToggleChecklist={onToggleChecklist}
+          onNavigateModule={onNavigateModule}
+          onSwitchRouteMode={onSwitchRouteMode}
+          onExportManualToDoc={onExportManualToDoc}
+        />
+      ) : (
+        <>
+          {/* Account & Bidirectional Sync Panel (Planilhas <-> Plataforma <-> Planilhas) */}
+          <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-serif-editorial text-lg font-semibold text-[var(--ink-0)]">
+                  Fluxo Bidirecional Google Workspace · Planilhas ↔ Plataforma ↔ Planilhas
+                </h2>
+                <p className="text-xs text-[var(--ink-2)] mt-0.5">
+                  Conecte sua conta institucional <span className="font-semibold">@id.uff.br</span> para importar dados reais de todas as planilhas vinculadas e gravar alterações de volta no Google Sheets com confirmação prévia.
+                </p>
+                {syncStatusMessage && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{syncStatusMessage}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <GoogleSignInButton
+                  userEmail={userEmail}
+                  userName={userName}
+                  hasToken={hasToken}
+                  isLoading={isAuthLoading}
+                  onSignIn={onSignIn}
+                  onSignOut={onSignOut}
+                />
+                {hasToken && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={onSyncSheets}
+                      disabled={isSyncingSheets}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer"
+                    >
+                      <ArrowDownToLine className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-pulse' : ''}`} />
+                      <span>{isSyncingSheets ? 'Lendo Planilhas...' : '1. Receber Tudo das Planilhas'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onRefreshDrive}
+                      disabled={isDriveLoading}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      <span>{isDriveLoading ? 'Listando Drive...' : 'Listar Drive'}</span>
+                    </button>
+                  </>
+                )}
+                {onOpenUnificacaoModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenUnificacaoModal}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[#245A1F] text-[#245A1F] dark:text-[#A9C78B] hover:bg-[var(--paper-0)] cursor-pointer"
+                  >
+                    <GitMerge className="w-3.5 h-3.5" />
+                    <span>Unificar Cadastros</span>
+                  </button>
+                )}
+                {onOpenTestLab && (
+                  <button
+                    type="button"
+                    onClick={onOpenTestLab}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+                  >
+                    <FlaskConical className="w-3.5 h-3.5 text-[#D4A017]" />
+                    <span>Testar Protótipo</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {!hasToken ? (
+              <div className="rounded-lg border border-[#D4A017]/50 bg-[#FBF4DB]/80 dark:bg-[#D4A017]/10 p-3.5 flex items-start gap-2.5 text-xs">
+                <AlertTriangle className="w-4 h-4 text-[#9A6E00] dark:text-[#F4CB56] shrink-0 mt-0.5" />
+                <div className="space-y-1 text-[#5C4600] dark:text-[#EAD89C]">
+                  <div className="font-semibold">
+                    Sessão Google Drive/Sheets ainda não autenticada nesta aba do navegador
+                  </div>
+                  <div>
+                    Por segurança OAuth, as planilhas privadas do domínio <strong>@id.uff.br</strong> não ficam armazenadas sem seu token ativo. Clique em <strong>Conectar Google</strong> para autenticar; a plataforma importará automaticamente o Mapa real (ex.: respostas de <strong>2027.1</strong>), Fila de Optativas, Afastamentos, Patrimônio, SEI e DTS.
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[var(--ink-0)] flex items-center gap-1.5">
+                    <ArrowUpFromLine className="w-3.5 h-3.5 text-[#D4A017]" />
+                    <span>2. Enviar Alterações da Plataforma de Volta para as Planilhas (com confirmação)</span>
+                  </span>
+                  {lastSyncAt && (
+                    <span className="text-[11px] text-[var(--ink-2)] tabular-nums">
+                      Última leitura real: {new Date(lastSyncAt).toLocaleString('pt-BR')}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {onRequestPushMapa && (
+                    <button
+                      type="button"
+                      onClick={onRequestPushMapa}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Salvar Mapa (Validações)</span>
+                    </button>
+                  )}
+                  {onRequestPushPlanejamento && (
+                    <button
+                      type="button"
+                      onClick={onRequestPushPlanejamento}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Salvar Planejamento (Base + Fila)</span>
+                    </button>
+                  )}
+                  {onRequestPushPatrimonio && (
+                    <button
+                      type="button"
+                      onClick={onRequestPushPatrimonio}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Salvar Patrimônio &amp; Compras</span>
+                    </button>
+                  )}
+                  {onRequestPushSei && (
+                    <button
+                      type="button"
+                      onClick={onRequestPushSei}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Salvar Processos SEI</span>
+                    </button>
+                  )}
+                  {onRequestPushDts && (
+                    <button
+                      type="button"
+                      onClick={onRequestPushDts}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Salvar DTSs &amp; Comissões</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onRequestWriteChecklists}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    <span>Gravar Checklists</span>
+                  </button>
+                </div>
+
+                {lastSyncReport.length > 0 && (
+                  <div className="pt-2 border-t border-[var(--hairline)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {lastSyncReport.map((item) => (
+                      <div
+                        key={item.key}
+                        className={`rounded-md border px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 ${
+                          item.ok
+                            ? 'border-[#245A1F]/30 bg-[#EBF0E8]/60 dark:bg-[#193B16]/40 text-[#111D13] dark:text-[#DCE9DC]'
+                            : 'border-red-300 bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-300'
+                        }`}
+                      >
+                        <span className="font-semibold truncate">{item.label}</span>
+                        <span className="shrink-0 font-mono-code text-[10px]">
+                          {item.ok ? `${item.rowsCount ?? 0} lin.` : 'Erro acesso'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Bidirectional Workspace Sync Protection Summary */}
+          <div className="rounded-xl border border-[#3F7A2E]/35 bg-[#EBF0E8]/60 dark:bg-[#193B16]/45 p-4 flex flex-col sm:flex-row sm:items-start gap-3 text-xs">
+            <ShieldCheck className="w-5 h-5 text-[#245A1F] dark:text-[#A9C78B] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-semibold text-[#111D13] dark:text-[#F7ECC8]">
+                Proteção da Sincronização Bidirecional (Drive / Sheets / Docs)
+              </div>
+              <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-1)]">
+                <li>
+                  <strong>Zero-PII na leitura do Mapa e Ementas:</strong> colunas <code>SIAPE</code>, <code>Email</code> e <code>CPF</code> são bloqueadas na importação do Mapa, mantendo apenas nomes canônicos e respostas operacionais.
+                </li>
+                <li>
+                  <strong>Extração automática de IDs:</strong> você pode colar o link completo do Google Sheets, Google Docs ou Pasta do Google Drive — a plataforma extrai o ID oficial automaticamente e abre sempre no tipo correto.
+                </li>
+                <li>
+                  <strong>Gravação com confirmação explícita:</strong> nenhuma alteração da plataforma sobrescreve suas planilhas no Drive sem sua revisão e aprovação no diálogo de confirmação.
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Drive Explorer + Linked Spreadsheet IDs */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+            <div className="xl:col-span-6 rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                    Planilhas, Docs &amp; Pastas Integradas ({SHEET_FIELDS.filter((f) => Boolean((state.sheetIds[f.key] || '').trim())).length}/{SHEET_FIELDS.length})
+                  </h3>
+                  <div className="text-xs text-[var(--ink-2)]">
+                    Cole o ID ou a URL completa do Google Drive/Sheets/Docs para vincular cada módulo.
+                  </div>
+                </div>
+                {hasToken && (
+                  <button
+                    type="button"
+                    onClick={onRequestCreateBaseSheet}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#245A1F] text-[#245A1F] dark:text-[#A9C78B] hover:bg-[var(--paper-0)] cursor-pointer whitespace-nowrap"
+                  >
+                    + Criar Planilha Base
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+                {SHEET_FIELDS.map((field) => {
+                  const currentVal = state.sheetIds[field.key] || '';
+                  const resourceUrl = buildGoogleResourceUrl(field.key, currentVal);
+                  return (
+                    <div key={field.key} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor={`sheet-${field.key}`}
+                          className="block text-xs font-semibold text-[var(--ink-0)]"
+                        >
+                          {field.label}
+                        </label>
+                        <span className="text-[10px] font-mono-code uppercase text-[var(--ink-2)]">
+                          {field.kind === 'folder' ? 'Pasta Drive' : field.kind === 'doc' ? 'Google Docs' : 'Google Sheets'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          id={`sheet-${field.key}`}
+                          type="text"
+                          value={currentVal}
+                          onChange={(e) =>
+                            onUpdateSheetId(field.key, extractGoogleResourceId(e.target.value))
+                          }
+                          placeholder={
+                            field.kind === 'folder'
+                              ? 'Cole o ID ou URL da pasta no Google Drive...'
+                              : field.kind === 'doc'
+                              ? 'Cole o ID ou URL do Google Docs...'
+                              : 'Cole o ID ou URL da planilha do Google Sheets...'
+                          }
+                          className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 text-xs font-mono-code text-[var(--ink-0)]"
+                        />
+                        {resourceUrl && (
+                          <a
+                            href={sanitizeHttpUrl(resourceUrl, '#')}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Abrir ${field.label}`}
+                            className="p-2 rounded-lg border border-[var(--hairline)] text-[var(--ink-1)] hover:bg-[var(--paper-2)]"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-2)]">{field.desc}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="xl:col-span-6 rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                    Explorador do Google Drive &amp; Apps Script
+                  </h3>
+                  <div className="text-xs text-[var(--ink-2)]">
+                    Escolha o destino compatível e clique em "Vincular" (Planilha → Sheet, Doc → Docs, Pasta → Drive).
+                  </div>
+                </div>
+                <select
+                  aria-label="Módulo de destino para vincular recurso do Drive"
+                  value={linkTargetKey}
+                  onChange={(e) => setLinkTargetKey(e.target.value as keyof SheetIdsConfig)}
+                  className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 text-xs text-[var(--ink-0)] max-w-full"
+                >
+                  {SHEET_FIELDS.map((f) => (
+                    <option key={f.key} value={f.key}>
+                      Destino ({f.kind === 'folder' ? 'Pasta' : f.kind === 'doc' ? 'Doc' : 'Planilha'}): {f.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {!hasToken ? (
+                <div className="rounded-lg border border-dashed border-[var(--hairline)] bg-[var(--paper-0)] p-6 text-center">
+                  <div className="text-sm font-semibold text-[var(--ink-0)]">
+                    Conta Google Workspace não conectada nesta sessão
+                  </div>
+                  <p className="text-xs text-[var(--ink-2)] mt-1 mb-4">
+                    Entre com sua conta Google para navegar em tempo real pelas planilhas, documentos, pastas e projetos Apps Script do seu Drive.
+                  </p>
+                  <GoogleSignInButton
+                    userEmail={userEmail}
+                    userName={userName}
+                    hasToken={hasToken}
+                    isLoading={isAuthLoading}
+                    onSignIn={onSignIn}
+                    onSignOut={onSignOut}
+                  />
+                </div>
+              ) : driveFiles.length === 0 ? (
+                <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-6 text-center text-xs text-[var(--ink-2)]">
+                  Clique em "Listar Drive" acima para carregar planilhas, documentos e pastas do seu Google Drive.
+                </div>
+              ) : (
+                <div className="max-h-[480px] overflow-y-auto divide-y divide-[var(--hairline)]">
+                  {driveFiles.map((file) => {
+                    const compatible = isFileCompatibleWithTarget(file.kindLabel);
+                    const suggestedKey = getSuggestedTargetForMime(file.kindLabel);
+                    return (
+                      <div
+                        key={file.id}
+                        className="py-2.5 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-[var(--ink-0)] truncate">
+                            {file.name}
+                          </div>
+                          <div className="text-[11px] text-[var(--ink-2)] tabular-nums">
+                            {file.kindLabel} · Modificado em{' '}
+                            {new Date(file.modifiedTime).toLocaleDateString('pt-BR')}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {suggestedKey && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!compatible) {
+                                  setLinkTargetKey(suggestedKey);
+                                  onNotify(
+                                    `Destino ajustado para ${formatFieldLabelShort(suggestedKey)} (${file.kindLabel}). Clique novamente em Vincular para confirmar ou altere o destino acima.`
+                                  );
+                                  return;
+                                }
+                                onUpdateSheetId(linkTargetKey, file.id);
+                                onNotify(`"${file.name}" vinculado em ${formatFieldLabelShort(linkTargetKey)}.`);
+                              }}
+                              title={
+                                compatible
+                                  ? `Vincular em ${formatFieldLabelShort(linkTargetKey)}`
+                                  : `Tipo incompatível com ${formatFieldLabelShort(linkTargetKey)} — clique para selecionar destino compatível`
+                              }
+                              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md cursor-pointer ${
+                                compatible
+                                  ? 'bg-[#245A1F] text-white hover:bg-[#0F2E12]'
+                                  : 'border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-2)] hover:bg-[var(--paper-2)]'
+                              }`}
+                            >
+                              {compatible ? 'Vincular' : 'Selecionar destino'}
+                            </button>
+                          )}
+                          {file.kindLabel === 'Google Docs' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDocIdInput(file.id);
+                                onReadGoogleDoc(file.id);
+                              }}
+                              className="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-[#111D13] text-white hover:opacity-90 cursor-pointer"
+                            >
+                              Ler Doc
+                            </button>
+                          )}
+                          {file.webViewLink && sanitizeHttpUrl(file.webViewLink) && (
+                            <a
+                              href={sanitizeHttpUrl(file.webViewLink, '#')}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2 py-1 text-[11px] font-semibold rounded-md border border-[var(--hairline)] text-[var(--ink-1)] hover:bg-[var(--paper-2)]"
+                            >
+                              Abrir
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Google Docs Operacionais · Leitura, Exportação & Atualização */}
+          <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                  Google Docs Operacionais · Atas, Relatórios &amp; Manuais Vivos
+                </h3>
+                <div className="text-xs text-[var(--ink-2)]">
+                  Leia documentos do Google Docs pelo ID ou direto do Drive, crie relatórios executivos e anexe registros com confirmação prévia.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCreateOperationalSummaryDoc}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+              >
+                <FilePlus2 className="w-3.5 h-3.5" />
+                <span>Gerar Relatório no Google Docs</span>
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                aria-label="ID do documento Google Docs"
+                value={docIdInput}
+                onChange={(e) => setDocIdInput(extractGoogleResourceId(e.target.value))}
+                placeholder="Cole o ID ou URL de um Google Docs ou clique em 'Ler Doc' na lista do Drive..."
+                className="flex-1 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 text-xs font-mono-code text-[var(--ink-0)]"
+              />
+              <button
+                type="button"
+                onClick={() => onReadGoogleDoc(docIdInput)}
+                disabled={isDocLoading || !docIdInput.trim()}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>{isDocLoading ? 'Lendo Doc...' : 'Ler Google Doc'}</span>
+              </button>
+            </div>
+
+            {activeDocPreview && (
+              <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-[var(--ink-0)]">
+                      {activeDocPreview.title}
+                    </div>
+                    <div className="text-[11px] text-[var(--ink-2)] tabular-nums">
+                      ID: {activeDocPreview.documentId} · {activeDocPreview.wordCount} palavras
+                      {activeDocPreview.headings.length > 0
+                        ? ` · Seções: ${activeDocPreview.headings.slice(0, 3).join(' / ')}`
+                        : ''}
+                    </div>
+                  </div>
+                  <a
+                    href={sanitizeHttpUrl(activeDocPreview.documentUrl, '#')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md border border-[var(--hairline)] text-[var(--ink-1)] hover:bg-[var(--paper-2)]"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>Abrir no Docs</span>
+                  </a>
+                </div>
+
+                <pre className="max-h-48 overflow-auto rounded-md border border-[var(--hairline)] bg-[var(--paper-1)] p-3 text-xs text-[var(--ink-1)] whitespace-pre-wrap leading-relaxed">
+                  {activeDocPreview.contentText || '(Documento vazio)'}
+                </pre>
+
+                <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                  <input
+                    type="text"
+                    aria-label="Texto para anexar ao Google Docs"
+                    value={appendText}
+                    onChange={(e) => setAppendText(e.target.value)}
+                    placeholder="Digite um registro ou despacho para anexar ao final deste documento..."
+                    className="flex-1 rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-2 text-xs text-[var(--ink-0)]"
+                  />
+                  <button
+                    type="button"
+                    disabled={!appendText.trim()}
+                    onClick={() => {
+                      onRequestAppendGoogleDoc(
+                        activeDocPreview.documentId,
+                        activeDocPreview.title,
+                        appendText
+                      );
+                      setAppendText('');
+                    }}
+                    className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  >
+                    Anexar ao Doc
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Publicação, Links Oficiais & Incorporação no Google Sites */}
+          <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                  Publicação, Links Oficiais &amp; Incorporação no Google Sites
+                </h3>
+                <div className="text-xs text-[var(--ink-2)]">
+                  Endereços dinâmicos do ambiente ativo para operacionalização departamental e código HTML pronto para incorporar no Google Sites (Inserir → Incorporar → Incorporar código).
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const snippet = `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    html,body{margin:0;padding:0;height:100%;font-family:system-ui,-apple-system,sans-serif;background:#F8FAF8;}
+    .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 14px;background:#0F2E12;color:#fff;font-size:13px;}
+    .bar a{color:#111D13;background:#D4A017;padding:6px 12px;border-radius:6px;font-weight:700;text-decoration:none;}
+    iframe{width:100%;height:calc(100vh - 52px);min-height:820px;border:0;display:block;}
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <span><strong>Departamento SSN Integrado · UFF</strong></span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="${appOrigin}/?mode=form" target="_blank" rel="noopener">Abrir Formulário Docente</a>
+      <a href="${appOrigin}/?mode=gestao-manual" target="_blank" rel="noopener">Painel Gestores</a>
+      <a href="${appOrigin}/" target="_blank" rel="noopener">Abrir em Tela Cheia</a>
+    </div>
+  </div>
+  <iframe src="${appOrigin}/" allow="clipboard-read; clipboard-write" loading="lazy"></iframe>
+</body>
+</html>`;
+                  try {
+                    await navigator.clipboard.writeText(snippet);
+                    onNotify('Código HTML para Google Sites copiado.');
+                  } catch {
+                    onNotify('Copie manualmente o bloco HTML de incorporação abaixo.');
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copiar HTML para Google Sites</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              {[
+                {
+                  title: '1. Hub Completo (Chefia / Secretaria)',
+                  url: `${appOrigin}/`,
+                  desc: 'Acesso integral a Planejamento, SEI, DTS, Plenárias, Concursos, Documentos e Patrimônio.',
+                },
+                {
+                  title: '2. Formulário Docente (Público)',
+                  url: `${appOrigin}/?mode=form`,
+                  desc: 'Link isolado para envio aos docentes por e-mail institucional ou página aberta do Site.',
+                },
+                {
+                  title: '3. Painel Gestores & Manuais',
+                  url: `${appOrigin}/?mode=gestao-manual`,
+                  desc: 'Visão consolidada de checklists, prazos críticos e conformidade dos manuais vivos.',
+                },
+              ].map((item) => (
+                <div
+                  key={item.url}
+                  className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3 space-y-1.5"
+                >
+                  <div className="font-semibold text-[var(--ink-0)]">{item.title}</div>
+                  <div className="text-[11px] text-[var(--ink-2)]">{item.desc}</div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="truncate font-mono-code text-[10px] text-[#245A1F] dark:text-[#A9C78B]">
+                      {item.url}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(item.url);
+                          onNotify(`Link copiado: ${item.title}`);
+                        } catch {
+                          onNotify(item.url);
+                        }
+                      }}
+                      className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--hairline)] bg-[var(--paper-1)] hover:bg-[var(--paper-2)] cursor-pointer text-[11px] font-semibold"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copiar</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <pre className="max-h-44 overflow-auto rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3 text-[11px] font-mono-code text-[var(--ink-1)] leading-relaxed">{`<!-- Google Sites: Inserir -> Incorporar -> Incorporar código -->
+<iframe src="${appOrigin}/" style="width:100%;height:860px;border:0;" allow="clipboard-read; clipboard-write"></iframe>`}</pre>
+          </div>
+
+          {/* Registro dos 13 Projetos Google Apps Script Internalizados */}
+          <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-3">
+            <div>
+              <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                13 Projetos Google Apps Script Internalizados (`/exec`) &amp; Planilhas Vinculadas
+              </h3>
+              <div className="text-xs text-[var(--ink-2)]">
+                Cada linha conecta o aplicativo web legado (`/exec`) às suas planilhas, documentos ou pastas reais no Google Drive.
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs tabular-nums">
+                <thead>
+                  <tr className="border-b border-[var(--hairline)] text-[var(--ink-2)]">
+                    <th className="py-2 pr-3 font-semibold">Projeto / Módulo</th>
+                    <th className="py-2 pr-3 font-semibold">Escopo Operacionalizado</th>
+                    <th className="py-2 pr-3 font-semibold">Planilha / Recurso Drive</th>
+                    <th className="py-2 text-right font-semibold">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--hairline)]">
+                  {APPS_SCRIPT_REGISTRY.map((ep) => {
+                    const keysToShow = ep.relatedSheetKeys?.length
+                      ? ep.relatedSheetKeys
+                      : ep.sheetIdKey
+                      ? [ep.sheetIdKey]
+                      : [];
+                    const linkedLinks = keysToShow
+                      .map((k) => {
+                        const rawVal = (state.sheetIds[k] || (k === ep.sheetIdKey ? ep.sheetIdValor : '') || '').trim();
+                        if (!rawVal) return null;
+                        return {
+                          key: k,
+                          label: formatFieldLabelShort(k),
+                          url: buildGoogleResourceUrl(k, rawVal),
+                        };
+                      })
+                      .filter((x): x is { key: keyof SheetIdsConfig; label: string; url: string } => Boolean(x && x.url));
+
+                    return (
+                      <tr key={ep.id} className="hover:bg-[var(--paper-0)]">
+                        <td className="py-2.5 pr-3 font-semibold text-[var(--ink-0)]">
+                          <span className="font-mono-code text-[10px] text-[var(--ink-2)] mr-1.5">
+                            {ep.id}
+                          </span>
+                          {ep.nome}
+                          <div className="text-[10px] font-mono-code text-[#245A1F] dark:text-[#A9C78B] mt-0.5">
+                            Módulo: {ep.modulo}
+                          </div>
+                        </td>
+                        <td className="py-2.5 pr-3 text-[var(--ink-2)]">{ep.escopo}</td>
+                        <td className="py-2.5 pr-3">
+                          {linkedLinks.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {linkedLinks.map((lnk) => (
+                                <a
+                                  key={lnk.key}
+                                  href={sanitizeHttpUrl(lnk.url, '#')}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#245A1F]/35 bg-[#EBF0E8]/70 dark:bg-[#193B16]/40 text-[11px] font-semibold text-[#111D13] dark:text-[#DCE9DC] hover:underline"
+                                >
+                                  <ExternalLink className="w-2.5 h-2.5" />
+                                  <span>{lnk.label}</span>
+                                </a>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-[var(--ink-2)]">
+                              {ep.sheetIdKey ? `ID pendente (${formatFieldLabelShort(ep.sheetIdKey)})` : 'Módulo local'}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onNavigateModule(ep.modulo)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] cursor-pointer text-[11px] font-semibold"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              <span>Módulo</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(ep.execUrl);
+                                  onNotify(`URL ${ep.id} copiada.`);
+                                } catch {
+                                  onNotify(ep.execUrl);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+                            >
+                              <Copy className="w-3 h-3" />
+                              <span>Copiar</span>
+                            </button>
+                            <a
+                              href={sanitizeHttpUrl(ep.execUrl, '#')}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#245A1F] text-white hover:bg-[#0F2E12]"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>Apps Script</span>
+                            </a>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Unified Apps Script Code.gs */}
+          <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                  Roteador Google Apps Script Unificado (`Code.gs`)
+                </h3>
+                <div className="text-xs text-[var(--ink-2)]">
+                  Conecta os web apps legados do Google Apps Script diretamente às planilhas e pastas oficiais no seu Drive.
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyAppsScript}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copiar Code.gs</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportBundleZip}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Exportar ZIP</span>
+                </button>
+              </div>
+            </div>
+
+            <pre className="max-h-60 overflow-auto rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-4 text-[11px] font-mono-code text-[var(--ink-1)] leading-relaxed">
+              {UNIFIED_APPS_SCRIPT_CODE}
+            </pre>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};

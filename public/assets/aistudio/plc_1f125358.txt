@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planejamento Acadêmico SSN/ESS · Quadro &amp; Ensalamento Integrado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Identidade Visual Oficial Painel SSN (Papel Sálvia + Verde Floresta + Dourado UFF) */
+:root {
+  --paper-0: #F5F8F3; --paper-1: #FFFFFF; --paper-2: #ECF2E8; --paper-3: #D9E4D2;
+  --ink-0: #0C1A10; --ink-1: #1B2A1E; --ink-2: #46584A; --ink-3: #6B7A6E;
+  --line-1: #D9E3D3; --line-2: #B9C7B2;
+  --brand: #2F6B4F; --brand-2: #1B4332; --brand-soft: #DCEFE2; --brand-text: #173A2A; --brand-glow: rgba(47,107,79,.28);
+  --gold: #D4A017; --gold-2: #8A6A0C; --gold-soft: #FBEFC9;
+  --danger: #B03A3A; --danger-bg: #F7E0E0; --info-bg: #E4EBE4;
+  --r-sm: 8px; --r: 12px; --r-lg: 16px; --r-full: 999px;
+  --sh-xs: 0 1px 2px rgba(15,30,20,.05); --sh-md: 0 2px 4px rgba(15,30,20,.06), 0 10px 24px rgba(15,30,20,.10);
+  --ease: cubic-bezier(.2,.7,.2,1);
+}
+:root[data-theme="dark"] {
+  --paper-0: #0F1511; --paper-1: #161E18; --paper-2: #1D2720; --paper-3: #27332B;
+  --ink-0: #EEF4EC; --ink-1: #DBE5D9; --ink-2: #AAB9AC; --ink-3: #8A998C;
+  --line-1: #2B3A2F; --line-2: #3B4D3F;
+  --brand: #4A9A73; --brand-2: #1B4332; --brand-soft: #1F3326; --brand-text: #A8D8BC;
+  --gold: #D4A84B; --gold-2: #E1BE63; --gold-soft: #332B17;
+  --danger: #E07070; --danger-bg: #3A2020; --info-bg: #1F2A22;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--paper-0); color: var(--ink-1); font-family: 'Inter', system-ui, sans-serif; font-size: 13.5px; line-height: 1.5; }
+h1, h2, h3 { font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; color: var(--ink-0); margin: 0; letter-spacing: -0.01em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+header.dept {
+  position: relative; color: #F3F8F1; padding: 18px 24px;
+  background: radial-gradient(700px 260px at 12% -20%, rgba(212,160,23,.28), transparent 60%),
+              radial-gradient(620px 260px at 105% 130%, rgba(82,183,136,.28), transparent 55%),
+              linear-gradient(180deg, var(--brand), var(--brand-2));
+}
+header.dept::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: linear-gradient(90deg, transparent, var(--gold) 20%, var(--gold) 80%, transparent);
+}
+.hd-inner { max-width: 1480px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.hd-brand { display: flex; align-items: center; gap: 14px; }
+.crest { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); font-weight: 700; font-family: 'Source Serif 4', serif; }
+.badge-pill { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 2px 9px; border-radius: var(--r-full); background: var(--gold); color: var(--brand-2); margin-left: 8px; }
+.hd-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: var(--r-sm); border: 1px solid var(--line-1); background: var(--paper-1); color: var(--ink-1); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: .15s var(--ease); }
+.btn:hover { background: var(--paper-2); border-color: var(--line-2); }
+.btn-primary { background: var(--brand); border-color: var(--brand); color: #F3F8F1; }
+.btn-primary:hover { background: var(--brand-2); }
+.btn-gold { background: var(--gold); border-color: var(--gold); color: #1B4332; font-weight: 600; }
+.btn-ghost-hd { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.28); color: #F3F8F1; }
+.btn-ghost-hd:hover { background: rgba(255,255,255,.22); }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+.subbar { background: var(--paper-1); border-bottom: 1px solid var(--line-1); padding: 10px 24px; position: sticky; top: 0; z-index: 30; }
+.subbar-inner { max-width: 1480px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tab-btn { padding: 7px 13px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--ink-2); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: .15s var(--ease); }
+.tab-btn:hover { background: var(--paper-2); color: var(--ink-0); }
+.tab-btn.active { background: var(--brand-soft); color: var(--brand-text); border-color: var(--brand); font-weight: 600; }
+
+.wrap { max-width: 1480px; margin: 0 auto; padding: 20px 24px; }
+.panel { background: var(--paper-1); border: 1px solid var(--line-1); border-radius: var(--r-lg); box-shadow: var(--sh-xs); overflow: hidden; margin-bottom: 18px; }
+.panel-head { padding: 14px 18px; border-bottom: 1px solid var(--line-1); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: radial-gradient(360px 110px at 100% 0%, var(--gold-soft), transparent 70%) var(--paper-1); }
+.panel-body { padding: 16px 18px; }
+
+.filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.filters select, .filters input { padding: 7px 10px; border: 1px solid var(--line-1); border-radius: var(--r-sm); background: var(--paper-1); font-size: 12.5px; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--paper-1); border: 1px solid var(--line-1); border-radius: var(--r); padding: 13px 16px; }
+.kpi small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); font-weight: 600; }
+.kpi strong { display: block; font-size: 24px; font-family: 'Source Serif 4', serif; color: var(--ink-0); margin-top: 2px; }
+
+table.grid { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.grid th, table.grid td { border: 1px solid var(--line-1); padding: 7px 8px; text-align: left; vertical-align: top; }
+table.grid thead th { background: var(--brand-2); color: #F3F8F1; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.total-row-gold td { background: linear-gradient(90deg, #F5DC8A, #FBECC0); color: #173A2A; font-weight: 700; }
+.cell-card { padding: 6px 8px; border-radius: var(--r-sm); border: 1px solid var(--line-1); background: var(--paper-2); margin-bottom: 4px; cursor: pointer; transition: .12s var(--ease); }
+.cell-card:hover { border-color: var(--brand); transform: translateY(-1px); }
+.cell-card.conflict { background: var(--danger-bg); border-color: var(--danger); }
+.cell-card.ev { background: var(--gold-soft); border-color: var(--gold); }
+.badge-mapa { display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: var(--r-full); background: var(--brand-soft); color: var(--brand-text); margin-top: 3px; }
+
+.modal-bg { position: fixed; inset: 0; background: rgba(12,26,16,.52); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 60; }
+.modal-bg.show { display: flex; }
+.modal { background: var(--paper-1); border: 1px solid var(--line-1); border-radius: var(--r-lg); max-width: 680px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: var(--sh-md); padding: 20px; }
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; }
+.field input, .field select { width: 100%; padding: 8px 10px; border: 1px solid var(--line-1); border-radius: var(--r-sm); background: var(--paper-1); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.demanda-box { background: var(--paper-2); border: 1px solid var(--line-1); border-left: 3px solid var(--gold); border-radius: var(--r-sm); padding: 10px 12px; margin-bottom: 12px; font-size: 12px; }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--brand-2); color: #F3F8F1; padding: 11px 16px; border-radius: var(--r); box-shadow: var(--sh-md); display: none; z-index: 80; }
+.toast.show { display: block; }
+.app-layout { max-width: 1480px; margin: 0 auto; padding: 20px 24px; display: grid; grid-template-columns: 230px minmax(0,1fr); gap: 20px; align-items: start; }
+.sidebar { position: sticky; top: 16px; background: var(--paper-1); border: 1px solid var(--line-1); border-radius: var(--r); padding: 10px; }
+.nav-sep-lbl { padding: 7px 11px 5px; color: var(--ink-3); font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+.tabs { display: grid; gap: 3px; }
+.tab-btn { width: 100%; text-align: left; border-left: 3px solid transparent; }
+.tab-btn.active { border-color: var(--gold); }
+.sidebar-status { margin: 10px 8px 2px; padding-top: 10px; border-top: 1px solid var(--line-1); font-size: 11px; color: var(--ink-3); }
+.wrap { max-width: none; margin: 0; padding: 0; min-width: 0; }
+.tools-menu { position: relative; }
+.tools-menu summary { list-style: none; cursor: pointer; }
+.tools-menu summary::-webkit-details-marker { display: none; }
+.tools-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; min-width: 210px; padding: 8px; display: grid; gap: 5px; border: 1px solid var(--line-1); border-radius: var(--r); background: var(--paper-1); box-shadow: var(--sh-md); }
+.tools-pop .btn { justify-content: flex-start; color: var(--ink-1); background: var(--paper-1); border-color: var(--line-1); text-decoration: none; }
+.tools-pop .btn:hover { background: var(--paper-2); }
+.is-saving { opacity: .65; pointer-events: none; }
+@media (max-width: 900px) { .app-layout { grid-template-columns: 1fr; padding: 14px; } .sidebar { position: static; } .tabs { display: flex; overflow-x: auto; } .tab-btn { width: auto; white-space: nowrap; } }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .no-print, .sidebar, .filters, .modal-bg, .toast { display: none !important; }
+  body { background: #fff; color: #1B2A1E; font-size: 10pt; }
+  header.dept { padding: 0 0 8mm; color: #1B2A1E; background: #fff !important; border-bottom: 3px solid #1B4332; }
+  header.dept::after { display: none; }
+  header.dept h1 { color: #1B4332; }
+  .app-layout { display: block; max-width: none; padding: 0; }
+  .wrap { padding: 8mm 0 0; }
+  .panel { overflow: visible; box-shadow: none; border-color: #B9C7B2; }
+  .panel-head { background: #fff !important; }
+  table { width: 100%; }
+  table.grid { font-size: 9pt; }
+  table.grid thead { display: table-header-group; }
+  table.grid th { background: #1B4332 !important; color: #fff !important; }
+  table.grid tr, .cell-card { break-inside: avoid; page-break-inside: avoid; }
+  table.grid tbody tr:nth-child(even) td { background: #F9FBF8; }
+  .total-row-gold td { background: #F5DF95 !important; color: #173A2A !important; border-color: #D4A017 !important; }
+  .cell-card:hover { transform: none; }
+}
+</style>
+</head>
+<body>
+<header class="dept">
+  <div class="hd-inner">
+    <div class="hd-brand">
+      <div class="crest" aria-hidden="true">SSN</div>
+      <div>
+        <h1>Planejamento Acadêmico SSN/ESS <span class="badge-pill">Base 2026.2 → 2027.1</span></h1>
+        <p style="margin:2px 0 0;font-size:12px;opacity:.9">Quadro de Horários, Ensalamento, Carga Horária, Afastamentos &amp; Fila (Zero PII no Cliente)</p>
+      </div>
+    </div>
+    <div class="hd-actions no-print">
+      <select id="semSel" aria-label="Semestre ativo" class="btn btn-ghost-hd"></select>
+      <button type="button" class="btn btn-ghost-hd" id="btnImprimir">Imprimir Aba (Ordem Tela)</button>
+      <details class="tools-menu">
+        <summary class="btn btn-ghost-hd">Ferramentas <span aria-hidden="true">⌄</span></summary>
+        <div class="tools-pop">
+          <button type="button" class="btn" id="btnAgregarLacunas">Agregar Lacunas 2026.2</button>
+          <a id="lnkDriveQuadro" target="_blank" rel="noopener noreferrer" class="btn" style="display:none">Drive Quadro</a>
+          <button type="button" class="btn" id="btnMapaLink" style="display:none">Voltar ao Mapa Base</button>
+          <button type="button" class="btn" id="btnManual">Manual Vivo</button>
+          <button type="button" class="btn" id="btnTheme">Alternar tema</button>
+        </div>
+      </details>
+      <button type="button" class="btn btn-gold" id="btnSalvar">Salvar Semestre</button>
+    </div>
+  </div>
+</header>
+
+<div class="app-layout">
+  <aside class="sidebar no-print" aria-label="Navegação do planejamento">
+    <div class="nav-sep-lbl">VISÕES DO PLANEJAMENTO</div>
+    <nav class="tabs" role="tablist" aria-label="Visões do Planejamento">
+      <button type="button" class="tab-btn active" data-tab="grade">Grade Unificada</button>
+      <button type="button" class="tab-btn" data-tab="docentes">Docentes &amp; CH</button>
+      <button type="button" class="tab-btn" data-tab="ensalamento">Ensalamento (Salas)</button>
+      <button type="button" class="tab-btn" data-tab="lista">Lista Editável</button>
+      <button type="button" class="tab-btn" data-tab="afast">Afastamentos &amp; Licenças</button>
+      <button type="button" class="tab-btn" data-tab="fila">Fila de Optativas</button>
+      <button type="button" class="tab-btn" data-tab="pend">Pendências Cruzadas</button>
+    </nav>
+    <div class="sidebar-status tabular-nums" id="bridgeStatus">Conectando à planilha…</div>
+  </aside>
+
+<main class="wrap">
+  <div class="kpis" id="kpiRow"></div>
+  <div class="panel">
+    <div class="panel-head">
+      <h2 id="viewTitle">Grade Unificada</h2>
+      <div class="filters no-print" style="margin:0">
+        <select id="turnoSel" aria-label="Turno">
+          <option value="V">Vespertino (14h–18h)</option>
+          <option value="N">Noturno (18h–22h)</option>
+        </select>
+        <input id="searchBox" type="search" placeholder="Filtrar disciplina, sala ou docente...">
+        <button type="button" class="btn btn-primary" id="btnNovaAloc">+ Nova Alocação</button>
+      </div>
+    </div>
+    <div class="panel-body" id="mainBody">
+      <p>Carregando dados integrados do departamento SSN/UFF...</p>
+    </div>
+  </div>
+</main>
+</div>
+
+<div class="modal-bg" id="editModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 id="modalTitle">Editar Alocação</h3>
+      <button type="button" class="btn" id="btnCloseModal">Fechar</button>
+    </div>
+    <div id="mapaDemandaModal" class="demanda-box" style="display:none"></div>
+    <div class="grid2">
+      <div class="field"><label for="mCod">Código</label><input id="mCod" placeholder="Ex.: 298"></div>
+      <div class="field"><label for="mTurma">Turma</label><input id="mTurma" placeholder="Ex.: L8"></div>
+      <div class="field"><label for="mSala">Sala</label><input id="mSala" placeholder="Ex.: 414"></div>
+      <div class="field"><label for="mDia">Dia</label>
+        <select id="mDia"><option value="1">2ª feira</option><option value="2">3ª feira</option><option value="3">4ª feira</option><option value="4">5ª feira</option><option value="5">6ª feira</option></select>
+      </div>
+      <div class="field"><label for="mHor">Horário</label>
+        <select id="mHor"><option>14-18</option><option>18-22</option><option>14-16</option><option>16-18</option><option>18-20</option><option>20-22</option></select>
+      </div>
+      <div class="field"><label for="mPer">Período</label><input id="mPer" placeholder="Ex.: 1V, 2N, OP, EV"></div>
+    </div>
+    <div class="field"><label for="mProf">Docente(s) (separar por /)</label><input id="mProf" list="dlDocs"></div>
+    <datalist id="dlDocs"></datalist>
+    <div class="field"><label for="mObs">Ênfase / Observação</label><input id="mObs"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:16px">
+      <button type="button" class="btn btn-danger" id="btnDelAloc">Remover</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn" id="btnCancelModal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnSaveAloc">Aplicar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="criteriosModal" role="dialog" aria-modal="true" aria-labelledby="criteriosTitle">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 id="criteriosTitle">Critérios da Fila de Optativas (Leitura, Edição &amp; Adição)</h3>
+      <button type="button" class="btn" onclick="document.getElementById('criteriosModal').classList.remove('show')">Fechar</button>
+    </div>
+    <div id="criteriosBody" style="font-size:12.5px"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px">
+      <button type="button" class="btn" onclick="addNovoCriterio()">+ Adicionar Critério</button>
+      <button type="button" class="btn btn-primary" onclick="salvarCriteriosModal()">Salvar Critérios</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="manualModal" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 id="manualTitle">Manual Vivo Atualizável · Planejamento SSN</h3>
+      <button type="button" class="btn" onclick="document.getElementById('manualModal').classList.remove('show')">Fechar</button>
+    </div>
+    <div id="manualBody" style="font-size:12.5px;line-height:1.6"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const S = {
+  data: null, sem: '2027.1', tab: 'grade', turno: 'V', q: '', editIdx: -1, editSnapshot: '', chunk: 45, dirty: false, saving: false,
+  sortCol: 'default', sortDir: 'asc'
+};
+const DIAS = ['', '2ª', '3ª', '4ª', '5ª', '6ª'];
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const cmp = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+const sortByCol = (arr, getter) => [...arr].sort((a, b) => cmp.compare(String(getter(a) || ''), String(getter(b) || '')) * (S.sortDir === 'asc' ? 1 : -1));
+window.toggleSort = col => { S.sortDir = S.sortCol === col && S.sortDir === 'asc' ? 'desc' : 'asc'; S.sortCol = col; render(); };
+const thSort = (col, lbl) => '<th style="cursor:pointer" onclick="toggleSort(\'' + col + '\')">' + esc(lbl) + (S.sortCol === col ? (S.sortDir === 'asc' ? ' ▲' : ' ▼') : ' ↕') + '</th>';
+const toast = msg => { const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3200); };
+const hasServer = () => !!(window.google && google.script && google.script.run);
+const showFailure = e => { console.error(e); toast('Não foi possível concluir. Confira a conexão e tente novamente.'); };
+
+document.getElementById('btnTheme').onclick = () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+};
+document.getElementById('btnImprimir').onclick = () => window.print();
+document.getElementById('btnManual').onclick = () => {
+  const m = (S.data && S.data.manual) || { versao: '2.5.0', semestreAtivo: S.sem, resumoOperacional: [] };
+  document.getElementById('manualBody').innerHTML =
+    '<p><strong>Versão:</strong> ' + esc(m.versao) + ' · <strong>Semestre Ativo:</strong> ' + esc(m.semestreAtivo) + '</p>' +
+    '<ul>' + (m.resumoOperacional || []).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+  document.getElementById('manualModal').classList.add('show');
+};
+
+document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  S.tab = b.dataset.tab;
+  S.sortCol = 'default'; S.sortDir = 'asc';
+  S.chunk = 45;
+  render();
+});
+document.getElementById('turnoSel').onchange = e => { S.turno = e.target.value; render(); };
+let searchTimer;
+document.getElementById('searchBox').oninput = e => { const value = e.target.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => { S.q = norm(value); S.chunk = 45; render(); }, 140); };
+document.getElementById('semSel').onchange = e => { S.sem = e.target.value; render(); };
+
+document.getElementById('btnAgregarLacunas').onclick = () => {
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.ok) { toast('Agregação seletiva: ' + res.count + ' lacuna(s) importada(s) de 2026.2!'); }
+    else toast('Nenhuma lacuna pendente encontrada.');
+  }).agregarLacunasSemestre('2026.2', S.sem, []);
+};
+
+window.abrirCriteriosModal = () => {
+  const crits = (S.data && S.data.criteriosFila) || [];
+  document.getElementById('criteriosBody').innerHTML = crits.map((c, idx) =>
+    '<div style="border:1px solid var(--line-1);border-radius:8px;padding:8px;margin-bottom:8px">' +
+      '<div style="display:flex;gap:8px;margin-bottom:4px">' +
+        '<input value="' + esc(c.codigo) + '" onchange="S.data.criteriosFila[' + idx + '].codigo=this.value" style="width:90px;padding:4px">' +
+        '<input value="' + esc(c.titulo) + '" onchange="S.data.criteriosFila[' + idx + '].titulo=this.value" style="flex:1;padding:4px;font-weight:600">' +
+      '</div>' +
+      '<textarea rows="2" onchange="S.data.criteriosFila[' + idx + '].descricao=this.value" style="width:100%;padding:4px">' + esc(c.descricao) + '</textarea>' +
+    '</div>'
+  ).join('');
+  document.getElementById('criteriosModal').classList.add('show');
+};
+window.addNovoCriterio = () => {
+  S.data.criteriosFila.push({ codigo: 'NOVO-' + (S.data.criteriosFila.length + 1), categoria: 'Gestão', titulo: 'Novo Critério', descricao: '', ativo: true });
+  window.abrirCriteriosModal();
+};
+window.salvarCriteriosModal = () => {
+  google.script.run.withSuccessHandler(() => {
+    document.getElementById('criteriosModal').classList.remove('show');
+    toast('Critérios da Fila salvos!');
+    render();
+  }).saveCriteriosFila(S.data.criteriosFila);
+};
+
+function getRows() { return (S.data && S.data.grades[S.sem]) || []; }
+function getBridge() { return (S.data && S.data.mapaBridge && S.data.mapaBridge.porSemestre[S.sem]) || { demandas: {}, dispensados: [], licencas: [], optativas: [], cargos: {} }; }
+function codCurto_(cod) { const m = String(cod || '').toUpperCase().match(/^SSN0*(\d+)$/); return m ? m[1] : String(cod || '').toUpperCase().trim(); }
+function discNome_(cod, fallback) {
+  if (codCurto_(cod) === 'EV') return fallback || 'Evento';
+  const found = ((S.data && S.data.cad && S.data.cad.disc) || []).find(d => codCurto_(d[0]) === codCurto_(cod));
+  return found ? found[1] : (fallback || '');
+}
+function parseMin_(hor) { const m = String(hor || '').match(/^(\d{1,2})\s*-\s*(\d{1,2})$/); return m ? [Number(m[1]) * 60, Number(m[2]) * 60] : null; }
+function hoursOverlap_(h1, h2) {
+  if (!h1 || !h2) return false;
+  if (h1 === h2) return true;
+  const a = parseMin_(h1), b = parseMin_(h2);
+  return a && b ? a[0] < b[1] && b[0] < a[1] : false;
+}
+function durHoras_(hor) { const r = parseMin_(hor); return r ? Math.max(0, (r[1] - r[0]) / 60) : 4; }
+
+function findConflitos(rows) {
+  const conf = new Set();
+  for (let i = 0; i < rows.length; i++) {
+    for (let j = i + 1; j < rows.length; j++) {
+      const a = rows[i], b = rows[j];
+      if (a.dia !== b.dia || !hoursOverlap_(a.hor, b.hor)) continue;
+      const perA = String(a.per || '').trim().toUpperCase(), perB = String(b.per || '').trim().toUpperCase();
+      const samePerObr = /^\d{1,2}[VN]$/.test(perA) && perA === perB && codCurto_(a.cod) !== codCurto_(b.cod);
+      if ((a.sala && norm(a.sala) === norm(b.sala)) || (a.prof && norm(a.prof) === norm(b.prof)) || samePerObr) {
+        conf.add(i); conf.add(j);
+      }
+    }
+  }
+  return conf;
+}
+
+function render() {
+  if (!S.data) return;
+  const rows = getRows(), conf = findConflitos(rows), br = getBridge();
+  document.getElementById('kpiRow').innerHTML = [
+    ['Alocações (' + S.sem + ')', rows.length],
+    ['Choques Sala/Docente', conf.size],
+    ['Demandas Mapa Recebidas', Object.keys(br.demandas).length],
+    ['Licenças Previstas (Mapa)', br.licencas.length]
+  ].map(([k, v]) => '<div class="kpi"><small>' + esc(k) + '</small><strong class="tabular-nums">' + esc(v) + '</strong></div>').join('');
+
+  const body = document.getElementById('mainBody');
+  const titleMap = { grade: 'Grade Unificada', docentes: 'Docentes & Carga Horária', ensalamento: 'Ensalamento por Sala (Folha de Porta)', lista: 'Lista Editável (Progressiva)', afast: 'Afastamentos & Licenças do Mapa', fila: 'Fila de Optativas × Mapa', pend: 'Pendências Cruzadas' };
+  document.getElementById('viewTitle').textContent = titleMap[S.tab] || 'Grade';
+
+  if (S.tab === 'grade') {
+    const filtered = rows.map((r, i) => ({ ...r, _i: i })).filter(r => {
+      const isVesp = /^1[46]/.test(r.hor);
+      const isTurno = S.turno === 'V' ? isVesp : !isVesp;
+      if (!isTurno) return false;
+      return !S.q || norm(r.cod + ' ' + discNome_(r.cod, r.x) + ' ' + r.sala + ' ' + r.prof + ' ' + r.x).includes(S.q);
+    });
+    const salas = [...new Set(filtered.map(r => r.sala).filter(Boolean))].sort((a, b) => cmp.compare(a, b));
+    const byCell = new Map();
+    filtered.forEach(item => { const key = item.sala + '|' + Number(item.dia); if (!byCell.has(key)) byCell.set(key, []); byCell.get(key).push(item); });
+    let html = '<div style="overflow:auto"><table class="grid"><thead><tr><th>Sala</th><th>2ª feira</th><th>3ª feira</th><th>4ª feira</th><th>5ª feira</th><th>6ª feira</th></tr></thead><tbody>';
+    salas.forEach(sala => {
+      html += '<tr><td class="tabular-nums"><strong>' + esc(sala) + '</strong></td>';
+      [1,2,3,4,5].forEach(dia => {
+        const items = byCell.get(sala + '|' + dia) || [];
+        html += '<td>' + items.map(it => {
+          const dem = br.demandas[String(it.cod)] || [];
+          const dNome = discNome_(it.cod, it.x);
+          const cls = 'cell-card' + (conf.has(it._i) ? ' conflict' : '') + (it.per === 'EV' ? ' ev' : '');
+          return '<div class="' + cls + '" onclick="openModal(' + it._i + ')"><strong>' + esc(it.cod) + ' ' + esc(it.turma) + '</strong> · ' + esc(it.per) + ' · ' + esc(it.hor) +
+            (dNome ? '<div style="font-size:11px;color:var(--ink-1);font-weight:500">' + esc(dNome) + '</div>' : '') +
+            '<div style="color:var(--ink-2)">' + esc(it.prof || 'Sem docente') + '</div>' +
+            (dem.length ? '<span class="badge-mapa">' + dem.length + ' prof. no Mapa</span>' : '') + '</div>';
+        }).join('') + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '<tr class="total-row-gold"><td colspan="5">Total de alocações no turno</td><td class="tabular-nums">' + filtered.length + ' célula(s)</td></tr></tbody></table></div>';
+    body.innerHTML = salas.length ? html : '<p>Nenhuma alocação para o filtro atual.</p>';
+  } else if (S.tab === 'ensalamento') {
+    const salas = [...new Set(rows.map(r => r.sala).filter(Boolean))].sort((a, b) => cmp.compare(a, b));
+    body.innerHTML = '<table class="grid"><thead><tr><th>Sala / Local</th><th>Ocupação</th><th>Disciplinas e Atividades na Sala</th></tr></thead><tbody>' +
+      salas.map(s => {
+        const list = rows.filter(x => x.sala === s).sort((a, b) => (a.dia - b.dia) || cmp.compare(a.hor, b.hor));
+        return '<tr><td><strong>' + esc(s) + '</strong></td><td class="tabular-nums">' + list.length + ' de 10</td><td>' +
+          list.map(a => '<div style="padding:2px 0">' + esc(DIAS[a.dia]) + ' ' + esc(a.hor) + 'h · <strong>' + esc(a.cod) + '</strong> (' + esc(a.per) + ') · ' + esc(a.prof || a.x || 'EV') + '</div>').join('') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  } else if (S.tab === 'lista') {
+    let list = rows.map((r, i) => ({ ...r, _i: i })).filter(r => !S.q || norm(r.cod + ' ' + r.prof + ' ' + r.sala).includes(S.q));
+    list = sortByCol(list, r => S.sortCol === 'prof' ? r.prof : S.sortCol === 'sala' ? r.sala : S.sortCol === 'per' ? r.per : r.cod);
+    const vis = list.slice(0, S.chunk);
+    body.innerHTML = '<table class="grid"><thead><tr>' + thSort('cod','Cód') + '<th>Turma</th>' + thSort('sala','Sala') + '<th>Dia</th><th>Hor</th>' + thSort('prof','Docente(s)') + thSort('per','Período') + '<th></th></tr></thead><tbody>' +
+      vis.map(r => '<tr><td>' + esc(r.cod) + '</td><td>' + esc(r.turma) + '</td><td>' + esc(r.sala) + '</td><td>' + esc(r.dia) + '</td><td>' + esc(r.hor) + '</td><td>' + esc(r.prof) + '</td><td>' + esc(r.per) + '</td><td><button class="btn" onclick="openModal(' + r._i + ')">Editar</button></td></tr>').join('') +
+      '<tr class="total-row-gold"><td colspan="7">Total listado (' + S.sem + ')</td><td class="tabular-nums">' + list.length + '</td></tr></tbody></table>' +
+      (list.length > vis.length ? '<div style="margin-top:12px"><button class="btn" onclick="S.chunk+=45;render()">Carregar mais (' + (list.length - vis.length) + ')</button></div>' : '');
+  } else if (S.tab === 'afast') {
+    const anoAtivo = String(S.sem || '').split('.')[0];
+    const prev = br.licencas.map(l => '<tr><td>' + esc(l.ano) + '</td><td><strong>' + esc(l.docente) + '</strong></td><td>Previsto</td><td>Previsto</td><td>Mapa</td><td>' + esc(l.modalidade + (l.outro ? ' (' + l.outro + ')' : '')) + '</td><td>' + (String(l.ano) === anoAtivo ? 'ATIVO' : '—') + '</td></tr>').join('');
+    const plan = (S.data.af || []).flatMap(sh => (sh.values || []).slice(1).map(r => '<tr><td>' + esc(sh.name) + '</td><td>' + esc(r[0]) + '</td><td>' + esc(r[1] || '—') + '</td><td>' + esc(r[2] || '—') + '</td><td>' + esc(r[3] || '—') + '</td><td>' + esc(r[4] || '') + '</td><td>' + (String(sh.name) === anoAtivo ? 'ATIVO' : '—') + '</td></tr>')).slice(0, 60).join('');
+    body.innerHTML = '<table class="grid"><thead><tr><th>Ano</th><th>Professor/a</th><th>Início</th><th>Fim</th><th>Plenária</th><th>Modalidade</th><th>Ativo em ' + esc(S.sem) + '</th></tr></thead><tbody>' + prev + plan + '</tbody></table>';
+  } else if (S.tab === 'fila') {
+    const reqSet = new Map(br.optativas.map(o => [norm(o.docente), o]));
+    let filaRows = (S.data.fila || []).map((f, i) => ({ origIdx: i, idx: i + 1, doc: f[0], prio: f[1], obs: f[2] }));
+    if (S.sortCol === 'doc') filaRows = sortByCol(filaRows, r => r.doc);
+    else if (S.sortCol === 'prio') filaRows = sortByCol(filaRows, r => r.prio);
+    const driveFila = S.data.driveLinks && S.data.driveLinks.fila ? '<a href="' + esc(S.data.driveLinks.fila) + '" target="_blank" rel="noopener noreferrer" class="btn">Abrir Planilha Fila no Drive</a>' : '';
+    window.moveFila = (idx, dir) => {
+      const f = S.data.fila || [];
+      const to = idx + dir;
+      if (to < 0 || to >= f.length) return;
+      const tmp = f[idx]; f[idx] = f[to]; f[to] = tmp;
+      google.script.run.withSuccessHandler(() => toast('Fila reordenada!')).saveFila(f, S.data.critFila || '');
+      render();
+    };
+    window.rmFila = idx => {
+      const f = S.data.fila || [];
+      f.splice(idx, 1);
+      google.script.run.withSuccessHandler(() => toast('Docente removido da fila!')).saveFila(f, S.data.critFila || '');
+      render();
+    };
+    body.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><span><strong>Critérios ativos:</strong> ' + ((S.data.criteriosFila || []).filter(c => c.ativo).length) + '</span><div style="display:flex;gap:6px">' + driveFila + '<button type="button" class="btn btn-primary" onclick="abrirCriteriosModal()">Ler / Editar / Adicionar Critérios</button></div></div>' +
+      '<table class="grid"><thead><tr>' + thSort('default','#') + thSort('doc','Docente') + thSort('prio','Histórico / Prioridade') + '<th>Observação / Sinal do Mapa</th><th>Ações</th></tr></thead><tbody>' +
+      filaRows.map(f => {
+        const m = reqSet.get(norm(f.doc));
+        return '<tr><td>' + f.idx + '</td><td>' + esc(f.doc) + '</td><td>' + esc(f.prio) + '</td><td>' + esc(f.obs) + (m ? ' <span class="badge-mapa">Solicitou: ' + esc(m.disciplina || m.nucleo) + ' (' + esc(m.turno) + ')</span>' : '') + '</td><td style="white-space:nowrap"><button type="button" class="btn" onclick="moveFila(' + f.origIdx + ',-1)">↑</button> <button type="button" class="btn" onclick="moveFila(' + f.origIdx + ',1)">↓</button> <button type="button" class="btn btn-danger" onclick="rmFila(' + f.origIdx + ')">Remover</button></td></tr>';
+      }).join('') + '</tbody></table>';
+  } else if (S.tab === 'docentes') {
+    let docs = (S.data.docentes || []).filter(d => !S.q || norm(d.n + ' ' + d.cargo).includes(S.q));
+    docs = sortByCol(docs, d => S.sortCol === 'cargo' ? d.cargo : d.n).slice(0, S.chunk);
+    body.innerHTML = '<table class="grid"><thead><tr>' + thSort('n','Docente (Sem SIAPE no Cliente)') + '<th>Vínculo</th>' + thSort('cargo','Cargo (Mapa)') + '<th>CH Alocada (' + esc(S.sem) + ')</th><th>Turmas &amp; Disciplinas</th></tr></thead><tbody>' +
+      docs.map(d => {
+        const turmasDoc = rows.filter(r => norm(r.prof).includes(norm(d.n.split(' ')[0])));
+        const horas = turmasDoc.reduce((acc, r) => acc + durHoras_(r.hor), 0);
+        const cargo = br.cargos[d.n] || d.cargo || '—';
+        const turmasTxt = turmasDoc.map(t => esc(t.cod) + ' ' + esc(t.turma) + (discNome_(t.cod, t.x) ? ' — ' + esc(discNome_(t.cod, t.x)) : '')).join(' · ') || 'Sem turmas';
+        return '<tr><td><strong>' + esc(d.n) + '</strong></td><td>' + esc(d.tipo) + '</td><td>' + esc(cargo) + '</td><td class="tabular-nums">' + horas + 'h</td><td>' + turmasTxt + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  } else {
+    const dispTxt = br.dispensados.map(d => '<li><strong>' + esc(d.docente) + '</strong> — ' + esc(d.cargo) + '</li>').join('') || '<li>Nenhuma dispensa registrada no Mapa.</li>';
+    body.innerHTML = '<h3>Docentes Dispensados por Chefia no Mapa (' + br.dispensados.length + ')</h3><ul>' + dispTxt + '</ul><h3>Choques de Horário/Sala na Grade (' + conf.size + ')</h3><p>Total de células com colisão: ' + conf.size + '.</p>';
+  }
+}
+
+window.openModal = idx => {
+  S.editIdx = idx;
+  const r = idx >= 0 ? getRows()[idx] : { cod: '', turma: '', sala: '', dia: 1, hor: S.turno === 'V' ? '14-18' : '18-22', prof: '', per: '', x: '' };
+  S.editSnapshot = idx >= 0 ? JSON.stringify(r) : '';
+  document.getElementById('mCod').value = r.cod || '';
+  document.getElementById('mTurma').value = r.turma || '';
+  document.getElementById('mSala').value = r.sala || '';
+  document.getElementById('mDia').value = String(r.dia || 1);
+  document.getElementById('mHor').value = r.hor || '14-18';
+  document.getElementById('mPer').value = r.per || '';
+  document.getElementById('mProf').value = r.prof || '';
+  document.getElementById('mObs').value = r.x || '';
+
+  const br = getBridge(), dem = br.demandas[String(r.cod || '')] || [];
+  const box = document.getElementById('mapaDemandaModal');
+  if (dem.length) {
+    box.style.display = 'block';
+    box.innerHTML = '<strong>Demanda do Mapa de Produção para ' + esc(r.cod) + ':</strong> ' +
+      dem.map(d => '<button type="button" class="btn dem-pick" style="padding:2px 8px;margin:3px" data-doc="' + esc(d.docente) + '">' + esc(d.docente) + ' (' + esc(d.turno) + ')</button>').join('');
+    box.querySelectorAll('.dem-pick').forEach(btn => {
+      btn.onclick = () => { document.getElementById('mProf').value = btn.dataset.doc || ''; };
+    });
+  } else { box.style.display = 'none'; }
+  document.getElementById('editModal').classList.add('show');
+};
+
+const closeModal = () => document.getElementById('editModal').classList.remove('show');
+document.getElementById('btnCloseModal').onclick = closeModal;
+document.getElementById('btnCancelModal').onclick = closeModal;
+document.getElementById('btnNovaAloc').onclick = () => window.openModal(-1);
+document.getElementById('btnSaveAloc').onclick = () => {
+  const rows = getRows();
+  if (S.editIdx >= 0 && (!rows[S.editIdx] || JSON.stringify(rows[S.editIdx]) !== S.editSnapshot)) { toast('Esta linha mudou enquanto o editor estava aberto. Feche e reabra para revisar.'); return; }
+  const obj = {
+    cod: document.getElementById('mCod').value.trim(),
+    turma: document.getElementById('mTurma').value.trim(),
+    sala: document.getElementById('mSala').value.trim(),
+    dia: Number(document.getElementById('mDia').value),
+    hor: document.getElementById('mHor').value,
+    prof: document.getElementById('mProf').value.trim(),
+    per: document.getElementById('mPer').value.trim(),
+    x: document.getElementById('mObs').value.trim()
+  };
+  if (!obj.cod || !obj.sala || !obj.hor) { toast('Preencha código, sala e horário para aplicar.'); return; }
+  if (S.editIdx >= 0) rows[S.editIdx] = obj; else rows.push(obj);
+  S.dirty = true;
+  closeModal(); render(); toast('Alocação atualizada localmente. Clique em Salvar Semestre.');
+};
+document.getElementById('btnDelAloc').onclick = () => {
+  if (S.editIdx >= 0) { getRows().splice(S.editIdx, 1); S.dirty = true; closeModal(); render(); toast('Alocação removida localmente. Salve o semestre para confirmar.'); }
+};
+document.getElementById('btnSalvar').onclick = () => {
+  if (!hasServer()) { toast('Prévia local: alterações mantidas apenas nesta sessão.'); return; }
+  if (S.saving) return;
+  const btn = document.getElementById('btnSalvar'); S.saving = true; btn.classList.add('is-saving'); btn.disabled = true;
+  google.script.run.withSuccessHandler(res => {
+    S.saving = false; btn.classList.remove('is-saving'); btn.disabled = false;
+    if (res && res.conflict) { toast('A planilha mudou desde a abertura. Atualize os dados antes de salvar para evitar sobrescrita.'); return; }
+    S.dirty = false; if (res && res.revision) S.data.revision = res.revision;
+    toast('Semestre ' + S.sem + ' salvo na Base Integrada.');
+  }).withFailureHandler(err => { S.saving = false; btn.classList.remove('is-saving'); btn.disabled = false; showFailure(err); }).saveGrade(S.sem, getRows(), 'confirmado', S.data.revision || '');
+};
+
+function acceptData(res, isPreview) {
+  S.data = res;
+  const sems = Object.keys(res.grades || {}).sort().reverse();
+  if (sems.length) S.sem = sems[0];
+  if (res.driveLinks && res.driveLinks.quadroDoc) {
+    const dq = document.getElementById('lnkDriveQuadro');
+    dq.href = res.driveLinks.quadroDoc;
+    dq.style.display = 'inline-flex';
+  }
+  if (res.mapaUrl) {
+    const lk = document.getElementById('btnMapaLink');
+    lk.style.display = 'inline-flex';
+    lk.onclick = () => { window.top.location.href = res.mapaUrl; };
+  }
+  document.getElementById('semSel').innerHTML = (sems.length ? sems : ['2027.1', '2026.2']).map(s => '<option>' + esc(s) + '</option>').join('');
+  document.getElementById('dlDocs').innerHTML = (res.docentes || []).map(d => '<option value="' + esc(d.n) + '">').join('');
+  document.getElementById('bridgeStatus').textContent = res.mapaBridge && res.mapaBridge.acessivel
+    ? 'Mapa conectado · ' + S.sem
+    : (isPreview ? 'Prévia local · dados de demonstração' : 'Base local · configure MAPA_ID');
+  if (isPreview) { document.querySelector('.badge-pill').textContent = 'PRÉVIA DE INTERFACE'; document.querySelector('.badge-pill').setAttribute('aria-label','Prévia local com dados de demonstração'); }
+  render();
+}
+function mockData() {
+  const rows = [
+    {cod:'SSN00301',turma:'T3',sala:'205',dia:1,hor:'14-18',prof:'Tatiana Reis',per:'6V',x:'OTP I'},
+    {cod:'SSN00317',turma:'J2',sala:'205',dia:2,hor:'14-18',prof:'Janaína Camargo',per:'6V',x:'SAE I'},
+    {cod:'SSN00314',turma:'S3',sala:'205',dia:3,hor:'14-18',prof:'ANA VAZQUEZ',per:'7V',x:'Questão Urbana, Agrária e Ambiental'},
+    {cod:'SSN00302',turma:'G1',sala:'205',dia:4,hor:'14-18',prof:'Gleyce Figueiredo',per:'7V',x:'OTP II'},
+    {cod:'SSN00294',turma:'J8',sala:'203',dia:5,hor:'14-18',prof:'Juliano Zancanello',per:'5V',x:'Fund. Hist. Teórico-Metodológicos IV'},
+    {cod:'EV',turma:'',sala:'201',dia:1,hor:'14-18',prof:'',per:'EV',x:'Reunião de colegiado'}
+  ];
+  return {versao:'prévia',semestrePadrao:'2027.1',grades:{'2027.1':rows,'2026.2':[]},status:{},af:[],docentes:[{n:'Tatiana Reis',tipo:'Docente'},{n:'Janaína Camargo',tipo:'Docente'}],semExcluidos:{},driveLinks:{},mapaUrl:'',mapaBridge:{acessivel:false,porSemestre:{},demandas:{},dispensados:[],licencas:[],optativas:[],cargos:{}},cad:{disc:[],salas:[],ch:[],chPadrao:'12',docOvr:[]},fila:[],criteriosFila:[],revision:'preview'};
+}
+if (hasServer()) google.script.run.withSuccessHandler(res => acceptData(res, false)).withFailureHandler(err => { showFailure(err); acceptData(mockData(), true); }).getAllData();
+else acceptData(mockData(), true);
+</script>
+</body>
+</html>

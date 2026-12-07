@@ -1,0 +1,1014 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowDownToLine,
+  Calendar,
+  ChevronDown,
+  ChevronUp,
+  Columns,
+  Database,
+  GitMerge,
+  Grid,
+  ListOrdered,
+  Printer,
+  RefreshCw,
+  Sparkles,
+  Table,
+  UploadCloud,
+  Users,
+} from 'lucide-react';
+import {
+  AfastamentoRegistro,
+  AlocacaoGrade,
+  DiaSemana,
+  DisciplinaCatalogo,
+  DocenteRegraCH,
+  DocenteRegistro,
+  FilaOptativaItem,
+  OptativaCriterio,
+  PredictiveGradeSuggestion,
+  ProjecaoTurma,
+  RoleCapabilities,
+  SalaRegistro,
+  TurnoType,
+  UnifiedOperationsState,
+} from '../domain/types';
+import {
+  aggregateSemestreLacunas,
+  computeGradeConflicts,
+  computeSugestoesAlocacaoGrade,
+  isAfastamentoAtivoInSemestre,
+  moveFilaOptativa,
+  replicateSemestreGrade,
+  validarEGirarFilaOptativas,
+} from '../domain/integration';
+import { detectarDuplicidadesDocentes } from '../domain/unification';
+import { GradeUnificadaTab } from './planejamento/GradeUnificadaTab';
+import { EnsalamentoInfraTab } from './planejamento/EnsalamentoInfraTab';
+import {
+  AfastamentosTab,
+  DocentesCargaTab,
+  FilaOptativasTab,
+  ListaEditavelTab,
+  ProjecaoPendenciasTab,
+} from './planejamento/PlanejamentoOperationalTabs';
+import { CadastrosMestresTab } from './planejamento/CadastrosMestresTab';
+import {
+  AlocacaoEditModal,
+  CriteriosFilaModal,
+  PlanejamentoPrintModal,
+} from './planejamento/PlanejamentoModals';
+import { UnificacaoNomesModal } from './shared/UnificacaoNomesModal';
+
+interface PlanejamentoViewProps {
+  state: UnifiedOperationsState;
+  docenteFilter: string;
+  turnoFilter: string;
+  roleCapabilities?: RoleCapabilities;
+  hasGoogleToken?: boolean;
+  isSyncingSheets?: boolean;
+  lastSyncAt?: string | null;
+  onGoogleSignIn?: () => void;
+  onPullFromSheets?: () => void;
+  onRequestPushPlanejamento?: () => void;
+  onCommitState: (
+    updater: (prev: UnifiedOperationsState) => UnifiedOperationsState,
+    toastMsg?: string
+  ) => void;
+  onUpdateEspacoAvancado: (modulacao: 20 | 60 | 80) => void;
+  onOpenUnificacaoModal?: () => void;
+}
+
+type PlanTabId =
+  | 'grade'
+  | 'ensalamento'
+  | 'docentes'
+  | 'lista'
+  | 'afastamentos'
+  | 'fila'
+  | 'projecao'
+  | 'cadastros';
+
+export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
+  state,
+  docenteFilter,
+  turnoFilter,
+  roleCapabilities,
+  hasGoogleToken,
+  isSyncingSheets,
+  lastSyncAt,
+  onGoogleSignIn,
+  onPullFromSheets,
+  onRequestPushPlanejamento,
+  onCommitState,
+  onUpdateEspacoAvancado,
+  onOpenUnificacaoModal,
+}) => {
+  const canEditAfastamentos = roleCapabilities?.canEditAfastamentos ?? true;
+  const canRotateOptativas = roleCapabilities?.canRotateOptativas ?? true;
+  const canEditCadastrosMestres = roleCapabilities?.canEditCadastrosMestres ?? true;
+  const [subTab, setSubTab] = useState<PlanTabId>('grade');
+  const [sugestoesExpanded, setSugestoesExpanded] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [turnoView, setTurnoView] = useState<'Vespertino' | 'Noturno' | 'Todos'>(() =>
+    turnoFilter === 'Noite' ? 'Noturno' : turnoFilter === 'Tarde' ? 'Vespertino' : 'Vespertino'
+  );
+
+  useEffect(() => {
+    if (!canEditCadastrosMestres && subTab === 'cadastros') {
+      setSubTab('grade');
+    }
+  }, [canEditCadastrosMestres, subTab]);
+
+  useEffect(() => {
+    if (turnoFilter === 'Noite') setTurnoView('Noturno');
+    else if (turnoFilter === 'Tarde') setTurnoView('Vespertino');
+  }, [turnoFilter]);
+
+  // Sort state for Lista Editável (also respected in Print Preview)
+  const [listaSortCol, setListaSortCol] = useState<
+    'codigo' | 'turma' | 'sala' | 'dia' | 'horario' | 'docente' | 'periodo'
+  >('codigo');
+  const [listaSortDir, setListaSortDir] = useState<'asc' | 'desc'>('asc');
+
+  // Modals
+  const [alocModalState, setAlocModalState] = useState<{
+    open: boolean;
+    alocacao: AlocacaoGrade | null;
+    preset?: { salaId?: string; dia?: DiaSemana; turno?: TurnoType; horario?: string } | null;
+  }>({ open: false, alocacao: null, preset: null });
+  const [criteriosModalOpen, setCriteriosModalOpen] = useState(false);
+  const [printModalOpen, setPrintModalOpen] = useState(false);
+  const [unifNomesOpen, setUnifNomesOpen] = useState(false);
+
+  const duplicidadesDocentes = useMemo(() => detectarDuplicidadesDocentes(state), [state]);
+
+  const sem = state.semestreAtivo;
+  const semStatus = state.semestreStatus?.[sem] || 'confirmado';
+
+  const alocacoesSemestre = useMemo(() => {
+    return state.alocacoesGrade.filter((a) => {
+      if (a.semestre !== sem) return false;
+      if (docenteFilter && !a.docenteNome.toLowerCase().includes(docenteFilter.toLowerCase())) {
+        return false;
+      }
+      if (turnoFilter && a.turno !== turnoFilter) return false;
+      return true;
+    });
+  }, [state.alocacoesGrade, sem, docenteFilter, turnoFilter]);
+
+  const conflicts = useMemo(
+    () => computeGradeConflicts(state.alocacoesGrade.filter((a) => a.semestre === sem)),
+    [state.alocacoesGrade, sem]
+  );
+  const conflictingIdSet = useMemo(
+    () => new Set(conflicts.conflictingIds),
+    [conflicts.conflictingIds]
+  );
+
+  const demandasMapaCount = useMemo(
+    () => state.respostasFormulario.filter((r) => r.semestre === sem).length,
+    [state.respostasFormulario, sem]
+  );
+  const licencasAtivasCount = useMemo(
+    () =>
+      state.afastamentos.filter((a) => isAfastamentoAtivoInSemestre(a, sem)).length +
+      (state.mapaLicencas || []).filter((l) => l.semestre === sem).length,
+    [state.afastamentos, state.mapaLicencas, sem]
+  );
+
+  const sugestoesGrade = useMemo(
+    () => computeSugestoesAlocacaoGrade(state, sem),
+    [state, sem]
+  );
+
+  const handleAplicarSugestoes = (items: PredictiveGradeSuggestion[]) => {
+    if (items.length === 0) return;
+    onCommitState((prev) => {
+      const existentes = prev.alocacoesGrade.filter((a) => a.semestre === sem);
+      const novas: AlocacaoGrade[] = [];
+      items.forEach((s, idx) => {
+        const jaExiste = existentes.some(
+          (e) =>
+            e.disciplinaCodigo === s.disciplinaCodigo &&
+            e.docenteNome.toLowerCase() === s.docenteNome.toLowerCase()
+        );
+        if (jaExiste) return;
+        const docMatch = prev.docentes.find(
+          (d) => d.nome.toLowerCase() === s.docenteNome.toLowerCase()
+        );
+        novas.push({
+          id: `AL-SUG-${Date.now()}-${idx}`,
+          semestre: sem,
+          docenteId: docMatch?.id || `DOC-SUG-${idx}`,
+          docenteNome: s.docenteNome,
+          disciplinaCodigo: s.disciplinaCodigo,
+          disciplinaNome: s.disciplinaNome,
+          turma: s.turmaSugerida,
+          dia: s.dia,
+          horario: s.horario,
+          turno: s.turno,
+          chSemanal: s.chSemanal,
+          salaId: s.salaId,
+          alunosPrevistos: s.alunosPrevistos,
+          isOptativa: ['SSN00280', 'SSN00281', 'SSN00282'].includes(s.disciplinaCodigo),
+        });
+      });
+      if (novas.length === 0) return prev;
+      return {
+        ...prev,
+        alocacoesGrade: [...prev.alocacoesGrade, ...novas],
+      };
+    }, `${items.length === 1 ? `Sugestão ${items[0].disciplinaCodigo} aplicada` : `${items.length} sugestões aplicadas`} sem sobrescrever a Grade.`);
+  };
+
+  // Ordered allocations for Lista Editável & Print preview
+  const alocacoesOrdenadasPrint = useMemo(() => {
+    const mult = listaSortDir === 'asc' ? 1 : -1;
+    return [...alocacoesSemestre].sort((a, b) => {
+      const getVal = (x: AlocacaoGrade) => {
+        if (listaSortCol === 'turma') return x.turma;
+        if (listaSortCol === 'sala') return x.salaId;
+        if (listaSortCol === 'dia') return x.dia;
+        if (listaSortCol === 'horario') return x.horario;
+        if (listaSortCol === 'docente') return x.docenteNome;
+        if (listaSortCol === 'periodo') return x.periodoCodigo || '';
+        return x.disciplinaCodigo;
+      };
+      return getVal(a).localeCompare(getVal(b), 'pt-BR', { numeric: true }) * mult;
+    });
+  }, [alocacoesSemestre, listaSortCol, listaSortDir]);
+
+  const allTabs: Array<{ id: PlanTabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'grade', label: 'Grade Unificada', icon: Grid },
+    { id: 'ensalamento', label: `Ensalamento (${state.salas.length})`, icon: Columns },
+    { id: 'docentes', label: 'Docentes & CH', icon: Users },
+    { id: 'lista', label: 'Lista Editável', icon: Table },
+    { id: 'afastamentos', label: 'Afastamentos', icon: Calendar },
+    { id: 'fila', label: 'Fila de Optativas', icon: ListOrdered },
+    { id: 'projecao', label: 'Projeção & Pendências', icon: AlertTriangle },
+    { id: 'cadastros', label: 'Cadastros Mestres', icon: Database },
+  ];
+  const tabs = canEditCadastrosMestres
+    ? allTabs
+    : allTabs.filter((t) => t.id !== 'cadastros');
+
+  const totalChoques =
+    conflicts.conflitosDocente.length +
+    conflicts.conflitosSala.length +
+    conflicts.conflitosPeriodo.length;
+
+  return (
+    <div className="space-y-4">
+      {/* KPI Header Strip matching PL_a spec */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5">
+          <div className="text-[11px] font-semibold text-[var(--ink-2)]">
+            Alocações ({sem})
+          </div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-serif-editorial text-2xl font-bold text-[var(--ink-0)] tabular-nums">
+              {alocacoesSemestre.length}
+            </span>
+            <span className="text-[11px] font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+              {semStatus === 'rascunho' ? 'Rascunho' : 'Confirmado'}
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5">
+          <div className="text-[11px] font-semibold text-[var(--ink-2)]">
+            Choques Sala / Docente / Período
+          </div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span
+              className={`font-serif-editorial text-2xl font-bold tabular-nums ${
+                totalChoques > 0 ? 'text-red-700 dark:text-red-400' : 'text-[var(--ink-0)]'
+              }`}
+            >
+              {totalChoques}
+            </span>
+            <span className="text-[11px] text-[var(--ink-2)]">
+              {conflictingIdSet.size} card(s)
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5">
+          <div className="text-[11px] font-semibold text-[var(--ink-2)]">
+            Demandas do Mapa ({sem})
+          </div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-serif-editorial text-2xl font-bold text-[var(--ink-0)] tabular-nums">
+              {demandasMapaCount}
+            </span>
+            <span className="text-[11px] text-[var(--ink-2)]">
+              {state.filaOptativas.length} na fila opt.
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5">
+          <div className="text-[11px] font-semibold text-[var(--ink-2)]">
+            Afastamentos / Licenças ({sem})
+          </div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-serif-editorial text-2xl font-bold text-[var(--ink-0)] tabular-nums">
+              {licencasAtivasCount}
+            </span>
+            <span className="text-[11px] text-[var(--ink-2)]">
+              {state.salas.length} salas oficiais
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Sub-navigation + Print Preview Action */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Abas de Planejamento e Salas"
+          className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--paper-1)] border border-[var(--hairline)]"
+        >
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            const active = subTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSubTab(t.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-[#245A1F] text-white'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink-0)] hover:bg-[var(--paper-0)]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+              lastSyncAt
+                ? 'bg-[#EBF0E8] text-[#245A1F] dark:bg-[#193B16]/50 dark:text-[#A9C78B]'
+                : 'bg-[#FBF4DB] text-[#6E4D00] dark:bg-[#D4A017]/15 dark:text-[#F4CB56]'
+            }`}
+          >
+            {lastSyncAt ? 'Sincronizado Sheets' : 'Base Local'}
+          </span>
+
+          {!hasGoogleToken && onGoogleSignIn ? (
+            <button
+              type="button"
+              onClick={onGoogleSignIn}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer whitespace-nowrap"
+            >
+              <ArrowDownToLine className="w-3.5 h-3.5" />
+              <span>Conectar &amp; Receber Planejamento</span>
+            </button>
+          ) : (
+            <>
+              {onPullFromSheets && (
+                <button
+                  type="button"
+                  onClick={onPullFromSheets}
+                  disabled={isSyncingSheets}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-spin' : ''}`} />
+                  <span>{isSyncingSheets ? 'Recebendo...' : 'Receber Planilhas'}</span>
+                </button>
+              )}
+              {onRequestPushPlanejamento && (
+                <button
+                  type="button"
+                  onClick={onRequestPushPlanejamento}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer whitespace-nowrap"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>Salvar Grade &amp; Fila no Sheets</span>
+                </button>
+              )}
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setUnifNomesOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+          >
+            <GitMerge className="w-3.5 h-3.5 text-[#245A1F]" />
+            <span>
+              Unificar Nomes{duplicidadesDocentes.length > 0 ? ` (${duplicidadesDocentes.length})` : ''}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPrintModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Imprimir Grade / A4</span>
+          </button>
+        </div>
+      </div>
+
+      {duplicidadesDocentes.length > 0 && (
+        <div
+          role="region"
+          aria-label="Alerta de duplicidade de nomes de docentes"
+          className="rounded-xl border border-[#D4A017]/60 bg-[#FBF4DB] dark:bg-[#D4A017]/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-start gap-2.5 text-[#7A5600] dark:text-[#F4CB56]">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div>
+              <strong>Possível duplicidade de nomes detectada ({duplicidadesDocentes.length} grupo(s)):</strong>{' '}
+              ex.: {duplicidadesDocentes.slice(0, 2).map((g) => g.sugestaoCanonica).join(', ')}. Revise e edite a grafia final antes de unificar.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUnifNomesOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 font-semibold cursor-pointer shrink-0"
+          >
+            <GitMerge className="w-3.5 h-3.5" />
+            <span>Revisar &amp; Unificar Nomes</span>
+          </button>
+        </div>
+      )}
+
+      {/* Active Tab Content */}
+      {subTab === 'grade' && (
+        <div className="space-y-4">
+          {sugestoesGrade.length > 0 && (
+            <div className="rounded-xl border border-[#D4A017]/50 bg-[#FBF4DB]/70 dark:bg-[#D4A017]/10 overflow-hidden">
+              <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSugestoesExpanded((e) => !e)}
+                  className="inline-flex items-center gap-2 text-left cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 text-[#9A6E00] dark:text-[#F4CB56] shrink-0" />
+                  <div>
+                    <div className="text-xs font-bold text-[#111D13] dark:text-[#F7ECC8]">
+                      Sugestões Preditivas da Grade ({sugestoesGrade.length} demanda(s) do Mapa ainda não alocadas em {sem})
+                    </div>
+                    <div className="text-[11px] text-[#5C4600] dark:text-[#EAD89C]">
+                      Modo assistivo não destrutivo: preserva integralmente alocações existentes na Grade.
+                    </div>
+                  </div>
+                  {sugestoesExpanded ? (
+                    <ChevronUp className="w-4 h-4 text-[#5C4600] dark:text-[#F4CB56] ml-1" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-[#5C4600] dark:text-[#F4CB56] ml-1" />
+                  )}
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSugestoesExpanded((e) => !e)}
+                    className="rounded-lg border border-[#D4A017]/50 bg-[var(--paper-1)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+                  >
+                    {sugestoesExpanded ? 'Recolher' : 'Visualizar Sugestões'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAplicarSugestoes(sugestoesGrade)}
+                    className="rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                  >
+                    Aplicar Todas ({sugestoesGrade.length})
+                  </button>
+                </div>
+              </div>
+
+              {sugestoesExpanded && (
+                <div className="border-t border-[#D4A017]/40 bg-[var(--paper-1)]/80 p-3 space-y-2 max-h-64 overflow-y-auto">
+                  {sugestoesGrade.map((s) => (
+                    <div
+                      key={s.id}
+                      className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-semibold text-[var(--ink-0)]">
+                          <span className="font-mono-code text-[#245A1F] dark:text-[#A9C78B]">
+                            {s.disciplinaCodigo}
+                          </span>{' '}
+                          ({s.turmaSugerida}) · {s.disciplinaNome}
+                        </div>
+                        <div className="text-[11px] text-[var(--ink-2)]">
+                          <strong>{s.docenteNome}</strong> · {s.dia} ({s.horario}) · Sala {s.salaLabel} ·{' '}
+                          <span>{s.motivo}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleAplicarSugestoes([s])}
+                        className="rounded-lg border border-[#245A1F] bg-[#EBF0E8] hover:bg-[#DCE7D6] text-[#245A1F] px-2.5 py-1 text-[11px] font-semibold cursor-pointer shrink-0"
+                      >
+                        Aplicar Sugestão
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <GradeUnificadaTab
+            state={state}
+            semestre={sem}
+            alocacoesSemestre={alocacoesSemestre}
+            conflictingIds={conflictingIdSet}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            turnoView={turnoView}
+            onTurnoViewChange={setTurnoView}
+            onEditAlocacao={(alocacao) =>
+              setAlocModalState({ open: true, alocacao, preset: null })
+            }
+            onNewAlocacao={(preset) =>
+              setAlocModalState({ open: true, alocacao: null, preset: preset || null })
+            }
+          />
+        </div>
+      )}
+
+      {subTab === 'ensalamento' && (
+        <EnsalamentoInfraTab
+          state={state}
+          semestre={sem}
+          alocacoesSemestre={alocacoesSemestre}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onUpdateEspacoAvancado={onUpdateEspacoAvancado}
+          onEditAlocacao={(alocacao) =>
+            setAlocModalState({ open: true, alocacao, preset: null })
+          }
+          onNewAlocacao={(preset) =>
+            setAlocModalState({ open: true, alocacao: null, preset: preset || null })
+          }
+        />
+      )}
+
+      {subTab === 'docentes' && (
+        <DocentesCargaTab
+          state={state}
+          semestre={sem}
+          searchQuery={searchQuery}
+          onEditAlocacao={(alocacao) =>
+            setAlocModalState({ open: true, alocacao, preset: null })
+          }
+          onToggleOcultoSemestre={(docNome) =>
+            onCommitState((prev) => {
+              const curList = prev.docentesOcultosSemestre?.[sem] || [];
+              const exists = curList.includes(docNome);
+              const nextList = exists
+                ? curList.filter((n) => n !== docNome)
+                : [...curList, docNome];
+              return {
+                ...prev,
+                docentesOcultosSemestre: {
+                  ...(prev.docentesOcultosSemestre || {}),
+                  [sem]: nextList,
+                },
+              };
+            }, `Disponibilidade de ${docNome} em ${sem} atualizada.`)
+          }
+        />
+      )}
+
+      {subTab === 'lista' && (
+        <ListaEditavelTab
+          state={state}
+          semestre={sem}
+          alocacoesSemestre={alocacoesSemestre}
+          searchQuery={searchQuery}
+          sortCol={listaSortCol}
+          sortDir={listaSortDir}
+          onSortChange={(col) => {
+            if (listaSortCol === col) setListaSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+            else {
+              setListaSortCol(col);
+              setListaSortDir('asc');
+            }
+          }}
+          onUpdateField={(id, patch) =>
+            onCommitState((prev) => ({
+              ...prev,
+              alocacoesGrade: prev.alocacoesGrade.map((a) =>
+                a.id === id ? { ...a, ...patch } : a
+              ),
+            }))
+          }
+          onDuplicate={(aloc) =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                alocacoesGrade: [
+                  ...prev.alocacoesGrade,
+                  { ...aloc, id: `AL-DUP-${Date.now()}` },
+                ],
+              }),
+              `Linha ${aloc.disciplinaCodigo} duplicada.`
+            )
+          }
+          onDelete={(id) =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                alocacoesGrade: prev.alocacoesGrade.filter((a) => a.id !== id),
+              }),
+              'Alocação removida da grade.'
+            )
+          }
+          onNewAlocacao={() =>
+            setAlocModalState({ open: true, alocacao: null, preset: null })
+          }
+        />
+      )}
+
+      {subTab === 'afastamentos' && (
+        <AfastamentosTab
+          state={state}
+          semestre={sem}
+          searchQuery={searchQuery}
+          canEdit={canEditAfastamentos}
+          onAddAfastamento={() =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                afastamentos: [
+                  {
+                    id: `AF-${Date.now()}`,
+                    docenteNome: prev.docentes[0]?.nome || 'Adriana Ramos',
+                    ano: Number(sem.split('.')[0]) || 2026,
+                    tipo: 'Licença Capacitação',
+                    inicio: `${sem.split('.')[0]}-03-01`,
+                    termino: `${sem.split('.')[0]}-06-30`,
+                    instituicao: 'UFF',
+                    status: 'Programado',
+                  },
+                  ...prev.afastamentos,
+                ],
+              }),
+              'Nova linha adicionada em Afastamentos & Licenças.'
+            )
+          }
+          onUpdateAfastamento={(id, patch: Partial<AfastamentoRegistro>) =>
+            onCommitState((prev) => ({
+              ...prev,
+              afastamentos: prev.afastamentos.map((af) =>
+                af.id === id ? { ...af, ...patch } : af
+              ),
+            }))
+          }
+          onDeleteAfastamento={(id) =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                afastamentos: prev.afastamentos.filter((af) => af.id !== id),
+              }),
+              'Afastamento removido.'
+            )
+          }
+        />
+      )}
+
+      {subTab === 'fila' && (
+        <FilaOptativasTab
+          state={state}
+          semestre={sem}
+          searchQuery={searchQuery}
+          canRotate={canRotateOptativas}
+          onMoveFila={(id, dir) =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                filaOptativas: moveFilaOptativa(prev.filaOptativas, id, dir),
+              }),
+              'Ordem da Fila de Optativas atualizada.'
+            )
+          }
+          onUpdateFilaItem={(id, patch: Partial<FilaOptativaItem>) =>
+            onCommitState((prev) => ({
+              ...prev,
+              filaOptativas: prev.filaOptativas.map((f) =>
+                f.id === id ? { ...f, ...patch } : f
+              ),
+            }))
+          }
+          onRemoveFilaItem={(id) =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                filaOptativas: prev.filaOptativas
+                  .filter((f) => f.id !== id)
+                  .map((f, idx) => ({ ...f, ordem: idx + 1 })),
+              }),
+              'Docente removido da Fila de Optativas.'
+            )
+          }
+          onAddFilaItem={(docenteNome) =>
+            onCommitState((prev) => {
+              const doc = prev.docentes.find((d) => d.nome === docenteNome);
+              return {
+                ...prev,
+                filaOptativas: [
+                  ...prev.filaOptativas,
+                  {
+                    id: `FIL-${Date.now()}`,
+                    ordem: prev.filaOptativas.length + 1,
+                    docenteId: doc?.id || `DOC-${Date.now()}`,
+                    docenteNome,
+                    disciplinaCodigo: 'SSN00281',
+                    disciplinaNome: 'Tópicos Variáveis em Fundamentos do Serviço Social',
+                    turnoPreferencial: 'Tarde',
+                    semestreAlvo: sem,
+                    turmaCodigo: `${docenteNome.charAt(0).toUpperCase()}1`,
+                    historicoPrioridade: 'Inclusão manual no departamento',
+                    observacao: '',
+                    status: 'na_fila',
+                  },
+                ],
+              };
+            }, `${docenteNome} incluído(a) na Fila de Optativas.`)
+          }
+          onSetQtdOptativas={(qtd) =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                qtdOptativasPlanejada: Math.min(12, Math.max(5, qtd)),
+              }),
+              `Previsão de disciplinas optativas ajustada para ${qtd}.`
+            )
+          }
+          onValidarGirarFila={(itemId) =>
+            onCommitState((prev) => {
+              const res = validarEGirarFilaOptativas(prev, sem, itemId);
+              return res.nextState;
+            }, itemId ? 'Docente validado na Grade e movido para o final da fila.' : 'Docentes validados na Grade movidos para o final da fila.')
+          }
+          onOpenCriteriosModal={() => setCriteriosModalOpen(true)}
+        />
+      )}
+
+      {subTab === 'projecao' && (
+        <ProjecaoPendenciasTab
+          state={state}
+          semestre={sem}
+          conflicts={conflicts}
+          onUpdateProjecao={(id, patch: Partial<ProjecaoTurma>) =>
+            onCommitState((prev) => ({
+              ...prev,
+              projecoes: prev.projecoes.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+            }))
+          }
+          onAddProjecao={() =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                projecoes: [
+                  ...prev.projecoes,
+                  {
+                    id: `PRJ-${Date.now()}`,
+                    semestre: sem,
+                    disciplinaCodigo: 'SSN00291',
+                    disciplinaNome:
+                      'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social I-A',
+                    turno: 'Noite',
+                    alunosEstimados: 58,
+                    turmasPlanejadas: 1,
+                  },
+                ],
+              }),
+              'Nova linha de projeção adicionada.'
+            )
+          }
+          onReplicateSemestre={(origem, destino) =>
+            onCommitState((prev) => replicateSemestreGrade(prev, origem, destino).nextState, `Grade replicada de ${origem} para ${destino}.`)
+          }
+          onAggregateLacunas={(origem, destino) =>
+            onCommitState((prev) => aggregateSemestreLacunas(prev, origem, destino).nextState, `Lacunas de ${origem} agregadas em ${destino}.`)
+          }
+          onToggleSemestreConfirmado={() =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                semestreStatus: {
+                  ...(prev.semestreStatus || {}),
+                  [sem]: semStatus === 'rascunho' ? 'confirmado' : 'rascunho',
+                },
+              }),
+              `Status do semestre ${sem} alterado.`
+            )
+          }
+        />
+      )}
+
+      {subTab === 'cadastros' && canEditCadastrosMestres && (
+        <CadastrosMestresTab
+          state={state}
+          searchQuery={searchQuery}
+          onUpdateDocente={(id, patch: Partial<DocenteRegistro>) =>
+            onCommitState((prev) => ({
+              ...prev,
+              docentes: prev.docentes.map((d) => (d.id === id ? { ...d, ...patch } : d)),
+            }))
+          }
+          onAddDocente={() =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                docentes: [
+                  {
+                    id: `DOC-${Date.now()}`,
+                    nome: 'Novo Docente SSN',
+                    vinculo: 'efetivo',
+                    depto: 'Serviço Social - SSN',
+                    cargoGestao: 'nenhum',
+                    ativo: true,
+                  },
+                  ...prev.docentes,
+                ],
+              }),
+              'Novo docente adicionado ao Cadastro Mestre.'
+            )
+          }
+          onDeleteDocente={(id) =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                docentes: prev.docentes.filter((d) => d.id !== id),
+              }),
+              'Docente removido do Cadastro Mestre.'
+            )
+          }
+          onUpdateSala={(id, patch: Partial<SalaRegistro>) =>
+            onCommitState((prev) => ({
+              ...prev,
+              salas: prev.salas.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+            }))
+          }
+          onAddSala={() =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                salas: [
+                  ...prev.salas,
+                  {
+                    id: `SALA-N-${Date.now()}`,
+                    codigo: String(220 + prev.salas.length),
+                    nome: `Sala ${220 + prev.salas.length}`,
+                    bloco: 'Bloco E — ESS',
+                    capacidade: 45,
+                    arCondicionado: true,
+                    ventilador: true,
+                    datashowSom: true,
+                    caixaSom: true,
+                    infraResumo: 'Ventilador + Ar · Datashow · Caixa de Som',
+                  },
+                ],
+              }),
+              'Nova sala cadastrada.'
+            )
+          }
+          onUpdateDisciplina={(codigo, patch: Partial<DisciplinaCatalogo>) =>
+            onCommitState((prev) => ({
+              ...prev,
+              disciplinasCatalogo: prev.disciplinasCatalogo.map((c) =>
+                c.codigo === codigo ? { ...c, ...patch } : c
+              ),
+            }))
+          }
+          onAddDisciplina={() =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                disciplinasCatalogo: [
+                  ...prev.disciplinasCatalogo,
+                  {
+                    codigo: `SSN00${330 + prev.disciplinasCatalogo.length}`,
+                    nome: 'Nova Disciplina SSN',
+                    chSemanal: 4,
+                    tipo: 'obrigatoria',
+                  },
+                ],
+              }),
+              'Nova disciplina adicionada ao catálogo.'
+            )
+          }
+          onUpdateRegraCH={(id, patch: Partial<DocenteRegraCH>) =>
+            onCommitState((prev) => ({
+              ...prev,
+              regrasCH: (prev.regrasCH || []).map((r) => (r.id === id ? { ...r, ...patch } : r)),
+            }))
+          }
+          onAddRegraCH={() =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                regrasCH: [
+                  ...(prev.regrasCH || []),
+                  {
+                    id: `REG-${Date.now()}`,
+                    cargo: 'Comissão Especial',
+                    chMaxima: 8,
+                    descricao: 'Nova regra personalizada de CH docente',
+                  },
+                ],
+              }),
+              'Nova regra de CH adicionada.'
+            )
+          }
+          onOpenUnificacaoModal={() => {
+            setUnifNomesOpen(true);
+            if (onOpenUnificacaoModal) onOpenUnificacaoModal();
+          }}
+        />
+      )}
+
+      {/* Modals */}
+      <AlocacaoEditModal
+        open={alocModalState.open}
+        state={state}
+        semestre={sem}
+        initialAlocacao={alocModalState.alocacao}
+        preset={alocModalState.preset}
+        onClose={() => setAlocModalState({ open: false, alocacao: null, preset: null })}
+        onSave={(aloc, isNew) =>
+          onCommitState(
+            (prev) => ({
+              ...prev,
+              alocacoesGrade: isNew
+                ? [...prev.alocacoesGrade, aloc]
+                : prev.alocacoesGrade.map((x) => (x.id === aloc.id ? aloc : x)),
+            }),
+            isNew ? `Alocação ${aloc.disciplinaCodigo} adicionada.` : `Alocação ${aloc.disciplinaCodigo} atualizada.`
+          )
+        }
+        onDelete={(id) =>
+          onCommitState(
+            (prev) => ({
+              ...prev,
+              alocacoesGrade: prev.alocacoesGrade.filter((a) => a.id !== id),
+            }),
+            'Alocação removida da grade.'
+          )
+        }
+        onDuplicate={(aloc) =>
+          onCommitState(
+            (prev) => ({
+              ...prev,
+              alocacoesGrade: [
+                ...prev.alocacoesGrade,
+                { ...aloc, id: `AL-DUP-${Date.now()}` },
+              ],
+            }),
+            `Alocação ${aloc.disciplinaCodigo} duplicada.`
+          )
+        }
+      />
+
+      <CriteriosFilaModal
+        open={criteriosModalOpen}
+        criterios={state.criteriosOptativas || []}
+        onClose={() => setCriteriosModalOpen(false)}
+        onSaveAll={(nextCrit: OptativaCriterio[]) =>
+          onCommitState(
+            (prev) => ({ ...prev, criteriosOptativas: nextCrit }),
+            'Critérios da Fila de Optativas salvos.'
+          )
+        }
+      />
+
+      <PlanejamentoPrintModal
+        open={printModalOpen}
+        semestre={sem}
+        alocacoesOrdenadas={alocacoesOrdenadasPrint}
+        salas={state.salas}
+        turnoView={turnoView}
+        defaultLayout={
+          subTab === 'grade' ? 'matriz' : subTab === 'ensalamento' ? 'ensalamento' : 'lista'
+        }
+        onClose={() => setPrintModalOpen(false)}
+      />
+
+      <UnificacaoNomesModal
+        open={unifNomesOpen}
+        state={state}
+        duplicidades={duplicidadesDocentes}
+        origemModulo="Planejamento & Salas"
+        onClose={() => setUnifNomesOpen(false)}
+        onCommitState={onCommitState}
+      />
+    </div>
+  );
+};

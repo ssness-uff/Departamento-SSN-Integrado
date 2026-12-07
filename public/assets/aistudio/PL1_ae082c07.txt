@@ -1,0 +1,236 @@
+/** Planejamento SSN/ESS — backend (Web App). Cole junto com Index.html. */
+const CFG = {
+  AFAST_ID: '1w8u73hRY5AENtAqACp_PnP95goT8CTQYhBE5EHKQ9aE',      // Afastamentos SSN/ESS (todas as abas são lidas)
+  CAD_ID: '1kCtdWZ0TG22nUibUUbbmuCD9oxcfu_fPf2k841ud2B0',        // Distribuição de Disciplinas (aba Cadastro Docentes = nome + SIAPE)
+  QUADRO_DOC_ID: '1u9WE2eJOXorIvyGOjn7sNAleFo1im7GS7T2wJVj_JDY', // Quadro de Horários (Google Doc) — só para importação
+  ENS_DOC_ID: '1SMjLKIB2fyMA5LedgMjz0h2ArW_gR_ILy5jagmiKaJM',   // Ensalamento (Google Doc) — para comparar com o planejamento
+  FILA_ID: '1L_toe7u8uQ0WOJdlBlW0a7rjc1Z-WFXhlG0T5X3ABOo',      // Fila de Interesse em Optativas (aba "Fila de Interesse": título na linha 1, cabeçalho na 2, dados na 3+)
+  BASE_ID: ''                                                     // opcional: ID de uma planilha base já existente
+};
+const H = ['Semestre', 'Código', 'Turma', 'Sala', 'Dia', 'Horário', 'Docentes', 'Período', 'Ênfase'];
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Planejamento SSN/ESS')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+// Planilha base (Aulas + Semestres): criada sozinha na 1ª execução e guardada nas propriedades do script.
+function base_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = CFG.BASE_ID || props.getProperty('BASE_ID');
+  if (id) return SpreadsheetApp.openById(id);
+  const ss = SpreadsheetApp.create('Planejamento SSN — Base de Dados');
+  const a = ss.getActiveSheet().setName('Aulas');
+  a.getRange(1, 1, a.getMaxRows(), H.length).setNumberFormat('@');
+  a.getRange(1, 1, 1, H.length).setValues([H]).setFontWeight('bold').setBackground('#2c5a3e').setFontColor('#fff');
+  a.setFrozenRows(1);
+  const s = ss.insertSheet('Semestres');
+  s.getRange(1, 1, 1, 2).setValues([['Semestre', 'Status']]).setFontWeight('bold');
+  props.setProperty('BASE_ID', ss.getId());
+  return ss;
+}
+
+function getAllData() {
+  const ss = base_(), grades = {}, status = {};
+  ss.getSheetByName('Aulas').getDataRange().getDisplayValues().slice(1).forEach(r => {
+    if (!r[0]) return;
+    (grades[r[0]] = grades[r[0]] || []).push({ cod: r[1], turma: r[2], sala: r[3], dia: Number(r[4]), hor: r[5], prof: r[6], per: r[7], x: r[8] });
+  });
+  ss.getSheetByName('Semestres').getDataRange().getDisplayValues().slice(1).forEach(r => { if (r[0]) status[r[0]] = r[1]; });
+  // TODAS as abas da planilha de Afastamentos
+  const af = SpreadsheetApp.openById(CFG.AFAST_ID).getSheets()
+    .map(sh => ({ name: sh.getName(), values: sh.getDataRange().getDisplayValues() }));
+  const cad = SpreadsheetApp.openById(CFG.CAD_ID).getSheetByName('Cadastro Docentes');
+  const docentes = cad ? cad.getDataRange().getValues().slice(1).filter(r => r[0]).map(r => ({ n: String(r[0]), s: String(r[1]) })) : [];
+  const semExcluidos = JSON.parse(PropertiesService.getScriptProperties().getProperty("SEM_EXCLUIDOS") || "{}");
+  return { grades, status, af, docentes, semExcluidos, baseUrl: ss.getUrl(), cad: readCad_(ss), fila: readFila_(), critFila: PropertiesService.getScriptProperties().getProperty('CRIT_FILA') || '' };
+}
+
+function saveGrade(sem, rows, status) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = base_(), sh = ss.getSheetByName('Aulas');
+    const keep = sh.getDataRange().getDisplayValues().slice(1).filter(r => r[0] && r[0] !== sem);
+    const novo = rows.map(a => [sem, a.cod, a.turma, a.sala, a.dia, a.hor, a.prof, a.per, a.x]);
+    const all = keep.concat(novo);
+    sh.clearContents();
+    sh.getRange(1, 1, Math.max(all.length + 1, 2), H.length).setNumberFormat('@');
+    sh.getRange(1, 1, 1, H.length).setValues([H]);
+    if (all.length) sh.getRange(2, 1, all.length, H.length).setValues(all);
+    const st = ss.getSheetByName('Semestres'), cur = st.getDataRange().getDisplayValues().slice(1).filter(r => r[0] && r[0] !== sem);
+    cur.push([sem, status || 'confirmado']);
+    st.clearContents(); st.getRange(1, 1, 1, 2).setValues([['Semestre', 'Status']]);
+    st.getRange(2, 1, cur.length, 2).setNumberFormat('@').setValues(cur);
+    return true;
+  } finally { lock.releaseLock(); }
+}
+
+function deleteSemestre(sem) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = base_(), sh = ss.getSheetByName('Aulas'), st = ss.getSheetByName('Semestres');
+    const keep = sh.getDataRange().getDisplayValues().slice(1).filter(r => r[0] && r[0] !== sem);
+    sh.clearContents(); sh.getRange(1, 1, 1, H.length).setValues([H]);
+    if (keep.length) sh.getRange(2, 1, keep.length, H.length).setValues(keep);
+    const cur = st.getDataRange().getDisplayValues().slice(1).filter(r => r[0] && r[0] !== sem);
+    st.clearContents(); st.getRange(1, 1, 1, 2).setValues([['Semestre', 'Status']]);
+    if (cur.length) st.getRange(2, 1, cur.length, 2).setValues(cur);
+  } finally { lock.releaseLock(); }
+}
+
+// Grava de volta CADA aba da planilha de Afastamentos (cria a aba se ela não existir).
+function saveAfastamentos(tabs) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.openById(CFG.AFAST_ID);
+    tabs.forEach(t => {
+      const sh = ss.getSheetByName(t.name) || ss.insertSheet(t.name);
+      const w = Math.max(...t.values.map(r => r.length), 1);
+      const v = t.values.map(r => { const c = r.slice(); while (c.length < w) c.push(''); return c; });
+      sh.clearContents();
+      sh.getRange(1, 1, v.length, w).setNumberFormat('@').setValues(v);
+    });
+    return true;
+  } finally { lock.releaseLock(); }
+}
+
+// Importação (melhor esforço) do Google Doc "Quadro de Horários": rode uma vez no editor,
+// ex.: importarQuadroDoc('2026.2'). Cria o semestre como rascunho para você revisar no painel.
+function importarQuadroDoc(sem) {
+  const body = DocumentApp.openById(CFG.QUADRO_DOC_ID).getBody(), out = [];
+  let per = '';
+  const dflt = ['CÓDIGO', 'TURMA', 'SALA', 'DISCIPLINA', '2ª', '3ª', '4ª', '5ª', '6ª', 'MÓDULO', 'CH', 'PROFESSOR'];
+  for (let i = 0; i < body.getNumChildren(); i++) {
+    const el = body.getChild(i), ty = el.getType();
+    if (ty === DocumentApp.ElementType.PARAGRAPH) {
+      const s = el.asParagraph().getText().trim();
+      const m = s.match(/(\d+)\s*[ºo°]?\s*PER[ÍI]ODO\s*[–-]\s*(VESPERTINO|NOTURNO)/i);
+      if (m) per = m[1] + m[2][0].toUpperCase();
+      else if (/OPTATIVAS/i.test(s)) per = 'OP';
+      else if (/CR[ÉE]DITOS EXTERNOS/i.test(s)) per = 'EX';
+    } else if (ty === DocumentApp.ElementType.TABLE) {
+      const tb = el.asTable(), r0 = tb.getRow(0);
+      const first = r0.getCell(0).getText().trim().toUpperCase();
+      let hd = [], start = 0;
+      if (/^(SSN|GHT|GSO|GSI|-)/.test(first)) { hd = dflt; }
+      else { for (let c = 0; c < r0.getNumCells(); c++) hd.push(r0.getCell(c).getText().trim().toUpperCase()); start = 1; }
+      const ic = hd.findIndex(x => /C[ÓO]DIGO/.test(x)), it = hd.findIndex(x => /TURMA/.test(x)),
+        is = hd.findIndex(x => /SALA/.test(x)), ip = hd.findIndex(x => /PROFESSOR/.test(x)),
+        id = [1, 2, 3, 4, 5].map(d => hd.findIndex(x => x.indexOf((d + 1) + 'ª') === 0));
+      for (let r = start; r < tb.getNumRows(); r++) {
+        const row = tb.getRow(r), cell = k => (k >= 0 && k < row.getNumCells()) ? row.getCell(k).getText().trim() : '';
+        const cm = cell(ic).match(/SSN0*(\d+)/); if (!cm) continue;
+        id.forEach((k, d) => {
+          const hm = cell(k).match(/(\d{2})\s*\/\s*(\d{2})/);
+          if (hm) out.push({ cod: cm[1], turma: cell(it).replace(/^-$/, ''), sala: cell(is), dia: d + 1, hor: hm[1] + '-' + hm[2], prof: cell(ip).replace(/^-$/, ''), per: per, x: '' });
+        });
+      }
+    }
+  }
+  saveGrade(sem, out, 'rascunho');
+  return out.length + ' aulas importadas para ' + sem;
+}
+
+// ===== Cadastros (docentes/SIAPE, disciplinas/códigos, salas, regras de CH) =====
+function sh_(ss, n, hdr) {
+  let s = ss.getSheetByName(n);
+  if (!s) { s = ss.insertSheet(n); s.getRange(1, 1, 1, hdr.length).setValues([hdr]).setFontWeight('bold'); }
+  return s;
+}
+function rows_(ss, n, hdr) { return sh_(ss, n, hdr).getDataRange().getDisplayValues().slice(1).filter(x => x[0] || x[1]); }
+function readCad_(ss) {
+  const docs = rows_(ss, 'Docentes', ['Nome', 'SIAPE', 'Cargo', 'CH máx']).map(x => ({ n: x[0], s: x[1], cargo: x[2], max: x[3] }));
+  if (!docs.length) return null;
+  const disc = {}; rows_(ss, 'Disciplinas', ['Código', 'Nome', 'Tipo']).forEach(x => disc[x[0]] = { n: x[1], t: x[2] });
+  const salas = rows_(ss, 'Salas', ['Sala', 'Bloco']).map(x => ({ n: x[0], b: x[1] }));
+  const regras = rows_(ss, 'Regras', ['Cargo', 'CH máx']).map(x => ({ c: x[0], m: x[1] }));
+  return { docs, disc, salas, regras };
+}
+function saveCadastros(c) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = base_();
+    const w = (n, hdr, rows) => {
+      const s = sh_(ss, n, hdr); s.clearContents();
+      s.getRange(1, 1, 1, hdr.length).setValues([hdr]).setFontWeight('bold');
+      if (rows.length) s.getRange(2, 1, rows.length, hdr.length).setNumberFormat('@').setValues(rows);
+    };
+    w('Docentes', ['Nome', 'SIAPE', 'Cargo', 'CH máx'], c.docs.map(d => [d.n, d.s, d.cargo || '', d.max || '']));
+    w('Disciplinas', ['Código', 'Nome', 'Tipo'], Object.keys(c.disc).map(k => [k, c.disc[k].n, c.disc[k].t || '']));
+    w('Salas', ['Sala', 'Bloco'], c.salas.map(s => [s.n, s.b || '']));
+    w('Regras', ['Cargo', 'CH máx'], c.regras.map(r => [r.c, r.m || '']));  // linha "*" = limite padrão
+    return true;
+  } finally { lock.releaseLock(); }
+}
+
+// ===== Ensalamento (Doc) × planejamento: devolve as divergências =====
+function compararEnsalamento(sem) {
+  const grade = getAllData().grades[sem] || [], res = [];
+  const nz = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const body = DocumentApp.openById(CFG.ENS_DOC_ID).getBody();
+  let tn = '';
+  for (let i = 0; i < body.getNumChildren(); i++) {
+    const el = body.getChild(i), ty = el.getType();
+    if (ty === DocumentApp.ElementType.PARAGRAPH) {
+      const s = el.asParagraph().getText();
+      if (/NOTURNO/i.test(s)) tn = 'N'; else if (/VESPERTINO/i.test(s)) tn = 'V';
+    } else if (ty === DocumentApp.ElementType.TABLE && tn) {
+      const tb = el.asTable();
+      for (let r = 1; r < tb.getNumRows(); r++) {
+        const row = tb.getRow(r), sala = row.getCell(0).getText().trim().replace(/^Sala\s*/i, '');
+        if (!sala) continue;
+        for (let d = 1; d <= 5 && d < row.getNumCells(); d++) {
+          const lines = [...new Set(row.getCell(d).getText().split('\n').map(x => x.trim()).filter(Boolean))];
+          const pl = lines.find(l => /^Prof[a]?\.?\s/i.test(l));
+          const gr = grade.filter(a => a.sala === sala && Number(a.dia) === d && (Number(a.hor.split('-')[0]) < 18 ? 'V' : 'N') === tn);
+          const gtxt = gr.map(a => a.prof || a.x).join('; ') || '(vazio)';
+          let bad = false;
+          if (lines.length && pl) { const last = nz(pl.replace(/^Prof[a]?\.?\s+/i, '')).split(/\s+/).pop(); bad = !gr.some(a => nz(a.prof).indexOf(last) >= 0); }
+          else if (lines.length) bad = !gr.length;
+          else bad = gr.length > 0;
+          if (bad) res.push({ sala: sala, dia: d, turno: tn, ens: lines.join(' · ') || '(vazio)', grade: gtxt });
+        }
+      }
+    }
+  }
+  return res;
+}
+
+// ===== Fila de interesse em optativas =====
+function filaSheet_() { const ss = SpreadsheetApp.openById(CFG.FILA_ID); return ss.getSheetByName('Fila de Interesse') || ss.getSheets()[0]; }
+function readFila_() {
+  const sh = filaSheet_(), n = sh.getLastRow();
+  if (n < 3) return [];
+  return sh.getRange(3, 1, n - 2, 3).getDisplayValues().filter(r => r[0].trim()).map(r => ({ n: r[0].trim(), p: r[1], o: r[2] }));
+}
+function saveFila(rows, crit) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = filaSheet_(), last = Math.max(sh.getMaxRows(), 3);
+    sh.getRange(3, 1, last - 2, 3).clearContent();
+    if (rows.length) {
+      if (sh.getMaxRows() < rows.length + 2) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 2 - sh.getMaxRows());
+      sh.getRange(3, 1, rows.length, 3).setValues(rows.map(r => [r.n, r.p || '', r.o || '']));
+    }
+    PropertiesService.getScriptProperties().setProperty('CRIT_FILA', crit || '');
+    return true;
+  } finally { lock.releaseLock(); }
+}
+
+// Lista de docentes ocultados somente na aba Docentes de um semestre.
+function saveSemExcluidos(sem, ids) {
+  const p = PropertiesService.getScriptProperties(), all = JSON.parse(p.getProperty("SEM_EXCLUIDOS") || "{}");
+  all[String(sem)] = (ids || []).map(String); p.setProperty("SEM_EXCLUIDOS", JSON.stringify(all)); return true;
+}
+
+// Atualiza o status somente após concluir as demais gravações da confirmação.
+function setSemestreStatus(sem, status) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = base_().getSheetByName('Semestres'), values = sh.getDataRange().getDisplayValues();
+    let row = values.findIndex((r, i) => i > 0 && r[0] === String(sem));
+    if (row < 0) { row = sh.getLastRow(); sh.getRange(row + 1, 1, 1, 2).setValues([[String(sem), String(status)]]); }
+    else sh.getRange(row + 1, 2).setValue(String(status));
+    return true;
+  } finally { lock.releaseLock(); }
+}

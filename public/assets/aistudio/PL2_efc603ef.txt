@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planejamento SSN/ESS — UFF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--p0:#faf7f1;--p1:#fff;--p2:#f4efe4;--p3:#ebe4d2;--i0:#131820;--i1:#232b38;--i2:#47505f;--i3:#79808f;--l1:#e8dfcc;--l2:#d6caae;--br:#2c5a3e;--br2:#1f4229;--bs:#e6f0e9;--go:#b58a3f;--gs:#f6ecd4;--ok:#2c7a4a;--okb:#e3f1e6;--wa:#a97418;--wab:#f7ebd0;--da:#b03a3a;--dab:#f7e2e2;--r-sm:8px;--r:12px;--r-full:999px;--sh:0 1px 2px rgba(19,24,32,.06),0 4px 14px rgba(19,24,32,.05);--sh-md:0 6px 20px rgba(19,24,32,.1);--ez:cubic-bezier(.2,.7,.2,1);padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0);box-sizing:border-box}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--p0:#14110d;--p1:#1d1914;--p2:#26211a;--p3:#332c22;--i0:#f4efe4;--i1:#e6dfd0;--i2:#b8b0a0;--i3:#8f887a;--l1:#33291f;--l2:#4a3e2e;--bs:#1c2f22;--gs:#3a2f17;--okb:#1c2f22;--wab:#3a2f17;--dab:#3a1e1e}}
+:root[data-theme=dark]{--p0:#14110d;--p1:#1d1914;--p2:#26211a;--p3:#332c22;--i0:#f4efe4;--i1:#e6dfd0;--i2:#b8b0a0;--i3:#8f887a;--l1:#33291f;--l2:#4a3e2e;--bs:#1c2f22;--gs:#3a2f17;--okb:#1c2f22;--wab:#3a2f17;--dab:#3a1e1e}
+*{box-sizing:border-box}html,body{height:auto}
+body{margin:0;background:var(--p0);color:var(--i1);font:14px/1.5 Inter,system-ui,sans-serif}
+::selection{background:var(--gs);color:var(--i0)}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.01em;margin:0}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.lb{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--i3)}
+header{background:linear-gradient(180deg,#2c5a3e,#1f4229);color:#f4efe4;position:relative;padding:22px 0 26px}
+header:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,var(--go) 20%,var(--go) 80%,transparent)}
+.w{max-width:1360px;margin:0 auto;padding:0 28px}
+.hd{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.crest{width:52px;height:52px;border-radius:14px;background:rgba(181,138,63,.18);border:1px solid rgba(181,138,63,.5);display:grid;place-items:center;font:600 20px "Source Serif 4",serif;color:#e9cf98}
+header h1{font-size:22px;color:#faf7f1}
+.pill{display:inline-block;background:var(--go);color:#fff;border-radius:var(--r-full);padding:2px 10px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;margin-left:8px;vertical-align:middle}
+.sp{flex:1}
+.btn{border:1px solid var(--l2);background:var(--p1);color:var(--i1);border-radius:var(--r-sm);padding:9px 15px;font:500 13px Inter,sans-serif;cursor:pointer;transition:all .15s var(--ez)}
+.btn:hover{transform:translateY(-1px);box-shadow:var(--sh)}
+.btn.pr{background:var(--br);border-color:var(--br);color:#fff}.btn.go{background:var(--go);border-color:var(--go);color:#fff}
+.btn.gh{background:transparent;border-color:rgba(255,255,255,.3);color:#faf7f1}.btn.dg{color:var(--da)}
+.sub{background:var(--p1);border-bottom:1px solid var(--l1)}
+.sub .w{display:flex;gap:28px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap;align-items:center}
+.sub b{display:block;font-size:13px;color:var(--i0)}
+.tabs{display:flex;gap:4px;margin:20px 0 16px;border-bottom:1px solid var(--l1);overflow-x:auto}
+.tab{padding:10px 16px;border:0;background:none;font:500 13px Inter;color:var(--i2);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tab.on{color:var(--br2);border-bottom-color:var(--go);background:var(--bs);border-radius:var(--r-sm) var(--r-sm) 0 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:20px}
+.kpi{background:var(--p1);border:1px solid var(--l1);border-radius:var(--r);padding:16px;display:flex;gap:14px;align-items:center;box-shadow:var(--sh);transition:all .15s var(--ez)}
+.kpi:hover{transform:translateY(-2px);box-shadow:var(--sh-md)}
+.ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:18px;background:var(--bs);color:var(--br)}
+.kpi span{font-size:12px;color:var(--i3)}.kpi b{display:block;font-size:20px;color:var(--i0);font-variant-numeric:tabular-nums}
+.card{background:var(--p1);border:1px solid var(--l1);border-radius:var(--r);box-shadow:var(--sh);padding:16px;margin-bottom:20px}
+.fl{display:flex;gap:10px;flex-wrap:wrap;align-items:end;background:var(--p2);border-radius:var(--r);padding:14px;margin-bottom:16px}
+.fl label{display:flex;flex-direction:column;gap:4px}
+input,select{background:var(--p1);color:var(--i1);border:1px solid var(--l1);border-radius:var(--r-sm);padding:8px 10px;font:13px Inter;min-width:120px}
+input:focus,select:focus{outline:0;box-shadow:0 0 0 4px var(--gs);border-color:var(--go)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{position:sticky;top:0;background:var(--p2);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;text-align:left;padding:10px;color:var(--i2);white-space:nowrap}
+td{padding:8px 10px;border-top:1px solid var(--l1);vertical-align:top}
+td.sala{background:var(--gs);color:var(--br2);font-weight:600;white-space:nowrap}
+.al{display:block;width:100%;text-align:left;background:var(--p2);border:1px solid var(--l1);border-left:3px solid var(--br);border-radius:var(--r-sm);padding:6px 8px;margin-bottom:4px;cursor:pointer;font:12px/1.35 Inter;color:var(--i1);transition:all .15s var(--ez)}
+.al:hover{transform:translateY(-1px);box-shadow:var(--sh)}
+.al small{display:block;color:var(--i3)}.al.ev{border-left-color:var(--l2);opacity:.8}.al.cf{background:var(--dab);border-left-color:var(--da)}
+.al.wn{border-left-color:var(--wa)}
+.per{display:inline-block;font-size:9.5px;padding:1px 6px;border-radius:var(--r-full);background:var(--bs);color:var(--br);font-weight:600;letter-spacing:.05em;vertical-align:middle;margin-left:4px}
+.em{width:100%;min-height:28px;border:1px dashed transparent;background:none;border-radius:var(--r-sm);cursor:pointer;color:transparent}.em:hover{border-color:var(--l2);color:var(--i3)}
+.bd{display:inline-flex;align-items:center;gap:6px;border-radius:var(--r-full);padding:2px 10px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;background:var(--okb);color:var(--ok)}
+.bd:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.bd.w2{background:var(--wab);color:var(--wa)}.bd.d{background:var(--dab);color:var(--da)}
+.bar{height:6px;background:var(--p3);border-radius:var(--r-full);min-width:80px}.bar i{display:block;height:100%;border-radius:var(--r-full);background:linear-gradient(90deg,var(--br),var(--go))}
+dialog{border:1px solid var(--l1);border-radius:16px;background:var(--p1);color:var(--i1);padding:22px;width:min(520px,94vw);box-shadow:var(--sh-md)}
+dialog::backdrop{background:rgba(19,24,32,.4)}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.fg label{display:flex;flex-direction:column;gap:4px}.fg .f{grid-column:1/-1}.fg input,.fg select{width:100%}
+.note{font-size:12px;color:var(--i3);margin:8px 0 0}
+.hide{display:none}
+@media(max-width:760px){.w{padding:0 18px}.fg{grid-template-columns:1fr}}
+.ln{margin:2px 0;font-size:12px}.mut{color:var(--i3)}.pt{display:none}.ponly{display:none}.ch{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px}.rpi{margin-bottom:24px}
+@media print{@page{size:A4 landscape;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+header,.sub,.tabs,.kpis,.fl,.btn,#ban,.noprint{display:none!important}
+body{background:#fff;color:#000;font-size:10px}.w{max-width:none;padding:0}
+.pane{display:none!important}
+body[data-p=g] #g,body[data-p=d] #d,body[data-p=s] #s,body[data-p=l] #l,body[data-p=a] #a,body[data-p=c] #c,body[data-p=f] #f,body[data-p=r] #r,body[data-p=p] #p,body[data-p=all] .pane{display:block!important}
+.ponly{display:block!important;margin-bottom:8px;font-size:11px}
+.tw{overflow:visible}th{position:static}table{font-size:9px}tr,.al,.rpi h2{break-inside:avoid}
+.card{box-shadow:none;break-inside:auto;padding:6px;margin-bottom:10px}.al{padding:3px 5px}
+td input,td select,.fg{display:none!important}.pt{display:inline}
+body[data-pt=V] .card[data-tn=N],body[data-pt=N] .card[data-tn=V]{display:none!important}
+.rpi{page-break-after:always;margin:0}.rpi:last-child{page-break-after:auto}}
+.ban{background:var(--gs);border-bottom:1px solid var(--l1);padding:10px 0;font-size:13px}td input,td select{width:100%;min-width:70px;padding:5px 7px;font-size:12px}.sub select{min-width:110px}
+textarea{background:var(--p1);color:var(--i1);border:1px solid var(--l1);border-radius:var(--r-sm);padding:8px 10px;font:13px Inter,sans-serif;width:100%;margin-top:8px}textarea:focus{outline:0;box-shadow:0 0 0 4px var(--gs);border-color:var(--go)}@media print{textarea{display:none!important}}
+@media(max-width:760px){.w{padding-left:12px;padding-right:12px}.sub .w{gap:12px}.tabs{margin-top:12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi{padding:11px;gap:9px}.ic{width:36px;height:36px}.card{padding:12px}.fl{padding:10px}.fl label{flex:1 1 135px}table{min-width:680px}}
+@media print{@page{margin:8mm}body{font-size:9px}.w{padding:0}.ponly{border-bottom:1px solid #999;padding:0 0 6px;margin-bottom:8px}.card{border:1px solid #bbb;border-radius:4px}.al{break-inside:avoid}.rpi{break-after:page}.rpi:last-child{break-after:auto}td,th{padding:5px 6px}}</style>
+<style>
+:root,:root:not([data-theme="light"]),:root[data-theme="dark"],:root[data-theme=dark]{
+  color-scheme:light;
+  --paper-0:#F5F8F3;--paper-1:#FFFFFF;--paper-2:#ECF2E8;--paper-3:#D9E4D2;
+  --ink-0:#0C1A10;--ink-1:#1B2A1E;--ink-2:#46584A;--ink-3:#7B8A7E;
+  --line-1:#D9E3D3;--line-2:#B9C7B2;
+  --brand:#2F6B4F;--brand-2:#1B4332;--brand-3:#173A2A;--brand-soft:#DCEFE2;--brand-text:#173A2A;--brand-glow:rgba(47,107,79,.28);
+  --gold:#D4A017;--gold-2:#B3860F;--gold-soft:#FBEFC9;
+  --ok:#2F6B4F;--ok-bg:#DCEFE2;--warn:#8A6508;--warn-bg:#FBEFC9;--danger:#B03A3A;--danger-bg:#F7E0E0;--info:#2F6B4F;--info-bg:#ECF2E8;
+  --paper:#F5F8F3;--card:#FFFFFF;--alt:#ECF2E8;--line:#D9E3D3;--forest:#2F6B4F;--forest-d:#1B4332;--soft:#46584A;--muted:#7B8A7E;
+  --p0:#F5F8F3;--p1:#FFFFFF;--p2:#ECF2E8;--p3:#D9E4D2;--i0:#0C1A10;--i1:#1B2A1E;--i2:#46584A;--i3:#7B8A7E;--l1:#D9E3D3;--l2:#B9C7B2;--br:#2F6B4F;--br2:#1B4332;--bs:#DCEFE2;--go:#D4A017;--gs:#FBEFC9;--okb:#DCEFE2;--wa:#8A6508;--wab:#FBEFC9;--da:#B03A3A;--dab:#F7E0E0;
+}
+html,body{background:var(--paper-0,#F5F8F3);color:var(--ink-1,#1B2A1E);font-family:Inter,system-ui,sans-serif}
+h1,h2,h3,h4{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.01em;color:var(--ink-0,#0C1A10)}
+::selection{background:#FBEFC9;color:#0C1A10}
+:focus-visible{outline:2px solid #D4A017!important;outline-offset:2px!important}
+::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-thumb{background:#B9C7B2;border-radius:999px}
+button,input,select,textarea{font-family:Inter,system-ui,sans-serif}
+.card,.panel,.kpi,.modal,.modal-content,.dialog,.table-wrap,.table-container,.sidebar,.filter-card,.stat-card,.metric-card,.section-card,.content-card,.surface,.sheet,.drawer{background-color:#FFFFFF;border-color:#D9E3D3}
+.app-header,.header,.topbar,.hero,.page-header{background-color:#1B4332;color:#F3F8F1}
+.app-header h1,.header h1,.topbar h1,.hero h1,.page-header h1{color:#F3F8F1}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(max-width:760px){.w{padding-left:12px;padding-right:12px}.sub .w{gap:12px}.tabs{margin-top:12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi{padding:11px;gap:9px}.ic{width:36px;height:36px}.card{padding:12px}.fl{padding:10px}.fl label{flex:1 1 135px}table{min-width:680px}}
+@media print{@page{margin:8mm}body{font-size:9px}.w{padding:0}.ponly{border-bottom:1px solid #999;padding:0 0 6px;margin-bottom:8px}.card{border:1px solid #bbb;border-radius:4px}.al{break-inside:avoid}.rpi{break-after:page}.rpi:last-child{break-after:auto}td,th{padding:5px 6px}}</style>
+</head><body>
+<header><div class="w hd"><div class="crest" aria-hidden="true">SS</div>
+<div><h1>Planejamento Acadêmico <span class="pill">SSN/ESS</span></h1><div style="font-size:12px;opacity:.8">Departamento de Serviço Social · Niterói · UFF</div></div><div class="sp"></div>
+<button class="btn gh" id="bTema" aria-label="Alternar tema">Tema</button>
+<button class="btn gh" id="bPr">Imprimir aba</button><button class="btn gh" id="bPrAll">Imprimir tudo</button><button class="btn gh" id="bExp">Exportar JSON</button><button class="btn gh" id="bExpSem">Exportar semestre</button>
+<button class="btn gh" id="bSv">Salvar na planilha</button></div></header>
+<div class="sub"><div class="w"><div><span class="lb">Semestre</span><select id="semL" aria-label="Semestre"></select></div><button class="btn" id="bNs">Novo semestre vazio</button><button class="btn go" id="bRep">Replicar semestre</button>
+
+<div><span class="lb">Conexão</span><b id="conn"></b> <a id="baseLink" hidden target="_blank" rel="noopener">Abrir planilha base</a></div></div></div>
+<div id="ban"></div>
+<div id="ph" class="ponly w"></div>
+<main class="w">
+<nav class="tabs" role="tablist"><button class="tab on" data-t="g">Grade Unificada</button><button class="tab" data-t="d">Docentes</button><button class="tab" data-t="s">Ensalamento</button><button class="tab" data-t="l">Editar em lista</button><button class="tab" data-t="a">Afastamentos</button><button class="tab" data-t="f">Fila de Optativas</button><button class="tab" data-t="c">Cadastros</button><button class="tab" data-t="r">Relatórios</button><button class="tab" data-t="p">Pendências</button></nav>
+<section class="kpis" id="kpis"></section>
+<div id="g" class="pane">
+<div class="fl"><label><span class="lb">Turno</span><select id="fT"><option value="">Todos</option><option value="V">Vespertino</option><option value="N">Noturno</option></select></label>
+<label><span class="lb">Dia</span><select id="fD"><option value="">Todos</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+<label><span class="lb">Busca</span><input id="fQ" placeholder="docente, disciplina, sala…"></label>
+<label><span class="lb">Exibir</span><select id="fC"><option value="">Tudo</option><option value="c">Só conflitos</option><option value="a">Só alertas</option></select></label>
+<div class="sp"></div><button class="btn" data-pr="g:V">Imprimir vespertino</button><button class="btn" data-pr="g:N">Imprimir noturno</button><button class="btn" data-pr="g">Imprimir grade</button><button class="btn pr" id="bNew">Nova alocação</button></div>
+<div id="grid"></div></div>
+<div id="d" class="pane hide"><div class="card tw" id="dt"></div></div>
+<div id="s" class="pane hide"><div class="card tw" id="st"></div></div>
+<div id="l" class="pane hide"><div class="fl"><button class="btn pr" id="bNew2">Nova alocação</button><span class="note" style="margin:0">Esta é a mesma grade em formato de planilha: é aqui que se produz o planejamento e se edita o rascunho de um novo semestre. Cada campo salva ao sair dele.</span></div><div class="card tw" id="lt"></div></div>
+<div id="a" class="pane hide"><div class="fl"><button class="btn pr" id="aAdd">Adicionar linha</button><button class="btn" id="aSave">Salvar afastamentos</button><span class="note" id="aN" style="margin:0"></span></div><div class="tabs" id="aTabs"></div><div class="card tw" id="at"></div></div>
+<div id="f" class="pane hide"><div class="fl"><button class="btn pr" data-fa="1">Adicionar à fila</button><button class="btn" id="fSave">Salvar fila</button><span class="note" id="fN" style="margin:0"></span></div><div class="card"><div class="lb">Critérios da comissão de planejamento</div><textarea id="fCrit" rows="3" placeholder="Registre aqui os critérios definidos pela comissão (a planilha só traz a ordem e a coluna de prioridade)."></textarea><div class="pt" id="fCritP" style="white-space:pre-wrap"></div></div><div class="card tw" id="ft"></div><div id="fx"></div></div>
+<div id="c" class="pane hide"><div class="fl"><button class="btn" id="cSave">Salvar cadastros</button><span class="note" style="margin:0">Salva docentes, disciplinas, salas e regras na planilha.</span></div><div id="cad"></div></div>
+<div id="r" class="pane hide"><div class="fl"><label><span class="lb">Relatório por</span><select id="rT"><option value="d">Docente</option><option value="s">Sala</option><option value="c">Disciplina</option></select></label><label><span class="lb">Item</span><select id="rI" style="min-width:260px"></select></label><button class="btn" onclick="rel()">Visualizar</button><button class="btn pr" id="bGen">Gerar PDF / imprimir</button></div><div id="rp"></div><p class="note">Em “Imprimir”, escolha “Salvar como PDF”, papel A4 em paisagem.</p></div>
+<div id="p" class="pane hide"><div id="pd"></div>
+<div class="card"><div class="ch"><h3>Ensalamento × Quadro de Horários</h3><button class="btn noprint" id="bEns">Verificar divergências</button></div><div id="ens"><p class="note">Compara o Google Doc do Ensalamento com o planejamento do semestre.</p></div></div>
+<div class="card"><h3>Comparar semestres</h3><div class="fl" style="margin-top:12px"><label><span class="lb">De</span><select id="cA"></select></label><label><span class="lb">Para</span><select id="cB"></select></label></div><div id="cr"></div></div></div>
+</main>
+<dialog id="dlg"><h2 id="dT">Alocação</h2><div class="fg">
+<label class="f"><span class="lb">Disciplina</span><select id="mC"></select></label>
+<label><span class="lb">Turma</span><input id="mTu"></label><label><span class="lb">Sala</span><input id="mS" list="ls"></label>
+<label><span class="lb">Dia</span><select id="mD"><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4">Quinta</option><option value="5">Sexta</option></select></label>
+<label><span class="lb">Horário</span><select id="mH"><option>14-18</option><option>18-22</option><option>14-16</option><option>16-18</option></select></label>
+<label class="f"><span class="lb">Docente</span><input id="mP" list="lp"></label><label class="f"><span class="lb">Co-docente (opcional)</span><input id="mP2" list="lp"></label>
+<label><span class="lb">Período</span><select id="mPe"></select></label><label><span class="lb">Ênfase / obs.</span><input id="mX"></label></div>
+<datalist id="ls"></datalist><datalist id="lc"></datalist><datalist id="lp"></datalist>
+<div style="display:flex;gap:8px"><button class="btn dg" id="mDel">Excluir</button><div class="sp"></div><button class="btn" id="mCan">Cancelar</button><button class="btn pr" id="mOk">Salvar</button></div></dialog>
+<dialog id="dRep"><h2>Replicar semestre</h2><div class="fg"><label class="f"><span class="lb">Semestre base (copiar de)</span><select id="rB"></select></label><label class="f"><span class="lb">Novo semestre (destino)</span><input id="rN"></label></div><p class="note">Cria um rascunho editável; o semestre base não é alterado. Afastamentos e cadastros são contínuos e não são copiados nem zerados.</p><div style="display:flex;gap:8px;margin-top:14px"><div class="sp"></div><button class="btn" id="rCan">Cancelar</button><button class="btn pr" id="rOk">Criar rascunho</button></div></dialog>
+<script>
+// ===== DADOS REAIS (Drive: Quadro de Horários 2026.2, Ensalamento 2026.2, Afastamentos SSN/ESS, Distribuição) =====
+const NM={143:"Cidadania, Direitos Sociais e Espaços Sócio-Políticos",280:"Tóp. Vida Social e Formação Social Brasileira",281:"Tóp. Fundamentos do Serviço Social",282:"Tóp. Políticas Sociais e Serviço Social",284:"Acumulação Capitalista e Questão Social",285:"Direitos Humanos e Legislação Social",289:"Famílias, Políticas Sociais e SS no Brasil",290:"Formação Social Brasileira",291:"Fund. Hist. Teórico-Metodológicos I",292:"Fund. Hist. Teórico-Metodológicos II",293:"Fund. Hist. Teórico-Metodológicos III",294:"Fund. Hist. Teórico-Metodológicos IV",295:"Fund. Ontológicos da Ética e Ética Profissional",296:"Introdução à Crítica da Economia Política",298:"Introdução ao Serviço Social",299:"Introdução aos Estudos Filosóficos",300:"Movimentos Sociais e Serviço Social",301:"OTP I",302:"OTP II",306:"Pensamento Social I",307:"Pesquisa Social e Serviço Social",308:"Planejamento Social e Serviço Social",309:"Política Social I",310:"Política Social II",311:"Pensamento Social II",313:"Questão Étnico-Racial no Brasil e SS",314:"Questão Urbana, Agrária e Ambiental",315:"Relações Sociais de Gênero, Questão Social e SS",316:"SS e os Espaços Sócio-Ocupacionais",317:"SAE I",318:"SAE II",319:"SAE III",320:"Teoria Política",321:"Universidade e Produção do Conhecimento",322:"Oficina de Supervisão de Estágio I",323:"Oficina de Supervisão de Estágio II",EV:"Evento / uso não-curricular"};
+// cód|turma|sala|dia(1=seg)|horário|docente(s)|período|ênfase
+const RAW=`321|K2|414|5|14-18|Kátia Lima|1V
+298|L8|414|4|14-18|Luzia Galaxe|1V
+299|L0|414|2|14-18|Luiz Marcos|1V
+321|K1|207|4|18-22|Kátia Lima|1N
+298|P2|414|5|18-22|Priscila Keiko|1N
+299|L7|207|2|18-22|Luiz Marcos|1N
+291|A9|207|5|18-22|Áurea Dias|2N
+320|L2|414|1|18-22|Lenaura Lobato|2N
+296|A7|414|4|18-22|Andréa Vale|2N
+284|F3|218|2|14-18|Henrique Rozendo|3V
+290|L3|207|5|14-18|Letícia Batista|3V
+306|T2|214|1|14-18|Tatiana Dahmer|3V
+309|L2|414|3|14-18|Lenaura Lobato|3V
+292|E1|207|4|14-18|Ebe Campinha|3V
+284|J0|401|1|18-22|Javier Blank|3N
+292|A1|201|4|18-22|Adriana Ramos|3N
+306|A3|216|5|18-22|Ana Cristina Oliveira|3N
+309|F3|218|3|18-22|Henrique Rozendo|3N
+290|D1|401|2|18-22|Douglas Barboza|3N
+315|C1|218|4|14-18|Camila Carduz|4V
+313|S1|410|2|14-18|Sandra Vaz|4V
+310|A8|414|2|18-22|Ângela Vasconcelos|4N
+311|J0|414|3|18-22|Javier Blank|4N
+293|S3|201|5|18-22|Ana Carolina Vazquez|4N
+315|A3|207|1|18-22|Ana Cristina Oliveira|4N
+313|J1|214|4|18-22|Jacqueline Botelho|4N
+308|L6|207|1|14-18|Lucília Carvalho|5V
+316|L9|218|3|14-18|Luzia Galaxe|5V
+295|F1|203|4|14-18|Fábio Simas|5V
+307|S4|214|2|14-18|Ethiene Santos|5V
+294|J8|203|5|14-18|Juliano Zancanelo|5V
+308|M2|401|3|18-22|Mônica Senna|5N
+316|L3|218|5|18-22|Letícia Batista|5N
+294|G1|401|4|18-22|Gleyce Figueiredo|5N
+295|A2|218|2|18-22|Adrianyce Angélica|5N
+307|J2|201|1|18-22|Janaína Camargo|5N
+301|T3|205|1|14-18|Tatiana Reis|6V
+317|J2|205|2|14-18|Janaína Camargo|6V
+285|G2|218|1|18-22|Gustavo Gomes|6N
+317|A1|317|2|18-22|Adriana Ramos|6N
+317|E3|201|2|18-22|Eliane Guimarães|6N
+317|C1|319|2|18-22|Camila Carduz|6N
+301|L5|205|3|18-22|Lúcia Soares|6N
+301|S3|203|3|18-22|Ana Carolina Vazquez|6N
+289|S4|218|4|18-22|Ethiene Santos|6N
+318|F1|201|2|14-18|Fábio Simas|7V
+302|G1|205|4|14-18|Gleyce Figueiredo|7V
+314|I1|205|3|14-18|Ivan Ducatti/Ana Carolina Vazquez|7V
+300|F2|414|1|14-18|Francine Helfreich|7V
+302|E3|201|3|18-22|Eliane Guimarães|7N
+302|L6|205|1|18-22|Lucília Carvalho|7N
+318|R3|315|2|18-22|Rodrigo Silva Lima|7N
+318|P1|Espaço Avançado|2|18-22|Paula Kropf|7N
+318|J6|203|2|18-22|Jussara Assis|7N
+318|J8|410|2|18-22|Juliano Zancanelo|7N
+300|T2|205|4|18-22|Tatiana Dahmer|7N
+314|J1|401|5|18-22|Jacqueline Botelho|7N
+307|T3|201|4|14-18|Tatiana Reis|8V
+319|F2|203|2|14-18|Francine Helfreich|8V
+307|P2|216|3|18-22|Priscila Keiko|8N
+319|E1|313|2|18-22|Ebe Campinha|8N
+319|L4|312|2|18-22|Luci Faria|8N
+322|L5|205|2|18-22|Lúcia Soares|9N
+323|J5|214|2|18-22|Júlia de Paula|10N
+143|I1|201|5|14-16|Ivan Ducatti/Ethiene Santos|EX
+143|I2|201|5|16-18|Ivan Ducatti/Ethiene Santos|EX
+281|A9|218|5|14-18|Áurea Dias|OP|Sócio-jurídico
+280|G2|218|1|14-18|Gustavo Gomes|OP|Ecossocialismo e direitos socioambientais
+280|J5|216|4|18-22|Júlia de Paula|OP|Representação artística da barbárie
+281|S2|216|2|18-22|Sulamita Bezerra|OP|
+281|A7|216|2|14-18|Andréa Vale|OP|Tecnologia, sociedade e educação
+282|A8|207|2|14-18|Ângela Vasconcelos|OP|Migração e refúgio
+282|R2|207|3|18-22|Robson Roberto|OP|Política de assistência social
+EV||201|1|14-18||EV|UFFESPA
+EV||203|1|14-18||EV|UFFESPA
+EV||207|3|14-18||EV|Plenária departamental e colegiado
+EV||214|3|14-18||EV|Círculo de Cultura
+EV||216|3|14-18||EV|Círculo de Cultura
+EV||401|1|14-18||EV|Pré-vestibular
+EV||401|2|14-18||EV|Pré-vestibular
+EV||401|3|14-18||EV|Pré-vestibular
+EV||401|4|14-18||EV|Pré-vestibular
+EV||401|5|14-18||EV|Pré-vestibular`;
+const DOCSTR=`ADRIANA RAMOS|3487549
+ADRIANA SOARES DUTRA|1020989
+ADRIANYCE ANGELICA SILVA DE SOUSA|1728302
+ANA CAROLINA BRANDAO VAZQUEZ|1209675
+ANA CRISTINA OLIVEIRA DE OLIVEIRA|1222365
+ANA LIVIA ADRIANO|2052388
+ANA PAULA ORNELLAS MAURIEL|2336133
+ANDRE AUGUSTO PEREIRA BRANDAO|310616
+ANDREA ARAUJO DO VALE|2916133
+ANGELA MAGALHAES VASCONCELOS|311521
+ANTONIO CESAR PIMENTEL CALDEIRA|6310531
+ARIANA KELLY DOS SANTOS|1213036
+AUREA CRISTINA SANTOS DIAS|2730561
+CAMILA CARDUZ ROCHA|2908691
+CAMILA CARDUZ ROCHA|1908691
+CAROLINA GILABERTE BARBOSA DE OLIVEIRA|3472865
+DOUGLAS RIBEIRO BARBOZA|1804117
+EBE CAMPINHA DOS SANTOS|3058443
+EBLIN JOSEPH FARAGE|1566746
+ELIANE MARTINS DE SOUZA GUIMARAES|1060987
+EMILIE FAEDO DELLA GIUSTINA|3061562
+ERIKA SCHREIDER|1862368
+FABIO DO NASCIMENTO SIMAS|2227715
+FRANCINE HELFREICH COUTINHO DOS SANTOS|2546766
+FRANCISCO HENRIQUE DA COSTA ROZENDO|1694859
+GLEYCE FIGUEIREDO DE LIMA|2581053
+GUSTAVO FRANCA GOMES|2058575
+IVAN DUCATTI|1846952
+JACQUELINE ALINE BOTELHO LIMA BARBOZA|1898061
+JANAINA ALBUQUERQUE DE CAMARGO|1866419
+JAVIER BLANK|2884477
+JOAO BOSCO HORA GOIS|311151
+JULIA APARECIDA SOARES DE PAULA|2240338
+JULIANO ZANCANELO REZENDE|1170813
+JUSSARA FRANCISCA DE ASSIS DOS SANTOS|3149300
+KATIA REGINA DE SOUZA LIMA|311332
+LARISSA DAHMER PEREIRA|2358597
+LENAURA DE VASCONCELOS COSTA LOBATO|1109970
+LETICIA BATISTA DA SILVA|1533951
+LUANA REIS ANDRADE|3474209
+LUCI FARIA PINHEIRO|2420144
+LUCIA MARIA DA SILVA SOARES|1329962
+LUCILIA CARVALHO DA SILVA|2570491
+LUIZ MARCOS DE LIMA JORGE|1213723
+LUZIA HELENA GALAXE DE LIMA TAVARES|302920
+MARCO MARQUES PESTANA DE AGUIAR GUEDES|1747952
+MARIA CRISTINA PAULO RODRIGUES|2215485
+MARIANA FERNANDES ALCOFORADO BELTRAO|1335313
+MONICA DE CASTRO MAIA SENNA|988956
+PAULA DOS SANTOS KROPF|1394700
+PRISCILA KEIKO COSSUAL SAKURADA|1135161
+ROBSON ROBERTO DA SILVA|1212729
+RODRIGO SILVA LIMA|3534321
+SANDRA REGINA VAZ DA SILVA|2251217
+SULAMITA BEZERRA DE LIMA|311423
+TATHIANA MEYRE DA SILVA GOMES|2447440
+TATIANA DAHMER PEREIRA|1168050
+TATIANA RANGEL REIS|2052575
+VALERIA ROSA BICUDO|1341878`;
+// Aba "Docentes Afastados" completa: Ano|Professor/a|Início|Fim|Plenária|Modalidade
+const AFROWS=`2026|Luiz Marcos||||Licença Saúde
+2026|Fábio Simas||||Pós-Doutorado
+2026|Rodrigo Silva Lima||||Pós-Doutorado
+2026|Lucília Carvalho||||Pós-Doutorado
+2026|Priscila Keiko||||Licença Capacitação
+2026|Gleyce Figueiredo||||Licença Capacitação
+2026|Maria Cristina Paulo||||Pós-Doutorado
+2026|Larissa Dahmer||||Licença Capacitação
+2026|Valéria Bicudo||||Licença Capacitação
+2026|Maria Cristina Gramling||||Licença Cônjuge
+2026|César Caldeira||||Licença prêmio
+2026|Miriam Reis||||Aposentadoria
+2025|Adriana Ramos||||Pós-Doutorado
+2025|Ana Cristina Oliveira||||Pós-Doutorado
+2025|Andrea Araujo Do Vale||||Pós-Doutorado
+2025|Larissa Dahmer Pereira||||Pós-Doutorado
+2025|Leticia Batista Da Silva||||Pós-Doutorado
+2025|Julia Aparecida De Paula||||Licença Capacitação
+2025|Robson Roberto Da Silva||||Licença Capacitação
+2024|Priscila Keiko|04.09.2023|03.09.2024|Ata Jul/24|Pós-Doutorado
+2024|Emilie Faedo|01.01.2024|31.12.2024|Ata Jul/24|Pós-Doutorado
+2024|Lucília Carvalho|21.08.2023|21.11.2023|Ata Jul/24|Licença Capacitação
+2024|Lenaura Lobato|21.09.2023|20.12.2023|Ata Jul/24|Licença Capacitação
+2024|Janaína Albuquerque|01.02.2024|30.01.2025|Ata nov/24|Pós-Doutorado
+2024|Tatiana Dahmer|01.02.2024|30.01.2025|Ata nov/24|Pós-Doutorado
+2024|Kátia Lima|19.02.2024|19.02.2025|Ata dez/24|Pós-Doutorado
+2024|Áurea Dias|18.03.2024|15.06.2024|Ata dez/24|Licença Capacitação
+2024|Andréa Vale|18.03.2024|16.06.2024|Ata dez/24|Licença Capacitação
+2024|Tathiana Meyre|11.03.2024|08.06.2024|Ata dez/24|Licença Capacitação
+2023|Júlia de Paula|04.09.2023|03.09.2024|Ata Jun/23|Pós-Doutorado
+2023|Francine|01.09.2023|31.08.2024|Ata Jun/23|Pós-Doutorado
+2023|Tatiana Dahmer|01.09.2023|29.11.2023|Ata jun/23|Licença Capacitação
+2022|Luci Faria|15.10.2022|15.01.2023|Ata jul/22|Licença Capacitação
+2022|Monica Senna|16.11.2022|13.02.2023|set./22|Licença Capacitação
+2022|Jaqueline Botelho|15.04.2023|15.07.2023|Ata dez/22|Licença Capacitação
+2022|Javier Blank|24.02.2023|25.05.2023|Ata dez/22|Licença Capacitação
+2022|Ana Lívia|03.04.2023|03.07.2023|Ata dez/22|Licença Capacitação
+2022|Ângela Vasconcelos|03.04.2023|02.07.2023|Ata dez/22|Licença Capacitação
+2022|Eblin Farage|15.03.2023|15.06.2023|Ata dez/22|Licença Capacitação
+2022|Kátia Lima|15.03.2023|15.06.2023|Ata dez/22|Licença Capacitação
+2021|Rita Freitas|30.11.2021|01.03.2022|Ata jul/21|Licença Capacitação
+2021|Mônica Senna|16.11.2021|15.11.2022|Ata set/21|Pós-Doutorado
+2021|Sandra Vaz|03.02.2022|04.08.2022|Ata dez/21|Doutorado
+2021|Javier Blank|01.03.2022|28.02.2023|Ata dez./21|Pós-Doutorado
+2020|Javier Blank|10/03/2021|09.03.2022|Ata dez/20|Pós-Doutorado
+2020|Maria Cristina|01/03/2021|01.03.2022|Ata dez/20|Pós-Doutorado
+2019|Aurea Dias|16.02.2020|30.06.2020|dez./2019|Doutorado
+2019|Fábio Simas|11.03.2020|10.06.2020|dez./2019|Doutorado
+2019|Eblin Farage|01.04.2020|30.06.2020|dez./2019|Licença Capacitação
+2019|Ana Paula Mauriel|01.04.2020|30.06.2020|dez./2019|Licença Capacitação
+2019|Larissa Dahmer|01.04.2020|30.06.2020|dez./2019|Licença Capacitação
+2019|Luzia Galaxe|06.04.2020|05.07.2020|dez./2019|Licença Capacitação
+2019|Eliane Guimarães|09.03.2020|08.03.2021|dez./2019|Pós-Doutorado
+2019|Tathiana Meyre|07.02.2020|06.02.2021|dez./2019|Pós-Doutorado
+2018|Adrianyce Angélica|01.04.2019|30.06.2019|dez./2018|Licença Capacitação
+2018|Ana Cristina Oliveira|15.04.2019|13.07.2019|dez./2018|Licença Capacitação
+2018|Lenaura Lobato|01.05.2019|31.07.2019|dez./2018|Licença Capacitação
+2018|Maria Cristina|08.04.2019|06.07.2019|dez./2018|Licença Capacitação
+2018|Francine Helfreich|05.08.2019|04.11.2019|dez./2018|Licença Capacitação
+2018|Rodrigo Lima|02.10.2019|30.12.2019|dez./2018|Licença Capacitação
+2018|Tatiana Dahmer|01.08.2019|31.10.2019|dez./2018|Licença Capacitação`;
+const FILA0=`Valeria Rosa Bicudo|Não tem participação anterior a 2024.2
+Camila Carduz Rocha|Não tem participação anterior a 2024.2
+João Bosco Hora Gois|Não tem participação anterior a 2024.2
+Francisco Henrique da Costa Rozendo|Não tem participação anterior a 2024.2
+Adriana Soares Dutra|Não tem participação anterior a 2024.2
+André Augusto Pereira Brandão|Não tem participação anterior a 2024.2
+Sandra Regina Vaz da Silva|Não tem participação anterior a 2024.2
+Emilie Faedo Della Giustina|Não tem participação anterior a 2024.2
+Jacqueline Aline Botelho Lima|Não tem participação anterior a 2024.2
+Priscila Keiko Cossual Sakurada|Participou em 2024.2
+Luiz Marcos de Lima Jorge|Participou em 2024.2
+Ângela Magalhães Vasconcelos|Participou em 2024.2
+Tatiana Rangel Reis|Participou em 2025.1
+Rodrigo Silva Lima|Participou em 2025.1
+Lucilia Carvalho da Silva|Participou em 2025.1
+Lenaura de Vasconcelos Costa Lobato|Participou em 2025.1
+Fábio do Nascimento Simas|Participou em 2025.1
+Ebe Campinha dos Santos|Participou em 2025.1
+Kátia Regina de Souza Lima|Participou em 2025.2
+Janaina Albuquerque de Camargo|Participou em 2025.2
+Julia Aparecida Soares de Paula|Participou em 2026.1
+Gustavo França Gomes|Participou em 2026.1
+Andréa Araujo do Vale|Participou em 2026.1
+Robson Roberto da Silva|Participou em 2026.1
+Luzia Helena Galaxe de Lima|Participou em 2026.2
+Sulamita Bezerra de Lima|Participou em 2026.1 e 2026.2`;
+const CARGOS={"Adriana Dutra":"Coord. Pós-graduação","Ana Lívia Adriano":"Coord. Graduação","Ana Paula Mauriel":"Coord. Pós-graduação","André Brandão":"Cargo na PROEX","Eblin Farage":"Direção da ESS","Emilie Faedo":"Vice-direção da ESS","João Bosco":"Coord. Pós-graduação","Jussara Assis":"Coord. Estágio","Marco Pestana":"Chefe de Departamento","Mônica Senna":"Vice-coord. Pós-graduação","Paula Kropf":"Coord. Extensão","Robson Roberto":"Vice-coord. Curso","Sandra Vaz":"Subchefe de Departamento","Tathiana Gomes":"Vice-coord. Pós-graduação","Ângela Vasconcelos":"Vice-coord. Prog. GCUB Palestina"};
+// ===== FIM DOS DADOS =====
+let DOCS=DOCSTR.split("\n").map(l=>{const p=l.split("|");return{n:tc(p[0]),s:p[1]}});
+const DIAS=["","Segunda","Terça","Quarta","Quinta","Sexta"];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const nz=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const strip=s=>String(s||"").replace(/\s*[·(].*$/,"").trim();
+const tk=s=>nz(strip(s)).replace(/[^a-z ]/g," ").split(/\s+/).filter(Boolean);
+const tc=s=>String(s||"").toLocaleLowerCase("pt-BR").replace(/(^|[\s-])\S/g,c=>c.toLocaleUpperCase("pt-BR"));
+const cd=c=>/^\d+$/.test(c)?"SSN00"+c:c;
+const normCod=c=>{c=String(c).trim();const m=c.match(/^SSN0*(\d+)$/i);return m?m[1]:c.toUpperCase()};
+const GS=typeof google!=="undefined"&&google.script&&google.script.run;
+const parse=()=>RAW.split("\n").map((l,i)=>{const p=l.split("|");return{id:i+1,cod:p[0],turma:p[1],sala:p[2],dia:+p[3],hor:p[4],prof:p[5],per:p[6],x:p[7]||""}});
+const AFH="Ano|Professor/a|Início da Licença|Fim da licença|Plenária|Modalidade".split("|");
+let DB;try{DB=JSON.parse(localStorage.getItem("ssn-db4"))}catch(e){}
+const D=()=>DB.docs;
+const findDoc=n=>{const t=tk(n);return t.length?D().find(d=>{const u=tk(d.n);return t.every(x=>u.includes(x))}):null};
+const canon=n=>{const d=findDoc(n);return d?d.s:tk(n).join(" ")};
+// Rótulos curtos solicitados para exibição; a identificação completa segue armazenada.
+const APELIDOS={
+"ADRIANA RAMOS":"ADRIANA RAMOS","ADRIANA SOARES DUTRA":"ADRIANA DUTRA","ADRIANYCE ANGELICA SILVA DE SOUSA":"ADRIANYCE ANGELICA","ANA CAROLINA BRANDAO VAZQUEZ":"ANA VAZQUEZ","ANA CRISTINA OLIVEIRA DE OLIVEIRA":"ANA CRISTINA","ANA LIVIA ADRIANO":"ANA LIVIA","ANA PAULA ORNELLAS MAURIEL":"ANA PAULA","ANDRE AUGUSTO PEREIRA BRANDAO":"ANDRE BRANDÃO","ANDREA ARAUJO DO VALE":"ANDREA VALE","ANGELA MAGALHAES VASCONCELOS":"ANGELA VASCONCELLOS","ANTONIO CESAR PIMENTEL CALDEIRA":"CESAR CALDEIRA","AUREA CRISTINA SANTOS DIAS":"AUREA CRISTINA","CAMILA CARDUZ ROCHA":"CAMILA ROCHA","DOUGLAS RIBEIRO BARBOZA":"DOUGLAS BARBOZA","EBE CAMPINHA DOS SANTOS":"EBE CAMPINHA","EBLIN JOSEPH FARAGE":"EBLIN FARAGE","ELIANE MARTINS DE SOUZA GUIMARAES":"ELIANE GUIMARÃES","EMILIE FAEDO DELLA GIUSTINA":"EMILIE FAEDO","FABIO DO NASCIMENTO SIMAS":"FABIO SIMAS","FRANCINE HELFREICH COUTINHO DOS SANTOS":"FRANCINE HELFREICH","FRANCISCO HENRIQUE DA COSTA ROZENDO":"HENRIQUE ROZENDO","GLEYCE FIGUEIREDO DE LIMA":"GLEYCE FIGUEIREDO","GUSTAVO FRANCA GOMES":"GUSTAVO FRANCA","JACQUELINE ALINE BOTELHO LIMA":"JACQUELINE BOTELHO","JANAINA ALBUQUERQUE DE CAMARGO":"JANAINA ALBUQUERQUE","JAVIER BLANK":"JAVIER BLANK","JOAO BOSCO HORA GOIS":"JOÃO BOSCO","JULIA APARECIDA SOARES DE PAULA":"JULIA DE PAULA","JULIANO ZANCANELO REZENDE":"JULIANO ZANCANELO","JUSSARA FRANCISCA DE ASSIS DOS SANTOS":"JUSSARA DE ASSIS","KATIA REGINA DE SOUZA LIMA":"KATIA LIMA","LARISSA DAHMER PEREIRA":"LARISSA DAHMER","LENAURA DE VASCONCELOS COSTA LOBATO":"LENAURA LOBATO","LETICIA BATISTA DA SILVA":"LETICIA BATISTA","LUCI FARIA PINHEIRO":"LUCI PINHEIRO","LUCIA MARIA DA SILVA SOARES":"LUCIA SOARES","LUCILIA CARVALHO DA SILVA":"LUCILIA CARVALHO","LUIZ MARCOS DE LIMA JORGE":"LUIZ MARCOS","LUZIA HELENA GALAXE DE LIMA":"LUZIA GALAXE","MARCO MARQUES PESTANA DE AGUIAR GUEDES":"MARCO PESTANA","MARIA CRISTINA PAULO RODRIGUES":"MARIA CRISTINA","MARIANA FERNANDES ALCOFORADO BELTRAO":"MARIANA BELTRÃO","MONICA DE CASTRO MAIA SENNA":"MONICA SENNA","PAULA DOS SANTOS KROPF":"PAULA KROPF","PRISCILA KEIKO COSSUAL SAKURADA":"KEIKO SAKURADA","ROBSON ROBERTO DA SILVA":"ROBSON DA SILVA","RODRIGO SILVA LIMA":"RODRIGO SILVA","SANDRA REGINA VAZ DA SILVA":"SANDRA VAZ","SULAMITA BEZERRA DE LIMA":"SULAMITA BEZERRA","TATHIANA MEYRE DA SILVA GOMES":"TATHIANA GOMES","TATIANA DAHMER PEREIRA":"TATIANA DAHMER","TATIANA RANGEL REIS":"TATIANA REIS","VALERIA ROSA BICUDO":"VALERIA BICUDO","ETHIENE DA PURIFICAÇÃO DOS ANJOS SANTOS":"ETHIENE SANTOS"
+};
+const nomeExibicao=n=>{const s=strip(n),k=nz(s).replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim().toUpperCase();return APELIDOS[k]||s};
+const disp=n=>tc(nomeExibicao(n));
+// Nome é o rótulo visível; SIAPE permanece apenas como âncora interna (nunca exibido).
+const fmtD=d=>disp(d.n);
+const fmt=n=>{n=n.trim();if(!n||n.includes("·"))return n;const d=findDoc(n);return d?disp(d.n):n};
+// Período: "1V" -> "1º VES"; "3N" -> "3º NOT"; demais códigos (OP/EX/EV) preservados.
+const perFmt=p=>{p=String(p||"").trim().toUpperCase();const m=p.match(/^(\d+)\s*([VN])$/);return m?m[1]+"º "+(m[2]==="V"?"VES":"NOT"):p};
+const PERLIST=["1V","2V","3V","4V","5V","6V","7V","8V","9V","10V","1N","2N","3N","4N","5N","6N","7N","8N","9N","10N","OP","EX","EV"];
+const perOpts=sel=>{sel=String(sel||"").trim().toUpperCase();const list=PERLIST.includes(sel)||!sel?PERLIST:PERLIST.concat([sel]);return list.map(p=>`<option value="${esc(p)}"${p===sel?" selected":""}>${esc(perFmt(p))}</option>`).join("")};
+if(!DB||!DB.grades||!Object.keys(DB.grades).length){DB={sem:"2026.2",grades:{"2026.2":parse()},status:{"2026.2":"confirmado"},orig:{},af:[{name:"Docentes Afastados",values:[AFH].concat(AFROWS.split("\n").map(l=>l.split("|")))}],docs:DOCSTR.split("\n").map(l=>{const p=l.split("|");return{n:tc(p[0]),s:p[1],cargo:"",max:""}}),disc:{},salas:[],regras:[],pad:""};
+Object.entries(NM).forEach(([c,n])=>DB.disc[c]={n,t:c==="EV"?"ev":""});DB.disc.PLEN={n:"Reuniões Plenárias e Colegiados",t:"ev"};DB.disc.ESPAV={n:"Espaço Avançado UFF",t:"ev"};
+Object.entries(CARGOS).forEach(([k,c])=>{const d=findDoc(k);if(d)d.cargo=c})}
+if(!DB.sem||!DB.grades[DB.sem])DB.sem=Object.keys(DB.grades).sort().pop();
+if(!DB.status)DB.status={};if(!DB.orig)DB.orig={};if(!DB.semExcluidos)DB.semExcluidos={};
+if(!DB.fila){DB.fila=FILA0.split("\n").map(l=>{const q=l.split("|");return{n:q[0],p:q[1],o:""}});DB.crit=""}
+const stat=t=>$("#conn").textContent=t;
+const lsave=()=>{try{localStorage.setItem("ssn-db4",JSON.stringify(DB))}catch(e){}};
+let tmr;const save=()=>{lsave();if(GS){clearTimeout(tmr);tmr=setTimeout(()=>push(false),1500)}};
+const cadObj=()=>({docs:DB.docs,disc:DB.disc,salas:DB.salas,regras:DB.regras.concat([{c:"*",m:DB.pad}]),pad:DB.pad});
+function push(all,done,statusOverride){if(!GS)return stat("Prévia local — publique via Apps Script para gravar na planilha");stat("Salvando semestre e cadastros…");const er=e=>stat("Erro ao salvar: "+(e&&e.message||e)),g=G().map(({id,...r})=>r);const call=(name,...args)=>new Promise((resolve,reject)=>{const r=GS.withSuccessHandler(resolve).withFailureHandler(reject);if(name==="saveGrade")r.saveGrade(...args);else if(name==="saveSemExcluidos")r.saveSemExcluidos(...args);else if(name==="saveCadastros")r.saveCadastros(...args);else if(name==="saveAfastamentos")r.saveAfastamentos(...args);else if(name==="saveFila")r.saveFila(...args);else if(name==="setSemestreStatus")r.setSemestreStatus(...args);else reject(Error("Ação de gravação desconhecida: "+name))});(async()=>{try{await call("saveGrade",DB.sem,g,statusOverride==="confirmado"?"rascunho":(statusOverride||DB.status[DB.sem]||"confirmado"));await call("saveSemExcluidos",DB.sem,DB.semExcluidos[DB.sem]||[]);await call("saveCadastros",cadObj());if(all)await call("saveAfastamentos",DB.af);await call("saveFila",DB.fila,DB.crit);if(statusOverride)await call("setSemestreStatus",DB.sem,statusOverride);stat("Salvo na planilha ✓");if(done)done()}catch(e){er(e)}})()}
+const G=()=>DB.grades[DB.sem];
+const turno=a=>+a.hor.split("-")[0]<18?"V":"N";
+const profs=a=>a.prof?a.prof.split("/").map(strip).filter(Boolean):[];
+const ov=(a,b)=>{const[x,y]=a.hor.split("-").map(Number),[u,v]=b.hor.split("-").map(Number);return x<v&&u<y};
+const isEv=a=>a.cod==="EV"||(DB.disc[a.cod]||{}).t==="ev";
+const nome=a=>a.cod==="EV"?a.x:((DB.disc[a.cod]||{}).n||a.cod)+(a.x?" — "+a.x:"");
+const horas=a=>{const[x,y]=a.hor.split("-").map(Number);return y-x};
+const byDia=(a,b)=>a.dia-b.dia||a.hor.localeCompare(b.hor);
+const lbl=a=>(isEv(a)?"":cd(a.cod)+" · ")+nome(a);
+function conflitos(){const c=new Set,g=G();for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){const a=g[i],b=g[j];if(a.dia!==b.dia||!ov(a,b))continue;if((a.sala&&a.sala===b.sala)||profs(a).some(x=>profs(b).some(y=>canon(x)===canon(y)))){c.add(a.id);c.add(b.id)}}return c}
+// Afastamentos: lista contínua (não zera ao trocar/replicar semestre). Com datas: ativo se sobrepõe o semestre. Sem datas: continua ativo desde o Ano até alguém preencher o fim.
+const sy=s=>{const[y,t]=s.split(".").map(Number);return{y,a:new Date(y,t===1?2:7,1),b:new Date(y,t===1?6:11,31)}};
+const pd=s=>{const m=String(s||"").match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/);return m?new Date(+m[3],+m[2]-1,+m[1]):null};
+const afIx=t=>{const h=(t.values[0]||[]).map(nz),f=k=>h.findIndex(x=>x.startsWith(k));return{ia:f("ano"),ip:f("prof"),ii:f("in"),ie:f("fim"),im:f("modal")}};
+const rowOn=(x,r,R)=>{const a=pd(r[x.ii]),b=pd(r[x.ie]);return(a||b)?(!a||a<=R.b)&&(!b||b>=R.a):Number(r[x.ia])<=R.y};
+function afAtivos(){const R=sy(DB.sem),out=[];DB.af.forEach(t=>{const x=afIx(t);if(x.ip<0)return;t.values.slice(1).forEach(r=>{if(r[x.ip]&&rowOn(x,r,R))out.push({k:canon(r[x.ip]),mod:r[x.im]||"",ano:r[x.ia]})})});return out}
+const COPT=()=>Object.entries(DB.disc).map(([c,x])=>`<option value="${esc(c)}">${x.t==="ev"?"":cd(c)+" · "}${esc(x.n)}</option>`).join("");
+const DOPT=[1,2,3,4,5].map(d=>`<option value="${d}">${DIAS[d]}</option>`).join(""),HOPT=["14-18","18-22","14-16","16-18"].map(h=>`<option>${h}</option>`).join("");
+const pc=(h,t)=>h+`<span class="pt">${esc(t)}</span>`;
+const lim=d=>{if(!d)return 0;const r=DB.regras.find(x=>nz(x.c)===nz(d.cargo));return+d.max||+(r&&r.m)||+DB.pad||0};
+const nextSem=s=>{const[y,t]=s.split(".").map(Number);return t===1?y+".2":(y+1)+".1"};
+let ai=0,curTab="g",MAP={};
+const T=(h,rows)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+function render(skip){const sems=Object.keys(DB.grades).sort();$("#semL").innerHTML=sems.map(s=>`<option value="${s}" ${s===DB.sem?"selected":""}>${s}${DB.status[s]==="rascunho"?" (rascunho)":""}</option>`).join("");
+$("#ban").innerHTML=DB.status[DB.sem]==="rascunho"?`<div class="ban"><div class="w" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span><b>Rascunho de ${DB.sem}</b> · copiado de ${DB.orig[DB.sem]||"—"}. Ajuste cada item (grade ou “Editar em lista”) e confirme.</span><div class="sp"></div><button class="btn dg" id="bDis">Descartar</button><button class="btn pr" id="bCon">Confirmar semestre</button></div></div>`:"";
+const g=G(),cf=conflitos(),AA=afAtivos(),af=new Set(AA.map(x=>x.k)),q=nz($("#fQ").value),fT=$("#fT").value,fD=$("#fD").value,fC=$("#fC").value;
+const noP=a=>!isEv(a)&&!profs(a).length,alerta=a=>profs(a).some(p=>af.has(canon(p)));
+const vis=g.filter(a=>(!fT||turno(a)===fT)&&(!fD||a.dia==fD)&&(!q||nz([nome(a),a.prof,a.sala,a.turma,cd(a.cod)].join(" ")).includes(q))&&(fC!=="c"||cf.has(a.id))&&(fC!=="a"||alerta(a)||noP(a)));
+const salas=[...new Set([...g.map(a=>a.sala),...DB.salas.map(s=>s.n)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt",{numeric:true}));
+$("#kpis").innerHTML=[["▦","Alocações",g.length],["☺","Docentes alocados",new Set(g.flatMap(profs).map(canon)).size],["⌂","Salas/locais em uso",new Set(g.map(a=>a.sala).filter(Boolean)).size],["!","Conflitos",cf.size],["⚠","Afastamentos ativos no semestre",af.size]].map(k=>`<div class="kpi"><div class="ic" aria-hidden="true">${k[0]}</div><div><span>${k[1]}</span><b>${k[2]}</b></div></div>`).join("");
+let h="";for(const t of["V","N"]){if(fT&&fT!==t)continue;h+=`<div class="card" data-tn="${t}"><h3>${t==="V"?"Vespertino · 14h–18h":"Noturno · 18h–22h"} <span class="lb">· ${DB.sem}</span></h3><div class="tw"><table><thead><tr><th>Sala</th>${[1,2,3,4,5].map(d=>fD&&fD!=d?"":`<th>${DIAS[d]}</th>`).join("")}</tr></thead><tbody>`;
+for(const s of salas){h+=`<tr><td class="sala">${esc(s)}</td>`;for(let d=1;d<=5;d++){if(fD&&fD!=d)continue;const it=vis.filter(a=>a.sala===s&&a.dia===d&&turno(a)===t);h+="<td>"+it.map(a=>`<button class="al ${isEv(a)?"ev":""} ${cf.has(a.id)?"cf":alerta(a)||noP(a)?"wn":""}" data-e="${a.id}"><b class="mono">${isEv(a)?"":esc(cd(a.cod))+(a.turma?" · "+esc(a.turma):"")}</b> ${esc(nome(a))}${a.per?` <span class="per">${esc(perFmt(a.per))}</span>`:""}<small>${noP(a)?"⚑ docente a definir":esc(profs(a).map(disp).join(" / "))}${["14-18","18-22"].includes(a.hor)?"":" · "+a.hor+"h"}${alerta(a)?" · ⚠ afastamento":""}</small></button>`).join("")+`<button class="em noprint" data-n="${esc(s)}|${d}|${t}" aria-label="Nova alocação">+</button></td>`}h+="</tr>"}
+h+="</tbody></table></div></div>"}
+$("#grid").innerHTML=h;
+MAP={};g.forEach(a=>profs(a).forEach(p=>{const k=canon(p),x=MAP[k]=MAP[k]||{n:disp(p),d:findDoc(p),it:[],h:0,dias:new Set};x.it.push(a);x.h+=horas(a);x.dias.add(a.dia)}));
+D().forEach(d=>{MAP[d.s]=MAP[d.s]||{n:disp(d.n),d,it:[],h:0,dias:new Set}});
+const maxH=Math.max(...Object.values(MAP).map(x=>x.h),1),cnt={};D().forEach(d=>cnt[nz(d.n)]=(cnt[nz(d.n)]||0)+1);
+const linhas=(x)=>x.it.slice().sort(byDia).map(a=>`<div class="ln"><b class="mono">${isEv(a)?"":esc(cd(a.cod))}</b> ${esc(nome(a))} <span class="mut">· ${DIAS[a.dia].slice(0,3)} ${a.hor}h · sala ${esc(a.sala||"—")}${a.turma?" · "+esc(a.turma):""}</span></div>`).join("")||"—";
+$("#dt").innerHTML=T(["Docente","Cargo / atividade","Turmas","Horas/sem","Disciplinas (código · descrição · dia · sala)","Status"],Object.entries(MAP).sort((a,b)=>a[1].n.localeCompare(b[1].n,"pt-BR")).map(([k,x])=>{const L=lim(x.d),over=L&&x.h>L;return`<tr><td><b>${esc(x.n)}</b>${x.d?"":' <span class="bd d">não cadastrado</span>'}</td><td>${esc(x.d?x.d.cargo:"")||"—"}</td><td class="mono">${x.it.length}</td><td class="mono">${x.h}h${L?" / "+L+"h":""}<div class="bar"><i style="width:${x.h/maxH*100}%"></i></div></td><td>${linhas(x)}</td><td>${af.has(k)?'<span class="bd w2">verificar afastamento</span> ':""}${over?'<span class="bd d">acima do limite</span>':x.it.length?'<span class="bd">Em aula</span>':((DB.semExcluidos[DB.sem]||[]).includes(String(k))?'<span class="bd w2">Retirado deste semestre</span>':'<span class="bd w2">Sem turmas</span>')}${!x.it.length&&x.d&&x.d.s?` <button class="btn dg" data-sx="${esc(x.d.s)}">${(DB.semExcluidos[DB.sem]||[]).includes(String(x.d.s))?"Restaurar no semestre":"Retirar deste semestre"}</button>`:""}</td></tr>`}).join(""));
+$("#st").innerHTML=T(["Sala / local","Bloco","Ocupação","Disciplinas e atividades na sala"],salas.map(s=>{const x=g.filter(a=>a.sala===s).sort((a,b)=>byDia(a,b)||turno(a).localeCompare(turno(b))),sl=DB.salas.find(z=>z.n===s);return`<tr><td class="sala">${esc(s)}</td><td>${esc(sl?sl.b:"")||"—"}</td><td class="mono">${x.length} de 10<div class="bar"><i style="width:${Math.min(100,new Set(x.map(a=>a.dia+turno(a))).size*10)}%"></i></div></td><td>${x.map(a=>`<div class="ln"><span class="mono">${DIAS[a.dia].slice(0,3)} ${a.hor}h</span> · <b>${isEv(a)?"":esc(cd(a.cod))}</b> ${esc(nome(a))}${a.per?` <span class="per">${esc(perFmt(a.per))}</span>`:""} <span class="mut">· ${esc(profs(a).map(disp).join(" / ")||(isEv(a)?"":"a definir"))}${a.turma?" · "+esc(a.turma):""}</span></div>`).join("")||"—"}</td></tr>`}).join(""));
+$("#lp").innerHTML=D().map(d=>`<option value="${esc(fmtD(d))}">`).join("");$("#ls").innerHTML=salas.map(s=>`<option value="${esc(s)}">`).join("");
+$("#lc").innerHTML=[...new Set(D().map(d=>d.cargo).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("");
+$("#mC").innerHTML=COPT();
+// pendências por docente
+const P={},add=(k,n,f,a=null)=>{const z=P[k]=P[k]||{n,f:[],a:[]};z.f.push(f);z.a.push(a?a.id:null)};
+AA.forEach(x=>{if(MAP[x.k]&&MAP[x.k].it.length)add(x.k,MAP[x.k].n,`afastamento (${esc(x.mod||x.ano)}) com ${MAP[x.k].it.length} turma(s): confira vigência e modalidade`,MAP[x.k].it[0])});
+Object.entries(MAP).forEach(([k,x])=>{if(x.it.length&&!x.d)add(k,x.n,"docente não cadastrado: inclua o nome no cadastro geral em Cadastros ou corrija o nome na alocação",x.it[0]);if(x.d&&cnt[nz(x.d.n)]>1&&x.it.length)add(k,x.n,"cadastro duplicado: mantenha um único registro do docente em Cadastros",x.it[0]);const L=lim(x.d);if(L&&x.h>L)add(k,x.n,`carga ${x.h}h acima do limite de ${L}h: ajuste horários ou revise o limite`,x.it[0]);if(x.it.some(a=>cf.has(a.id)))add(k,x.n,"conflito de horário/sala")});
+const nop=g.filter(noP);
+$("#pd").innerHTML=`<div class="card"><h3>Docentes com pendências (${Object.keys(P).length})</h3>`+(Object.keys(P).length?T(["Docente","Pendências"],Object.values(P).sort((a,b)=>a.n.localeCompare(b.n,"pt-BR")).map(x=>`<tr><td><b>${esc(tc(x.n))}</b></td><td>${x.f.map((f,i)=>`<div class="pending-item"><span class="bd w2">${esc(f)}</span> <button class="btn" data-pv="${x.a[i]||""}">Ver</button> <button class="btn dg" data-pdel="${x.a[i]||""}" title="Excluir esta alocação do semestre">Excluir alocação</button></div>`).join("")}</td></tr>`).join("")):"<p class='note'>Nenhuma pendência de docente.</p>")+`</div><div class="card"><h3>Turmas com docente a definir (${nop.length})</h3>`+(nop.length?T(["Disciplina","Turma","Sala","Dia","Horário","Ação"],nop.sort(byDia).map(a=>`<tr><td>${esc(lbl(a))}</td><td class="mono">${esc(a.turma)}</td><td>${esc(a.sala)}</td><td>${DIAS[a.dia]}</td><td class="mono">${a.hor}h</td><td><button class="btn" data-pv="${a.id}">Ver</button> <button class="btn dg" data-pdel="${a.id}">Excluir alocação</button><small class="mut">Docente não informado nesta alocação.</small></td></tr>`).join("")):"<p class='note'>Todas as turmas têm docente.</p>")+`</div>`;
+const cv=[$("#cA").value,$("#cB").value];$("#cA").innerHTML=$("#cB").innerHTML=sems.map(s=>`<option>${s}</option>`).join("");$("#cA").value=cv[0]||sems[0];$("#cB").value=cv[1]&&cv[1]!==cv[0]?cv[1]:sems[sems.length-1];cmp();
+rSel();if(skip!=="l")rList();if(skip!=="a")rAf();if(skip!=="c")rCad();if(skip!=="f")rFila()}
+function rFila(){const sem=DB.sem,op=G().filter(a=>a.per==="OP"&&profs(a).length),af=new Set(afAtivos().map(x=>x.k)),by={};
+op.forEach(a=>profs(a).forEach(p=>(by[canon(p)]=by[canon(p)]||[]).push(a)));
+const inQ=new Set(DB.fila.map(f=>canon(f.n)));let dv=0,com=0;
+const rows=DB.fila.map((f,i)=>{const d=findDoc(f.n),k=canon(f.n),o=by[k]||[],part=(f.p.match(/\d{4}\.[12]/g)||[]).includes(sem);if(o.length)com++;
+const w=part&&!o.length?"consta como participante em "+sem+", sem optativa na grade":!part&&o.length?"tem optativa na grade; a fila não registra "+sem:"";if(w)dv++;
+const inp=(fl,v,ex="")=>pc(`<input data-fi="${i}" data-ff="${fl}" value="${esc(v)}" ${ex}>`,v);
+return`<tr><td class="mono"><b>${i+1}</b></td><td>${inp("n",f.n,'list="lp" style="min-width:230px"')}</td><td>${inp("p",f.p,'style="min-width:220px"')}</td><td>${inp("o",f.o||"")}</td><td>${o.map(a=>`<div class="ln">${esc(nome(a))} <span class="mut">· ${DIAS[a.dia].slice(0,3)} ${a.hor}h · ${esc(a.sala)}</span></div>`).join("")||"—"}</td><td>${af.has(k)?'<span class="bd w2">afastamento ativo</span> ':""}${w?`<span class="bd w2">verificar: ${w}</span>`:""}</td><td class="noprint"><button class="btn" data-fm="${i}|-1" aria-label="Subir">↑</button> <button class="btn" data-fm="${i}|1" aria-label="Descer">↓</button> <button class="btn dg" data-fr="${i}">Remover</button></td></tr>`}).join("");
+$("#ft").innerHTML=T(["Pos.","Docente","Prioridade na fila","Observações","Optativa na grade "+sem,"Situação",""],rows);
+const fora=[...new Set(op.flatMap(a=>profs(a)).filter(p=>!inQ.has(canon(p))).map(disp))];
+$("#fN").textContent=`${DB.fila.length} na fila · ${com} com optativa em ${sem} · ${dv} para verificar`;
+$("#fx").innerHTML=fora.length?`<p class="note">Ministram optativa em ${sem} e não constam na fila: <b>${esc(fora.join(", "))}</b>.</p>`:"";
+$("#fCrit").value=DB.crit||"";$("#fCritP").textContent=DB.crit||""}
+$("#f").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+if(d.fa){const n=prompt("Nome do docente:");if(!n)return;DB.fila.push({n:n.trim(),p:"",o:""})}
+else if(d.fm){const[i,s]=d.fm.split("|").map(Number),j=i+s;if(j<0||j>=DB.fila.length)return;[DB.fila[i],DB.fila[j]]=[DB.fila[j],DB.fila[i]]}
+else if(d.fr!==undefined){if(!confirm("Remover da fila?"))return;DB.fila.splice(+d.fr,1)}
+else if(b.id==="fSave"){lsave();return GS?GS.withSuccessHandler(()=>stat("Fila salva ✓")).withFailureHandler(er=>stat("Erro: "+er.message)).saveFila(DB.fila,DB.crit):stat("Prévia local — fila salva só no navegador")}
+else return;fsave()});
+const fsave=()=>{lsave();if(GS)GS.saveFila(DB.fila,DB.crit);render()};
+$("#ft").addEventListener("change",e=>{const t=e.target;if(t.dataset.fi===undefined)return;DB.fila[+t.dataset.fi][t.dataset.ff]=t.value;lsave();if(GS)GS.saveFila(DB.fila,DB.crit);render("f")});
+$("#fCrit").addEventListener("change",e=>{DB.crit=e.target.value;lsave();if(GS)GS.saveFila(DB.fila,DB.crit);render("f")});
+
+function cmp(){const A=$("#cA").value,B=$("#cB").value,pr=s=>{const m={};(DB.grades[s]||[]).filter(a=>!isEv(a)).forEach(a=>profs(a).forEach(p=>m[canon(p)+"|"+a.cod]=disp(p)+" — "+lbl(a)));return m},a=pr(A),b=pr(B),kA=Object.keys(a),kB=Object.keys(b),sai=kA.filter(k=>!(k in b)),ent=kB.filter(k=>!(k in a));
+$("#cr").innerHTML=`<p class="note"><b>${kA.filter(k=>k in b).length}</b> atribuições mantidas · <b>${sai.length}</b> saíram · <b>${ent.length}</b> entraram</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div><div class="lb">Saíram de ${A} → ${B}</div>${sai.map(k=>`<div class="ln">${esc(a[k])}</div>`).join("")||"—"}</div><div><div class="lb">Entraram em ${B}</div>${ent.map(k=>`<div class="ln">${esc(b[k])}</div>`).join("")||"—"}</div></div>`}
+function rList(){$("#lt").innerHTML=T(["Disciplina","Turma","Sala","Dia","Horário","Docente(s)","Período","Ênfase / obs.",""],G().map(a=>`<tr><td>${pc(`<select data-i="${a.id}" data-f="cod" data-v="${esc(a.cod)}">${COPT()}</select>`,lbl(a))}</td><td>${pc(`<input data-i="${a.id}" data-f="turma" value="${esc(a.turma)}" style="max-width:64px">`,a.turma)}</td><td>${pc(`<input data-i="${a.id}" data-f="sala" list="ls" value="${esc(a.sala)}" style="max-width:110px">`,a.sala)}</td><td>${pc(`<select data-i="${a.id}" data-f="dia" data-v="${a.dia}">${DOPT}</select>`,DIAS[a.dia])}</td><td>${pc(`<select data-i="${a.id}" data-f="hor" data-v="${a.hor}">${HOPT}</select>`,a.hor+"h")}</td><td>${pc(`<input data-i="${a.id}" data-f="prof" list="lp" placeholder="a definir" value="${esc(a.prof)}" style="min-width:230px">`,profs(a).map(disp).join(" / ")||(isEv(a)?"":"a definir"))}</td><td>${pc(`<select data-i="${a.id}" data-f="per">${perOpts(a.per)}</select>`,perFmt(a.per))}</td><td>${pc(`<input data-i="${a.id}" data-f="x" value="${esc(a.x)}">`,a.x)}</td><td><button class="btn dg" data-del="${a.id}" aria-label="Excluir">Excluir</button></td></tr>`).join(""));
+$$("#lt select").forEach(s=>s.value=s.dataset.v)}
+function rAf(){const t=DB.af[ai];if(!t)return;const R=sy(DB.sem),x=afIx(t);$("#aTabs").innerHTML=DB.af.map((z,i)=>`<button class="tab ${i===ai?"on":""}" data-ai="${i}">${esc(z.name)}</button>`).join("");
+const h=t.values[0]||[],rows=t.values.slice(1);
+$("#at").innerHTML=T(h.map(esc).concat(["Ativo em "+DB.sem,""]),rows.map((r,i)=>`<tr>${h.map((_,c)=>`<td>${pc(`<input value="${esc(r[c])}" data-r="${i+1}" data-c="${c}" ${c===x.ip?'list="lp"':""}>`,r[c])}</td>`).join("")}<td>${x.ia>=0&&rowOn(x,r,R)?'<span class="bd w2">ativo</span>':'<span class="bd">—</span>'}</td><td><button class="btn dg" data-ar="${i+1}" aria-label="Remover linha">Remover</button></td></tr>`).join(""));
+$("#aN").textContent=`${DB.af.length} aba(s) · ${rows.length} linhas nesta aba · ${rows.filter(r=>x.ia>=0&&rowOn(x,r,R)).length} ativas em ${DB.sem}. Lista contínua: linhas sem datas seguem ativas nos semestres seguintes até você preencher “Fim da licença”.`}
+function rCad(){const inp=(k,i,f,v,extra="")=>pc(`<input data-k="${k}" data-i="${i}" data-f="${f}" value="${esc(v)}" ${extra}>`,v),rm=(k,i)=>`<td><button class="btn dg" data-cd="${k}|${i}">Remover</button></td>`;
+const dk=Object.keys(DB.disc);
+$("#cad").innerHTML=`<div class="card"><div class="ch"><h3>Docentes</h3><button class="btn pr noprint" data-ca="docs">Adicionar docente</button></div><p class="note">O SIAPE permanece apenas como identificador interno (âncora); a identificação visível é o nome. Edite/adicione SIAPE diretamente na planilha, se necessário.</p><div class="tw">${T(["Nome completo","Cargo / atividade","CH máx. (h/sem)","Ação no semestre"],D().filter(d=>!(DB.semExcluidos[DB.sem]||[]).includes(String(d.s))).slice().sort((a,b)=>a.n.localeCompare(b.n,"pt-BR")).map(d=>{const i=D().indexOf(d);return `<tr><td>${inp("docs",i,"n",tc(d.n))}</td><td>${inp("docs",i,"cargo",d.cargo,'list="lc"')}</td><td>${inp("docs",i,"max",d.max,'style="max-width:80px" type="number" min="0"')}</td><td><button class="btn dg" data-sx="${esc(d.s)}" ${MAP[d.s]&&MAP[d.s].it.length?'disabled title="Docente ainda tem alocação neste semestre"':""}>Retirar deste semestre</button></td></tr>`}).join(""))}</div></div>
+<div class="card"><div class="ch"><h3>Disciplinas e atividades (código e descrição)</h3><button class="btn pr noprint" data-ca="disc">Adicionar disciplina / atividade</button></div><p class="note">Use “Atividade” para reuniões, colegiados, Espaço Avançado etc. (não exigem docente) e “Outro bloco/departamento” para turmas de fora.</p><div class="tw">${T(["Código","Descrição","Tipo",""],dk.map(k=>`<tr><td>${pc(`<input data-k="disc" data-i="${esc(k)}" data-f="cod" value="${esc(cd(k))}" style="max-width:120px">`,cd(k))}</td><td>${pc(`<input data-k="disc" data-i="${esc(k)}" data-f="n" value="${esc(DB.disc[k].n)}">`,DB.disc[k].n)}</td><td>${pc(`<select data-k="disc" data-i="${esc(k)}" data-f="t" data-v="${DB.disc[k].t}"><option value="">Disciplina SSN</option><option value="ext">Outro bloco/departamento</option><option value="ev">Atividade / evento</option></select>`,{"":"Disciplina SSN",ext:"Outro bloco/departamento",ev:"Atividade / evento"}[DB.disc[k].t])}</td><td><button class="btn dg" data-cd="disc|${esc(k)}">Remover</button></td></tr>`).join(""))}</div></div>
+<div class="card"><div class="ch"><h3>Salas e locais</h3><button class="btn pr noprint" data-ca="salas">Adicionar sala / local</button></div><div class="tw">${T(["Sala / local","Bloco ou endereço",""],DB.salas.map((s,i)=>`<tr><td>${inp("salas",i,"n",s.n)}</td><td>${inp("salas",i,"b",s.b)}</td>${rm("salas",i)}</tr>`).join(""))}</div></div>
+<div class="card"><div class="ch"><h3>Regras de carga horária</h3><button class="btn pr noprint" data-ca="regras">Adicionar regra por cargo</button></div><p class="note">Limite do docente = valor próprio (tabela de docentes) → regra do cargo → padrão geral. Sem limite definido, nada é sinalizado.</p><label class="fl" style="display:inline-flex;margin-bottom:12px"><span class="lb">Padrão geral (h/sem)</span>${inp("pad",0,"pad",DB.pad,'style="max-width:80px" type="number" min="0"')}</label><div class="tw">${T(["Cargo / atividade","CH máx. (h/sem)",""],DB.regras.map((r,i)=>`<tr><td>${inp("regras",i,"c",r.c,'list="lc"')}</td><td>${inp("regras",i,"m",r.m,'style="max-width:80px" type="number" min="0"')}</td>${rm("regras",i)}</tr>`).join(""))}</div></div>`;
+$$("#cad select").forEach(s=>s.value=s.dataset.v)}
+function cadChange(t){const d=t.dataset,k=d.k,f=d.f,v=t.value;
+if(k==="pad")DB.pad=v;
+else if(k==="docs"){const o=D()[+d.i],old=fmtD(o);o[f]=f==="n"?tc(v):v;const nw=fmtD(o);if(old!==nw)G().forEach(a=>{a.prof=a.prof.split("/").map(p=>strip(p)===old?nw:p.trim()).join(" / ")})}
+else if(k==="disc"){const c=d.i;if(f==="cod"){const nc=normCod(v);if(nc!==c){if(DB.disc[nc]){alert("Código já cadastrado.");render();return}DB.disc[nc]=DB.disc[c];delete DB.disc[c];G().forEach(a=>{if(a.cod===c)a.cod=nc})}}else DB.disc[c][f]=v}
+else DB[k][+d.i][f]=v;save();render("c")}
+function abre(a,pre){cur=a;$("#dT").textContent=a?"Editar alocação":"Nova alocação";const v=a||Object.assign({cod:"298",turma:"",sala:"",dia:1,hor:"14-18",prof:"",per:"",x:""},pre||{}),p=v.prof.split("/");
+$("#mC").value=v.cod;$("#mTu").value=v.turma;$("#mS").value=v.sala;$("#mD").value=v.dia;$("#mH").value=v.hor;$("#mP").value=(p[0]||"").trim();$("#mP2").value=(p[1]||"").trim();$("#mPe").innerHTML=perOpts(v.per);$("#mX").value=v.x;$("#mDel").style.visibility=a?"visible":"hidden";dlg.showModal()}
+let cur=null;const dlg=$("#dlg");
+$("#mOk").onclick=()=>{const v={cod:$("#mC").value,turma:$("#mTu").value.trim(),sala:$("#mS").value.trim(),dia:+$("#mD").value,hor:$("#mH").value,prof:[fmt($("#mP").value),fmt($("#mP2").value)].filter(Boolean).join(" / "),per:$("#mPe").value.trim(),x:$("#mX").value.trim()};
+if(cur)Object.assign(cur,v);else G().push(Object.assign({id:Math.max(0,...G().map(a=>a.id))+1},v));save();dlg.close();render()};
+$("#mDel").onclick=()=>{if(confirm("Excluir esta alocação?")){DB.grades[DB.sem]=G().filter(a=>a!==cur);save();dlg.close();render()}};
+$("#mCan").onclick=()=>dlg.close();$$("#bNew,#bNew2").forEach(b=>b.onclick=()=>abre(null));
+function tab(k){curTab=k;$$(".tab[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===k));["g","d","s","l","a","f","c","r","p"].forEach(i=>$("#"+i).classList.toggle("hide",i!==k))}
+function imprimir(sc,pt){const b=document.body;b.dataset.p=sc;if(pt)b.dataset.pt=pt;else delete b.dataset.pt;const nm={g:"Grade Unificada",d:"Docentes",s:"Ensalamento",l:"Planejamento em lista",a:"Afastamentos",c:"Cadastros",f:"Fila de Optativas",r:"Relatório",p:"Pendências",all:"Planejamento completo"}[sc];
+$("#ph").innerHTML=`<b>Departamento de Serviço Social — SSN/ESS · UFF</b> · Semestre ${DB.sem} · ${nm}${pt?" · "+(pt==="V"?"Vespertino":"Noturno"):""} · ${new Date().toLocaleDateString("pt-BR")}`;
+try{setTimeout(()=>window.print(),100)}catch(e){delete b.dataset.p;delete b.dataset.pt;alert("Não foi possível abrir a impressão. Tente novamente pelo navegador.")}}
+const limpaImpressao=()=>{delete document.body.dataset.p;delete document.body.dataset.pt};window.addEventListener("afterprint",limpaImpressao);
+function rSel(){const tp=$("#rT").value,cv=$("#rI").value,g=G();let o=[];
+if(tp==="d")o=Object.entries(MAP).filter(([k,x])=>x.it.length).sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([k,x])=>[k,x.n]);
+else if(tp==="s")o=[...new Set(g.map(a=>a.sala).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt",{numeric:true})).map(s=>[s,s]);
+else o=[...new Set(g.filter(a=>a.cod!=="EV").map(a=>a.cod))].map(c=>[c,(DB.disc[c]&&DB.disc[c].t==="ev"?"":cd(c)+" · ")+((DB.disc[c]||{}).n||c)]).sort((a,b)=>a[1].localeCompare(b[1]));
+$("#rI").innerHTML=`<option value="__">Todos (uma página cada)</option>`+o.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join("");if([...$("#rI").options].some(z=>z.value===cv))$("#rI").value=cv}
+function rel(){const tp=$("#rT").value,it=$("#rI").value,g=G(),keys=it==="__"?[...$("#rI").options].slice(1).map(o=>o.value):[it];
+$("#rp").innerHTML=keys.map(k=>{let t,c,rows,sub="";
+if(tp==="d"){const x=MAP[k];rows=g.filter(a=>profs(a).some(p=>canon(p)===k)).sort(byDia);t=x.n;sub=`${x.d&&x.d.cargo?x.d.cargo+" · ":""}${rows.length} turma(s) · ${x.h}h/semana`;c=["Disciplina","Código","Dia","Horário","Sala","Turma"];rows=rows.map(a=>[nome(a),isEv(a)?"":cd(a.cod),DIAS[a.dia],a.hor+"h",a.sala,a.turma])}
+else if(tp==="s"){rows=g.filter(a=>a.sala===k).sort((a,b)=>byDia(a,b));t="Sala "+k;sub=rows.length+" alocação(ões)";c=["Dia","Horário","Disciplina / atividade","Código","Docente(s)","Turma"];rows=rows.map(a=>[DIAS[a.dia],a.hor+"h",nome(a),isEv(a)?"":cd(a.cod),profs(a).map(disp).join(" / ")||(isEv(a)?"":"a definir"),a.turma])}
+else{rows=g.filter(a=>a.cod===k).sort(byDia);t=lbl(rows[0]||{cod:k,x:"",turma:""});sub=rows.length+" turma(s)";c=["Turma","Docente(s)","Sala","Dia","Horário","Período"];rows=rows.map(a=>[a.turma,profs(a).map(disp).join(" / ")||"a definir",a.sala,DIAS[a.dia],a.hor+"h",perFmt(a.per)])}
+return`<section class="rpi"><h2>${esc(t)}</h2><div class="lb" style="margin:4px 0 12px">${esc(sub)} · Semestre ${DB.sem}</div>${T(c,rows.map(r=>"<tr>"+r.map(z=>`<td>${esc(z)}</td>`).join("")+"</tr>").join(""))}</section>`}).join("")}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+if(d.t)tab(d.t);else if(d.sx){if(!confirm("Retirar este docente apenas da lista do semestre "+DB.sem+"? O cadastro geral e outras grades serão mantidos."))return;const q=DB.semExcluidos[DB.sem]||[];DB.semExcluidos[DB.sem]=q.includes(String(d.sx))?q.filter(v=>v!==String(d.sx)):[...q,String(d.sx)];lsave();save();render("d")}else if(d.pdel){const id=+d.pdel,a=G().find(x=>x.id===id);if(!a||!confirm("Excluir esta alocação somente de "+DB.sem+"?"))return;DB.grades[DB.sem]=G().filter(x=>x.id!==id);save();render()}else if(d.pv){const a=G().find(x=>x.id==+d.pv);if(!a)return;tab("l");abre(a)}else if(d.e)abre(G().find(a=>a.id==d.e));
+else if(d.n){const[s,dd,t]=d.n.split("|");abre(null,{sala:s,dia:+dd,hor:t==="V"?"14-18":"18-22"})}
+else if(d.pr){const[s,p]=d.pr.split(":");imprimir(s,p)}
+else if(d.del){if(confirm("Excluir esta alocação?")){DB.grades[DB.sem]=G().filter(a=>a.id!=d.del);save();render()}}
+else if(d.ai!==undefined){ai=+d.ai;rAf()}
+else if(d.ar){DB.af[ai].values.splice(+d.ar,1);lsave();render()}
+else if(d.ca){const k=d.ca;if(k==="docs"){const n=prompt("Nome completo do docente:");if(!n)return;DB.docs.push({n:tc(n.trim()),s:"",cargo:"",max:""})}
+else if(k==="disc"){const c=prompt("Código (ex.: SSN00320, GHT00365 ou código livre para atividade):");if(!c)return;const nc=normCod(c);if(DB.disc[nc])return alert("Código já cadastrado.");const n=prompt("Descrição:");if(!n)return;DB.disc[nc]={n,t:/^\d+$/.test(nc)?"":/^SSN/i.test(nc)?"":"ext"}}
+else if(k==="salas"){const n=prompt("Nome da sala/local (ex.: Auditório, Bloco A – 105):");if(!n)return;DB.salas.push({n,b:prompt("Bloco ou endereço:")||""})}
+else DB.regras.push({c:"",m:""});save();render()}
+else if(d.cd){const[k,i]=d.cd.split("|");if(k==="disc"){if(Object.values(DB.grades).some(g=>g.some(a=>a.cod===i))&&!confirm("Esta disciplina/atividade está em uso na grade. Remover só do cadastro?"))return;delete DB.disc[i]}else DB[k].splice(+i,1);save();render()}
+else if(b.id==="bCon"){const pend=$("#pd").querySelectorAll(".pending-item").length;if(pend&&!confirm("Há "+pend+" pendência(s) no semestre. Confirme que foram revisadas. Deseja confirmar mesmo assim?"))return;if(!confirm("Confirmar o semestre "+DB.sem+"? A grade será salva antes de alterar o status."))return;push(true,()=>{DB.status[DB.sem]="confirmado";lsave();render()},"confirmado")}
+else if(b.id==="bDis"){if(!confirm("Descartar o rascunho "+DB.sem+"?"))return;const o=DB.orig[DB.sem],s=DB.sem;delete DB.grades[s];delete DB.status[s];DB.sem=o&&DB.grades[o]?o:Object.keys(DB.grades)[0];lsave();if(GS)GS.deleteSemestre(s);render()}
+else if(b.id==="bEns"){if(!GS)return $("#ens").innerHTML="<p class='note'>Disponível depois de implantado no Apps Script (lê o Google Doc do Ensalamento).</p>";$("#ens").textContent="Comparando…";GS.withSuccessHandler(r=>{$("#ens").innerHTML=r.length?T(["Sala","Dia","Turno","No Ensalamento","No planejamento"],r.map(x=>`<tr><td>${esc(x.sala)}</td><td>${DIAS[x.dia]}</td><td>${x.turno}</td><td>${esc(x.ens)}</td><td>${esc(x.grade)}</td></tr>`).join("")):"<p class='note'>Nenhuma divergência encontrada.</p>"}).withFailureHandler(er=>$("#ens").textContent="Erro: "+er.message).compararEnsalamento(DB.sem)}
+else if(b.id==="bGen"){rel();imprimir("r")}});
+$("#lt").addEventListener("change",e=>{const t=e.target,a=G().find(x=>x.id==t.dataset.i);if(!a)return;a[t.dataset.f]=t.dataset.f==="dia"?+t.value:t.dataset.f==="prof"?t.value.split("/").map(fmt).join(" / "):t.value;save();render("l")});
+$("#at").addEventListener("change",e=>{const t=e.target;if(t.dataset.r===undefined)return;DB.af[ai].values[+t.dataset.r][+t.dataset.c]=t.value;lsave();render("a")});
+$("#cad").addEventListener("change",e=>{if(e.target.dataset.k)cadChange(e.target)});
+$("#aAdd").onclick=()=>{const t=DB.af[ai],x=afIx(t),r=Array((t.values[0]||[]).length).fill("");if(x.ia>=0)r[x.ia]=String(sy(DB.sem).y);t.values.splice(1,0,r);lsave();render()};
+$("#aSave").onclick=()=>{lsave();if(GS)GS.withSuccessHandler(()=>stat("Afastamentos salvos ✓")).withFailureHandler(e=>stat("Erro: "+e.message)).saveAfastamentos(DB.af);else stat("Prévia local — afastamentos salvos só no navegador")};
+$("#cSave").onclick=()=>{lsave();if(GS)GS.withSuccessHandler(()=>stat("Cadastros salvos ✓")).withFailureHandler(e=>stat("Erro ao salvar cadastros: "+e.message)).saveCadastros(cadObj());else stat("Prévia local — cadastros salvos só no navegador")};
+$("#bSv").onclick=()=>{lsave();push(true)};
+$("#semL").onchange=e=>{DB.sem=e.target.value;lsave();render()};
+$("#bNs").onclick=()=>{const s=prompt("Nome do novo semestre vazio (ex.: 2027.1):");if(!s||DB.grades[s])return;DB.grades[s]=[];DB.status[s]="rascunho";DB.orig[s]=DB.sem;DB.sem=s;save();render()};
+["fT","fD","fC"].forEach(i=>$("#"+i).onchange=()=>render());$("#fQ").oninput=()=>render();$("#rT").onchange=rSel;$("#cA").onchange=$("#cB").onchange=cmp;
+const dR=$("#dRep");
+$("#bRep").onclick=()=>{$("#rB").innerHTML=Object.keys(DB.grades).sort().map(s=>`<option ${s===DB.sem?"selected":""}>${s}</option>`).join("");$("#rN").value=nextSem($("#rB").value);dR.showModal()};
+$("#rB").onchange=()=>{$("#rN").value=nextSem($("#rB").value)};$("#rCan").onclick=()=>dR.close();
+$("#rOk").onclick=()=>{const b=$("#rB").value,nx=$("#rN").value.trim();if(!/^\d{4}\.[12]$/.test(nx))return alert("Use o formato AAAA.1 ou AAAA.2");if(DB.grades[nx]&&!confirm(nx+" já existe. Substituir por nova cópia de "+b+"?"))return;
+DB.grades[nx]=JSON.parse(JSON.stringify(DB.grades[b]));DB.status[nx]="rascunho";DB.orig[nx]=b;DB.sem=nx;dR.close();save();tab("l");render()};
+$("#bPr").onclick=()=>imprimir(curTab);$("#bPrAll").onclick=()=>imprimir("all");
+$("#bExp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(DB,null,1)],{type:"application/json"}));a.download="planejamento-ssn-completo.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$("#bExpSem").onclick=()=>{const pack={semestre:DB.sem,status:DB.status[DB.sem]||"rascunho",grade:G(),docentes:DB.docs,disciplinas:DB.disc,salas:DB.salas,regras:DB.regras,padraoCH:DB.pad};const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(pack,null,2)],{type:"application/json"}));a.download="planejamento-ssn-"+DB.sem+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$("#bTema").onclick=()=>{const r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=d?"light":"dark"};
+stat(GS?"Conectando ao Apps Script…":"Prévia local — não grava na planilha. Abra a URL do Web App para integrar.");try{render()}catch(e){stat("Erro ao iniciar: "+(e&&e.message||e));console.error(e)}
+if(GS)GS.withSuccessHandler(d=>{if(d.baseUrl){const a=$("#baseLink");a.href=d.baseUrl;a.hidden=false;a.title="Aulas e semestres são gravados nesta planilha."}DB.semExcluidos=d.semExcluidos||DB.semExcluidos||{};const c=d.cad;if(c){DB.docs=c.docs;if(Object.keys(c.disc).length)DB.disc=c.disc;DB.salas=c.salas;DB.regras=c.regras.filter(r=>r.c!=="*");DB.pad=(c.regras.find(r=>r.c==="*")||{}).m||""}
+else if(d.docentes&&d.docentes.length&&!DB.docs.length)DB.docs=d.docentes.map(x=>({n:x.n,s:x.s,cargo:"",max:""}));
+if(d.grades&&Object.keys(d.grades).length){let i=1;Object.values(d.grades).forEach(r=>r.forEach(a=>a.id=i++));DB.grades=d.grades;DB.status=d.status||{};DB.sem=Object.keys(d.grades).sort().pop();stat("Conectado à planilha ✓")}else stat("Planilha base vazia — clique em “Salvar na planilha” para enviar os dados atuais");
+if(d.fila&&d.fila.length){DB.fila=d.fila;DB.crit=d.critFila||DB.crit}if(d.af&&d.af.length)DB.af=d.af;if(!DB.orig)DB.orig={};render()}).withFailureHandler(e=>stat("Erro: "+e.message)).getAllData();
+</script></body></html>

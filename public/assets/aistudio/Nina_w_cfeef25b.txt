@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planejamento Acadêmico SSN/ESS · Quadro &amp; Ensalamento Integrado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper-0: #F5F8F3; --paper-1: #FFFFFF; --paper-2: #ECF2E8; --paper-3: #D9E4D2;
+  --ink-0: #0C1A10; --ink-1: #1B2A1E; --ink-2: #46584A; --ink-3: #6B7A6E;
+  --line-1: #D9E3D3; --line-2: #B9C7B2;
+  --brand: #2F6B4F; --brand-2: #1B4332; --brand-soft: #DCEFE2; --brand-text: #173A2A;
+  --gold: #D4A017; --gold-2: #8A6A0C; --gold-soft: #FBEFC9;
+  --danger: #B03A3A; --danger-bg: #F7E0E0; --blue-att: #1D4ED8; --blue-att-bg: #EFF6FF; --blue-att-bd: #93C5FD;
+  --r-sm: 8px; --r: 12px; --r-lg: 14px;
+  --sh-xs: 0 1px 2px rgba(15,30,20,.04); --sh-md: 0 4px 16px rgba(15,30,20,.12);
+  --ease: cubic-bezier(.2,.7,.2,1);
+}
+:root[data-theme="dark"] {
+  --paper-0: #0F1511; --paper-1: #161E18; --paper-2: #1D2720; --paper-3: #27332B;
+  --ink-0: #EEF4EC; --ink-1: #DBE5D9; --ink-2: #AAB9AC; --ink-3: #8A998C;
+  --line-1: #2B3A2F; --line-2: #3B4D3F;
+  --brand: #4A9A73; --brand-2: #1B4332; --brand-soft: #1F3326; --brand-text: #A8D8BC;
+  --gold: #D4A84B; --gold-2: #E1BE63; --gold-soft: #332B17;
+  --danger: #E07070; --danger-bg: #3A2020; --blue-att: #93C5FD; --blue-att-bg: #172554; --blue-att-bd: #1E40AF;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--paper-0); color: var(--ink-1); font-family: 'Inter', system-ui, sans-serif; font-size: 13.5px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; color: var(--ink-0); margin: 0; letter-spacing: -0.01em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+header.dept {
+  position: relative; color: #F3F8F1; padding: 14px 22px;
+  background: radial-gradient(700px 260px at 12% -20%, rgba(212,160,23,.26), transparent 60%), linear-gradient(180deg, var(--brand), var(--brand-2));
+}
+header.dept::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--gold) 20%, var(--gold) 80%, transparent); }
+.hd-inner { max-width: 1440px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+.hd-brand { display: flex; align-items: center; gap: 12px; }
+.crest { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); font-weight: 700; font-family: 'Source Serif 4', serif; color: var(--gold); font-size: 15px; }
+.hd-sub { margin: 2px 0 0; font-size: 12px; opacity: .9; }
+.hd-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: var(--r-sm); border: 1px solid var(--line-1); background: var(--paper-1); color: var(--ink-1); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background-color .12s var(--ease), border-color .12s var(--ease); white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--paper-2); border-color: var(--line-2); }
+.btn-sm { padding: 4px 9px; font-size: 11.5px; }
+.btn-primary { background: var(--brand); border-color: var(--brand); color: #F3F8F1; font-weight: 600; }
+.btn-primary:hover:not(:disabled) { background: var(--brand-2); }
+.btn-gold { background: var(--gold); border-color: var(--gold); color: #1B4332; font-weight: 600; }
+.btn-ghost-hd { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.26); color: #F3F8F1; }
+.btn-ghost-hd:hover { background: rgba(255,255,255,.22); }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
+
+/* Pequeno botão azul Atenção embaixo da capacidade da sala */
+.btn-atencao {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 4px;
+  padding: 2px 7px; border-radius: 5px; font-size: 10.5px; font-weight: 600; cursor: pointer;
+  background: var(--blue-att-bg); color: var(--blue-att); border: 1px solid var(--blue-att-bd);
+}
+.btn-atencao:hover { filter: brightness(.95); }
+.atencao-pop {
+  margin-top: 6px; padding: 8px 9px; border-radius: 7px; font-size: 11px; line-height: 1.4;
+  background: var(--paper-1); color: var(--ink-1); border: 1px solid var(--blue-att-bd);
+  box-shadow: var(--sh-md); min-width: 220px; max-width: 280px; z-index: 30;
+}
+.atencao-pop ul { margin: 4px 0 6px; padding-left: 14px; }
+
+.dd-wrap { position: relative; }
+.dd-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); min-width: 250px;
+  background: var(--paper-1); color: var(--ink-1); border: 1px solid var(--line-2);
+  border-radius: var(--r); box-shadow: var(--sh-md); padding: 6px; z-index: 70;
+  display: none; flex-direction: column; gap: 2px;
+}
+.dd-menu.open { display: flex; }
+.dd-item {
+  width: 100%; text-align: left; background: none; border: none; border-radius: 6px;
+  padding: 8px 10px; font-size: 12.5px; color: var(--ink-1); cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; text-decoration: none;
+}
+.dd-item:hover { background: var(--paper-2); }
+.dd-sep { height: 1px; background: var(--line-1); margin: 4px 6px; }
+
+.app-shell { max-width: 1440px; margin: 0 auto; padding: 16px 22px; display: grid; grid-template-columns: 262px minmax(0, 1fr); gap: 20px; align-items: start; }
+.sidebar { background: var(--paper-1); border: 1px solid var(--line-1); border-radius: var(--r-lg); padding: 12px; box-shadow: var(--sh-xs); position: sticky; top: 14px; }
+.nav-sep-lbl { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); padding: 10px 10px 4px; }
+.nav-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: var(--r-sm); background: none; border: none;
+  border-left: 3px solid transparent; cursor: pointer; font-size: 12.5px; font-weight: 500;
+  color: var(--ink-2); text-align: left; width: 100%;
+}
+.nav-item:hover { background: var(--paper-2); color: var(--ink-0); }
+.nav-item.on { background: var(--brand-soft); border-left-color: var(--gold); color: var(--brand-text); font-weight: 600; }
+.nav-cnt { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.sb-meta { margin-top: 10px; padding: 9px 10px; background: var(--paper-2); border-radius: var(--r-sm); font-size: 11.5px; color: var(--ink-2); }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.kpi { background: var(--paper-1); border: 1px solid var(--line-1); border-radius: var(--r); padding: 12px 14px; box-shadow: var(--sh-xs); }
+.kpi small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); font-weight: 600; }
+.kpi strong { display: block; font-size: 22px; font-family: 'Source Serif 4', serif; color: var(--ink-0); margin-top: 2px; }
+
+.panel { background: var(--paper-1); border: 1px solid var(--line-1); border-radius: var(--r-lg); box-shadow: var(--sh-xs); margin-bottom: 16px; }
+.panel-head { padding: 13px 16px; border-bottom: 1px solid var(--line-1); border-radius: var(--r-lg) var(--r-lg) 0 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: radial-gradient(360px 110px at 100% 0%, var(--gold-soft), transparent 70%) var(--paper-1); }
+.panel-body { padding: 14px 16px; }
+
+.filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.filters select, .filters input { padding: 6px 10px; border: 1px solid var(--line-1); border-radius: var(--r-sm); background: var(--paper-0); font-size: 12.5px; }
+
+.grid-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--line-1); border-radius: var(--r-sm); background: var(--paper-1); }
+table.grid { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+table.grid th, table.grid td { border-right: 1px solid var(--line-1); border-bottom: 1px solid var(--line-1); padding: 7px 8px; text-align: left; vertical-align: top; }
+table.grid thead th {
+  background: var(--brand); color: #F3F8F1; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .04em;
+  position: sticky; top: 0; z-index: 12; box-shadow: 0 1px 0 var(--brand-2);
+}
+table.grid tbody tr:hover td { background: var(--paper-0); }
+.total-row-gold td { background: linear-gradient(90deg, #F5DC8A, #FBECC0); color: #173A2A; font-weight: 700; }
+
+.cell-card { padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line-1); background: var(--paper-2); margin-bottom: 4px; cursor: pointer; }
+.cell-card:hover { border-color: var(--brand); }
+.cell-card.conflict { background: var(--danger-bg); border-color: var(--danger); }
+.cell-card.tol { background: var(--gold-soft); border-color: var(--gold); }
+.cell-card.ev { background: var(--gold-soft); border-color: var(--gold); }
+.badge-mapa { display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: var(--brand-soft); color: var(--brand-text); margin-top: 3px; }
+.tag-warn { display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: var(--gold-soft); color: var(--gold-2); border: 1px solid var(--gold); margin-top: 3px; }
+.tag-crit { display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger); margin-top: 3px; }
+.row-clickable { cursor: pointer; }
+.row-clickable:hover td { background: var(--paper-2) !important; }
+
+.modal-bg { position: fixed; inset: 0; background: rgba(12,26,16,.52); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 80; }
+.modal-bg.show { display: flex; }
+.modal { background: var(--paper-1); border: 1px solid var(--line-1); border-radius: var(--r-lg); max-width: 720px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: var(--sh-md); padding: 18px 20px; }
+.field { margin-bottom: 10px; }
+.field label { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 3px; }
+.field input, .field select { width: 100%; padding: 7px 10px; border: 1px solid var(--line-1); border-radius: var(--r-sm); background: var(--paper-0); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.demanda-box { background: var(--paper-2); border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 9px 11px; margin-bottom: 10px; font-size: 12px; }
+.warn-box { background: var(--danger-bg); border: 1px solid var(--danger); color: var(--danger); border-radius: var(--r-sm); padding: 8px 10px; margin-bottom: 10px; font-size: 12px; }
+.info-box { background: var(--gold-soft); border: 1px solid var(--gold); color: var(--gold-2); border-radius: var(--r-sm); padding: 8px 10px; margin-bottom: 10px; font-size: 12px; }
+.toast { position: fixed; bottom: 18px; right: 18px; background: var(--brand-2); color: #F3F8F1; padding: 10px 15px; border-radius: var(--r-sm); box-shadow: var(--sh-md); display: none; z-index: 90; font-size: 12.5px; }
+.toast.show { display: block; }
+.print-only { display: none; }
+
+@media (max-width: 960px) {
+  .app-shell { grid-template-columns: 1fr; padding: 12px; }
+  .sidebar { position: static; }
+  .grid2 { grid-template-columns: 1fr; }
+}
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; page-break-before: always; break-before: page; padding-top: 6px; }
+  .app-shell { display: block; padding: 0; }
+  .grid-scroll { max-height: none; overflow: visible; border: none; }
+  body { background: #fff; }
+}
+</style>
+</head>
+<body>
+<header class="dept">
+  <div class="hd-inner">
+    <div class="hd-brand">
+      <div class="crest" aria-hidden="true">SSN</div>
+      <div>
+        <h1>Planejamento Acadêmico SSN/ESS</h1>
+        <p class="hd-sub">Quadro 2025/2 (18 Salas + Tolerância +8) &amp; Fila · Base 2026.2 → 2027.1+</p>
+      </div>
+    </div>
+    <div class="hd-actions no-print">
+      <select id="semSel" aria-label="Semestre ativo" class="btn btn-ghost-hd"></select>
+      <div class="dd-wrap">
+        <button type="button" class="btn btn-ghost-hd" id="btnToolsMenu" aria-expanded="false" aria-haspopup="menu">Ferramentas ▾</button>
+        <div class="dd-menu" id="toolsMenu" role="menu">
+          <button type="button" class="dd-item" id="btnManual" role="menuitem">Manual Vivo Atualizável</button>
+          <button type="button" class="dd-item" id="btnAgregarLacunas" role="menuitem">Agregar Lacunas (2026.2)</button>
+          <button type="button" class="dd-item" id="btnRecarregar" role="menuitem">Atualizar Planilhas Agora</button>
+          <button type="button" class="dd-item" id="btnDriveLinksModal" role="menuitem">Administração &amp; Links Drive</button>
+          <div class="dd-sep"></div>
+          <a id="lnkDriveQuadro" target="_blank" rel="noopener noreferrer" class="dd-item" style="display:none" role="menuitem">Abrir Quadro no Drive ↗</a>
+          <button type="button" class="dd-item" id="btnMapaLink" style="display:none" role="menuitem">Voltar ao Mapa Base</button>
+          <button type="button" class="dd-item" id="btnTheme" role="menuitem">Alternar Tema Claro/Escuro</button>
+        </div>
+      </div>
+      <button type="button" class="btn btn-ghost-hd" id="btnImprimir">Imprimir</button>
+      <button type="button" class="btn btn-gold" id="btnSalvar">Salvar Semestre</button>
+    </div>
+  </div>
+</header>
+
+<div class="app-shell">
+  <aside class="sidebar no-print" aria-label="Menu do Planejamento">
+    <div class="nav-sep-lbl">Planejamento &amp; Grade</div>
+    <nav id="sideNav">
+      <button type="button" class="nav-item on" data-tab="grade"><span>Grade Unificada</span><span class="nav-cnt" id="cntGrade">0</span></button>
+      <button type="button" class="nav-item" data-tab="lista"><span>Lista Editável (Modal)</span><span class="nav-cnt" id="cntLista">0</span></button>
+      <button type="button" class="nav-item" data-tab="ensalamento"><span>Ensalamento &amp; Infra 2025/2</span><span class="nav-cnt" id="cntSalas">18</span></button>
+      <button type="button" class="nav-item" data-tab="docentes"><span>Docentes &amp; Carga Horária</span><span class="nav-cnt" id="cntDocs">0</span></button>
+      <div class="nav-sep-lbl">Integração Departamento</div>
+      <button type="button" class="nav-item" data-tab="afast"><span>Afastamentos &amp; Licenças</span><span class="nav-cnt" id="cntAfast">0</span></button>
+      <button type="button" class="nav-item" data-tab="fila"><span>Fila de Optativas</span><span class="nav-cnt" id="cntFila">0</span></button>
+      <button type="button" class="nav-item" data-tab="pend"><span>Pendências &amp; Infra</span><span class="nav-cnt" id="cntPend">0</span></button>
+    </nav>
+    <div class="sb-meta tabular-nums" id="bridgeStatus">Sincronizando base integrada...</div>
+  </aside>
+
+  <main>
+    <div class="kpis" id="kpiRow"></div>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 id="viewTitle">Grade Unificada</h2>
+          <div id="viewSubtitle" style="font-size:11.5px;color:var(--ink-3)"></div>
+        </div>
+        <div class="filters no-print">
+          <select id="turnoSel" aria-label="Turno">
+            <option value="V">Vespertino (14h–18h)</option>
+            <option value="N">Noturno (18h–22h)</option>
+          </select>
+          <select id="capSel" aria-label="Filtro de capacidade" style="display:none">
+            <option value="todas">Todas as salas (18)</option>
+            <option value="pequena">Pequenas (15–20 lug.)</option>
+            <option value="media">Médias (30–45 lug.)</option>
+            <option value="grande">Grandes (49–80 lug.)</option>
+            <option value="sem_ac">Sem ar-condicionado (310, 313)</option>
+            <option value="pos_cont">Pós Contingencial (303–319)</option>
+          </select>
+          <input id="searchBox" type="search" placeholder="Filtrar disciplina, sala ou docente...">
+          <button type="button" class="btn btn-primary" id="btnNovaAloc">+ Nova Alocação</button>
+        </div>
+      </div>
+      <div class="panel-body" id="mainBody">
+        <p>Carregando dados integrados do departamento SSN/UFF...</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-bg" id="editModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3 id="modalTitle">Editar Alocação</h3>
+      <button type="button" class="btn btn-sm" id="btnCloseModal">Fechar</button>
+    </div>
+    <div id="mapaDemandaModal" class="demanda-box" style="display:none"></div>
+    <div id="modalConflictWarn" class="warn-box" style="display:none"></div>
+    <div id="modalCapWarn" class="info-box" style="display:none"></div>
+    <div class="grid2">
+      <div class="field"><label for="mCod">Código</label><input id="mCod" placeholder="Ex.: SSN00298"></div>
+      <div class="field"><label for="mTurma">Turma</label><input id="mTurma" placeholder="Ex.: L8"></div>
+      <div class="field"><label for="mSala">Sala (c/ capacidade)</label><input id="mSala" list="dlSalas" placeholder="Ex.: 414 ou Espaço Avançado"></div>
+      <div class="field"><label for="mVagas">Vagas Estimadas</label><input id="mVagas" type="number" min="1" max="150" placeholder="Ex.: 40"></div>
+      <div class="field" id="mModuloWrap" style="display:none;grid-column:1 / -1">
+        <label for="mModuloSala">Modulação do Espaço Avançado</label>
+        <select id="mModuloSala">
+          <option value="completo">Completo (80 lugares: 20 c/ mesa + 60 pretas)</option>
+          <option value="cadeiras_brancas">Cadeiras Brancas c/ Mesa (20 lugares)</option>
+          <option value="cadeiras_pretas">Cadeiras Pretas (60 lugares)</option>
+        </select>
+      </div>
+      <div class="field"><label for="mDia">Dia</label>
+        <select id="mDia"><option value="1">2ª feira</option><option value="2">3ª feira</option><option value="3">4ª feira</option><option value="4">5ª feira</option><option value="5">6ª feira</option></select>
+      </div>
+      <div class="field"><label for="mHor">Horário</label>
+        <select id="mHor"><option>14-18</option><option>18-22</option><option>14-16</option><option>16-18</option><option>18-20</option><option>20-22</option></select>
+      </div>
+      <div class="field"><label for="mPer">Período</label><input id="mPer" placeholder="Ex.: 1V, 2N, OP, EV"></div>
+      <div class="field"><label for="mObs">Ênfase / Observação</label><input id="mObs"></div>
+    </div>
+    <div class="field"><label for="mProf">Docente(s) (separar por /)</label><input id="mProf" list="dlDocs"></div>
+    <datalist id="dlDocs"></datalist>
+    <datalist id="dlSalas"></datalist>
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px">
+      <button type="button" class="btn btn-danger" id="btnDelAloc">Remover</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn" id="btnCancelModal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnSaveAloc">Aplicar (Sem Bloqueio)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="criteriosModal" role="dialog" aria-modal="true" aria-labelledby="criteriosTitle">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 id="criteriosTitle">Critérios da Fila de Optativas (Departamento SSN &amp; Comissão)</h3>
+      <button type="button" class="btn btn-sm" onclick="document.getElementById('criteriosModal').classList.remove('show')">Fechar</button>
+    </div>
+    <div id="criteriosBody" style="font-size:12.5px"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px">
+      <button type="button" class="btn" onclick="addNovoCriterio()">+ Adicionar Critério</button>
+      <button type="button" class="btn btn-primary" onclick="salvarCriteriosModal()">Salvar Critérios</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="manualModal" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 id="manualTitle">Manual Vivo Atualizável · Planejamento SSN</h3>
+      <button type="button" class="btn btn-sm" onclick="document.getElementById('manualModal').classList.remove('show')">Fechar</button>
+    </div>
+    <div id="manualBody" style="font-size:12.5px;line-height:1.6"></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="driveModal" role="dialog" aria-modal="true" aria-labelledby="driveModalTitle">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 id="driveModalTitle">Administração &amp; Atalhos do Google Drive</h3>
+      <button type="button" class="btn btn-sm" onclick="document.getElementById('driveModal').classList.remove('show')">Fechar</button>
+    </div>
+    <div id="driveModalBody" style="display:grid;gap:8px;font-size:12.5px"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const TOLERANCIA_LUGARES = 8;
+const DEFAULT_SALAS = [
+  ['201', 'Bloco E — ESS', '51', 'Ventilador + Ar · Datashow s/ HDMI · Sem Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'N', 'Não'],
+  ['203', 'Bloco E — ESS', '49', 'Ventilador + Ar · Datashow s/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'S', 'Não'],
+  ['205', 'Bloco E — ESS', '49', 'Ventilador + Ar · Datashow s/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'S', 'Não'],
+  ['207', 'Bloco E — ESS', '62', 'Ventilador + Ar · Datashow s/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'S', 'Não'],
+  ['214', 'Bloco E — ESS', '45', 'Ventilador + Ar · Datashow c/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, C/HDMI', 'S', 'Não'],
+  ['216', 'Bloco E — ESS', '45', 'Ventilador + Ar · Datashow c/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, C/HDMI', 'S', 'Não'],
+  ['218', 'Bloco E — ESS', '51', 'Ventilador + Ar · Datashow s/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'S', 'Não'],
+  ['303', 'Bloco E — ESS (Pós Contingencial)', '55', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Sim'],
+  ['310', 'Bloco E — ESS', '30', 'Sem ar-condicionado · Ventilador · Sem Datashow/Som', 'Sim', 'S', 'N', 'N', 'N', 'Não'],
+  ['312', 'Bloco E — ESS', '20', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Não'],
+  ['313', 'Bloco E — ESS (Pós Contingencial)', '16', 'Sem ar-condicionado · Ventilador · Sem Datashow/Som', 'Sim', 'S', 'N', 'N', 'N', 'Sim'],
+  ['315', 'Bloco E — ESS (Pós Contingencial)', '18', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Sim'],
+  ['317', 'Bloco E — ESS (Pós Contingencial)', '15', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Sim'],
+  ['319', 'Bloco E — ESS (Pós Contingencial)', '33', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Sim'],
+  ['401', 'Bloco E — ESS', '52', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Não'],
+  ['410', 'Bloco E — ESS', '33', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Não'],
+  ['414', 'Bloco E — ESS', '55', 'Ventilador + Ar · Datashow s/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'S', 'Não'],
+  ['Espaço Avançado', 'Campus Gragoatá', '80', '20 lugares cadeiras brancas (com mesas) e 60 cadeiras pretas', 'Não', 'S', 'S', 'SIM, C/HDMI', 'S', 'Não']
+];
+
+const S = {
+  data: null, sem: '2027.1', tab: 'grade', turno: 'V', capFilter: 'todas', q: '', editIdx: -1, chunk: 45,
+  sortCol: 'default', sortDir: 'asc', dirtyCount: 0, openPopSala: ''
+};
+const DIAS = ['', '2ª', '3ª', '4ª', '5ª', '6ª'];
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const cmp = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+const sortByCol = (arr, getter) => [...arr].sort((a, b) => cmp.compare(String(getter(a) || ''), String(getter(b) || '')) * (S.sortDir === 'asc' ? 1 : -1));
+window.toggleSort = col => { S.sortDir = S.sortCol === col && S.sortDir === 'asc' ? 'desc' : 'asc'; S.sortCol = col; render(); };
+const thSort = (col, lbl) => '<th style="cursor:pointer" onclick="toggleSort(\'' + col + '\')">' + esc(lbl) + (S.sortCol === col ? (S.sortDir === 'asc' ? ' ▲' : ' ▼') : ' ↕') + '</th>';
+const toast = msg => { const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3200); };
+
+const ddBtn = document.getElementById('btnToolsMenu');
+const ddMenu = document.getElementById('toolsMenu');
+ddBtn.onclick = e => {
+  e.stopPropagation();
+  const open = ddMenu.classList.toggle('open');
+  ddBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+};
+document.addEventListener('click', () => {
+  ddMenu.classList.remove('open');
+  ddBtn.setAttribute('aria-expanded', 'false');
+});
+
+document.getElementById('btnTheme').onclick = () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+};
+document.getElementById('btnImprimir').onclick = () => window.print();
+document.getElementById('btnManual').onclick = () => {
+  const m = (S.data && S.data.manual) || { versao: '2.9.0', semestreAtivo: S.sem, resumoOperacional: [] };
+  document.getElementById('manualBody').innerHTML =
+    '<p><strong>Versão:</strong> ' + esc(m.versao) + ' · <strong>Semestre Ativo:</strong> ' + esc(m.semestreAtivo) + '</p>' +
+    '<ul>' + (m.resumoOperacional || []).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+  document.getElementById('manualModal').classList.add('show');
+};
+document.getElementById('btnDriveLinksModal').onclick = () => {
+  const links = (S.data && S.data.driveLinks) || {};
+  const labels = [['mapa','Planilha Mapa SSN'],['fila','Planilha Fila Optativas'],['afastamentos','Planilha Afastamentos'],['cadastro','Cadastro Docentes'],['quadroDoc','Doc Quadro Horários'],['ensalamentoDoc','Doc Ensalamento']];
+  document.getElementById('driveModalBody').innerHTML = labels.filter(([k]) => links[k]).map(([k, lbl]) =>
+    '<a class="btn" style="justify-content:space-between" target="_blank" rel="noopener noreferrer" href="' + esc(links[k]) + '"><span>' + esc(lbl) + '</span><span>Abrir ↗</span></a>'
+  ).join('') || '<p>Configure os IDs do Drive em Code.gs.</p>';
+  document.getElementById('driveModal').classList.add('show');
+};
+
+document.querySelectorAll('#sideNav .nav-item').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#sideNav .nav-item').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  S.tab = b.dataset.tab;
+  S.sortCol = 'default'; S.sortDir = 'asc'; S.chunk = 45; S.openPopSala = '';
+  render();
+});
+document.getElementById('turnoSel').onchange = e => { S.turno = e.target.value; render(); };
+document.getElementById('capSel').onchange = e => { S.capFilter = e.target.value; render(); };
+document.getElementById('searchBox').oninput = e => { S.q = norm(e.target.value); S.chunk = 45; render(); };
+document.getElementById('semSel').onchange = e => { S.sem = e.target.value; render(); };
+
+document.getElementById('btnAgregarLacunas').onclick = () => {
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.ok) { toast('Agregação seletiva: ' + res.count + ' lacuna(s) importada(s) de 2026.2!'); carregarBase(true); }
+    else toast('Nenhuma lacuna pendente encontrada.');
+  }).agregarLacunasSemestre('2026.2', S.sem, []);
+};
+document.getElementById('btnRecarregar').onclick = () => { toast('Atualizando planilhas do servidor...'); carregarBase(true); };
+
+window.abrirCriteriosModal = () => {
+  const crits = (S.data && S.data.criteriosFila) || [];
+  document.getElementById('criteriosBody').innerHTML = crits.map((c, idx) =>
+    '<div style="border:1px solid var(--line-1);border-radius:8px;padding:8px;margin-bottom:8px">' +
+      '<div style="display:flex;gap:8px;margin-bottom:4px">' +
+        '<input value="' + esc(c.codigo) + '" onchange="S.data.criteriosFila[' + idx + '].codigo=this.value" style="width:90px;padding:4px">' +
+        '<input value="' + esc(c.titulo) + '" onchange="S.data.criteriosFila[' + idx + '].titulo=this.value" style="flex:1;padding:4px;font-weight:600">' +
+      '</div>' +
+      '<textarea rows="2" onchange="S.data.criteriosFila[' + idx + '].descricao=this.value" style="width:100%;padding:4px">' + esc(c.descricao) + '</textarea>' +
+    '</div>'
+  ).join('');
+  document.getElementById('criteriosModal').classList.add('show');
+};
+window.addNovoCriterio = () => {
+  S.data.criteriosFila.push({ codigo: 'NOVO-' + (S.data.criteriosFila.length + 1), categoria: 'Gestão', titulo: 'Novo Critério', descricao: '', ativo: true });
+  window.abrirCriteriosModal();
+};
+window.salvarCriteriosModal = () => {
+  google.script.run.withSuccessHandler(() => {
+    document.getElementById('criteriosModal').classList.remove('show');
+    toast('Critérios da Fila salvos!');
+    render();
+  }).saveCriteriosFila(S.data.criteriosFila);
+};
+
+function getRows() { return (S.data && S.data.grades[S.sem]) || []; }
+function getBridge() { return (S.data && S.data.mapaBridge && S.data.mapaBridge.porSemestre[S.sem]) || { demandas: {}, dispensados: [], licencas: [], optativas: [], cargos: {} }; }
+function getSalasList() {
+  const raw = (S.data && S.data.cad && S.data.cad.salas && S.data.cad.salas.length) ? S.data.cad.salas : DEFAULT_SALAS;
+  const map = new Map();
+  DEFAULT_SALAS.forEach(d => map.set(norm(d[0]), {
+    nome: d[0], bloco: d[1], cap: Number(d[2]) || 0, infra: d[3], semAc: d[4] === 'Sim',
+    vent: d[5] !== 'N', ac: d[6] !== 'N', datashow: d[7] || 'N', som: d[8] === 'S', posCont: d[9] === 'Sim'
+  }));
+  raw.forEach(r => {
+    if (!r[0]) return;
+    const prev = map.get(norm(r[0]));
+    const cap = Number(String(r[2] || '').replace(/[^\d]/g, '')) || (prev ? prev.cap : 0);
+    const infra = r[3] || (prev ? prev.infra : '');
+    const semAc = r[4] ? /^(sim|true|1)$/i.test(String(r[4])) : (/sem\s*ar/i.test(infra) || (prev ? prev.semAc : false));
+    map.set(norm(r[0]), {
+      nome: r[0], bloco: r[1] || (prev ? prev.bloco : 'Bloco E — ESS'), cap, infra, semAc,
+      vent: r[5] ? r[5] !== 'N' : (prev ? prev.vent : true),
+      ac: r[6] ? r[6] !== 'N' : !semAc,
+      datashow: r[7] || (prev ? prev.datashow : 'N'),
+      som: r[8] ? r[8] === 'S' : (prev ? prev.som : false),
+      posCont: r[9] ? /^(sim|true|1)$/i.test(String(r[9])) : (prev ? prev.posCont : false)
+    });
+  });
+  return Array.from(map.values()).sort((a, b) => cmp.compare(a.nome, b.nome));
+}
+function getSalaMeta(salaNome) { return getSalasList().find(s => norm(s.nome) === norm(salaNome)); }
+function getCapEfetiva(sm, moduloSala) {
+  if (!sm) return 0;
+  if (norm(sm.nome) === 'espaco avancado') {
+    if (moduloSala === 'cadeiras_brancas') return 20;
+    if (moduloSala === 'cadeiras_pretas') return 60;
+    return 80;
+  }
+  return sm.cap || 0;
+}
+function avaliarAtencaoSala(salaNome, rowsNaSala, allRows, salasList) {
+  const sm = getSalaMeta(salaNome);
+  const notas = [], sugestoes = [];
+  if (!sm) return { temAtencao: false, notas, sugestoes };
+  if (sm.semAc) notas.push('Sem ar-condicionado (apenas ventiladores).');
+  if (sm.posCont) notas.push('Sala da Pós em caráter contingencial.');
+  if (sm.datashow === 'N') notas.push('Sem Datashow fixo.');
+  else if (sm.datashow === 'SIM, S/HDMI') notas.push('Datashow sem entrada HDMI (VGA).');
+  if (!sm.som) notas.push('Sem caixa de som fixa.');
+
+  (rowsNaSala || []).forEach(r => {
+    const cap = getCapEfetiva(sm, r.moduloSala);
+    const v = Number(r.vagas) || 0;
+    if (v > 0 && cap > 0) {
+      const exc = v - cap;
+      if (exc > 0 && exc <= TOLERANCIA_LUGARES) {
+        notas.push(r.cod + ' (' + v + ' vagas): +' + exc + ' em tolerância (empréstimo pontual de cadeiras).');
+      } else if (exc > TOLERANCIA_LUGARES) {
+        notas.push(r.cod + ' (' + v + ' vagas): excede ' + cap + ' em +' + exc + ' (>+' + TOLERANCIA_LUGARES + ').');
+        const livres = salasList.filter(cand => cand.nome !== sm.nome && cand.cap >= v && !allRows.some(o => o.dia === r.dia && hoursOverlap_(o.hor, r.hor) && norm(o.sala) === norm(cand.nome)));
+        if (livres.length) {
+          sugestoes.push({ label: 'Mover ' + r.cod + ' → Sala ' + livres[0].nome + ' (' + livres[0].cap + ' lug.)', idx: r._i, novaSala: livres[0].nome });
+        }
+      }
+    }
+  });
+  return { temAtencao: notas.length > 0, notas, sugestoes };
+}
+
+window.toggleAtencaoPop = sala => {
+  S.openPopSala = S.openPopSala === sala ? '' : sala;
+  render();
+};
+window.aplicarTrocaSala = (idx, novaSala) => {
+  const rows = getRows();
+  if (!rows[idx]) return;
+  rows[idx].sala = novaSala;
+  S.dirtyCount++; S.openPopSala = '';
+  updateSaveBtn(); render();
+  toast('Sala alterada para ' + novaSala + '. Clique em Salvar Semestre.');
+};
+
+function codCurto_(cod) { const m = String(cod || '').toUpperCase().match(/^SSN0*(\d+)$/); return m ? m[1] : String(cod || '').toUpperCase().trim(); }
+function discNome_(cod, fallback) {
+  if (codCurto_(cod) === 'EV') return fallback || 'Evento';
+  const found = ((S.data && S.data.cad && S.data.cad.disc) || []).find(d => codCurto_(d[0]) === codCurto_(cod));
+  return found ? found[1] : (fallback || '');
+}
+function parseMin_(hor) { const m = String(hor || '').match(/^(\d{1,2})\s*-\s*(\d{1,2})$/); return m ? [Number(m[1]) * 60, Number(m[2]) * 60] : null; }
+function hoursOverlap_(h1, h2) {
+  if (!h1 || !h2) return false;
+  if (h1 === h2) return true;
+  const a = parseMin_(h1), b = parseMin_(h2);
+  return a && b ? a[0] < b[1] && b[0] < a[1] : false;
+}
+function durHoras_(hor) { const r = parseMin_(hor); return r ? Math.max(0, (r[1] - r[0]) / 60) : 4; }
+
+function findConflitos(rows) {
+  const conf = new Set();
+  for (let i = 0; i < rows.length; i++) {
+    for (let j = i + 1; j < rows.length; j++) {
+      const a = rows[i], b = rows[j];
+      if (a.dia !== b.dia || !hoursOverlap_(a.hor, b.hor)) continue;
+      const perA = String(a.per || '').trim().toUpperCase(), perB = String(b.per || '').trim().toUpperCase();
+      const samePerObr = /^\d{1,2}[VN]$/.test(perA) && perA === perB && codCurto_(a.cod) !== codCurto_(b.cod);
+      if ((a.sala && norm(a.sala) === norm(b.sala)) || (a.prof && norm(a.prof) === norm(b.prof)) || samePerObr) {
+        conf.add(i); conf.add(j);
+      }
+    }
+  }
+  return conf;
+}
+
+function updateSaveBtn() {
+  const b = document.getElementById('btnSalvar');
+  b.textContent = S.dirtyCount > 0 ? 'Salvar Semestre (' + S.dirtyCount + ')' : 'Salvar Semestre';
+}
+
+function buildAtencaoPopHtml(sala, att) {
+  if (S.openPopSala !== sala) return '';
+  return '<div class="atencao-pop" onclick="event.stopPropagation()">' +
+    '<strong>Atenção · Sala ' + esc(sala) + '</strong>' +
+    '<ul>' + att.notas.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' +
+    att.sugestoes.map(sg => '<button type="button" class="btn btn-sm btn-primary" style="margin:2px 0;width:100%" onclick="aplicarTrocaSala(' + sg.idx + ',\'' + esc(sg.novaSala) + '\')">' + esc(sg.label) + '</button>').join('') +
+    '<div style="text-align:right;margin-top:4px"><button type="button" class="btn btn-sm" onclick="toggleAtencaoPop(\'' + esc(sala) + '\')">Fechar</button></div></div>';
+}
+
+function render() {
+  if (!S.data) return;
+  const rows = getRows().map((r, i) => ({ ...r, _i: i }));
+  const conf = findConflitos(rows), br = getBridge(), salasList = getSalasList();
+  const capTotal = salasList.reduce((acc, s) => acc + (s.cap || 0), 0);
+  const capAlerts = rows.filter(r => {
+    const sm = getSalaMeta(r.sala), cap = getCapEfetiva(sm, r.moduloSala);
+    return sm && Number(r.vagas) > 0 && cap > 0 && Number(r.vagas) > cap + TOLERANCIA_LUGARES;
+  }).length;
+
+  document.getElementById('cntGrade').textContent = rows.length;
+  document.getElementById('cntLista').textContent = rows.length;
+  document.getElementById('cntSalas').textContent = salasList.length;
+  document.getElementById('cntDocs').textContent = (S.data.docentes || []).length;
+  document.getElementById('cntAfast').textContent = br.licencas.length;
+  document.getElementById('cntFila').textContent = (S.data.fila || []).length;
+  document.getElementById('cntPend').textContent = br.dispensados.length + conf.size + capAlerts;
+
+  document.getElementById('kpiRow').innerHTML = [
+    ['Alocações (' + S.sem + ')', rows.length],
+    ['Choques / Cap. > +8', conf.size + capAlerts],
+    ['Salas / Capacidade Total', salasList.length + ' · ' + capTotal + ' lug.'],
+    ['Demandas Mapa Recebidas', Object.keys(br.demandas).length]
+  ].map(([k, v]) => '<div class="kpi"><small>' + esc(k) + '</small><strong class="tabular-nums">' + esc(v) + '</strong></div>').join('');
+
+  document.getElementById('turnoSel').style.display = S.tab === 'grade' ? 'inline-block' : 'none';
+  document.getElementById('capSel').style.display = S.tab === 'ensalamento' ? 'inline-block' : 'none';
+
+  const body = document.getElementById('mainBody');
+  const titleMap = {
+    grade: ['Grade Unificada', 'Cabeçalho fixo · botão azul Atenção embaixo da capacidade · tolerância de +8 cadeiras'],
+    docentes: ['Docentes & Carga Horária', 'Cálculo proporcional em blocos de 2h e 4h (sem SIAPE no cliente)'],
+    ensalamento: ['Ensalamento & Infraestrutura 2025/2', '18 salas oficiais (inclui 310/313 Sem AC, Pós contingencial e Espaço Avançado modulável)'],
+    lista: ['Lista Editável com Edição Modal Segura', 'Clique na linha ou em Editar para validar choques, modulação e tolerância +8'],
+    afast: ['Afastamentos & Licenças do Mapa', 'Cruzamento automático entre a planilha oficial e as previsões declaradas no Formulário'],
+    fila: ['Fila de Optativas × Departamento SSN', 'Departamento SSN & Comissão de Planejamento decidem a oferta (>7 turmas)'],
+    pend: ['Pendências Cruzadas & Infraestrutura', 'Dispensas por chefia, choques de grade e alertas de capacidade/climatização']
+  };
+  const tm = titleMap[S.tab] || ['Grade', ''];
+  document.getElementById('viewTitle').textContent = tm[0];
+  document.getElementById('viewSubtitle').textContent = tm[1];
+
+  if (S.tab === 'grade') {
+    const filtered = rows.filter(r => {
+      const isVesp = /^1[46]/.test(r.hor);
+      const isTurno = S.turno === 'V' ? isVesp : !isVesp;
+      if (!isTurno) return false;
+      return !S.q || norm(r.cod + ' ' + discNome_(r.cod, r.x) + ' ' + r.sala + ' ' + r.prof + ' ' + r.x).includes(S.q);
+    });
+    const salas = [...new Set(filtered.map(r => r.sala).filter(Boolean))].sort((a, b) => cmp.compare(a, b));
+    let html = '<div class="grid-scroll"><table class="grid"><thead><tr><th>Sala / Cap.</th><th>2ª feira</th><th>3ª feira</th><th>4ª feira</th><th>5ª feira</th><th>6ª feira</th></tr></thead><tbody>';
+    salas.forEach(sala => {
+      const sm = getSalaMeta(sala);
+      const rowsSala = filtered.filter(x => x.sala === sala);
+      const att = avaliarAtencaoSala(sala, rowsSala, rows, salasList);
+      const capStr = sm && sm.cap ? sm.cap + ' lug.' + (sm.semAc ? ' · Sem AC' : '') : '';
+      html += '<tr><td class="tabular-nums"><strong>' + esc(sala) + '</strong>' +
+        (capStr ? '<div style="font-size:10.5px;color:var(--ink-3)">' + esc(capStr) + '</div>' : '') +
+        (att.temAtencao ? '<div><button type="button" class="btn-atencao" onclick="event.stopPropagation();toggleAtencaoPop(\'' + esc(sala) + '\')">Atenção</button>' + buildAtencaoPopHtml(sala, att) + '</div>' : '') +
+        '</td>';
+      [1,2,3,4,5].forEach(dia => {
+        const items = rowsSala.filter(x => Number(x.dia) === dia);
+        html += '<td>' + items.map(it => {
+          const dem = br.demandas[String(it.cod)] || [];
+          const dNome = discNome_(it.cod, it.x);
+          const cap = getCapEfetiva(sm, it.moduloSala), v = Number(it.vagas) || 0;
+          const exc = sm && v > 0 && cap > 0 ? v - cap : 0;
+          const overCrit = exc > TOLERANCIA_LUGARES, inTol = exc > 0 && exc <= TOLERANCIA_LUGARES;
+          const cls = 'cell-card' + (conf.has(it._i) || overCrit ? ' conflict' : inTol ? ' tol' : '') + (it.per === 'EV' ? ' ev' : '');
+          return '<div class="' + cls + '" onclick="openModal(' + it._i + ')"><strong>' + esc(it.cod) + ' ' + esc(it.turma) + '</strong> · ' + esc(it.per) + ' · ' + esc(it.hor) +
+            (dNome ? '<div style="font-size:11px;color:var(--ink-1);font-weight:500">' + esc(dNome) + '</div>' : '') +
+            '<div style="color:var(--ink-2)">' + esc(it.prof || 'Sem docente') + (v > 0 ? ' · ' + esc(v) + ' vagas' : '') + (it.moduloSala && it.moduloSala !== 'completo' ? ' (' + (it.moduloSala === 'cadeiras_brancas' ? '20 c/ mesa' : '60 pretas') + ')' : '') + '</div>' +
+            (overCrit ? '<span class="tag-crit">Excede ' + cap + ' (+' + exc + ')</span> ' : inTol ? '<span class="tag-warn">Tol. +' + exc + '</span> ' : '') +
+            (dem.length ? '<span class="badge-mapa">' + dem.length + ' no Mapa</span>' : '') + '</div>';
+        }).join('') + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '<tr class="total-row-gold"><td colspan="5">Total de alocações no turno</td><td class="tabular-nums">' + filtered.length + ' célula(s)</td></tr></tbody></table></div>';
+    body.innerHTML = salas.length ? html : '<p>Nenhuma alocação para o filtro atual.</p>';
+  } else if (S.tab === 'ensalamento') {
+    const filteredSalas = salasList.filter(s => {
+      if (S.q && !norm(s.nome + ' ' + s.bloco + ' ' + s.infra).includes(S.q)) return false;
+      if (S.capFilter === 'pequena') return s.cap > 0 && s.cap <= 20;
+      if (S.capFilter === 'media') return s.cap >= 30 && s.cap <= 45;
+      if (S.capFilter === 'grande') return s.cap >= 49;
+      if (S.capFilter === 'sem_ac') return s.semAc;
+      if (S.capFilter === 'pos_cont') return s.posCont;
+      return true;
+    });
+    const printAlerts = [];
+    const tableHtml = '<div class="grid-scroll"><table class="grid"><thead><tr><th>Sala / Local</th><th>Cap. &amp; Atenção</th><th>Infraestrutura 2025/2</th><th>Ocupação</th><th>Disciplinas na Sala (clique para editar)</th></tr></thead><tbody>' +
+      filteredSalas.map(s => {
+        const list = rows.filter(x => norm(x.sala) === norm(s.nome)).sort((a, b) => (a.dia - b.dia) || cmp.compare(a.hor, b.hor));
+        const att = avaliarAtencaoSala(s.nome, list, rows, salasList);
+        if (att.temAtencao) printAlerts.push({ sala: s.nome, cap: s.cap, notas: att.notas });
+        return '<tr><td><strong>' + esc(s.nome) + '</strong><div style="font-size:10.5px;color:var(--ink-3)">' + esc(s.bloco) + '</div></td>' +
+          '<td class="tabular-nums"><strong>' + (s.cap || '—') + '</strong> lug.' +
+          (att.temAtencao ? '<div><button type="button" class="btn-atencao no-print" onclick="toggleAtencaoPop(\'' + esc(s.nome) + '\')">Atenção</button>' + buildAtencaoPopHtml(s.nome, att) + '</div>' : '') + '</td>' +
+          '<td>' + esc(s.infra || 'Padrão') + (s.semAc ? ' <span class="tag-warn">Sem AC</span>' : '') + (s.posCont ? ' <span class="badge-mapa">Pós Contingencial</span>' : '') + '</td>' +
+          '<td class="tabular-nums">' + list.length + ' de 10</td><td>' +
+          (list.length ? list.map(a => '<div style="padding:2px 0;cursor:pointer" onclick="openModal(' + a._i + ')">' + esc(DIAS[a.dia]) + ' ' + esc(a.hor) + 'h · <strong>' + esc(a.cod) + '</strong> (' + esc(a.per) + ') · ' + esc(a.prof || a.x || 'EV') + (Number(a.vagas) > 0 ? ' [' + a.vagas + '/' + getCapEfetiva(s, a.moduloSala) + ']' : '') + '</div>').join('') : '<span style="color:var(--ink-3)">Disponível em todos os horários</span>') +
+          '</td></tr>';
+      }).join('') +
+      '<tr class="total-row-gold"><td colspan="4">Capacidade somada das salas exibidas (' + filteredSalas.length + ')</td><td class="tabular-nums">' + filteredSalas.reduce((acc, s) => acc + (s.cap || 0), 0) + ' lugares</td></tr></tbody></table></div>';
+    const printPageHtml = '<div class="print-only"><h2>Relatório Indicativo de Atenção, Capacidade &amp; Infraestrutura — ' + esc(S.sem) + '</h2>' +
+      '<p style="font-size:11.5px;color:#46584A">Lembrete não-bloqueante para a Comissão de Planejamento (tolerância de até +' + TOLERANCIA_LUGARES + ' cadeiras por empréstimo pontual; climatização e equipamentos 2025/2).</p>' +
+      '<table class="grid"><thead><tr><th>Sala</th><th>Cap.</th><th>Apontamentos de Atenção / Infraestrutura / Lotação</th></tr></thead><tbody>' +
+      (printAlerts.length ? printAlerts.map(pa => '<tr><td><strong>' + esc(pa.sala) + '</strong></td><td class="tabular-nums">' + esc(pa.cap) + '</td><td>' + esc(pa.notas.join(' · ')) + '</td></tr>').join('') : '<tr><td colspan="3">Sem apontamentos pendentes.</td></tr>') +
+      '</tbody></table></div>';
+    body.innerHTML = tableHtml + printPageHtml;
+  } else if (S.tab === 'lista') {
+    let list = rows.filter(r => !S.q || norm(r.cod + ' ' + r.prof + ' ' + r.sala + ' ' + discNome_(r.cod, r.x)).includes(S.q));
+    list = sortByCol(list, r => S.sortCol === 'prof' ? r.prof : S.sortCol === 'sala' ? r.sala : S.sortCol === 'per' ? r.per : r.cod);
+    const vis = list.slice(0, S.chunk);
+    body.innerHTML = '<div class="grid-scroll"><table class="grid"><thead><tr>' + thSort('cod','Código') + '<th>Turma</th>' + thSort('sala','Sala / Cap.') + '<th>Dia</th><th>Hor</th>' + thSort('prof','Docente(s)') + thSort('per','Período') + '<th>Validação</th><th></th></tr></thead><tbody>' +
+      vis.map(r => {
+        const sm = getSalaMeta(r.sala), cap = getCapEfetiva(sm, r.moduloSala), v = Number(r.vagas) || 0, exc = sm && v > 0 && cap > 0 ? v - cap : 0;
+        const capInfo = sm ? (cap + ' lug.' + (sm.semAc ? ' Sem AC' : '')) : '—';
+        const hasConf = conf.has(r._i);
+        const stTxt = hasConf ? '<span class="tag-crit">Choque</span>' : exc > TOLERANCIA_LUGARES ? '<span class="tag-crit">Excede +' + exc + '</span>' : exc > 0 ? '<span class="tag-warn">Tol. +' + exc + '</span>' : sm && sm.semAc ? '<span class="tag-warn">Sem AC</span>' : '<span style="color:var(--brand-text);font-weight:600">OK</span>';
+        return '<tr class="row-clickable" onclick="openModal(' + r._i + ')"><td><strong>' + esc(r.cod) + '</strong></td><td>' + esc(r.turma) + '</td><td>' + esc(r.sala) + '<div style="font-size:10.5px;color:var(--ink-3)">' + esc(capInfo) + '</div></td><td>' + esc(DIAS[r.dia] || r.dia) + '</td><td class="tabular-nums">' + esc(r.hor) + '</td><td>' + esc(r.prof || 'A definir') + '</td><td>' + esc(r.per) + '</td><td>' + stTxt + '</td><td><button type="button" class="btn btn-sm" onclick="event.stopPropagation();openModal(' + r._i + ')">Editar Modal</button></td></tr>';
+      }).join('') +
+      '<tr class="total-row-gold"><td colspan="8">Total listado (' + S.sem + ')</td><td class="tabular-nums">' + list.length + '</td></tr></tbody></table></div>' +
+      (list.length > vis.length ? '<div style="margin-top:10px"><button class="btn" onclick="S.chunk+=45;render()">Carregar mais (' + (list.length - vis.length) + ')</button></div>' : '');
+  } else if (S.tab === 'afast') {
+    const anoAtivo = String(S.sem || '').split('.')[0];
+    const prev = br.licencas.map(l => '<tr><td>' + esc(l.ano) + '</td><td><strong>' + esc(l.docente) + '</strong></td><td>Previsto</td><td>Previsto</td><td>Mapa</td><td>' + esc(l.modalidade + (l.outro ? ' (' + l.outro + ')' : '')) + '</td><td>' + (String(l.ano) === anoAtivo ? 'ATIVO' : '—') + '</td></tr>').join('');
+    const plan = (S.data.af || []).flatMap(sh => (sh.values || []).slice(1).map(r => '<tr><td>' + esc(sh.name) + '</td><td>' + esc(r[0]) + '</td><td>' + esc(r[1] || '—') + '</td><td>' + esc(r[2] || '—') + '</td><td>' + esc(r[3] || '—') + '</td><td>' + esc(r[4] || '') + '</td><td>' + (String(sh.name) === anoAtivo ? 'ATIVO' : '—') + '</td></tr>')).slice(0, 60).join('');
+    body.innerHTML = '<div class="grid-scroll"><table class="grid"><thead><tr><th>Ano</th><th>Professor/a</th><th>Início</th><th>Fim</th><th>Plenária</th><th>Modalidade</th><th>Ativo em ' + esc(S.sem) + '</th></tr></thead><tbody>' + prev + plan + '</tbody></table></div>';
+  } else if (S.tab === 'fila') {
+    const reqSet = new Map(br.optativas.map(o => [norm(o.docente), o]));
+    let filaRows = (S.data.fila || []).map((f, i) => ({ origIdx: i, idx: i + 1, doc: f[0], prio: f[1], obs: f[2] }));
+    if (S.sortCol === 'doc') filaRows = sortByCol(filaRows, r => r.doc);
+    else if (S.sortCol === 'prio') filaRows = sortByCol(filaRows, r => r.prio);
+    window.moveFila = (idx, dir) => {
+      const f = S.data.fila || [], to = idx + dir;
+      if (to < 0 || to >= f.length) return;
+      const tmp = f[idx]; f[idx] = f[to]; f[to] = tmp;
+      google.script.run.withSuccessHandler(() => toast('Fila reordenada!')).saveFila(f, S.data.critFila || '');
+      render();
+    };
+    window.rmFila = idx => {
+      const f = S.data.fila || [];
+      f.splice(idx, 1);
+      google.script.run.withSuccessHandler(() => toast('Docente removido da fila!')).saveFila(f, S.data.critFila || '');
+      render();
+    };
+    body.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><span><strong>Decisão Departamento SSN &amp; Comissão (&gt;7 turmas):</strong> ' + ((S.data.criteriosFila || []).filter(c => c.ativo).length) + ' critérios ativos</span><button type="button" class="btn btn-primary btn-sm" onclick="abrirCriteriosModal()">Ler / Editar Critérios</button></div>' +
+      '<div class="grid-scroll"><table class="grid"><thead><tr>' + thSort('default','#') + thSort('doc','Docente') + thSort('prio','Histórico / Prioridade') + '<th>Observação / Sinal do Mapa</th><th>Ações</th></tr></thead><tbody>' +
+      filaRows.map(f => {
+        const m = reqSet.get(norm(f.doc));
+        return '<tr><td>' + f.idx + '</td><td>' + esc(f.doc) + '</td><td>' + esc(f.prio) + '</td><td>' + esc(f.obs) + (m ? ' <span class="badge-mapa">Solicitou: ' + esc(m.disciplina || m.nucleo) + ' (' + esc(m.turno) + ')</span>' : '') + '</td><td style="white-space:nowrap"><button type="button" class="btn btn-sm" onclick="moveFila(' + f.origIdx + ',-1)">↑</button> <button type="button" class="btn btn-sm" onclick="moveFila(' + f.origIdx + ',1)">↓</button> <button type="button" class="btn btn-danger btn-sm" onclick="rmFila(' + f.origIdx + ')">Remover</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  } else if (S.tab === 'docentes') {
+    let docs = (S.data.docentes || []).filter(d => !S.q || norm(d.n + ' ' + d.cargo).includes(S.q));
+    docs = sortByCol(docs, d => S.sortCol === 'cargo' ? d.cargo : d.n).slice(0, S.chunk);
+    body.innerHTML = '<div class="grid-scroll"><table class="grid"><thead><tr>' + thSort('n','Docente (Sem SIAPE no Cliente)') + '<th>Vínculo</th>' + thSort('cargo','Cargo (Mapa)') + '<th>CH Alocada (' + esc(S.sem) + ')</th><th>Turmas &amp; Disciplinas</th></tr></thead><tbody>' +
+      docs.map(d => {
+        const turmasDoc = rows.filter(r => norm(r.prof).includes(norm(d.n.split(' ')[0])));
+        const horas = turmasDoc.reduce((acc, r) => acc + durHoras_(r.hor), 0);
+        const cargo = br.cargos[d.n] || d.cargo || '—';
+        const turmasTxt = turmasDoc.map(t => esc(t.cod) + ' ' + esc(t.turma) + (discNome_(t.cod, t.x) ? ' — ' + esc(discNome_(t.cod, t.x)) : '')).join(' · ') || 'Sem turmas';
+        return '<tr><td><strong>' + esc(d.n) + '</strong></td><td>' + esc(d.tipo) + '</td><td>' + esc(cargo) + '</td><td class="tabular-nums">' + horas + 'h</td><td>' + turmasTxt + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  } else {
+    const semAcAlocs = rows.filter(r => { const m = getSalaMeta(r.sala); return m && m.semAc; });
+    const dispTxt = br.dispensados.map(d => '<li><strong>' + esc(d.docente) + '</strong> — ' + esc(d.cargo) + '</li>').join('') || '<li>Nenhuma dispensa registrada no Mapa.</li>';
+    body.innerHTML = '<h3>Docentes Dispensados por Chefia no Mapa (' + br.dispensados.length + ')</h3><ul>' + dispTxt + '</ul>' +
+      '<h3 style="margin-top:12px">Choques de Horário/Sala/Período (' + conf.size + ')</h3><p>Total de células com colisão na Grade: ' + conf.size + '.</p>' +
+      '<h3 style="margin-top:12px">Infraestrutura 2025/2 &amp; Tolerância +' + TOLERANCIA_LUGARES + ' (' + salasList.length + ' salas)</h3><p>Alocações em salas sem ar-condicionado (310, 313): ' + semAcAlocs.length + ' · Excesso acima da tolerância (+' + TOLERANCIA_LUGARES + '): ' + capAlerts + '.</p>';
+  }
+}
+
+function updateModalValidations() {
+  const rows = getRows();
+  const cand = {
+    cod: document.getElementById('mCod').value.trim(),
+    turma: document.getElementById('mTurma').value.trim(),
+    sala: document.getElementById('mSala').value.trim(),
+    moduloSala: document.getElementById('mModuloSala').value,
+    dia: Number(document.getElementById('mDia').value),
+    hor: document.getElementById('mHor').value,
+    prof: document.getElementById('mProf').value.trim(),
+    per: document.getElementById('mPer').value.trim(),
+    vagas: Number(document.getElementById('mVagas').value) || 0
+  };
+  document.getElementById('mModuloWrap').style.display = norm(cand.sala) === 'espaco avancado' ? 'block' : 'none';
+
+  const conflicts = [];
+  rows.forEach((other, i) => {
+    if (i === S.editIdx) return;
+    if (Number(other.dia) !== cand.dia || !hoursOverlap_(other.hor, cand.hor)) return;
+    if (cand.sala && norm(other.sala) === norm(cand.sala)) conflicts.push('Choque de sala (' + cand.sala + ') com ' + other.cod + ' ' + other.turma);
+    if (cand.prof && norm(other.prof) === norm(cand.prof)) conflicts.push('Docente já alocado(a) no mesmo horário em ' + other.cod + ' ' + other.turma);
+  });
+  const warnEl = document.getElementById('modalConflictWarn');
+  if (conflicts.length) { warnEl.style.display = 'block'; warnEl.innerHTML = '<strong>Atenção (não bloqueia):</strong> ' + esc(conflicts.join(' · ')); }
+  else { warnEl.style.display = 'none'; }
+
+  const sm = getSalaMeta(cand.sala);
+  const capEl = document.getElementById('modalCapWarn');
+  if (sm) {
+    const cap = getCapEfetiva(sm, cand.moduloSala);
+    const msgs = ['<strong>Sala ' + esc(sm.nome) + ':</strong> ' + cap + ' lugares · ' + esc(sm.infra || 'Climatizada')];
+    if (sm.semAc) msgs.push('⚠ Sem ar-condicionado');
+    if (sm.posCont) msgs.push('Pós contingencial');
+    if (cand.vagas > 0 && cap > 0) {
+      const exc = cand.vagas - cap;
+      if (exc > TOLERANCIA_LUGARES) msgs.push('⚠ Excede capacidade + tolerância (+' + exc + ' vagas). Sugira troca de sala.');
+      else if (exc > 0) msgs.push('ℹ Em tolerância (+' + exc + ' de +' + TOLERANCIA_LUGARES + ' — empréstimo de cadeiras).');
+      else msgs.push('Folga: ' + (cap - cand.vagas) + ' lugares.');
+    }
+    capEl.style.display = 'block'; capEl.innerHTML = msgs.join(' · ');
+  } else { capEl.style.display = 'none'; }
+}
+
+window.openModal = idx => {
+  S.editIdx = idx;
+  const r = idx >= 0 ? getRows()[idx] : { cod: '', turma: '', sala: '', moduloSala: 'completo', dia: 1, hor: S.turno === 'V' ? '14-18' : '18-22', prof: '', per: '', x: '', vagas: '' };
+  document.getElementById('modalTitle').textContent = idx >= 0 ? ('Editar ' + (r.cod || '') + ' ' + (r.turma || '')) : 'Nova Alocação';
+  document.getElementById('mCod').value = r.cod || '';
+  document.getElementById('mTurma').value = r.turma || '';
+  document.getElementById('mSala').value = r.sala || '';
+  document.getElementById('mModuloSala').value = r.moduloSala || 'completo';
+  document.getElementById('mVagas').value = r.vagas || '';
+  document.getElementById('mDia').value = String(r.dia || 1);
+  document.getElementById('mHor').value = r.hor || '14-18';
+  document.getElementById('mPer').value = r.per || '';
+  document.getElementById('mProf').value = r.prof || '';
+  document.getElementById('mObs').value = r.x || '';
+
+  const br = getBridge(), dem = br.demandas[String(r.cod || '')] || [];
+  const box = document.getElementById('mapaDemandaModal');
+  if (dem.length) {
+    box.style.display = 'block';
+    box.innerHTML = '<strong>Demanda do Mapa de Produção para ' + esc(r.cod) + ':</strong> ' +
+      dem.map(d => '<button type="button" class="btn btn-sm dem-pick" style="margin:2px" data-doc="' + esc(d.docente) + '">' + esc(d.docente) + ' (' + esc(d.turno) + ')</button>').join('');
+    box.querySelectorAll('.dem-pick').forEach(btn => {
+      btn.onclick = () => { document.getElementById('mProf').value = btn.dataset.doc || ''; updateModalValidations(); };
+    });
+  } else { box.style.display = 'none'; }
+  updateModalValidations();
+  document.getElementById('editModal').classList.add('show');
+};
+
+['mCod','mTurma','mSala','mModuloSala','mVagas','mDia','mHor','mProf'].forEach(id => {
+  document.getElementById(id).addEventListener('input', updateModalValidations);
+  document.getElementById(id).addEventListener('change', updateModalValidations);
+});
+
+const closeModal = () => document.getElementById('editModal').classList.remove('show');
+document.getElementById('btnCloseModal').onclick = closeModal;
+document.getElementById('btnCancelModal').onclick = closeModal;
+document.getElementById('btnNovaAloc').onclick = () => window.openModal(-1);
+document.getElementById('btnSaveAloc').onclick = () => {
+  const rows = getRows();
+  const salaVal = document.getElementById('mSala').value.trim();
+  const obj = {
+    cod: document.getElementById('mCod').value.trim(),
+    turma: document.getElementById('mTurma').value.trim(),
+    sala: salaVal,
+    moduloSala: norm(salaVal) === 'espaco avancado' ? document.getElementById('mModuloSala').value : '',
+    vagas: Number(document.getElementById('mVagas').value) || '',
+    dia: Number(document.getElementById('mDia').value),
+    hor: document.getElementById('mHor').value,
+    prof: document.getElementById('mProf').value.trim(),
+    per: document.getElementById('mPer').value.trim(),
+    x: document.getElementById('mObs').value.trim()
+  };
+  if (S.editIdx >= 0) rows[S.editIdx] = obj; else rows.push(obj);
+  S.dirtyCount++; updateSaveBtn(); closeModal(); render();
+  toast('Alocação atualizada. Clique em Salvar Semestre para gravar.');
+};
+document.getElementById('btnDelAloc').onclick = () => {
+  if (S.editIdx >= 0) {
+    getRows().splice(S.editIdx, 1);
+    S.dirtyCount++; updateSaveBtn(); closeModal(); render();
+    toast('Alocação removida localmente.');
+  }
+};
+document.getElementById('btnSalvar').onclick = () => {
+  google.script.run.withSuccessHandler(() => {
+    S.dirtyCount = 0; updateSaveBtn();
+    toast('Semestre ' + S.sem + ' salvo na Base Integrada!');
+  }).saveGrade(S.sem, getRows(), 'confirmado');
+};
+
+function carregarBase(force) {
+  google.script.run.withSuccessHandler(res => {
+    S.data = res;
+    const sems = Object.keys(res.grades || {}).sort().reverse();
+    if (sems.length && !sems.includes(S.sem)) S.sem = sems[0];
+    if (res.driveLinks && res.driveLinks.quadroDoc) {
+      const dq = document.getElementById('lnkDriveQuadro');
+      dq.href = res.driveLinks.quadroDoc; dq.style.display = 'flex';
+    }
+    if (res.mapaUrl) {
+      const lk = document.getElementById('btnMapaLink');
+      lk.style.display = 'flex';
+      lk.onclick = () => { window.top.location.href = res.mapaUrl; };
+    }
+    document.getElementById('semSel').innerHTML = (sems.length ? sems : ['2027.1', '2026.2']).map(s => '<option' + (s === S.sem ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
+    document.getElementById('dlDocs').innerHTML = (res.docentes || []).map(d => '<option value="' + esc(d.n) + '">').join('');
+    document.getElementById('dlSalas').innerHTML = getSalasList().map(s => '<option value="' + esc(s.nome) + '">' + esc(s.cap + ' lug.' + (s.semAc ? ' · Sem AC' : '')) + '</option>').join('');
+    document.getElementById('bridgeStatus').textContent = res.mapaBridge && res.mapaBridge.acessivel
+      ? 'Base Mapa Conectada (' + S.sem + ' · 0 PII)'
+      : 'Modo Base Local (configure MAPA_ID)';
+    render();
+  }).getAllData(Boolean(force));
+}
+carregarBase(false);
+</script>
+</body>
+</html>

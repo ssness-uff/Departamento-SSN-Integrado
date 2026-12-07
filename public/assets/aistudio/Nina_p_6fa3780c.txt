@@ -1,0 +1,2305 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#2c5a3e">
+<title>Checklist/Manual de Concursos e Seleções Docentes SSN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root{
+  --paper-0:#faf7f1;--paper-1:#fff;--paper-2:#f4efe4;--paper-3:#ebe4d2;
+  --ink-0:#131820;--ink-1:#232b38;--ink-2:#47505f;--ink-3:#79808f;
+  --line-1:#e8dfcc;--line-2:#d6caae;
+  --brand:#2c5a3e;--brand-2:#1f4229;--brand-soft:#e6f0e9;--brand-text:#1f4229;
+  --gold:#b58a3f;--gold-2:#97702a;--gold-soft:#f6ecd4;
+  --ok:#2c7a4a;--ok-bg:#e3f1e6;--warn:#a97418;--warn-bg:#f7ebd0;
+  --danger:#b03a3a;--danger-bg:#f7e2e2;--info:#355a7a;--info-bg:#e2eaf2;
+  --r-sm:8px;--r:12px;--r-lg:16px;--r-full:999px;
+  --sh-xs:0 1px 2px rgba(20,24,32,.04);--sh-md:0 2px 4px rgba(20,24,32,.05),0 10px 24px rgba(20,24,32,.08);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*,*::before,*::after{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{background:var(--paper-0);color:var(--ink-1);font-family:"Inter",system-ui,sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column;}
+h1,h2,h3,h4{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.01em;margin:0;color:var(--ink-0);}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit;}
+button{cursor:pointer;border:none;background:none;padding:0;}
+ul{list-style:none;margin:0;padding:0;}
+a{color:inherit;text-decoration:none;}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:8px;}
+.mono{font-family:ui-monospace,Menlo,monospace;letter-spacing:.02em;}
+.tabular{font-variant-numeric:tabular-nums;}
+
+/* SKIP LINK (acessibilidade) */
+.skip-link{position:absolute;left:-9999px;top:0;background:var(--brand);color:#fff;padding:10px 16px;z-index:1000;border-radius:0 0 var(--r-sm) 0;}
+.skip-link:focus{left:0;}
+
+/* HEADER */
+.header{position:relative;background:linear-gradient(180deg,#2c5a3e,#1f4229);color:#f6efe2;overflow:hidden;}
+.header::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 5% 15%,rgba(181,138,63,.28),transparent 42%),radial-gradient(circle at 95% 85%,rgba(22,49,30,.55),transparent 55%);}
+.header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,#b58a3f 20%,#b58a3f 80%,transparent);}
+.header-inner{max-width:1360px;margin:0 auto;padding:16px 28px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;position:relative;z-index:1;}
+.header-brand{display:flex;align-items:center;gap:16px;}
+.crest{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid rgba(246,239,226,.22);display:flex;align-items:center;justify-content:center;font-size:20px;color:#f6efe2;}
+.header-titles{display:flex;flex-direction:column;gap:4px;}
+.header-title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.header-title{font-family:"Source Serif 4",Georgia,serif;font-size:19px;font-weight:600;color:#f6efe2;}
+.header-subtitle{font-size:12px;color:rgba(246,239,226,.72);}
+.pill-gold{display:inline-flex;align-items:center;gap:6px;background:var(--gold);color:var(--brand-2);padding:3px 10px;border-radius:var(--r-full);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;}
+.header-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:relative;z-index:1;}
+.search-wrap{position:relative;}
+.search-wrap i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:rgba(246,239,226,.55);font-size:11px;pointer-events:none;}
+.search-input{background:rgba(255,255,255,.08);border:1px solid rgba(246,239,226,.2);color:#f6efe2;border-radius:var(--r-sm);padding:9px 12px 9px 32px;font-size:12.5px;width:240px;}
+.search-input::placeholder{color:rgba(246,239,226,.5);}
+.search-input:focus{outline:none;background:rgba(255,255,255,.14);border-color:var(--gold);box-shadow:0 0 0 4px rgba(181,138,63,.25);}
+
+/* STATUS OFFLINE/ONLINE */
+.status-dot{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:4px 10px;border-radius:var(--r-full);background:rgba(255,255,255,.1);border:1px solid rgba(246,239,226,.2);color:#f6efe2;}
+.status-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:#8fd0a5;box-shadow:0 0 6px rgba(143,208,165,.7);}
+.status-dot.offline::before{background:#e6bf75;box-shadow:0 0 6px rgba(230,191,117,.7);}
+
+/* BOTÕES */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 15px;border-radius:var(--r-sm);font-size:12.5px;font-weight:600;line-height:1;border:1px solid transparent;transition:all 180ms var(--ease);white-space:nowrap;}
+.btn i{font-size:11.5px;}
+.btn-primary{background:var(--brand);color:#f6efe2;border-color:var(--brand);}
+.btn-primary:hover{background:var(--brand-2);}
+.btn-gold{background:var(--gold);color:var(--brand-2);border-color:var(--gold);}
+.btn-gold:hover{background:var(--gold-2);}
+.btn-ghost{background:rgba(255,255,255,.08);border-color:rgba(246,239,226,.22);color:#f6efe2;}
+.btn-ghost:hover{background:rgba(255,255,255,.16);}
+.btn-outline{background:var(--paper-1);border-color:var(--line-1);color:var(--ink-1);}
+.btn-outline:hover{background:var(--paper-2);}
+.btn:disabled{opacity:.55;cursor:not-allowed;}
+.btn-sm{padding:6px 11px;font-size:11.5px;}
+
+/* SUBBAR */
+.subbar{background:var(--paper-1);border-bottom:1px solid var(--line-1);padding:10px 28px;font-size:11.5px;}
+.subbar-inner{max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;}
+.subbar-meta{display:flex;flex-wrap:wrap;gap:22px;align-items:center;}
+.subbar-meta-item{display:flex;align-items:center;gap:6px;color:var(--ink-2);}
+.subbar-meta-item i{color:var(--gold);font-size:11px;}
+.subbar-meta-item .label{font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--ink-3);font-weight:600;}
+.subbar-meta-item .value{color:var(--ink-0);font-weight:600;}
+.subbar-progress{display:flex;align-items:center;gap:12px;}
+.subbar-progress .label{font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--ink-3);font-weight:600;}
+.progress-track{width:180px;height:8px;border-radius:var(--r-full);background:var(--paper-3);overflow:hidden;}
+.progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--brand),var(--gold));border-radius:var(--r-full);transition:width 400ms var(--ease);}
+.progress-value{font-weight:700;color:var(--gold-2);font-size:12px;font-variant-numeric:tabular-nums;}
+.save-state{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;color:var(--ink-2);padding:4px 9px;border:1px solid var(--line-1);border-radius:var(--r-full);background:var(--paper-1);}.save-state[data-state=error]{color:var(--danger);border-color:var(--danger);}.save-state[data-state=cloud]{color:var(--ok);border-color:var(--ok);}
+.phase-readiness{padding:9px 12px;margin:0 0 12px;border:1px solid var(--line-1);border-radius:var(--r);background:var(--paper-2);font-size:11.5px;color:var(--ink-2);}.phase-readiness.ready{background:var(--ok-bg);border-color:#b7d5be;color:var(--ok);}.phase-readiness.pending{background:var(--warn-bg);border-color:#ead6a8;color:var(--warn);}.task-due{width:145px;}.task-field-label{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;color:var(--ink-3);white-space:nowrap;}
+@media print{.save-state,.phase-readiness{color:#222 !important;background:#fff !important;border-color:#aaa !important;}}
+
+/* LAYOUT */
+.container{max-width:1360px;width:100%;margin:0 auto;padding:24px 28px 40px;display:grid;grid-template-columns:280px 1fr;gap:24px;flex:1;align-items:start;}
+
+/* SIDEBAR */
+.sidebar{display:flex;flex-direction:column;gap:16px;position:sticky;top:24px;}
+.card{background:var(--paper-1);border:1px solid var(--line-1);border-radius:var(--r-lg);box-shadow:var(--sh-xs);}
+.card-title{font-family:"Inter",sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;color:var(--ink-3);padding:14px 16px;border-bottom:1px solid var(--line-1);display:flex;align-items:center;gap:8px;}
+.card-title i{color:var(--brand);font-size:12px;}
+.filter-block{background:var(--paper-2);padding:12px;border-bottom:1px solid var(--line-1);}
+.filter-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.pill-btn{padding:8px 10px;border-radius:var(--r-sm);background:var(--paper-1);border:1px solid var(--line-1);color:var(--ink-2);font-size:11.5px;font-weight:600;text-align:center;transition:all 180ms var(--ease);}
+.pill-btn:hover{background:var(--paper-3);color:var(--ink-0);}
+.pill-btn.active{background:var(--brand);border-color:var(--brand);color:#f6efe2;}
+.pill-btn.full{grid-column:1 / -1;}
+.nav-item{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 16px;color:var(--ink-2);font-size:12.5px;font-weight:500;border-bottom:1px solid var(--line-1);transition:all 180ms var(--ease);text-align:left;background:transparent;}
+.nav-list .nav-item:last-child{border-bottom:none;}
+.nav-item > span:first-child{display:flex;align-items:center;gap:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.nav-item i{width:14px;text-align:center;color:var(--ink-3);font-size:12px;}
+.nav-item:hover{background:var(--paper-2);color:var(--ink-0);}
+.nav-item.active{background:var(--brand-soft);color:var(--brand-text);font-weight:600;}
+.nav-item.active::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--gold);}
+.nav-item.active i{color:var(--brand);}
+.badge-count{font-family:ui-monospace,monospace;font-size:10px;font-weight:600;background:var(--paper-3);color:var(--ink-3);padding:2px 7px;border-radius:var(--r-full);flex-shrink:0;}
+.badge-count.complete{background:var(--gold);color:var(--brand-2);}
+
+/* MAIN */
+.main{min-width:0;display:flex;flex-direction:column;gap:20px;}
+.tab-pane{display:none;flex-direction:column;gap:20px;}
+.tab-pane.active{display:flex;animation:fadeUp 240ms var(--ease);}
+@keyframes fadeUp{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+/* HERO */
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#f6efe2;padding:28px;border-radius:var(--r-lg);}
+.hero::before{content:"";position:absolute;top:-80px;right:-80px;width:360px;height:360px;background:radial-gradient(circle,rgba(181,138,63,.4),transparent 65%);pointer-events:none;}
+.hero-content{position:relative;z-index:1;max-width:640px;}
+.hero-tag{display:inline-flex;align-items:center;gap:6px;background:var(--gold);color:var(--brand-2);padding:3px 10px;border-radius:var(--r-full);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;}
+.hero-title{font-family:"Source Serif 4",Georgia,serif;font-size:22px;font-weight:600;color:#f6efe2;margin-bottom:10px;}
+.hero-desc{font-size:13px;color:rgba(246,239,226,.82);line-height:1.65;margin-bottom:18px;}
+.hero-flow{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;background:rgba(0,0,0,.28);border:1px solid rgba(181,138,63,.3);color:#f6ecd4;padding:9px 14px;border-radius:var(--r-sm);font-family:ui-monospace,monospace;font-size:11px;}
+.hero-flow span{color:rgba(246,236,212,.65);}
+.hero-watermark{position:absolute;right:-20px;bottom:-40px;font-size:200px;line-height:1;color:rgba(255,255,255,.05);pointer-events:none;}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+.kpi{background:var(--paper-1);border:1px solid var(--line-1);border-radius:var(--r-lg);padding:16px;box-shadow:var(--sh-xs);display:flex;align-items:center;gap:14px;}
+.kpi-icon{width:44px;height:44px;border-radius:var(--r-full);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;}
+.kpi-icon.brand{background:var(--brand-soft);color:var(--brand);}
+.kpi-icon.gold{background:var(--gold-soft);color:var(--gold-2);}
+.kpi-icon.info{background:var(--info-bg);color:var(--info);}
+.kpi-icon.danger{background:var(--danger-bg);color:var(--danger);}
+.kpi-label{font-size:10.5px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.14em;margin-bottom:3px;}
+.kpi-value{font-family:"Source Serif 4",Georgia,serif;font-size:20px;font-weight:700;color:var(--ink-0);font-variant-numeric:tabular-nums;}
+
+/* PANEL */
+.panel{background:var(--paper-1);border:1px solid var(--line-1);border-radius:var(--r-lg);box-shadow:var(--sh-xs);overflow:hidden;}
+.panel-head{position:relative;padding:16px 20px;background:var(--paper-2);border-bottom:1px solid var(--line-1);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.panel-head::after{content:"";position:absolute;left:20px;right:20px;bottom:-1px;height:1px;background:linear-gradient(90deg,var(--gold) 0%,transparent 90%);opacity:.35;}
+.panel-head-left{display:flex;align-items:center;gap:12px;position:relative;z-index:1;}
+.panel-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#f6efe2;font-size:17px;flex-shrink:0;}
+.panel-icon.brand{background:linear-gradient(135deg,var(--brand),var(--brand-2));}
+.panel-icon.gold{background:linear-gradient(135deg,var(--gold),var(--gold-2));}
+.panel-title{font-family:"Source Serif 4",Georgia,serif;font-size:15px;font-weight:600;color:var(--ink-0);line-height:1.25;}
+.panel-subtitle{font-size:11.5px;color:var(--ink-3);margin-top:2px;}
+.panel-body{padding:20px;}
+.panel-body.tight{padding:0;}
+
+/* FORM */
+.field{display:flex;flex-direction:column;gap:6px;}
+.field label{font-size:11px;font-weight:600;color:var(--ink-2);}
+.input,.select,.textarea{width:100%;background:var(--paper-1);border:1px solid var(--line-1);border-radius:var(--r-sm);padding:9px 12px;font-size:13px;color:var(--ink-1);transition:all 180ms var(--ease);}
+.input:focus,.select:focus,.textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px var(--gold-soft);}
+.select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2379808f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");background-repeat:no-repeat;background-position:right 10px center;padding-right:32px;}
+.textarea{resize:vertical;min-height:64px;}
+.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+.input-mono{font-family:ui-monospace,monospace;font-size:12.5px;}
+
+/* TABELA */
+.table-wrap{overflow-x:auto;}
+.table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;}
+.table thead th{position:sticky;top:0;z-index:1;background:var(--paper-2);color:var(--ink-2);font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;text-align:left;padding:11px 14px;border-bottom:1px solid var(--line-2);white-space:nowrap;}
+.table tbody td{padding:11px 14px;border-bottom:1px solid var(--line-1);color:var(--ink-1);vertical-align:middle;}
+.table tbody tr:hover{background:var(--paper-2);}
+.table .num{text-align:center;font-variant-numeric:tabular-nums;}
+.table .highlight{background:var(--gold-soft);color:var(--brand-2);font-weight:700;text-align:center;font-variant-numeric:tabular-nums;}
+.table .actions{text-align:center;}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--r-full);font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;line-height:1;}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0;}
+.badge.ok{background:var(--ok-bg);color:var(--ok);}
+.badge.warn{background:var(--warn-bg);color:var(--warn);}
+.badge.danger{background:var(--danger-bg);color:var(--danger);}
+.badge.info{background:var(--info-bg);color:var(--info);}
+.badge.brand{background:var(--brand-soft);color:var(--brand-text);}
+.badge.gold{background:var(--gold-soft);color:var(--gold-2);}
+.badge.plain{background:var(--paper-3);color:var(--ink-2);}
+.badge.plain::before{display:none;}
+.chip-role{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--r-full);background:var(--brand);color:#f6efe2;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;flex-shrink:0;}
+
+/* CHECKLIST */
+.checklist{display:flex;flex-direction:column;gap:8px;}
+.checklist-item{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;background:var(--paper-1);border:1px solid var(--line-1);border-radius:var(--r);transition:all 180ms var(--ease);}
+.checklist-item:hover{border-color:var(--line-2);background:var(--paper-2);}
+.checklist-item.done{background:var(--brand-soft);border-color:#c9dccd;}
+.checklist-item.done .item-text{text-decoration:line-through;color:var(--ink-3);}
+.checklist-main{display:flex;align-items:center;gap:10px;flex:1;min-width:240px;}
+.item-text{font-size:13px;color:var(--ink-1);font-weight:500;line-height:1.4;}
+.checklist-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.mini-input{background:var(--paper-1);border:1px solid var(--line-1);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--ink-1);}
+.mini-input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-soft);}
+.mini-input.w-24{width:92px;}
+.mini-input.w-32{width:130px;}
+.checkbox{appearance:none;-webkit-appearance:none;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line-2);background:var(--paper-1);cursor:pointer;flex-shrink:0;position:relative;transition:all 180ms var(--ease);margin:0;}
+.checkbox:hover{border-color:var(--gold);}
+.checkbox:checked{background:var(--brand);border-color:var(--brand);}
+.checkbox:checked::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);}
+
+/* EXPLAINER */
+.explainer{background:var(--paper-2);border:1px solid var(--line-1);border-radius:var(--r);padding:16px;display:grid;gap:14px;font-size:12.5px;line-height:1.6;color:var(--ink-1);}
+.explainer-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding-bottom:14px;border-bottom:1px dashed var(--line-2);}
+.explainer-grid > div strong{display:block;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-2);margin-bottom:4px;}
+.explainer-detail p{margin:0 0 8px 0;}
+.explainer-detail strong{color:var(--ink-0);font-weight:600;}
+.explainer-alert{background:var(--warn-bg);border-left:3px solid var(--warn);color:#6c4a0f;padding:10px 12px;border-radius:0 var(--r-sm) var(--r-sm) 0;font-size:12px;}
+.explainer-alert strong{color:var(--warn);font-weight:700;}
+
+/* SHORTCUTS */
+.shortcuts{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;}
+.shortcut{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;background:var(--paper-2);border:1px solid var(--line-1);border-radius:var(--r);font-size:10.5px;font-weight:600;color:var(--ink-2);text-align:center;transition:all 180ms var(--ease);}
+.shortcut i{font-size:15px;color:var(--brand);}
+.shortcut:hover{background:var(--paper-1);border-color:var(--gold);transform:translateY(-2px);box-shadow:var(--sh-xs);color:var(--ink-0);}
+
+/* ROLES */
+.role-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;}
+.role-card{position:relative;background:var(--paper-1);border:1px solid var(--line-1);border-radius:var(--r);padding:18px 18px 18px 22px;overflow:hidden;}
+.role-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand);}
+.role-card.r-secretaria::before{background:var(--info);}
+.role-card.r-fiscal::before{background:var(--warn);}
+.role-card.r-banca::before{background:#6b4f8a;}
+.role-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line-1);}
+.role-head i{font-size:16px;color:var(--brand);}
+.role-head h4{font-size:14px;font-weight:600;}
+.role-card ul{display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--ink-2);line-height:1.55;}
+.role-card li{position:relative;padding-left:14px;}
+.role-card li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--gold);}
+
+/* OCORRÊNCIAS */
+.notice-box{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--gold-soft);border:1px solid #e6d4a6;border-radius:var(--r);font-size:12.5px;color:var(--brand-text);font-weight:500;cursor:pointer;}
+.notice-box label{display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;}
+.occurrence-list{display:flex;flex-direction:column;gap:8px;}
+.occurrence-item{background:var(--warn-bg);border:1px solid #ead7a2;border-left:3px solid var(--warn);padding:10px 12px;border-radius:0 var(--r-sm) var(--r-sm) 0;font-size:12.5px;color:#6c4a0f;}
+.occurrence-item strong{color:var(--warn);font-weight:700;}
+
+/* CONSOLIDADO */
+.consolidated-phase{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line-1);}
+.consolidated-phase:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0;}
+.consolidated-phase h4{font-family:"Source Serif 4",Georgia,serif;font-size:13.5px;font-weight:600;color:var(--brand-text);margin-bottom:10px;}
+.consolidated-phase ul{display:flex;flex-direction:column;gap:6px;font-size:12px;}
+.consolidated-phase li{display:flex;align-items:flex-start;gap:8px;color:var(--ink-2);}
+.consolidated-phase li i{font-size:12px;flex-shrink:0;margin-top:3px;}
+.consolidated-phase li i.done{color:var(--ok);}
+.consolidated-phase li i.pending{color:var(--line-2);}
+.consolidated-phase li .role{font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--ink-3);text-transform:uppercase;padding-top:2px;flex-shrink:0;}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;z-index:100;background:rgba(20,24,32,.5);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--paper-1);border-radius:var(--r-lg);box-shadow:var(--sh-md);max-width:520px;width:100%;border:1px solid var(--line-1);overflow:hidden;max-height:90vh;display:flex;flex-direction:column;}
+.modal-head{padding:20px;display:flex;gap:14px;align-items:flex-start;background:var(--paper-2);border-bottom:1px solid var(--line-1);}
+.modal-icon{width:44px;height:44px;border-radius:var(--r-full);background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.modal-title{font-size:15px;font-weight:600;color:var(--ink-0);margin-bottom:2px;}
+.modal-sub{font-size:11.5px;color:var(--ink-3);}
+.modal-body{padding:20px;font-size:13px;color:var(--ink-1);line-height:1.6;overflow-y:auto;}
+.modal-detail{background:var(--paper-2);border:1px solid var(--line-1);border-radius:var(--r-sm);padding:12px 14px;font-family:ui-monospace,monospace;font-size:11.5px;display:flex;flex-direction:column;gap:6px;margin-top:12px;}
+.modal-foot{padding:14px 20px;border-top:1px solid var(--line-1);background:var(--paper-2);display:flex;justify-content:flex-end;gap:8px;}
+.changelog{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;}
+.changelog li{padding-left:14px;position:relative;font-size:12.5px;}
+.changelog li::before{content:"•";position:absolute;left:0;color:var(--gold);font-weight:700;}
+.changelog strong{display:block;color:var(--brand-text);font-weight:600;margin-bottom:2px;}
+
+/* FOOTER */
+.footer{border-top:1px solid var(--line-1);padding:16px 28px;background:var(--paper-1);font-size:11px;color:var(--ink-3);}
+.footer-inner{max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;}
+.footer-inner .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);margin-right:8px;vertical-align:middle;}
+.footer-inner a{color:var(--gold-2);font-weight:600;text-decoration:underline;cursor:pointer;}
+
+/* IMPRESSÃO POR MÓDULO/ATRIBUIÇÃO */
+.print-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;background:var(--paper-2);border:1px dashed var(--line-2);border-radius:var(--r);font-size:11.5px;color:var(--ink-2);}
+.print-toolbar strong{color:var(--brand-text);font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;}
+.print-toolbar .select{width:auto;min-width:220px;font-size:12px;padding:7px 30px 7px 12px;}
+
+/* RESPONSIVO */
+@media (max-width:1100px){
+  .kpi-grid{grid-template-columns:repeat(2,1fr);}
+  .shortcuts{grid-template-columns:repeat(4,1fr);}
+  .form-grid{grid-template-columns:repeat(2,1fr);}
+}
+@media (max-width:900px){
+  .container{grid-template-columns:1fr;padding:20px 18px 32px;}
+  .sidebar{position:static;}
+  .explainer-grid,.role-grid,.form-grid{grid-template-columns:1fr;}
+}
+@media (max-width:760px){
+  .header-title{font-size:16px;}
+  .kpi-grid{grid-template-columns:1fr;}
+  .shortcuts{grid-template-columns:repeat(3,1fr);}
+  .checklist-main{min-width:100%;}
+  .checklist-meta{width:100%;}
+}
+@media (max-width:420px){
+  .shortcuts{grid-template-columns:repeat(2,1fr);}
+  .hero{padding:18px;}
+  .search-input{width:140px;}
+}
+@page{size:A4 portrait;margin:9mm 10mm;}
+@media print{
+  *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}
+  html,body{background:#fff !important;color:#1b2a1e !important;font-size:9px !important;line-height:1.28 !important;min-height:0 !important;}
+  .header,.subbar,.sidebar,.no-print,.footer,.print-toolbar{display:none !important;}
+  .container,.main{display:block !important;padding:0 !important;margin:0 !important;max-width:100% !important;width:100% !important;}
+  .tab-pane{display:flex !important;flex-direction:column !important;gap:3mm !important;margin:0 !important;padding:0 !important;page-break-after:auto !important;break-after:auto !important;animation:none !important;}
+  .panel,.kpi,.hero{box-shadow:none !important;border-radius:4px !important;}
+  .panel{border:0 !important;border-bottom:.5pt solid #cbd5cc !important;margin:0 0 2mm !important;break-inside:auto !important;page-break-inside:auto !important;}
+  .panel-head{padding:5px 8px !important;background:#edf2ed !important;border:0 !important;border-left:3px solid #2f6b4f !important;break-after:avoid !important;}
+  .panel-head::after{display:none !important;}
+  .panel-title{font-size:11px !important;line-height:1.2 !important;}
+  .panel-subtitle{font-size:8px !important;line-height:1.2 !important;}
+  .panel-body{padding:6px 8px !important;}
+  .hero{padding:8mm !important;margin:0 0 3mm !important;background:#24563a !important;color:#fff !important;}
+  .hero-title{font-size:17px !important;line-height:1.15 !important;}
+  .hero-desc{font-size:9px !important;}
+  .kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:2mm !important;margin:0 0 3mm !important;}
+  .kpi{padding:5px !important;break-inside:avoid !important;}
+  .checklist{gap:2px !important;}
+  .checklist-item{padding:4px 6px !important;gap:4px !important;border-radius:3px !important;break-inside:avoid !important;page-break-inside:avoid !important;}
+  .checklist-main{gap:5px !important;min-width:0 !important;}
+  .item-text{font-size:8px !important;line-height:1.22 !important;}
+  .chip-role{font-size:7px !important;padding:2px 4px !important;}
+  .checklist-meta{display:flex !important;flex-wrap:wrap;gap:3px;margin-left:25px;width:100%;}
+  .checklist-meta input{border:0;border-bottom:1px solid #777;border-radius:0;background:transparent;min-width:20mm;width:24mm !important;height:5mm;padding:1px;color:#222;font-size:7px !important;}
+  .task-field-label{font-size:7px !important;}
+  .phase-readiness{padding:4px 6px !important;margin:0 0 2mm !important;font-size:8px !important;}
+  .explainer{font-size:8px !important;}
+  .explainer-grid{gap:4px !important;}
+  .explainer-detail p{margin:3px 0 !important;}
+  .explainer-alert{padding:5px !important;margin-top:4px !important;}
+  .table-wrap{overflow:visible !important;}
+  .table{font-size:7.5px !important;width:100% !important;}
+  .table th,.table td{padding:3px 4px !important;}
+  .role-grid{gap:3mm !important;}
+  .role-card{padding:6px !important;break-inside:avoid !important;}
+  .role-card li{font-size:8px !important;line-height:1.2 !important;margin:2px 0 !important;}
+  .consolidated-phase{padding-bottom:2mm !important;margin-bottom:2mm !important;break-inside:auto !important;}
+  .consolidated-phase h4{font-size:10px !important;margin-bottom:3px !important;}
+  .consolidated-phase ul{gap:2px !important;font-size:8px !important;}
+  .consolidated-phase li{gap:5px !important;break-inside:avoid !important;}
+  .consolidated-phase li .role{font-size:7px !important;}
+  .consolidated-check{width:13px !important;height:13px !important;flex:0 0 13px !important;}
+  .occurrence-item,.role-card,.table tr{break-inside:avoid !important;page-break-inside:avoid !important;}
+  body.print-module .tab-pane{display:none !important;}
+  body.print-module .tab-pane.print-target{display:flex !important;}
+  body.print-role .tab-pane:not(.print-role-phase-target){display:none !important;}
+  body.print-role .checklist-item:not(.print-role-target){display:none !important;}
+  body.print-role .checklist-item{display:flex !important;}
+}
+</style>
+
+<style>
+:root,:root:not([data-theme="light"]),:root[data-theme="dark"],:root[data-theme=dark]{
+  color-scheme:light;
+  --paper-0:#F5F8F3;--paper-1:#FFFFFF;--paper-2:#ECF2E8;--paper-3:#D9E4D2;
+  --ink-0:#0C1A10;--ink-1:#1B2A1E;--ink-2:#46584A;--ink-3:#7B8A7E;
+  --line-1:#D9E3D3;--line-2:#B9C7B2;
+  --brand:#2F6B4F;--brand-2:#1B4332;--brand-3:#173A2A;--brand-soft:#DCEFE2;--brand-text:#173A2A;--brand-glow:rgba(47,107,79,.28);
+  --gold:#D4A017;--gold-2:#B3860F;--gold-soft:#FBEFC9;
+  --ok:#2F6B4F;--ok-bg:#DCEFE2;--warn:#8A6508;--warn-bg:#FBEFC9;--danger:#B03A3A;--danger-bg:#F7E0E0;--info:#2F6B4F;--info-bg:#ECF2E8;
+  --paper:#F5F8F3;--card:#FFFFFF;--alt:#ECF2E8;--line:#D9E3D3;--forest:#2F6B4F;--forest-d:#1B4332;--soft:#46584A;--muted:#7B8A7E;
+  --p0:#F5F8F3;--p1:#FFFFFF;--p2:#ECF2E8;--p3:#D9E4D2;--i0:#0C1A10;--i1:#1B2A1E;--i2:#46584A;--i3:#7B8A7E;--l1:#D9E3D3;--l2:#B9C7B2;--br:#2F6B4F;--br2:#1B4332;--bs:#DCEFE2;--go:#D4A017;--gs:#FBEFC9;--okb:#DCEFE2;--wa:#8A6508;--wab:#FBEFC9;--da:#B03A3A;--dab:#F7E0E0;
+}
+html,body{background:var(--paper-0,#F5F8F3);color:var(--ink-1,#1B2A1E);font-family:Inter,system-ui,sans-serif}
+h1,h2,h3,h4{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.01em;color:var(--ink-0,#0C1A10)}
+::selection{background:#FBEFC9;color:#0C1A10}
+:focus-visible{outline:2px solid #D4A017!important;outline-offset:2px!important}
+::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-thumb{background:#B9C7B2;border-radius:999px}
+button,input,select,textarea{font-family:Inter,system-ui,sans-serif}
+.card,.panel,.kpi,.modal,.modal-content,.dialog,.table-wrap,.table-container,.sidebar,.filter-card,.stat-card,.metric-card,.section-card,.content-card,.surface,.sheet,.drawer{background-color:#FFFFFF;border-color:#D9E3D3}
+.app-header,.header,.topbar,.hero,.page-header{background-color:#1B4332;color:#F3F8F1}
+.app-header h1,.header h1,.topbar h1,.hero h1,.page-header h1{color:#F3F8F1}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+<style>.header::before,
+.hero::before {background-image:none!important}</style>
+</head>
+<body>
+
+<a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
+
+<!-- ===================== HEADER ===================== -->
+<header class="header" role="banner">
+  <div class="header-inner">
+    <div class="header-brand">
+      <div class="crest" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></div>
+      <div class="header-titles">
+        <div class="header-title-row">
+          <h1 class="header-title">Checklist/Manual de Concursos e Seleções Docentes SSN</h1>
+          <span class="pill-gold">SSN / UFF</span>
+          <span class="pill-gold" id="hdr-edital-badge" style="background:rgba(246,239,226,.12);color:#f6efe2;">Edital nº 86/2026</span>
+          <span class="status-dot" id="hdr-status" aria-live="polite">Online</span>
+        </div>
+        <p class="header-subtitle">Manual Operacional, Instrução Normativa e Checklist Integrado — SSN/ESS/UFF</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="search-wrap no-print">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <input type="text" id="globalSearchInput" onkeyup="filterGlobalSearch()" placeholder="Pesquisar tarefas, regras..." class="search-input" aria-label="Pesquisar tarefas e regras">
+      </div>
+      <button onclick="openPrintModal()" class="btn btn-ghost no-print" aria-label="Imprimir por módulo ou atribuição">
+        <i class="fa-solid fa-filter-circle-dollar" aria-hidden="true"></i> Impressão direcionada
+      </button>
+      <button onclick="syncWithGoogleSheets()" class="btn btn-ghost no-print" aria-label="Sincronizar com Google Sheets">
+        <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Sincronizar
+      </button>
+      <button onclick="exportBackupJSON()" class="btn btn-ghost no-print" aria-label="Baixar backup em JSON">
+        <i class="fa-solid fa-download" aria-hidden="true"></i> Backup
+      </button>
+      <button onclick="window.print()" class="btn btn-gold no-print" aria-label="Imprimir página">
+        <i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ===================== SUBBAR ===================== -->
+<div class="subbar">
+  <div class="subbar-inner">
+    <div class="subbar-meta">
+      <div class="subbar-meta-item">
+        <i class="fa-solid fa-folder-tree" aria-hidden="true"></i>
+        <span class="label">SEI</span>
+        <span class="value mono" id="hdr-sei">23069.162706/2026-12</span>
+      </div>
+      <div class="subbar-meta-item">
+        <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+        <span class="label">Área</span>
+        <span class="value" id="hdr-area">Trabalho, Questão Social e Serviço Social</span>
+      </div>
+      <div class="subbar-meta-item">
+        <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+        <span class="label">Período</span>
+        <span class="value mono" id="hdr-datas">06/05/2026 a 08/05/2026</span>
+      </div>
+      <div class="subbar-meta-item">
+        <i class="fa-solid fa-id-card" aria-hidden="true"></i>
+        <span class="label">Certame</span>
+        <span class="value mono" id="hdr-certame-id">default</span>
+      </div>
+    </div>
+    <div class="subbar-progress">
+      <span class="save-state" id="hdr-save-status" data-state="local" aria-live="polite"><i class="fa-solid fa-hard-drive" aria-hidden="true"></i> Dados locais carregados</span>
+      <span class="label">Progresso Geral</span>
+      <div class="progress-track" role="progressbar" aria-label="Progresso geral"><div class="progress-fill" id="hdr-progress-bar"></div></div>
+      <span class="progress-value" id="hdr-progress-text">0%</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== CONTEÚDO ===================== -->
+<div class="container">
+
+  <aside class="sidebar no-print" role="complementary">
+    <div class="card">
+      <div class="card-title"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filtrar por Responsável</div>
+      <div class="filter-block">
+        <div class="filter-grid" role="group" aria-label="Filtro por responsável">
+          <button onclick="filterByRole('Todos')" class="pill-btn full active" data-role="Todos">Todos</button>
+          <button onclick="filterByRole('Chefia')" class="pill-btn" data-role="Chefia">Chefia do Departamento</button>
+          <button onclick="filterByRole('Secretaria')" class="pill-btn" data-role="Secretaria">Secretaria do Certame</button>
+          <button onclick="filterByRole('Banca')" class="pill-btn" data-role="Banca">Banca Examinadora</button>
+          <button onclick="filterByRole('Fiscal')" class="pill-btn" data-role="Fiscal">Fiscal de Prova</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="card" aria-label="Módulos do concurso">
+      <div class="card-title"><i class="fa-solid fa-bars-staggered" aria-hidden="true"></i> Módulos do Concurso</div>
+      <ul class="nav-list" id="sidebar-nav">
+        <li><button class="nav-item active" onclick="switchTab('dashboard', this)"><span><i class="fa-solid fa-gauge" aria-hidden="true"></i>Painel &amp; Parâmetros</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('papeis', this)"><span><i class="fa-solid fa-users-gear" aria-hidden="true"></i>Papéis &amp; Atribuições</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('precertame', this)"><span><i class="fa-solid fa-folder-open" aria-hidden="true"></i>1. Fase Pré-Certame</span><span class="badge-count" id="cnt-precertame">0/0</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('dia0', this)"><span><i class="fa-solid fa-boxes-packing" aria-hidden="true"></i>2. Logística - Dia 0</span><span class="badge-count" id="cnt-dia0">0/0</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('dia1', this)"><span><i class="fa-solid fa-pen-nib" aria-hidden="true"></i>3. Prova Escrita & Desidentificação</span><span class="badge-count" id="cnt-dia1">0/0</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('recursos', this)"><span><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>4. Vista e Recursos</span><span class="badge-count" id="cnt-recursos">0/0</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('titulos', this)"><span><i class="fa-solid fa-feather-pointed" aria-hidden="true"></i>5. Títulos &amp; Barema</span><span class="badge-count" id="cnt-titulos">0/0</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('didatica', this)"><span><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>6. Prova Didática</span><span class="badge-count" id="cnt-didatica">0/0</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('resultado', this)"><span><i class="fa-solid fa-trophy" aria-hidden="true"></i>7. Resultado &amp; Desempate</span><span class="badge-count" id="cnt-resultado">0/0</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('encerramento', this)"><span><i class="fa-solid fa-box-archive" aria-hidden="true"></i>8. Encerramento &amp; Custódia</span><span class="badge-count" id="cnt-encerramento">0/0</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('cpdsei', this)"><span><i class="fa-solid fa-desktop" aria-hidden="true"></i>Rotinas CPD &amp; SEI</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('documentos', this)"><span><i class="fa-solid fa-file-lines" aria-hidden="true"></i>Matriz de Documentos</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('candidatos', this)"><span><i class="fa-solid fa-users" aria-hidden="true"></i>Calculadora &amp; Candidatos</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('ocorrencias', this)"><span><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>Ficha de Ocorrências</span></button></li>
+        <li><button class="nav-item" onclick="switchTab('consolidados', this)"><span><i class="fa-solid fa-list-check" aria-hidden="true"></i>Checklists Unificados</span></button></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="main" id="main-content" role="main">
+
+    <!-- ===== ABA: DASHBOARD ===== -->
+    <section id="tab-dashboard" class="tab-pane active" aria-labelledby="tab-dashboard-title">
+      <div class="hero">
+        <div class="hero-content">
+          <span class="hero-tag">Guia Operacional Normativo</span>
+          <h2 class="hero-title" id="tab-dashboard-title">Painel de Gestão do Processo Seletivo Docente SSN/UFF</h2>
+          <p class="hero-desc">Plataforma padronizada para coordenação, instrução documental no SEI e acompanhamento do certame. Suporta múltiplos certames simultâneos.</p>
+          <div class="hero-flow">PREPARAR <span>→</span> CONFERIR <span>→</span> EXECUTAR <span>→</span> REGISTRAR <span>→</span> PUBLICAR <span>→</span> ARQUIVAR</div>
+        </div>
+        <i class="fa-solid fa-shield-halved hero-watermark" aria-hidden="true"></i>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-icon brand"><i class="fa-solid fa-list-check" aria-hidden="true"></i></div>
+          <div><div class="kpi-label">Tarefas Concluídas</div><div class="kpi-value" id="metric-tasks">0 / 0</div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-icon gold"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></div>
+          <div><div class="kpi-label">Candidatos Inscritos</div><div class="kpi-value" id="metric-candidates">0</div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-icon info"><i class="fa-solid fa-file-contract" aria-hidden="true"></i></div>
+          <div><div class="kpi-label">Status Documental</div><div class="kpi-value" id="metric-docs">0 / 0</div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-icon danger"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
+          <div><div class="kpi-label">Ocorrências</div><div class="kpi-value" id="metric-occurrences">0</div></div>
+        </div>
+      </div>
+
+      <!-- MULTI-CERTAME -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-icon gold"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></div>
+            <div>
+              <div class="panel-title">Certames em Andamento (multi-certame)</div>
+              <div class="panel-subtitle">Crie, alterne e gerencie certames independentes — cada um com seus próprios dados</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button onclick="criarNovoCertame()" class="btn btn-primary no-print"><i class="fa-solid fa-plus" aria-hidden="true"></i> Novo Certame</button>
+            <button onclick="duplicarCertame()" class="btn btn-outline no-print"><i class="fa-solid fa-copy" aria-hidden="true"></i> Duplicar Atual</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="certames-list" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+      </div>
+
+      <!-- Parâmetros -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-icon brand"><i class="fa-solid fa-sliders" aria-hidden="true"></i></div>
+            <div>
+              <div class="panel-title">Parâmetros do Certame Vigente</div>
+              <div class="panel-subtitle">Alterações propagam automaticamente para o manual e os checklists</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1;">
+            <button onclick="saveParameters()" class="btn btn-primary no-print"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Salvar Parâmetros</button>
+            <button onclick="gerarAtaPDF()" class="btn btn-outline no-print" id="btn-gerar-pdf"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Gerar Ata em PDF</button>
+            <button onclick="criarPastaCertameDrive()" id="btn-criar-pasta" class="btn btn-gold no-print"><i class="fa-solid fa-folder-plus" aria-hidden="true"></i> Criar Pasta do Certame</button>
+            <button onclick="printModule('dashboard')" class="btn btn-outline btn-sm no-print"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir Painel e Parâmetros</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="param-dept">Unidade / Departamento</label>
+              <input type="text" id="param-dept" class="input">
+            </div>
+            <div class="field">
+              <label for="param-area-input">Área de Conhecimento</label>
+              <input type="text" id="param-area-input" class="input">
+            </div>
+            <div class="field">
+              <label for="param-edital-input">Número do Edital</label>
+              <input type="text" id="param-edital-input" class="input">
+            </div>
+            <div class="field">
+              <label for="param-sei-input">Processo SEI nº</label>
+              <input type="text" id="param-sei-input" class="input input-mono">
+            </div>
+            <div class="field">
+              <label for="param-datas-input">Período de Realização</label>
+              <input type="text" id="param-datas-input" class="input input-mono">
+            </div>
+            <div class="field">
+              <label for="param-local">Local Geral das Provas</label>
+              <input type="text" id="param-local" class="input">
+            </div>
+            <div class="field">
+              <label for="param-tipo-certame"><i class="fa-solid fa-tag" style="color:var(--gold);" aria-hidden="true"></i> Tipo de Certame</label>
+              <select id="param-tipo-certame" class="select">
+                <option value="substituto">Seleção Simplificada — Docente Substituto (Banca: 3 membros)</option>
+                <option value="efetivo">Concurso Público — Professor do Magistério Superior Efetivo (Banca: 5 membros)</option>
+              </select>
+              <div class="param-hint" style="font-size:10.5px;color:var(--ink-3);margin-top:4px;font-style:italic;">Define automaticamente o número de membros da Banca.</div>
+            </div>
+            <div class="field">
+              <label for="param-sala-escrita"><i class="fa-solid fa-door-open" style="color:var(--gold);" aria-hidden="true"></i> Sala — Prova Escrita</label>
+              <input type="text" id="param-sala-escrita" class="input">
+            </div>
+            <div class="field">
+              <label for="param-sala-didatica"><i class="fa-solid fa-door-open" style="color:var(--gold);" aria-hidden="true"></i> Sala — Prova Didática</label>
+              <input type="text" id="param-sala-didatica" class="input">
+            </div>
+            <div class="field">
+              <label for="param-sala-banca"><i class="fa-solid fa-door-closed" style="color:var(--gold);" aria-hidden="true"></i> Sala Reservada para a Banca</label>
+              <input type="text" id="param-sala-banca" class="input">
+            </div>
+            <div class="field">
+              <label for="param-email-ssn">E-mail do SSN</label>
+              <input type="email" id="param-email-ssn" class="input input-mono">
+            </div>
+            <div class="field">
+              <label for="param-email-cpd">E-mail DGLD / CPD</label>
+              <input type="email" id="param-email-cpd" class="input input-mono">
+            </div>
+            <div class="field">
+              <label>Pesos das Etapas (Escrita / Didática / Títulos)</label>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+                <input type="number" step="0.5" id="peso-escrita" class="input" style="text-align:center;font-weight:700;" aria-label="Peso Prova Escrita">
+                <input type="number" step="0.5" id="peso-didatica" class="input" style="text-align:center;font-weight:700;" aria-label="Peso Prova Didática">
+                <input type="number" step="0.5" id="peso-titulos" class="input" style="text-align:center;font-weight:700;" aria-label="Peso Prova de Títulos">
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:18px;padding-top:18px;border-top:1px dashed var(--line-2);">
+            <div style="font-size:11px;font-weight:700;color:var(--gold-2);text-transform:uppercase;letter-spacing:.14em;margin-bottom:8px;">
+              <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i> Pesos Internos da Prova de Títulos (Grupos do Barema)
+            </div>
+            <div class="form-grid" style="grid-template-columns:repeat(4,1fr);">
+              <div class="field"><label for="peso-tit-g1">Grupo I</label><input type="number" step="0.5" id="peso-tit-g1" class="input" style="text-align:center;font-weight:700;"></div>
+              <div class="field"><label for="peso-tit-g2">Grupo II</label><input type="number" step="0.5" id="peso-tit-g2" class="input" style="text-align:center;font-weight:700;"></div>
+              <div class="field"><label for="peso-tit-g3">Grupo III</label><input type="number" step="0.5" id="peso-tit-g3" class="input" style="text-align:center;font-weight:700;"></div>
+              <div class="field"><label for="peso-tit-g4">Grupo IV</label><input type="number" step="0.5" id="peso-tit-g4" class="input" style="text-align:center;font-weight:700;"></div>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink-3);margin-top:6px;font-style:italic;">Alimentam o cálculo interno do Barema e a validação cruzada dos candidatos.</div>
+          </div>
+          <div id="parameters-status" class="phase-readiness pending" role="status">Parâmetros ainda não confirmados para este certame.</div>
+          <p class="no-print" style="font-size:11px;color:var(--ink-2);">Confira edital, datas, salas, pesos e critérios aplicáveis. Os valores devem corresponder ao edital do certame.</p>
+        </div>
+      </div>
+
+      <!-- Atalhos -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-icon gold"><i class="fa-solid fa-sitemap" aria-hidden="true"></i></div>
+            <div>
+              <div class="panel-title">Atalhos Rápidos por Fase Cronológica</div>
+              <div class="panel-subtitle">Navegação direta para as oito etapas do certame</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="shortcuts">
+            <button class="shortcut" onclick="switchTab('precertame')"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span>1. Pré-Certame</span></button>
+            <button class="shortcut" onclick="switchTab('dia0')"><i class="fa-solid fa-boxes-packing" aria-hidden="true"></i><span>2. Logística - Dia 0</span></button>
+            <button class="shortcut" onclick="switchTab('dia1')"><i class="fa-solid fa-pen-nib" aria-hidden="true"></i><span>3. Prova Escrita &amp; Desidentificação</span></button>
+            <button class="shortcut" onclick="switchTab('recursos')"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i><span>4. Recursos</span></button>
+            <button class="shortcut" onclick="switchTab('titulos')"><i class="fa-solid fa-feather-pointed" aria-hidden="true"></i><span>5. Títulos</span></button>
+            <button class="shortcut" onclick="switchTab('didatica')"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i><span>6. Didática</span></button>
+            <button class="shortcut" onclick="switchTab('resultado')"><i class="fa-solid fa-trophy" aria-hidden="true"></i><span>7. Resultado</span></button>
+            <button class="shortcut" onclick="switchTab('encerramento')"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><span>8. Encerramento</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ABA: PAPÉIS ===== -->
+    <section id="tab-papeis" class="tab-pane" aria-labelledby="tab-papeis-title">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-icon brand"><i class="fa-solid fa-users-gear" aria-hidden="true"></i></div>
+            <div>
+              <div class="panel-title" id="tab-papeis-title">Matriz de Papéis e Responsabilidades Normativas</div>
+              <div class="panel-subtitle">Atribuições individuais conforme regramento da UFF</div>
+            </div>
+          </div>
+          <button onclick="printModule('papeis')" class="btn btn-outline btn-sm no-print"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir esta seção</button>
+        </div>
+        <div class="panel-body">
+          <div class="role-grid">
+            <div class="role-card">
+              <div class="role-head"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><h4>Chefia do Departamento (SSN)</h4></div>
+              <ul>
+                <li>Emissão de Portarias de designação da Banca Examinadora.</li>
+                <li>Aprovação do cronograma, abertura do Processo SEI e conferência de pagamentos/isenções no PASUFF.</li>
+                <li>Análise preliminar de impedimentos ou suspeições dos membros.</li>
+                <li>Organização final da árvore do Processo SEI e Despacho de encaminhamento à DGLD/Progepe.</li>
+              </ul>
+            </div>
+            <div class="role-card r-secretaria">
+              <div class="role-head"><i class="fa-solid fa-clipboard-user" style="color:var(--info);" aria-hidden="true"></i><h4>Secretaria do Certame</h4></div>
+              <ul>
+                <li>Preparação de toda a logística do Dia 0 (impressos, caixas-arquivo, salas).</li>
+                <li>Operação do sistema CPD (lançamento e conferência de notas).</li>
+                <li>Digitalização integral do acervo em PDF para o SEI e o Drive.</li>
+                <li>Intermediação de vistas de prova, publicação de resultados e organização da Caixa-Arquivo final.</li>
+              </ul>
+            </div>
+            <div class="role-card r-fiscal">
+              <div class="role-head"><i class="fa-solid fa-user-shield" style="color:var(--warn);" aria-hidden="true"></i><h4>Fiscal de Prova</h4></div>
+              <ul>
+                <li>Controle rígido de horários, acessos à sala de prova e uso de sanitários.</li>
+                <li>Identificação presencial dos candidatos mediante documento original com foto.</li>
+                <li>Apoio e fiscalização do procedimento de desidentificação das provas escritas.</li>
+                <li>Lavratura e assinatura da Ficha de Ocorrências em caso de incidentes.</li>
+              </ul>
+            </div>
+            <div class="role-card r-banca">
+              <div class="role-head"><i class="fa-solid fa-award" style="color:#6b4f8a;" aria-hidden="true"></i><h4>Banca Examinadora</h4></div>
+              <ul>
+                <li><strong>3 membros</strong> — Seleção Simplificada (Docente Substituto).</li>
+                <li><strong>5 membros</strong> — Concurso Público (Professor Efetivo do Magistério Superior).</li>
+                <li>Elaboração das questões, correção cega e aplicação do Barema.</li>
+                <li>Condução da Prova Didática e julgamento técnico de recursos.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Container dinâmico (8 fases) -->
+    <div id="dynamic-phases-container" style="display:contents;"></div>
+
+    <!-- ===== ABA: CPD & SEI ===== -->
+    <section id="tab-cpdsei" class="tab-pane">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-icon brand"><i class="fa-solid fa-desktop" aria-hidden="true"></i></div>
+            <div>
+              <div class="panel-title">Rotinas do Sistema CPD &amp; Instrução do Processo SEI</div>
+              <div class="panel-subtitle">Procedimentos operacionais padronizados por etapa</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body tight">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Sistema</th><th>Etapa / Ação</th><th>Procedimento Operacional</th><th>Responsável</th></tr></thead>
+              <tbody>
+                <tr><td><span class="badge brand">CPD</span></td><td><strong>Inscrições &amp; Deferimento</strong></td><td>Conferir pagamentos e isenções no PASUFF e homologar inscritos.</td><td><span class="chip-role">Chefia do Departamento</span></td></tr>
+                <tr><td><span class="badge brand">CPD</span></td><td><strong>Lançamento de Notas</strong></td><td>Digitar notas da Prova Escrita, Didática e Currículo gerando o Mapa Final.</td><td><span class="chip-role">Secretaria do Certame</span></td></tr>
+                <tr><td><span class="badge info">SEI</span></td><td><strong>Abertura e Estrutura</strong></td><td>Abrir processo tipo "Pessoal: Processo Seletivo Simplificado" anexando o Edital.</td><td><span class="chip-role">Chefia do Departamento</span></td></tr>
+                <tr><td><span class="badge info">SEI</span></td><td><strong>Cronologia e Despacho</strong></td><td>Anexar atas, portarias e mapas em ordem estrita e despachar para a DGLD.</td><td><span class="chip-role">Chefia do Departamento</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ABA: DOCUMENTOS ===== -->
+    <section id="tab-documentos" class="tab-pane">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-icon brand"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></div>
+            <div>
+              <div class="panel-title">Matriz de Controle e Rastreabilidade Documental</div>
+              <div class="panel-subtitle">Acompanhamento do ciclo de vida de cada documento institucional</div>
+            </div>
+          </div>
+          <button onclick="printModule('documentos')" class="btn btn-outline btn-sm no-print"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir esta seção</button>
+        </div>
+        <div class="panel-body tight">
+          <div class="table-wrap">
+            <table class="table" id="table-documents">
+              <thead>
+                <tr>
+                  <th>Documento / Formulário</th>
+                  <th class="num">Produzido</th>
+                  <th class="num">Conferido</th>
+                  <th class="num">Assinado</th>
+                  <th class="num">Digitalizado</th>
+                  <th class="num">SEI</th>
+                  <th class="num">Caixa-Arquivo</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ABA: CANDIDATOS ===== -->
+    <section id="tab-candidatos" class="tab-pane">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-icon brand"><i class="fa-solid fa-users" aria-hidden="true"></i></div>
+            <div>
+              <div class="panel-title">Mapa de Candidatos e Calculadora Média Final</div>
+              <div class="panel-subtitle">Média ponderada — Escrita · Didática · Títulos (2 casas decimais)</div>
+            </div>
+          </div>
+          <button onclick="addCandidateRow()" class="btn btn-primary no-print"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Adicionar Candidato</button>
+        </div>
+        <div class="panel-body tight">
+          <div class="table-wrap">
+            <table class="table" id="table-candidatos">
+              <thead>
+                <tr>
+                  <th>Nome do Candidato</th>
+                  <th class="num">Presença</th>
+                  <th class="num">Escrita</th>
+                  <th class="num">Didática</th>
+                  <th class="num">Títulos</th>
+                  <th class="num">Média Final</th>
+                  <th class="num">Situação</th>
+                  <th class="num">Ações</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Validação cruzada do Barema -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-icon gold"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></div>
+            <div>
+              <div class="panel-title">Validação Cruzada do Barema — Comprovantes por Grupo</div>
+              <div class="panel-subtitle">Marque quantos comprovantes cada candidato apresentou em cada Grupo (I–IV)</div>
+            </div>
+          </div>
+          <button onclick="validarBarema()" class="btn btn-outline no-print"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Validar Barema</button>
+        </div>
+        <div class="panel-body tight">
+          <div class="table-wrap">
+            <table class="table" id="table-barema">
+              <thead>
+                <tr>
+                  <th>Candidato</th>
+                  <th class="num">Compr. Gr. I</th>
+                  <th class="num">Compr. Gr. II</th>
+                  <th class="num">Compr. Gr. III</th>
+                  <th class="num">Compr. Gr. IV</th>
+                  <th class="num">Nota Máx. Permitida</th>
+                  <th class="num">Nota Lançada</th>
+                  <th class="num">Alerta</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ABA: OCORRÊNCIAS ===== -->
+    <section id="tab-ocorrencias" class="tab-pane">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-icon gold"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
+            <div>
+              <div class="panel-title">Ficha e Registro de Ocorrências</div>
+              <div class="panel-subtitle">Registro cronológico de incidentes e providências adotadas</div>
+            </div>
+          </div>
+          <button onclick="printModule('ocorrencias')" class="btn btn-outline btn-sm no-print"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir esta seção</button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="notice-box">
+            <label>
+              <input type="checkbox" id="chk-no-occurrences" onchange="toggleNoOccurrences()" class="checkbox">
+              <span>Declarar expressamente: "Não houve qualquer ocorrência registrada neste certame".</span>
+            </label>
+          </div>
+          <div id="occurrence-form" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="form-grid">
+              <div class="field"><label for="occ-data">Data / Hora</label><input type="text" id="occ-data" placeholder="DD/MM/AAAA 00:00" class="input input-mono"></div>
+              <div class="field"><label for="occ-etapa">Etapa</label>
+                <select id="occ-etapa" class="select">
+                  <option>Prova Escrita</option><option>Prova Didática</option>
+                  <option>Prova de Títulos</option><option>Geral / Outra</option>
+                </select>
+              </div>
+              <div class="field"><label for="occ-cand">Candidato / Envolvido</label><input type="text" id="occ-cand" placeholder="Nome ou Geral" class="input"></div>
+            </div>
+            <div class="field"><label for="occ-text">Descrição do Fato</label><textarea id="occ-text" rows="2" placeholder="Descreva a ocorrência com objetividade..." class="textarea"></textarea></div>
+            <div class="field"><label for="occ-prov">Providência Adotada</label><input type="text" id="occ-prov" placeholder="Decisão da Banca / Fiscal..." class="input"></div>
+            <div><button onclick="addOccurrence()" class="btn btn-primary no-print"><i class="fa-solid fa-plus" aria-hidden="true"></i> Registrar Ocorrência na Ata</button></div>
+          </div>
+          <div id="occurrence-list" class="occurrence-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ABA: CONSOLIDADOS ===== -->
+    <section id="tab-consolidados" class="tab-pane">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-icon brand"><i class="fa-solid fa-list-check" aria-hidden="true"></i></div>
+            <div>
+              <div class="panel-title">Visão Global de Checklists Consolidados</div>
+              <div class="panel-subtitle">Todas as etapas do certame em uma única leitura</div>
+            </div>
+          </div>
+          <button onclick="printModule('consolidados')" class="btn btn-outline btn-sm no-print"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir esta seção</button>
+        </div>
+        <div class="panel-body"><div id="consolidated-checklists-container"></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ===================== FOOTER ===================== -->
+<footer class="footer" role="contentinfo">
+  <div class="footer-inner">
+    <span><span class="dot" aria-hidden="true"></span>Checklist/Manual de Concursos e Seleções Docentes SSN · SSN/UFF</span>
+    <span class="mono">
+      <a onclick="openChangelogModal()" aria-label="Ver changelog"><span id="footer-version">v3.2.0</span></a> · Build <span id="footer-build">2026-11-08</span>
+    </span>
+  </div>
+</footer>
+
+<!-- ===================== MODAL DRIVE ===================== -->
+<div id="drive-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="drive-modal-title">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-icon"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i></div>
+      <div>
+        <div class="modal-title" id="drive-modal-title">Pasta criada com sucesso</div>
+        <div class="modal-sub">Repositório Google Drive — SSN/UFF</div>
+      </div>
+    </div>
+    <div class="modal-body">
+      <p>A estrutura completa de pastas do certame foi gerada dentro de <strong>CONCURSOS E SELEÇÕES - Google Drive</strong>.</p>
+      <div class="modal-detail">
+        <div><strong>Pasta principal:</strong> <span id="modal-folder-name" style="color:var(--brand-2);font-weight:700;"></span></div>
+        <div><strong>Subpastas:</strong> 8 módulos + Documentos + Vistas + Atas em PDF + Backups</div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('drive-modal')" class="btn btn-outline">Fechar</button>
+      <a id="modal-folder-link" href="#" target="_blank" class="btn btn-primary"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Abrir no Drive</a>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL PDF ===================== -->
+<div id="pdf-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pdf-modal-title">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-icon"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i></div>
+      <div>
+        <div class="modal-title" id="pdf-modal-title">Ata Final gerada em PDF</div>
+        <div class="modal-sub">Documento institucional pronto para assinatura</div>
+      </div>
+    </div>
+    <div class="modal-body">
+      <p>A Ata Final do certame foi gerada em formato PDF e armazenada no Drive.</p>
+      <div class="modal-detail">
+        <div><strong>Documento:</strong> <span id="pdf-doc-name" style="color:var(--brand-2);font-weight:700;"></span></div>
+        <div><strong>Data de geração:</strong> <span id="pdf-doc-date"></span></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('pdf-modal')" class="btn btn-outline">Fechar</button>
+      <a id="pdf-doc-link" href="#" target="_blank" class="btn btn-primary"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Abrir PDF</a>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL IMPRESSÃO ===================== -->
+<div id="print-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="print-modal-title">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-icon"><i class="fa-solid fa-print" aria-hidden="true"></i></div>
+      <div>
+        <div class="modal-title" id="print-modal-title">Impressão Direcionada</div>
+        <div class="modal-sub">Escolha um recorte específico do manual</div>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="print-mode">Modo de impressão</label>
+        <select id="print-mode" class="select">
+          <option value="full">Manual completo (padrão)</option>
+          <option value="section">Apenas uma aba ou seção</option>
+          <option value="role">Apenas tarefas de um responsável</option>
+        </select>
+      </div>
+      <div class="field" id="print-module-wrap" style="margin-top:14px;display:none;">
+        <label for="print-module">Aba ou seção</label>
+        <select id="print-module" class="select"></select>
+      </div>
+      <div class="field" id="print-role-wrap" style="margin-top:14px;display:none;">
+        <label for="print-role">Responsável</label>
+        <select id="print-role" class="select">
+          <option value="Chefia">Chefia do Departamento</option><option value="Secretaria">Secretaria do Certame</option><option value="Banca">Banca Examinadora</option><option value="Fiscal">Fiscal de Prova</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('print-modal')" class="btn btn-outline">Cancelar</button>
+      <button onclick="executePrint()" class="btn btn-primary"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir agora</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MODAL CHANGELOG ===================== -->
+<div id="changelog-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="changelog-title">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-icon"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></div>
+      <div>
+        <div class="modal-title" id="changelog-title">Histórico de Versões</div>
+        <div class="modal-sub">Checklist/Manual de Concursos e Seleções Docentes SSN</div>
+      </div>
+    </div>
+    <div class="modal-body">
+      <ul class="changelog">
+        <li><strong>v3.2.0 · 2026-11-08</strong>Confirmação de parâmetros, avisos de sequência, identificação padronizada de papéis, impressão seletiva, prazo e data de conclusão por tarefa, estado de salvamento local/Sheets e registro de ausência de recursos.</li>
+        <li><strong>v3.1.0 · 2026-05-06</strong>Geração de Ata em PDF, backup automático diário, validação cruzada do Barema, multi-certame, acessibilidade (WCAG), changelog público e modo offline-first.</li>
+        <li><strong>v3.0.0 · 2026-05-01</strong>Refinamento dos checklists por fase, separação das Caixas-Arquivo, pesos internos dos Grupos de Títulos, e-mail SSN em minúsculas, tipos de certame (Substituto/Efetivo).</li>
+        <li><strong>v2.0.0</strong>Dashboard inicial com 8 fases, integração Drive e Sheets, filtro por papel.</li>
+      </ul>
+    </div>
+    <div class="modal-foot">
+      <button onclick="closeModal('changelog-modal')" class="btn btn-primary">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   META / VERSÃO
+   ============================================================ */
+const APP_INFO = { version:'3.2.0', build:'2026-11-08' };
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('footer-version').innerText = 'v' + APP_INFO.version;
+  document.getElementById('footer-build').innerText = APP_INFO.build;
+});
+
+/* ============================================================
+   DADOS PADRÃO (usa strings com placeholders {param})
+   ============================================================ */
+const defaultParams = () => ({
+  certameId: 'default',
+  certameLabel: 'Certame Padrão',
+  dept: 'Departamento de Serviço Social de Niterói (SSN)',
+  area: 'Trabalho, Questão Social e Serviço Social',
+  edital: 'Edital nº 86/2026',
+  sei: '23069.162706/2026-12',
+  datas: '06/05/2026 a 08/05/2026',
+  local: 'Campus do Gragoatá, Niterói/RJ',
+  tipoCertame: 'substituto',
+  salaEscrita: 'Sala 207, Bloco E',
+  salaDidatica: 'Sala 208, Bloco E',
+  salaBanca: 'Sala 209, Bloco E',
+  emailSSN: 'ssn.ess@id.uff.br',
+  emailCPD: 'professorsubstituto.dgld.cpd@id.uff.br',
+  pesoEscrita: 4, pesoDidatica: 3, pesoTitulos: 3,
+  pesoTitG1: 4, pesoTitG2: 3, pesoTitG3: 2, pesoTitG4: 1,
+  parametersConfirmed: false
+});
+
+const buildPhases = () => ({
+  precertame:{
+    title:'1. Fase Pré-Certame',
+    subtitle:'Instrução do Processo SEI, Portarias e Preparação da Banca',
+    icon:'fa-folder-open',
+    explainer:{
+      objetivo:'Garantir a legalidade da constituição da Banca Examinadora e abertura regular do Processo SEI.',
+      responsavel:'Chefia do SSN',
+      cronograma:'Até 10 dias antes do início das provas presenciais.',
+      comoFunciona:'A Chefia emite a Portaria designando os membros titulares e suplentes ({membrosBanca}), recolhe Termos de Aceite/Não Impedimento, confere pagamentos e isenções no PASUFF e autua o Processo SEI {sei}.',
+      documentos:'Portaria de Banca, Termos de Aceite, Declarações de Não Impedimento, Edital do Certame.',
+      alerta:'Verificar ausência estrita de parentesco ou orientação acadêmica recente entre membros da Banca e candidatos.'
+    },
+    items:[
+      {id:'pc1',role:'Chefia',text:'Elaborar e assinar Portaria de Designação da Banca Examinadora (Titulares e Suplentes)',done:false,date:'',obs:''},
+      {id:'pc2',role:'Chefia',text:'Coletar Termos de Aceite e Declarações de Não Impedimento/Suspeição de todos os examinadores',done:false,date:'',obs:''},
+      {id:'pc3',role:'Chefia',text:'Abrir o Processo SEI {sei}, anexando o {edital} publicado e a relação oficial de inscritos',done:false,date:'',obs:''},
+      {id:'pc4',role:'Chefia',text:'Conferir pagamentos e isenções no PASUFF e homologar a lista de inscritos',done:false,date:'',obs:''},
+      {id:'pc5',role:'Chefia',text:'Definir e comunicar as salas: Prova Escrita ({salaEscrita}), Didática ({salaDidatica}) e Banca ({salaBanca})',done:false,date:'',obs:''}
+    ]
+  },
+  dia0:{
+    title:'2. Logística - Dia 0',
+    subtitle:'Infraestrutura Física, Impressos, Envelopes de Sigilo e Caixas-Arquivo',
+    icon:'fa-boxes-packing',
+    explainer:{
+      objetivo:'Preparar o ambiente presencial e todo o material físico exigido para a aplicação e sigilo das provas.',
+      responsavel:'Secretaria do Certame',
+      cronograma:'Véspera do primeiro dia de provas (Dia 0).',
+      comoFunciona:'A Secretaria reserva e sinaliza as salas, monta as duas Caixas-Arquivo (Certame e Banca) e imprime toda a documentação operacional: listas, fichas, códigos, folhas de prova, rascunhos, edital e cronograma.',
+      documentos:'Caixas-Arquivo, Listas de Presença, Fichas de Avaliação, Folhas de Prova, Identificações.',
+      alerta:'As tiras de papel para sorteio devem ter gramatura e dobras rigorosamente idênticas para evitar vícios.'
+    },
+    items:[
+      {id:'d01',role:'Secretaria',text:'Reservar e sinalizar a {salaEscrita} com cartazes informativos (Prova Escrita)',done:false,date:'',obs:''},
+      {id:'d02',role:'Secretaria',text:'Reservar e sinalizar a {salaDidatica} com cartazes informativos (Prova Didática)',done:false,date:'',obs:''},
+      {id:'d03',role:'Secretaria',text:'Preparar a {salaBanca} (reservada à Banca) com materiais de apoio e sigilo',done:false,date:'',obs:''},
+      {id:'d04',role:'Secretaria',text:'Montar a Caixa-Arquivo do Certame etiquetada com o padrão institucional SSN',done:false,date:'',obs:''},
+      {id:'d05',role:'Secretaria',text:'Montar a Caixa-Arquivo exclusiva da Banca (material sigiloso — provas e fichas)',done:false,date:'',obs:''},
+      {id:'d06',role:'Secretaria',text:'Imprimir: Lista de Presença',done:false,date:'',obs:''},
+      {id:'d07',role:'Secretaria',text:'Imprimir: Lista de Instalação da Banca',done:false,date:'',obs:''},
+      {id:'d08',role:'Secretaria',text:'Imprimir: Lista de Término de Prova e Códigos de Desidentificação',done:false,date:'',obs:''},
+      {id:'d09',role:'Secretaria',text:'Imprimir: Lista de Códigos de Desidentificação',done:false,date:'',obs:''},
+      {id:'d10',role:'Secretaria',text:'Imprimir: Listagem dos Pontos de Prova',done:false,date:'',obs:''},
+      {id:'d11',role:'Secretaria',text:'Imprimir: Lista de Notas (lançamento provisório)',done:false,date:'',obs:''},
+      {id:'d12',role:'Secretaria',text:'Imprimir: Identificação de Caixa-Arquivo (etiquetas)',done:false,date:'',obs:''},
+      {id:'d13',role:'Secretaria',text:'Imprimir: Folhas de Provas e Rascunhos',done:false,date:'',obs:''},
+      {id:'d14',role:'Secretaria',text:'Imprimir: Fichas de Avaliação da Banca',done:false,date:'',obs:''},
+      {id:'d15',role:'Secretaria',text:'Imprimir: Listagem de Notas (consolidada)',done:false,date:'',obs:''},
+      {id:'d16',role:'Secretaria',text:'Imprimir: Folhas de Registro de Notas/Correção de Candidatos',done:false,date:'',obs:''},
+      {id:'d17',role:'Secretaria',text:'Imprimir: Lista de Notas Desidentificadas',done:false,date:'',obs:''},
+      {id:'d18',role:'Secretaria',text:'Imprimir: Identificação das Salas',done:false,date:'',obs:''},
+      {id:'d19',role:'Secretaria',text:'Imprimir: {edital}',done:false,date:'',obs:''},
+      {id:'d20',role:'Secretaria',text:'Imprimir: Cronograma do Certame',done:false,date:'',obs:''},
+      {id:'d21',role:'Secretaria',text:'Preparar envelopes pardos e papeis idênticos com os pontos do edital para o sorteio',done:false,date:'',obs:''}
+    ]
+  },
+  dia1:{
+    title:'3. Prova Escrita & Desidentificação',
+    subtitle:'Aplicação, Sigilo e Correção Cega da Prova Escrita',
+    icon:'fa-pen-nib',
+    explainer:{
+      objetivo:'Garantir a lisura, imparcialidade e sigilo na aplicação e correção da prova escrita.',
+      responsavel:'Banca Examinadora, Fiscal & Secretaria',
+      cronograma:'Dia 1 (Manhã / Tarde) — local: {salaEscrita}.',
+      comoFunciona:'Chamamento e verificação de documentos, sorteio público do ponto, tempo de consulta prévia, realização da prova, desidentificação cega com códigos sorteados. A banca corrige sem identificar o candidato e após a nota ocorre a reidentificação pública.',
+      documentos:'Lista de Presença, Ata do Sorteio, Provas Desidentificadas, Fichas de Avaliação, Resultado Assinado.',
+      alerta:'Nenhum candidato pode assinar ou fazer marcas identificatórias nas folhas de resposta.'
+    },
+    items:[
+      {id:'d1a',role:'Fiscal',text:'Identificar presencialmente os candidatos com documento original com foto e colher assinaturas na Lista de Presença',done:false,date:'',obs:''},
+      {id:'d1b',role:'Banca',text:'Sorteio público do Ponto da Prova Escrita e concessão do tempo regulamentar de consulta',done:false,date:'',obs:''},
+      {id:'d1c',role:'Fiscal',text:'Proceder à desidentificação das provas em envelopes lacrados com códigos numéricos aleatórios',done:false,date:'',obs:''},
+      {id:'d1d',role:'Banca',text:'Correção cega das provas e preenchimento das Fichas de Avaliação por critério',done:false,date:'',obs:''},
+      {id:'d1e',role:'Secretaria',text:'Realizar reidentificação, consolidar os mapas e lançar o resultado no CPD',done:false,date:'',obs:''},
+      {id:'d1f',role:'Secretaria',text:'Produzir lista com o resultado para publicação em mural e e-mail institucional',done:false,date:'',obs:''},
+      {id:'d1g',role:'Banca',text:'Assinar o Resultado da Prova Escrita (Resultado Assinado) para encaminhamento e arquivo',done:false,date:'',obs:''}
+    ]
+  },
+  recursos:{
+    title:'4. Vista, Reconsideração e Recursos',
+    subtitle:'Garantia do Contraditório e Ampla Defesa',
+    icon:'fa-scale-balanced',
+    explainer:{
+      objetivo:'Dar transparência e julgar requerimentos ou pedidos de vista/recurso formalizados por candidatos.',
+      responsavel:'Banca Examinadora & Secretaria',
+      cronograma:'Prazo editalício (ex: 24h a 48h após publicação de resultados parciais).',
+      comoFunciona:'A Secretaria recebe os candidatos no horário pré-determinado para vista, confere assinaturas e digitaliza a listagem em pasta virtual (Drive). A Banca emite Parecer Técnico Fundamentado.',
+      documentos:'Formulário de Vista, Requerimento de Recurso, Parecer Fundamentado, Digitalizações no Drive.',
+      alerta:'Respeitar rigorosamente o prazo do edital. O Parecer da Banca deve ser individualizado.'
+    },
+    items:[
+      {id:'rc1',role:'Secretaria',text:'Receber e registrar protocolo de pedido de vista ou recurso tempestivo no SEI/E-mail oficial',done:false,date:'',obs:''},
+      {id:'rc2',role:'Secretaria',text:'Receber candidatos para vista no horário pré-determinado',done:false,date:'',obs:''},
+      {id:'rc3',role:'Secretaria',text:'Listar e conferir assinatura de candidatos que pediram vista de prova',done:false,date:'',obs:''},
+      {id:'rc4',role:'Secretaria',text:'Digitalizar e salvar em pasta virtual (Drive) a listagem de vistas (quando houver)',done:false,date:'',obs:''},
+      {id:'rc5',role:'Banca',text:'Análise técnica do mérito e emissão de Parecer Fundamentado assinado por toda a banca',done:false,date:'',obs:''},
+      {id:'rc6',role:'Secretaria',text:'Notificar candidato por e-mail, anexar parecer no SEI e atualizar notas no CPD se alteradas',done:false,date:'',obs:''}
+    ]
+  },
+  titulos:{
+    title:'5. Prova de Títulos & Barema',
+    subtitle:'Análise Curricular e Lattes dos Habilitados',
+    icon:'fa-feather-pointed',
+    explainer:{
+      objetivo:'Classificar os candidatos habilitados mediante valoração de títulos comprovados, com pesos internos dos Grupos I, II, III e IV.',
+      responsavel:'Banca Examinadora & Secretaria',
+      cronograma:'Conforme cronograma após divulgação da prova escrita.',
+      comoFunciona:'Apenas aprovados na prova escrita entregam o Lattes comprovado, exclusivamente à Banca. A Banca confere, efetua glosas justificadas e calcula pontos aplicando os pesos internos dos Grupos ({pesoTitG1}, {pesoTitG2}, {pesoTitG3}, {pesoTitG4}).',
+      documentos:'Baremas preenchidos, Cópia dos Currículos Lattes comprovados, Lista de Entrega de Barema.',
+      alerta:'Títulos não comprovados ou apresentados fora da ordem do Barema devem ser expressamente glosados.'
+    },
+    items:[
+      {id:'pt1',role:'Banca',text:'Recebimento do Currículo Lattes documentado exclusivamente dos aprovados na prova escrita',done:false,date:'',obs:''},
+      {id:'pt2',role:'Banca',text:'Conferência dos comprovantes via Barema e justificativa expressa de glosas (aplicando pesos internos dos Grupos I–IV)',done:false,date:'',obs:''},
+      {id:'pt3',role:'Secretaria',text:'Lista de Entrega de Barema — registro e arquivo das entregas dos candidatos',done:false,date:'',obs:''},
+      {id:'pt4',role:'Secretaria',text:'Lançamento das notas da Prova de Títulos no CPD e publicação do resultado',done:false,date:'',obs:''}
+    ]
+  },
+  didatica:{
+    title:'6. Prova Didática & Arguição',
+    subtitle:'Sessão Pública de Apresentação de Aula — {salaDidatica}',
+    icon:'fa-chalkboard-user',
+    explainer:{
+      objetivo:'Avaliar a capacidade didático-pedagógica, domínio do tema e clareza de exposição do candidato.',
+      responsavel:'Banca Examinadora (condução) & Secretaria (lista de apresentação)',
+      cronograma:'Sorteio do ponto 24 horas antes da prova didática.',
+      comoFunciona:'Sorteia-se o ponto único com 24h de antecedência. A Secretaria cria a lista de apresentação. No dia, a Banca conduz a sessão (30–40 min + 10 min de arguição) e cada examinador atribui nota individual.',
+      documentos:'Ata de Sorteio 24h, Lista de Apresentação, Planos de Aula, Fichas de Avaliação.',
+      alerta:'A sessão é pública. Nota mínima de habilitação = 7,0.'
+    },
+    items:[
+      {id:'pd1',role:'Banca',text:'Realizar sorteio do ponto único da Prova Didática com antecedência mínima obrigatória de 24 horas',done:false,date:'',obs:''},
+      {id:'pd2',role:'Banca',text:'Sorteio da ordem de apresentação e recolhimento de 3 vias do Plano de Aula de cada candidato',done:false,date:'',obs:''},
+      {id:'pd3',role:'Banca',text:'Conduzir e cronometrar a sessão pública (30 a 40 min de aula + 10 min de arguição)',done:false,date:'',obs:''},
+      {id:'pd4',role:'Banca',text:'Preenchimento individual das Fichas de Avaliação e lançamento do resultado no CPD',done:false,date:'',obs:''},
+      {id:'pd5',role:'Secretaria',text:'Criação da Lista de Apresentação da Prova Didática (ordem de apresentação)',done:false,date:'',obs:''}
+    ]
+  },
+  resultado:{
+    title:'7. Resultado Final & Desempate',
+    subtitle:'Consolidação de Médias Ponderadas e Classificação',
+    icon:'fa-trophy',
+    explainer:{
+      objetivo:'Apurar a Média Final Ponderada ({pesoEscrita}/{pesoDidatica}/{pesoTitulos}) e aplicar os critérios legais de desempate.',
+      responsavel:'Banca Examinadora & Secretaria',
+      cronograma:'Após término da Prova Didática.',
+      comoFunciona:'Calcula-se a média ponderada. Em caso de empate aplicam-se os critérios do edital. Lavra-se a Ata Final e a Secretaria assina junto da Banca, publicando o resultado.',
+      documentos:'Ata Final, Mapa de Notas Final (CPD), Resultado Assinado.',
+      alerta:'Verificar se a ordem dos critérios de desempate respeita exatamente a redação do {edital}.'
+    },
+    items:[
+      {id:'rf1',role:'Secretaria',text:'Calcular as médias finais ponderadas no CPD e gerar o Mapa Final do Concurso',done:false,date:'',obs:''},
+      {id:'rf2',role:'Banca',text:'Aplicar critérios legais de desempate e lavrar a Ata Final do Processo Seletivo',done:false,date:'',obs:''},
+      {id:'rf3',role:'Secretaria',text:'Assinar a Ata Final junto com a Banca e publicar o resultado final nos canais oficiais',done:false,date:'',obs:''}
+    ]
+  },
+  encerramento:{
+    title:'8. Encerramento & Custódia',
+    subtitle:'Digitalização SEI e Arquivamento Físico',
+    icon:'fa-box-archive',
+    explainer:{
+      objetivo:'Concluir a instrução do Processo SEI para homologação e lacrar o acervo físico na custódia do SSN.',
+      responsavel:'Chefia do SSN & Secretaria',
+      cronograma:'Imediatamente após a divulgação do resultado final.',
+      comoFunciona:'A Secretaria digitaliza o acervo, a Chefia organiza a árvore do SEI em ordem cronológica estrita e emite Despacho. A Chefia tramita à DGLD/CPG para homologação.',
+      documentos:'Despacho da Chefia no SEI, Termo de Encerramento, Caixa-Arquivo Lacrada.',
+      alerta:'Nenhum documento físico pode ser descartado. A Caixa-Arquivo permanece sob responsabilidade do SSN.'
+    },
+    items:[
+      {id:'ec1',role:'Secretaria',text:'Digitalizar integralmente todas as folhas de prova, listas de presença e formulários em PDF',done:false,date:'',obs:''},
+      {id:'ec2',role:'Chefia',text:'Organizar a árvore do Processo SEI em estrita ordem cronológica e emitir o Despacho da Chefia',done:false,date:'',obs:''},
+      {id:'ec3',role:'Chefia',text:'Tramitar Processo SEI para a DGLD/CPD solicitando publicação da Homologação no DOU',done:false,date:'',obs:''},
+      {id:'ec4',role:'Secretaria',text:'Acondicionar, lacrar e etiquetar a Caixa-Arquivo na custódia física do SSN',done:false,date:'',obs:''}
+    ]
+  }
+});
+
+/* ============================================================
+   ESTADO GLOBAL (MULTI-CERTAME)
+   ============================================================ */
+const STORAGE_KEY = 'ssn_multi_v3';
+let store = loadStore();
+let params = store.certames[store.activeId].params;
+let currentChecklists = store.certames[store.activeId].checklists;
+let candidateData = store.certames[store.activeId].candidates || [];
+let baremaData = store.certames[store.activeId].barema || [];
+let occurrences = store.certames[store.activeId].occurrences || [];
+let noOccurrences = store.certames[store.activeId].noOccurrences || false;
+let activeRoleFilter = 'Todos';
+
+function loadStore(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed.certames && parsed.activeId && parsed.certames[parsed.activeId]){
+        Object.values(parsed.certames).forEach(certame => {
+          certame.params = certame.params || defaultParams();
+          if(typeof certame.params.parametersConfirmed !== 'boolean') certame.params.parametersConfirmed = false;
+          Object.values(certame.checklists || {}).forEach(phase => (phase.items || []).forEach(item => { if(typeof item.dueDate !== 'string') item.dueDate = ''; }));
+        });
+        return parsed;
+      }
+    }
+  } catch(e){}
+  const p = defaultParams();
+  return {
+    activeId: 'default',
+    certames: {
+      'default': {
+        params: p,
+        checklists: buildPhases(),
+        candidates: [{name:'Candidato Exemplo 01', presence:'Presente', esc:8.50, did:8.00, tit:7.00}],
+        barema: [{g1:4,g2:3,g3:2,g4:1}],
+        occurrences: [],
+        noOccurrences: false
+      }
+    }
+  };
+}
+
+function saveStore(){
+  store.certames[store.activeId] = {params, checklists:currentChecklists, candidates:candidateData, barema:baremaData, occurrences, noOccurrences};
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    setSaveStatus('local', 'Salvo neste navegador às ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'}));
+    return true;
+  } catch(err) {
+    setSaveStatus('error', 'Falha ao salvar neste navegador');
+    console.error('Falha no salvamento local:', err);
+    return false;
+  }
+}
+function setSaveStatus(state, message){
+  const el = document.getElementById('hdr-save-status'); if(!el) return;
+  el.dataset.state = state;
+  const icon = state === 'cloud' ? 'fa-cloud-arrow-up' : state === 'error' ? 'fa-triangle-exclamation' : 'fa-hard-drive';
+  el.innerHTML = '<i class="fa-solid ' + icon + '" aria-hidden="true"></i> ' + escapeHtml(message);
+}
+function roleLabel(role){
+  return ({Chefia:'Chefia do Departamento',Secretaria:'Secretaria do Certame',Banca:'Banca Examinadora',Fiscal:'Fiscal de Prova'})[role] || role;
+}
+function escapeHtml(value){
+  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+/* ============================================================
+   FORMATAÇÃO (2 DECIMAIS COM VÍRGULA)
+   ============================================================ */
+function fmtBR(n){
+  const v = Number(n || 0);
+  return v.toFixed(2).replace('.', ',');
+}
+function parseBR(str){
+  if(typeof str === 'number') return str;
+  return parseFloat(String(str || '0').replace(',', '.')) || 0;
+}
+
+/* ============================================================
+   INTERPOLAÇÃO DE PARÂMETROS
+   ============================================================ */
+function interpolate(text){
+  if(!text) return '';
+  const membros = params.tipoCertame === 'efetivo' ? 5 : 3;
+  const ctx = Object.assign({}, params, { membrosBanca: membros });
+  return text.replace(/\{(\w+)\}/g, (m,k) => (ctx[k] !== undefined ? ctx[k] : m));
+}
+
+/* ============================================================
+   INICIALIZAÇÃO
+   ============================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+  hydrateAll();
+  bindParamsInputs();
+  renderDynamicPhases();
+  renderCandidates();
+  renderBarema();
+  renderDocumentMatrix();
+  renderOccurrences();
+  renderCertamesList();
+  updateMetrics();
+  renderParametersStatus();
+  setSaveStatus('local', 'Dados locais carregados neste navegador');
+  updateStatusOnline();
+  window.addEventListener('online', updateStatusOnline);
+  window.addEventListener('offline', updateStatusOnline);
+  registerServiceWorker();
+  document.getElementById('chk-no-occurrences').checked = noOccurrences;
+  if(noOccurrences) toggleNoOccurrences(true);
+});
+
+function hydrateAll(){
+  const map = {
+    'param-dept':'dept','param-area-input':'area','param-edital-input':'edital',
+    'param-sei-input':'sei','param-datas-input':'datas','param-local':'local',
+    'param-tipo-certame':'tipoCertame',
+    'param-sala-escrita':'salaEscrita','param-sala-didatica':'salaDidatica',
+    'param-sala-banca':'salaBanca','param-email-ssn':'emailSSN','param-email-cpd':'emailCPD',
+    'peso-escrita':'pesoEscrita','peso-didatica':'pesoDidatica','peso-titulos':'pesoTitulos',
+    'peso-tit-g1':'pesoTitG1','peso-tit-g2':'pesoTitG2','peso-tit-g3':'pesoTitG3','peso-tit-g4':'pesoTitG4'
+  };
+  Object.keys(map).forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = params[map[id]];
+  });
+  refreshHeader();
+  renderParametersStatus();
+}
+
+function bindParamsInputs(){
+  const map = {
+    'param-dept':'dept','param-area-input':'area','param-edital-input':'edital',
+    'param-sei-input':'sei','param-datas-input':'datas','param-local':'local',
+    'param-tipo-certame':'tipoCertame',
+    'param-sala-escrita':'salaEscrita','param-sala-didatica':'salaDidatica',
+    'param-sala-banca':'salaBanca','param-email-ssn':'emailSSN','param-email-cpd':'emailCPD',
+    'peso-escrita':'pesoEscrita','peso-didatica':'pesoDidatica','peso-titulos':'pesoTitulos',
+    'peso-tit-g1':'pesoTitG1','peso-tit-g2':'pesoTitG2','peso-tit-g3':'pesoTitG3','peso-tit-g4':'pesoTitG4'
+  };
+  Object.keys(map).forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('input', () => {
+      const k = map[id];
+      const isNum = el.type === 'number';
+      params[k] = isNum ? (parseFloat(el.value)||0) : el.value;
+      params.parametersConfirmed = false;
+      renderParametersStatus();
+      refreshHeader();
+      clearTimeout(el._t);
+      el._t = setTimeout(() => {
+        renderDynamicPhases();
+        renderBarema();
+        saveStore();
+      }, 220);
+    });
+  });
+}
+
+function refreshHeader(){
+  const setT = (id,val)=>{const el=document.getElementById(id); if(el) el.innerText=val;};
+  setT('hdr-sei', params.sei);
+  setT('hdr-area', params.area);
+  setT('hdr-datas', params.datas);
+  setT('hdr-edital-badge', params.edital);
+  setT('hdr-certame-id', params.certameId);
+}
+
+function requiredParameterNames(){return {edital:'Número do edital',area:'Área de conhecimento',sei:'Processo SEI',datas:'Período de realização',salaEscrita:'Sala da prova escrita',salaDidatica:'Sala da prova didática',salaBanca:'Sala da banca'};}
+function getMissingParameters(){
+  const r=requiredParameterNames();const issues=Object.keys(r).filter(k=>!String(params[k]||'').trim()).map(k=>r[k]);
+  const etapa=['pesoEscrita','pesoDidatica','pesoTitulos'].map(k=>Number(params[k]));
+  const titulos=['pesoTitG1','pesoTitG2','pesoTitG3','pesoTitG4'].map(k=>Number(params[k]));
+  if(etapa.some(v=>!Number.isFinite(v)||v<0)||etapa.reduce((a,b)=>a+b,0)<=0)issues.push('pesos das etapas (valores não negativos e soma maior que zero)');
+  if(titulos.some(v=>!Number.isFinite(v)||v<0)||titulos.reduce((a,b)=>a+b,0)<=0)issues.push('pesos dos grupos do Barema (valores não negativos e soma maior que zero)');
+  return issues;
+}
+function renderParametersStatus(){
+  const el=document.getElementById('parameters-status'); if(!el)return; const missing=getMissingParameters();
+  if(missing.length){el.className='phase-readiness pending';el.textContent='Há dados ou parâmetros a corrigir: '+missing.join(', ')+'.';}
+  else if(params.parametersConfirmed){el.className='phase-readiness ready';el.textContent='Parâmetros conferidos e confirmados. Qualquer alteração exige nova confirmação.';}
+  else {el.className='phase-readiness pending';el.textContent='Dados preenchidos, mas ainda não confirmados. Confira o edital e selecione “Salvar Parâmetros”.';}
+}
+const PHASE_SEQUENCE=['precertame','dia0','dia1','recursos','titulos','didatica','resultado','encerramento'];
+function renderPhaseReadiness(){
+  PHASE_SEQUENCE.forEach((key,index)=>{const el=document.querySelector('[data-phase-readiness="'+key+'"]');const phase=currentChecklists[key];if(!el||!phase)return;
+    const waived=key==='recursos'&&phase.waived===true;const pending=waived?0:phase.items.filter(x=>!x.done).length;const prior=PHASE_SEQUENCE.slice(0,index).filter(k=>currentChecklists[k]&&!(k==='recursos'&&currentChecklists[k].waived===true)&&currentChecklists[k].items.some(x=>!x.done));const notes=[];
+    if(getMissingParameters().length||!params.parametersConfirmed)notes.push('confirme os parâmetros do certame');
+    if(prior.length)notes.push('revise etapas anteriores pendentes: '+prior.map(k=>currentChecklists[k].title).join('; '));
+    if(pending)notes.push(pending+' tarefa(s) desta etapa pendente(s)');
+    if(waived&&!notes.length){el.className='phase-readiness ready';el.innerHTML='Fase registrada como sem pedidos de vista ou recurso. <button type="button" class="btn btn-outline btn-sm no-print" onclick="toggleResourcesWaiver()">Corrigir registro</button>';}
+    else if(waived){el.className='phase-readiness pending';el.innerHTML='Fase registrada sem pedidos. Ainda é preciso: '+escapeHtml(notes.join(' · '))+'. <button type="button" class="btn btn-outline btn-sm no-print" onclick="toggleResourcesWaiver()">Corrigir registro</button>';}
+    else if(!notes.length){el.className='phase-readiness ready';el.textContent='Etapa pronta para conferência: etapas anteriores concluídas e parâmetros confirmados.';}
+    else {el.className='phase-readiness pending';el.innerHTML='Antes de avançar, confira: '+escapeHtml(notes.join(' · '))+'. O aviso orienta a sequência, mas não bloqueia o registro.'+(key==='recursos'?' <button type="button" class="btn btn-outline btn-sm no-print" onclick="toggleResourcesWaiver()">Registrar que não houve pedidos</button>':'');}
+  });
+}
+function toggleResourcesWaiver(){
+  const phase=currentChecklists.recursos;if(!phase)return;
+  if(phase.waived){if(!confirm('Remover o registro de ausência de pedidos de vista/recurso?'))return;phase.waived=false;}
+  else {if(!confirm('Confirma que não houve pedidos de vista ou recurso neste certame?'))return;phase.waived=true;}
+  renderDynamicPhases();updateMetrics();saveStore();
+}
+
+function saveParameters(){
+  refreshHeader(); const missing=getMissingParameters();
+  if(missing.length){renderParametersStatus();alert('Preencha antes de confirmar: '+missing.join(', ')+'.');return;}
+  params.parametersConfirmed=true;renderDynamicPhases();renderBarema();renderParametersStatus();renderPhaseReadiness();
+  if(saveStore()) alert('Parâmetros conferidos e salvos neste navegador. Para gravar uma cópia no Google Sheets, use “Sincronizar com Google Sheets”.');
+}
+
+/* ============================================================
+   RENDER — FASES DINÂMICAS (com botão de impressão por módulo)
+   ============================================================ */
+function renderDynamicPhases(){
+  const container = document.getElementById('dynamic-phases-container');
+  if(!container) return;
+
+  let html = '';
+  Object.keys(currentChecklists).forEach(phaseKey => {
+    const phase = currentChecklists[phaseKey];
+    const exp = phase.explainer;
+    const icon = phase.icon || 'fa-book-open';
+
+    html += `
+      <section id="tab-${phaseKey}" class="tab-pane" data-module="${phaseKey}">
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-head-left">
+              <div class="panel-icon brand"><i class="fa-solid ${icon}" aria-hidden="true"></i></div>
+              <div>
+                <div class="panel-title">${interpolate(phase.title)}</div>
+                <div class="panel-subtitle">${interpolate(phase.subtitle)}</div>
+              </div>
+            </div>
+            <button onclick="printModule('${phaseKey}')" class="btn btn-outline btn-sm no-print" aria-label="Imprimir apenas este módulo">
+              <i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir módulo
+            </button>
+          </div>
+          <div class="panel-body">
+            <div class="phase-readiness pending" data-phase-readiness="${phaseKey}" role="status"></div>
+            <div class="explainer">
+              <div class="explainer-grid">
+                <div><strong>Objetivo</strong>${interpolate(exp.objetivo)}</div>
+                <div><strong>Responsáveis</strong>${interpolate(exp.responsavel)}</div>
+                <div><strong>Prazos / Cronograma</strong>${interpolate(exp.cronograma)}</div>
+              </div>
+              <div class="explainer-detail">
+                <p><strong>Como funciona a etapa:</strong> ${interpolate(exp.comoFunciona)}</p>
+                <p><strong>Documentos produzidos:</strong> ${interpolate(exp.documentos)}</p>
+              </div>
+              <div class="explainer-alert">
+                <strong>Ponto de atenção normativo:</strong> ${interpolate(exp.alerta)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-head-left">
+              <div class="panel-icon gold"><i class="fa-solid fa-list-check" aria-hidden="true"></i></div>
+              <div>
+                <div class="panel-title">Checklist de Verificação da Etapa</div>
+                <div class="panel-subtitle">Tarefas operacionais com data e observações individuais</div>
+              </div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <ul class="checklist">
+              ${phase.waived ? '<li class="checklist-item done"><span class="item-text">Não houve pedidos de vista ou recurso neste certame.</span></li>' : phase.items.map(item => `
+                <li class="checklist-item ${item.done ? 'done' : ''}" data-role="${item.role}">
+                  <div class="checklist-main">
+                    <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItem('${phaseKey}', '${item.id}')" class="checkbox" aria-label="Marcar tarefa: ${item.text.replace(/"/g,'&quot;')}">
+                    <span class="chip-role">${roleLabel(item.role)}</span>
+                    <span class="item-text">${interpolate(item.text)}</span>
+                  </div>
+                  <div class="checklist-meta">
+                    <label class="task-field-label">Prazo do edital <input type="date" value="${item.dueDate || ''}" onchange="updateItemMeta('${phaseKey}','${item.id}','dueDate',this.value)" class="mini-input task-due mono" aria-label="Prazo previsto conforme o edital" title="Prazo previsto conforme o edital"></label>
+                    <label class="task-field-label">Concluída em <input type="date" value="${item.date || ''}" onchange="updateItemMeta('${phaseKey}','${item.id}','date',this.value)" class="mini-input task-due mono" aria-label="Data de conclusão" title="Data de conclusão"></label>
+                    <input type="text" placeholder="Observação..." value="${escapeHtml(item.obs || '')}" onchange="updateItemMeta('${phaseKey}','${item.id}','obs',this.value)" class="mini-input w-32" aria-label="Observação">
+                  </div>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        </div>
+      </section>
+    `;
+  });
+  container.innerHTML = html;
+
+  // Restaura aba ativa
+  const activeNav = document.querySelector('.nav-item.active');
+  if(activeNav){
+    const m = activeNav.getAttribute('onclick').match(/switchTab\('([^']+)'/);
+    if(m){
+      const t = document.getElementById(`tab-${m[1]}`);
+      if(t){ document.querySelectorAll('.tab-pane').forEach(el=>el.classList.remove('active')); t.classList.add('active'); }
+    }
+  }
+  if(activeRoleFilter !== 'Todos'){
+    document.querySelectorAll('.checklist-item').forEach(el => {
+      el.style.display = (el.dataset.role === activeRoleFilter) ? 'flex' : 'none';
+    });
+  }
+  renderPhaseReadiness();
+  renderConsolidatedChecklist();
+}
+
+/* ============================================================
+   TROCA DE ABAS
+   ============================================================ */
+function switchTab(tabId, btn){
+  document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+  const target = document.getElementById(`tab-${tabId}`);
+  if(target) target.classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  if(btn && btn.classList){ btn.classList.add('active'); }
+  else {
+    const fallback = document.querySelector(`.nav-item[onclick*="switchTab('${tabId}'"]`);
+    if(fallback) fallback.classList.add('active');
+  }
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* ============================================================
+   TOGGLE / META
+   ============================================================ */
+function toggleItem(phaseKey, itemId){
+  const item = currentChecklists[phaseKey].items.find(x => x.id === itemId);
+  if(!item) return;
+  item.done = !item.done;
+  renderDynamicPhases();
+  updateMetrics();
+  renderPhaseReadiness();
+  saveStore();
+}
+function updateItemMeta(phaseKey, itemId, field, val){
+  const item = currentChecklists[phaseKey].items.find(x => x.id === itemId);
+  if(!item) return;
+  item[field] = val;
+  saveStore();
+}
+
+/* ============================================================
+   CONSOLIDADO
+   ============================================================ */
+function renderConsolidatedChecklist(){
+  const container = document.getElementById('consolidated-checklists-container');
+  if(!container) return;
+  let html = '';
+  Object.keys(currentChecklists).forEach(key => {
+    const phase = currentChecklists[key];
+    html += `
+      <div class="consolidated-phase">
+        <h4>${interpolate(phase.title)}</h4>
+        ${phase.waived ? '<p class="phase-readiness ready">Registrado: não houve pedidos de vista ou recurso neste certame.</p>' : `
+        <ul>
+          ${phase.items.map(item => `
+            <li>
+              <input type="checkbox" class="checkbox consolidated-check" ${item.done ? 'checked' : ''} onchange="toggleItem('${key}','${item.id}')" aria-label="Marcar como concluída: ${escapeHtml(item.text)}">
+              <span class="role">[${roleLabel(item.role)}]</span>
+              <span style="${item.done ? 'text-decoration:line-through;color:var(--ink-3);' : ''}">${interpolate(item.text)}</span>
+            </li>
+          `).join('')}
+        </ul>`}
+      </div>
+    `;
+  });
+  container.innerHTML = html;
+}
+
+/* ============================================================
+   MÉTRICAS
+   ============================================================ */
+function updateMetrics(){
+  let total = 0, done = 0;
+  Object.keys(currentChecklists).forEach(key => {
+    const phase = currentChecklists[key];
+    const doneCount = phase.items.filter(x => x.done).length;
+    const totalCount = phase.items.length;
+    const waived = key === 'recursos' && phase.waived === true;
+    if(!waived){ total += totalCount; done += doneCount; }
+
+    const badgeEl = document.getElementById(`cnt-${key}`);
+    if(badgeEl){
+      badgeEl.innerText = waived ? 'N/A' : `${doneCount}/${totalCount}`;
+      badgeEl.classList.toggle('complete', waived || (doneCount === totalCount && totalCount > 0));
+    }
+  });
+
+  const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+  const bar = document.getElementById('hdr-progress-bar');
+  const txt = document.getElementById('hdr-progress-text');
+  if(bar) bar.style.width = `${percent}%`;
+  if(txt) txt.innerText = `${percent}%`;
+
+  const mTasks = document.getElementById('metric-tasks');
+  if(mTasks) mTasks.innerText = `${done} / ${total}`;
+  const mCand = document.getElementById('metric-candidates');
+  if(mCand) mCand.innerText = candidateData.length;
+  const mOcc = document.getElementById('metric-occurrences');
+  if(mOcc) mOcc.innerText = noOccurrences ? 0 : occurrences.length;
+}
+
+/* ============================================================
+   CANDIDATOS — 2 CASAS DECIMAIS COM VÍRGULA
+   ============================================================ */
+function renderCandidates(){
+  const tbody = document.querySelector('#table-candidatos tbody');
+  if(!tbody) return;
+
+  if(candidateData.length === 0){
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--ink-3);font-style:italic;">Nenhum candidato cadastrado. Clique em "Adicionar Candidato".</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = candidateData.map((cand, idx) => {
+    const pE = Number(params.pesoEscrita) || 4;
+    const pD = Number(params.pesoDidatica) || 3;
+    const pT = Number(params.pesoTitulos) || 3;
+    const somaPesos = (pE + pD + pT) || 1;
+    const media = (cand.esc * pE + cand.did * pD + cand.tit * pT) / somaPesos;
+    const approved = cand.esc >= 7.0 && cand.did >= 7.0;
+
+    return `
+      <tr>
+        <td><input type="text" value="${cand.name}" onchange="updateCand(${idx},'name',this.value)" class="input" style="border:none;padding:4px 0;background:transparent;font-weight:500;" aria-label="Nome do candidato"></td>
+        <td class="num">
+          <select onchange="updateCand(${idx},'presence',this.value)" class="select" style="padding:4px 26px 4px 8px;font-size:11.5px;width:auto;">
+            <option ${cand.presence==='Presente'?'selected':''}>Presente</option>
+            <option ${cand.presence==='Ausente'?'selected':''}>Ausente</option>
+          </select>
+        </td>
+        <td class="num"><input type="text" value="${fmtBR(cand.esc)}" onchange="updateCand(${idx},'esc',parseBR(this.value))" class="mini-input mono tabular" style="width:70px;text-align:center;" aria-label="Nota Escrita"></td>
+        <td class="num"><input type="text" value="${fmtBR(cand.did)}" onchange="updateCand(${idx},'did',parseBR(this.value))" class="mini-input mono tabular" style="width:70px;text-align:center;" aria-label="Nota Didática"></td>
+        <td class="num"><input type="text" value="${fmtBR(cand.tit)}" onchange="updateCand(${idx},'tit',parseBR(this.value))" class="mini-input mono tabular" style="width:70px;text-align:center;" aria-label="Nota Títulos"></td>
+        <td class="highlight tabular">${fmtBR(media)}</td>
+        <td class="num"><span class="badge ${approved?'ok':'danger'}">${approved?'Habilitado':'Não Habilitado'}</span></td>
+        <td class="actions">
+          <button onclick="removeCand(${idx})" class="btn btn-outline btn-sm no-print" style="color:var(--danger);" aria-label="Remover candidato" title="Remover"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+function updateCand(idx, field, val){
+  candidateData[idx][field] = val;
+  renderCandidates();
+  renderBarema();
+  updateMetrics();
+  saveStore();
+}
+function addCandidateRow(){
+  candidateData.push({name:'Novo Candidato',presence:'Presente',esc:0,did:0,tit:0});
+  baremaData.push({g1:0,g2:0,g3:0,g4:0});
+  renderCandidates();
+  renderBarema();
+  updateMetrics();
+  saveStore();
+}
+function removeCand(idx){
+  if(!confirm('Remover este candidato?')) return;
+  candidateData.splice(idx,1);
+  baremaData.splice(idx,1);
+  renderCandidates();
+  renderBarema();
+  updateMetrics();
+  saveStore();
+}
+
+/* ============================================================
+   VALIDAÇÃO CRUZADA DO BAREMA (Melhoria #7)
+   ============================================================ */
+function renderBarema(){
+  const tbody = document.querySelector('#table-barema tbody');
+  if(!tbody) return;
+
+  if(candidateData.length === 0){
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--ink-3);font-style:italic;">Cadastre candidatos na tabela acima.</td></tr>`;
+    return;
+  }
+  if(baremaData.length !== candidateData.length){
+    baremaData = candidateData.map((_, i) => baremaData[i] || {g1:0,g2:0,g3:0,g4:0});
+  }
+
+  tbody.innerHTML = candidateData.map((cand, idx) => {
+    const b = baremaData[idx] || {g1:0,g2:0,g3:0,g4:0};
+    const p1 = Number(params.pesoTitG1)||0, p2 = Number(params.pesoTitG2)||0,
+          p3 = Number(params.pesoTitG3)||0, p4 = Number(params.pesoTitG4)||0;
+    // Nota máxima permitida = soma de min(comprovantes, teto do grupo) × peso
+    const teto = {g1: 4, g2: 3, g3: 2, g4: 1};
+    const maxPermitido = Math.min(b.g1, teto.g1) * p1 + Math.min(b.g2, teto.g2) * p2
+                      + Math.min(b.g3, teto.g3) * p3 + Math.min(b.g4, teto.g4) * p4;
+    const nota = Number(cand.tit) || 0;
+    const alerta = nota > maxPermitido;
+
+    return `
+      <tr>
+        <td><strong>${cand.name}</strong></td>
+        <td class="num"><input type="number" min="0" value="${b.g1}" onchange="updateBarema(${idx},'g1',parseInt(this.value)||0)" class="mini-input mono" style="width:56px;text-align:center;"></td>
+        <td class="num"><input type="number" min="0" value="${b.g2}" onchange="updateBarema(${idx},'g2',parseInt(this.value)||0)" class="mini-input mono" style="width:56px;text-align:center;"></td>
+        <td class="num"><input type="number" min="0" value="${b.g3}" onchange="updateBarema(${idx},'g3',parseInt(this.value)||0)" class="mini-input mono" style="width:56px;text-align:center;"></td>
+        <td class="num"><input type="number" min="0" value="${b.g4}" onchange="updateBarema(${idx},'g4',parseInt(this.value)||0)" class="mini-input mono" style="width:56px;text-align:center;"></td>
+        <td class="num tabular"><strong>${fmtBR(maxPermitido)}</strong></td>
+        <td class="num tabular">${fmtBR(nota)}</td>
+        <td class="num"><span class="badge ${alerta?'danger':'ok'}">${alerta?'Nota acima do permitido':'OK'}</span></td>
+      </tr>
+    `;
+  }).join('');
+}
+function updateBarema(idx, field, val){
+  if(!baremaData[idx]) baremaData[idx] = {g1:0,g2:0,g3:0,g4:0};
+  baremaData[idx][field] = val;
+  renderBarema();
+  saveStore();
+}
+function validarBarema(){
+  const problemas = candidateData.filter((cand, idx) => {
+    const b = baremaData[idx] || {g1:0,g2:0,g3:0,g4:0};
+    const p1 = Number(params.pesoTitG1)||0, p2 = Number(params.pesoTitG2)||0,
+          p3 = Number(params.pesoTitG3)||0, p4 = Number(params.pesoTitG4)||0;
+    const teto = {g1:4, g2:3, g3:2, g4:1};
+    const maxPermitido = Math.min(b.g1,teto.g1)*p1 + Math.min(b.g2,teto.g2)*p2
+                       + Math.min(b.g3,teto.g3)*p3 + Math.min(b.g4,teto.g4)*p4;
+    return (Number(cand.tit)||0) > maxPermitido;
+  });
+  if(problemas.length === 0){
+    alert('Validação concluída: todas as notas de Títulos estão coerentes com os comprovantes apresentados.');
+  } else {
+    alert('Atenção: ' + problemas.length + ' candidato(s) possuem notas de Títulos acima do permitido pelos comprovantes.\n\n' +
+      problemas.map(p => '• ' + p.name).join('\n'));
+  }
+}
+
+/* ============================================================
+   MATRIZ DE DOCUMENTOS
+   ============================================================ */
+function renderDocumentMatrix(){
+  const docs = [
+    'Portaria de Designação da Banca (Titulares e Suplentes)',
+    'Termos de Aceite e Declarações de Não Impedimento',
+    'Edital do Certame e Cronograma publicados',
+    'Lista de Presença (Prova Escrita)',
+    'Lista de Instalação da Banca',
+    'Lista de Término de Prova e Códigos de Desidentificação',
+    'Lista de Códigos de Desidentificação',
+    'Listagem dos Pontos de Prova',
+    'Folhas de Provas e Rascunhos',
+    'Fichas de Avaliação da Banca',
+    'Lista de Notas (consolidada e desidentificada)',
+    'Folhas de Registro de Notas/Correção de Candidatos',
+    'Provas Escritas Desidentificadas',
+    'Resultado Assinado (Prova Escrita)',
+    'Lista de Vista de Prova (assinaturas)',
+    'Listagem de Vistas Digitalizada (Drive)',
+    'Lista de Entrega de Barema',
+    'Formulários do Barema e Lattes dos Habilitados',
+    'Lista de Apresentação da Prova Didática',
+    'Planos de Aula (3 vias por candidato)',
+    'Fichas de Avaliação Didática (por examinador)',
+    'Ata Final do Processo Seletivo',
+    'Ata Final em PDF (gerada automaticamente)',
+    'Mapas CPD Oficiais (parciais e finais)',
+    'Despacho da Chefia no SEI',
+    'Identificação de Caixa-Arquivo (etiquetas)',
+    'Termo de Encerramento e Lacre da Caixa-Arquivo'
+  ];
+  const tbody = document.querySelector('#table-documents tbody');
+  if(!tbody) return;
+  tbody.innerHTML = docs.map(doc => `
+    <tr>
+      <td><strong>${doc}</strong></td>
+      <td class="num"><input type="checkbox" class="checkbox" style="margin:0 auto;"></td>
+      <td class="num"><input type="checkbox" class="checkbox" style="margin:0 auto;"></td>
+      <td class="num"><input type="checkbox" class="checkbox" style="margin:0 auto;"></td>
+      <td class="num"><input type="checkbox" class="checkbox" style="margin:0 auto;"></td>
+      <td class="num"><input type="checkbox" class="checkbox" style="margin:0 auto;"></td>
+      <td class="num"><input type="checkbox" class="checkbox" style="margin:0 auto;"></td>
+    </tr>
+  `).join('');
+  const mDocs = document.getElementById('metric-docs');
+  if(mDocs) mDocs.innerText = `0 / ${docs.length}`;
+}
+
+/* ============================================================
+   OCORRÊNCIAS
+   ============================================================ */
+function toggleNoOccurrences(silent){
+  noOccurrences = silent === true ? true : document.getElementById('chk-no-occurrences').checked;
+  if(!silent) document.getElementById('chk-no-occurrences').checked = noOccurrences;
+  const form = document.getElementById('occurrence-form');
+  const list = document.getElementById('occurrence-list');
+  if(noOccurrences){
+    form.style.display = 'none';
+    list.innerHTML = `<div class="occurrence-item" style="background:var(--ok-bg);border-color:#c9dccd;border-left-color:var(--ok);color:#1f4229;">
+      <strong style="color:var(--ok);">Declaração ativa:</strong> Não houve qualquer ocorrência registrada neste certame.
+    </div>`;
+  } else {
+    form.style.display = 'flex';
+    renderOccurrences();
+  }
+  saveStore();
+  updateMetrics();
+}
+function renderOccurrences(){
+  const list = document.getElementById('occurrence-list');
+  if(!list) return;
+  if(occurrences.length === 0){ list.innerHTML = ''; return; }
+  list.innerHTML = occurrences.map((o, i) => `
+    <div class="occurrence-item">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <strong>Ocorrência #${i+1} · ${o.etapa}</strong>
+        <span class="mono" style="font-size:11px;opacity:.8;">${o.data || '—'}</span>
+      </div>
+      <div style="margin-bottom:4px;"><strong>Envolvido:</strong> ${o.cand || 'Geral'}</div>
+      <div style="margin-bottom:4px;">${o.text}</div>
+      ${o.prov ? `<div><strong>Providência:</strong> ${o.prov}</div>` : ''}
+      <div style="margin-top:8px;">
+        <button onclick="removeOccurrence(${i})" class="btn btn-outline btn-sm no-print" style="color:var(--danger);font-size:10.5px;"><i class="fa-solid fa-trash" aria-hidden="true"></i> Remover</button>
+      </div>
+    </div>
+  `).join('');
+}
+function addOccurrence(){
+  const txt = document.getElementById('occ-text').value.trim();
+  if(!txt) return alert('Descreva a ocorrência antes de registrar.');
+  occurrences.push({
+    data: document.getElementById('occ-data').value,
+    etapa: document.getElementById('occ-etapa').value,
+    cand: document.getElementById('occ-cand').value,
+    text: txt,
+    prov: document.getElementById('occ-prov').value
+  });
+  document.getElementById('occ-text').value = '';
+  document.getElementById('occ-prov').value = '';
+  document.getElementById('occ-cand').value = '';
+  renderOccurrences();
+  updateMetrics();
+  saveStore();
+}
+function removeOccurrence(idx){
+  if(!confirm('Remover esta ocorrência?')) return;
+  occurrences.splice(idx,1);
+  renderOccurrences();
+  updateMetrics();
+  saveStore();
+}
+
+/* ============================================================
+   FILTRO POR PAPEL
+   ============================================================ */
+function filterByRole(role){
+  activeRoleFilter = role;
+  document.querySelectorAll('.pill-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.role === role);
+  });
+  document.querySelectorAll('.checklist-item').forEach(item => {
+    item.style.display = (role === 'Todos' || item.dataset.role === role) ? 'flex' : 'none';
+  });
+}
+
+/* ============================================================
+   BUSCA GLOBAL
+   ============================================================ */
+function filterGlobalSearch(){
+  const q = (document.getElementById('globalSearchInput').value || '').toLowerCase().trim();
+  document.querySelectorAll('.tab-pane').forEach(pane => {
+    const m = pane.innerText.toLowerCase().includes(q);
+    pane.style.opacity = (q === '' || m) ? '1' : '0.25';
+  });
+}
+
+/* ============================================================
+   MULTI-CERTAME
+   ============================================================ */
+function renderCertamesList(){
+  const cont = document.getElementById('certames-list');
+  if(!cont) return;
+  cont.innerHTML = Object.keys(store.certames).map(id => {
+    const c = store.certames[id];
+    const label = c.params.certameLabel || id;
+    const ativo = id === store.activeId;
+    return `
+      <button onclick="switchCertame('${id}')"
+              class="pill-btn ${ativo ? 'active' : ''}"
+              style="text-align:left;padding:10px 14px;font-size:12px;"
+              aria-pressed="${ativo}">
+        <i class="fa-solid ${ativo ? 'fa-circle-check' : 'fa-circle'}" aria-hidden="true"></i>
+        ${label}
+        <span class="mono" style="font-size:10px;opacity:.7;display:block;margin-top:2px;">${c.params.edital || '—'}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function switchCertame(id){
+  if(!store.certames[id]) return;
+  saveStore();
+  store.activeId = id;
+  const c = store.certames[id];
+  params = c.params;
+  currentChecklists = c.checklists;
+  candidateData = c.candidates || [];
+  baremaData = c.barema || [];
+  occurrences = c.occurrences || [];
+  noOccurrences = c.noOccurrences || false;
+  hydrateAll();
+  renderDynamicPhases();
+  renderCandidates();
+  renderBarema();
+  renderOccurrences();
+  updateMetrics();
+  renderCertamesList();
+  document.getElementById('chk-no-occurrences').checked = noOccurrences;
+  if(noOccurrences) toggleNoOccurrences(true);
+  saveStore();
+}
+
+function criarNovoCertame(){
+  const label = prompt('Nome do novo certame (ex: "Edital 87/2026 - Serviço Social"):');
+  if(!label) return;
+  const id = 'certame_' + Date.now();
+  const p = defaultParams();
+  p.certameId = id;
+  p.certameLabel = label;
+  p.edital = prompt('Número do Edital:', 'Edital nº ') || p.edital;
+  p.area = prompt('Área de Conhecimento:', p.area) || p.area;
+  store.certames[id] = {
+    params: p,
+    checklists: buildPhases(),
+    candidates: [],
+    barema: [],
+    occurrences: [],
+    noOccurrences: false
+  };
+  saveStore();
+  renderCertamesList();
+  switchCertame(id);
+}
+
+function duplicarCertame(){
+  const base = store.certames[store.activeId];
+  const id = 'certame_' + Date.now();
+  const novo = JSON.parse(JSON.stringify(base));
+  novo.params.certameId = id;
+  novo.params.certameLabel = (base.params.certameLabel || 'Certame') + ' (cópia)';
+  // Zera checklists e candidatos para começar limpo
+  Object.keys(novo.checklists).forEach(k => {
+    novo.checklists[k].items.forEach(i => { i.done = false; i.date = ''; i.obs = ''; });
+  });
+  novo.candidates = [];
+  novo.barema = [];
+  novo.occurrences = [];
+  novo.noOccurrences = false;
+  store.certames[id] = novo;
+  saveStore();
+  renderCertamesList();
+  switchCertame(id);
+}
+
+/* ============================================================
+   STATUS ONLINE/OFFLINE + SERVICE WORKER (Melhoria #12)
+   ============================================================ */
+function updateStatusOnline(){
+  const el = document.getElementById('hdr-status');
+  if(!el) return;
+  if(navigator.onLine){
+    el.classList.remove('offline');
+    el.innerText = 'Online';
+  } else {
+    el.classList.add('offline');
+    el.innerText = 'Offline';
+  }
+}
+
+function registerServiceWorker(){
+  // Em ambiente GAS, Service Workers podem não registrar (iframe sandbox).
+  // Implementamos fallback de cache local robusto via localStorage.
+  if('serviceWorker' in navigator){
+    try {
+      const swCode = `
+        const CACHE = 'ssn-manual-v3.1';
+        self.addEventListener('install', e => {
+          self.skipWaiting();
+        });
+        self.addEventListener('activate', e => {
+          e.waitUntil(self.clients.claim());
+        });
+        self.addEventListener('fetch', e => {
+          e.respondWith(
+            caches.match(e.request).then(r => r || fetch(e.request).then(resp => {
+              if(e.request.method === 'GET' && resp.status === 200){
+                const clone = resp.clone();
+                caches.open(CACHE).then(c => c.put(e.request, clone));
+              }
+              return resp;
+            }).catch(() => caches.match(e.request)))
+          );
+        });
+      `;
+      const blob = new Blob([swCode], {type:'application/javascript'});
+      const url = URL.createObjectURL(blob);
+      navigator.serviceWorker.register(url).catch(() => {
+        // Falha silenciosa — fallback offline via localStorage já está ativo
+      });
+    } catch(e){ /* no-op */ }
+  }
+}
+
+/* ============================================================
+   GERAR ATA EM PDF (Melhoria #2)
+   ============================================================ */
+function gerarAtaPDF(){
+  const btn = document.getElementById('btn-gerar-pdf');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Gerando...';
+
+  const payload = {
+    edital: params.edital,
+    area: params.area,
+    sei: params.sei,
+    datas: params.datas,
+    candidatos: candidateData,
+    ocorrencias: occurrences,
+    noOccurrences: noOccurrences,
+    params: params
+  };
+
+  if(typeof google !== 'undefined' && google.script && google.script.run){
+    google.script.run
+      .withSuccessHandler(onSuccessPDF)
+      .withFailureHandler(onFailurePDF)
+      .gerarPdfAtaFinal(payload);
+  } else {
+    setTimeout(() => {
+      onSuccessPDF({
+        sucesso: true,
+        nome: 'Ata Final — ' + params.edital + '.pdf (modo demonstração)',
+        url: 'https://drive.google.com',
+        simulado: true
+      });
+    }, 900);
+  }
+}
+function onSuccessPDF(r){
+  const btn = document.getElementById('btn-gerar-pdf');
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Gerar Ata em PDF';
+  if(r.sucesso){
+    document.getElementById('pdf-doc-name').innerText = r.nome;
+    document.getElementById('pdf-doc-date').innerText = new Date().toLocaleString('pt-BR');
+    document.getElementById('pdf-doc-link').href = r.url;
+    document.getElementById('pdf-modal').classList.add('open');
+  } else {
+    alert('Erro ao gerar Ata: ' + (r.erro || 'desconhecido'));
+  }
+}
+function onFailurePDF(e){
+  const btn = document.getElementById('btn-gerar-pdf');
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Gerar Ata em PDF';
+  alert('Falha de comunicação: ' + e);
+}
+
+/* ============================================================
+   DRIVE
+   ============================================================ */
+function criarPastaCertameDrive(){
+  const edital = document.getElementById('param-edital-input').value;
+  const area = document.getElementById('param-area-input').value;
+  const sei = document.getElementById('param-sei-input').value;
+  if(!edital || !area){ alert('Preencha o Número do Edital e a Área de Conhecimento.'); return; }
+
+  const btn = document.getElementById('btn-criar-pasta');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Criando...';
+
+  if(typeof google !== 'undefined' && google.script && google.script.run){
+    google.script.run.withSuccessHandler(onSuccessDrive).withFailureHandler(onFailureDrive)
+      .criarEstruturaPastasCertameDrive(edital, area, sei);
+  } else {
+    setTimeout(() => {
+      onSuccessDrive({
+        sucesso: true,
+        nome: edital + ' - ' + area + (sei ? ' (SEI ' + sei + ')' : ''),
+        url: 'https://drive.google.com'
+      });
+    }, 900);
+  }
+}
+function onSuccessDrive(r){
+  const btn = document.getElementById('btn-criar-pasta');
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-folder-plus" aria-hidden="true"></i> Criar Pasta do Certame';
+  if(r.sucesso){
+    document.getElementById('modal-folder-name').innerText = r.nome;
+    document.getElementById('modal-folder-link').href = r.url;
+    document.getElementById('drive-modal').classList.add('open');
+  } else {
+    alert('Erro ao criar pasta no Drive: ' + r.erro);
+  }
+}
+function onFailureDrive(e){
+  const btn = document.getElementById('btn-criar-pasta');
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-folder-plus" aria-hidden="true"></i> Criar Pasta do Certame';
+  alert('Erro de comunicação com o Drive: ' + e);
+}
+
+/* ============================================================
+   MODAIS (GENÉRICO)
+   ============================================================ */
+function closeModal(id){
+  document.getElementById(id).classList.remove('open');
+}
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if(e.target === m) m.classList.remove('open'); });
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+});
+
+function openChangelogModal(){
+  document.getElementById('changelog-modal').classList.add('open');
+}
+
+/* ============================================================
+   IMPRESSÃO DIRECIONADA (por módulo / por atribuição)
+   ============================================================ */
+function openPrintModal(){
+  const modSel = document.getElementById('print-module');
+  const panes = Array.from(document.querySelectorAll('.tab-pane[id^="tab-"]'));
+  modSel.innerHTML = panes.map(pane => {
+    const key = pane.id.replace(/^tab-/, '');
+    const nav = Array.from(document.querySelectorAll('.nav-item')).find(item => (item.getAttribute('onclick') || '').includes("'" + key + "'"));
+    const title = nav && nav.querySelector('span') ? nav.querySelector('span').innerText.trim() : (pane.querySelector('.panel-title') || pane.querySelector('.hero-title') || {}).innerText || key;
+    return `<option value="${escapeHtml(key)}">${escapeHtml(title.replace(/\s+\d+\/\d+$/, '').trim())}</option>`;
+  }).join('');
+  document.getElementById('print-modal').classList.add('open');
+}
+document.getElementById('print-mode').addEventListener('change', function(){
+  document.getElementById('print-module-wrap').style.display = this.value === 'section' ? 'flex' : 'none';
+  document.getElementById('print-role-wrap').style.display = this.value === 'role' ? 'flex' : 'none';
+});
+
+function executePrint(){
+  const mode = document.getElementById('print-mode').value;
+  document.body.classList.remove('print-module','print-role');
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('print-target'));
+  document.querySelectorAll('.checklist-item').forEach(i => i.classList.remove('print-role-target'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('print-role-phase-target'));
+
+  if(mode === 'section'){
+    const moduleId = document.getElementById('print-module').value;
+    const target = document.getElementById('tab-' + moduleId);
+    if(target){
+      target.classList.add('print-target');
+      document.body.classList.add('print-module');
+    }
+  } else if(mode === 'role'){
+    const role = document.getElementById('print-role').value;
+    document.body.classList.add('print-role');
+    document.querySelectorAll('.checklist-item').forEach(i => {
+      if(i.dataset.role === role){i.classList.add('print-role-target');const pane=i.closest('.tab-pane');if(pane)pane.classList.add('print-role-phase-target');}
+    });
+  }
+  closeModal('print-modal');
+  setTimeout(() => {
+    window.print();
+    setTimeout(() => {
+      document.body.classList.remove('print-module','print-role');
+      document.querySelectorAll('.print-target').forEach(p => p.classList.remove('print-target'));
+      document.querySelectorAll('.print-role-target').forEach(i => i.classList.remove('print-role-target'));
+      document.querySelectorAll('.print-role-phase-target').forEach(p => p.classList.remove('print-role-phase-target'));
+    }, 500);
+  }, 150);
+}
+
+function printModule(moduleId){
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('print-target'));
+  const t = document.getElementById('tab-' + moduleId);
+  if(t) t.classList.add('print-target');
+  document.body.classList.add('print-module');
+  setTimeout(() => {
+    window.print();
+    setTimeout(() => {
+      document.body.classList.remove('print-module');
+      if(t) t.classList.remove('print-target');
+    }, 500);
+  }, 150);
+}
+
+/* ============================================================
+   SINCRONIZAÇÃO / BACKUP
+   ============================================================ */
+function syncWithGoogleSheets(){
+  if(typeof google !== 'undefined' && google.script && google.script.run){
+    setSaveStatus('local','Enviando cópia ao Google Sheets...');
+    google.script.run.withSuccessHandler(result=>{
+      if(result&&result.sucesso){setSaveStatus('cloud','Sincronizado com Google Sheets às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));alert('Sincronização concluída. Registro salvo na planilha Dados_Certame.');}
+      else{setSaveStatus('error','Falha na sincronização');alert('Não foi possível sincronizar: '+(result&&result.erro?result.erro:'O servidor não confirmou o salvamento.'));}
+    }).withFailureHandler(err=>{setSaveStatus('error','Falha na sincronização');alert('Falha na sincronização com Google Sheets: '+(err&&err.message?err.message:err));})
+      .saveCertameData(currentChecklists,candidateData,occurrences,params);
+  }else{setSaveStatus('local','Salvo apenas neste navegador');alert('Modo local: os dados permanecem neste navegador. Publique o HTML como Web App no Apps Script e sincronize para criar uma cópia no Google Sheets.');}
+}
+
+function exportBackupJSON(){
+  const payload = {
+    certameId: params.certameId,
+    params,
+    checklists: currentChecklists,
+    candidates: candidateData,
+    barema: baremaData,
+    occurrences,
+    noOccurrences,
+    exportedAt: new Date().toISOString(),
+    appVersion: APP_INFO.version
+  };
+  const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(payload, null, 2));
+  const a = document.createElement('a');
+  a.setAttribute('href', dataStr);
+  a.setAttribute('download', `Backup_Certame_SSN_${new Date().toISOString().slice(0,10)}.json`);
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+
+  // Também registra backup na planilha (melhoria #6)
+  if(typeof google !== 'undefined' && google.script && google.script.run){
+    google.script.run.gerarBackupManual(payload);
+  }
+}
+
+/* ============================================================
+   ATALHOS DE TECLADO (acessibilidade)
+   ============================================================ */
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input,textarea,select')) return;
+  if(e.key === '?' && e.shiftKey){ openChangelogModal(); e.preventDefault(); }
+  if(e.key === 'p' && (e.ctrlKey || e.metaKey)) return; // deixa o navegador cuidar
+  if(e.key === '/') { document.getElementById('globalSearchInput').focus(); e.preventDefault(); }
+});
+</script>
+</body>
+</html>

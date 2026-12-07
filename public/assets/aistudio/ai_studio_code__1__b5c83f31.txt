@@ -1,0 +1,64 @@
+# GEMINI.md — Constituição Técnica e de Usabilidade · Plataforma SSN/ESS (UFF)
+
+Este documento define as diretrizes permanentes de engenharia, domínio acadêmico, usabilidade e design-engineering para a **Plataforma Integrada de Planejamento Docente · SSN/ESS (UFF)**.
+
+---
+
+## 1. Arquitetura e Organização do Código
+
+- **Stack**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`@import "tailwindcss";` em `src/index.css`).
+- **Desacoplamento de Domínio (`src/domain/*`)**:
+  - `src/domain/types.ts`: contratos tipados do estado unificado (`UnifiedPlatformState`).
+  - `src/domain/normalization.ts`: normalização textual portuguesa (`chaveNormalizada`, capitalização sem caixa alta excessiva, formatação de códigos `SSN00...`, ordenação determinística `sortRecords`).
+  - `src/domain/integration.ts`: regras acadêmicas, cruzamento Mapa × Grade, capacidade de salas, fila de optativas, projeção da coordenação, dossiês anuais e históricos.
+  - `src/domain/commandSearch.ts`: indexação e busca rápida (`Ctrl+K` / `⌘K`) entre módulos, docentes, disciplinas e ações.
+  - `src/domain/manualBuilder.ts`: geração dinâmica dos Manuais Vivos (Operacional e Formulário).
+- **Impressão & Exportação A4 (`src/utils/printSheet.ts`)**: Motor dedicado via iframe isolado (`executeElementPrint`, `buildPrintableHtmlDocument`) com sanitização de `<script>`, `@page` A4 (paisagem/retrato), repetição de `<thead>` em múltiplas páginas e quebra explícita `[data-print-break="page"]` para a folha indicativa do Ensalamento. Alvos separados: `#ssn-print-sheet` (Central de Impressão) e `#ssn-manual-print-sheet` (Manuais).
+- **Integrações (`src/services/*`)**: Google OAuth + Google Sheets v4 API (`loadAllFromGoogleSheets`, `executeConfirmedSheetsWrite`). Nunca expor chaves privadas no cliente.
+
+---
+
+## 2. Regras Invariantes de Domínio (Não Quebrar)
+
+1. **Zero PII no Cliente**: Nunca exibir ou persistir no cliente SIAPE, CRESS ou e-mails pessoais de docentes (exceto e-mail institucional operacional da sessão OAuth quando autorizado).
+2. **Ocultação de Orientações TCC (`SSN00303`, `SSN00304`, `SSN00305`)**:
+   - Essas três disciplinas são sempre ocultadas do Formulário Externo, do Catálogo operacional, das listas do Mapa, da Grade e da busca rápida.
+   - **Atenção**: A **Sala `303`** (55 lugares) é um espaço físico real e **deve ser preservada intacta** no cadastro de salas e no ensalamento.
+3. **Afastamentos & Licenças**: Ordenação prioritária em ordem **decrescente de ano** (ano mais recente/futuro primeiro).
+4. **Optativas & Códigos de Turma UFF**:
+   - Não usar código genérico `OP`. Gerar código por inicial do docente (`gerarCodigoTurmaOptativa`), usando `S*` para substitutos e `X*` em caso de excesso.
+   - A simulação **"Opção do planejamento"** (`5..12` turmas por período) opera com cálculo oculto sem expor o limite numérico diretamente nos painéis públicos da fila.
+5. **Unificação na Aba Disciplinas (Mapa)**: Agrupar linhas por docente com `rowSpan` na mesma tabela, sem repetir o nome do docente em linhas consecutivas.
+6. **Capacidade, Infraestrutura e Espaço Avançado**:
+   - Alertas de lotação (tolerância de `+8` lugares antes de aviso forte), falta de ar-condicionado ou datashow/som são **estritamente não-bloqueantes** (botão azul `Atenção` no quadrante da sala + folha indicativa separada na impressão).
+   - O **Espaço Avançado** suporta modulação (20 lugares em cadeiras brancas com mesa + 60 cadeiras pretas).
+7. **Projeção da Coordenação**: Base de referência de até `60` alunos por turma, com alerta de abertura de segunda turma a partir de `55–65` alunos.
+
+---
+
+## 3. Padrões de Usabilidade e Design Engineering (`emil-design-eng`)
+
+- **Identidade Visual Institucional (Paleta Botânica SSN/UFF)**:
+  - Sistema botânico em 5 tons: **Deep Moss** (`#0F2E12`), **Hunter Green** (`#245A1F`), **Forest Green** (`#3F7A2E`), **Leaf Green** (`#6E9A47`) e **Tea Green** (`#A9C78B`), combinados com **Dourado Institucional UFF** (`--gold: #D4A017`) sobre superfície papel (`--paper-0: #F3F6F1`, `--paper-1: #FFFFFF`), suportando modo claro e `[data-theme="dark"]` (`#0D1510` / `#142018`).
+  - Navegação lateral em rail botânico escuro (`.botanical-rail`) com recorte ativo contínuo no desktop (`.nav-item.on`) e filtros contextuais em painel claro dedicado.
+  - Tipografia editorial (`Source Serif 4` para cabeçalhos, `Plus Jakarta Sans` para interface/tabelas, `JetBrains Mono` para códigos/atalhos) e **`tabular-nums`** obrigatório em cargas horárias, capacidades, anos, códigos e contadores.
+  - Zero decoração artificial ("AI slop"): sem blobs radiais decorativos, sem pílulas `rounded-full` excessivas, sem faixas `border-left` em cartões de alerta e sem emojis em UI/impressão.
+- **Movimento e Micro-interações**:
+  - Curvas de desaceleração natural: `--ease-out: cubic-bezier(0.22, 1, 0.36, 1)` para entradas/toasts/modais e `--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1)` para drawers laterais. **Nunca** usar `ease-in` em entradas nem escalar modais a partir de `scale(0)` (usar `scale(0.96) -> 1`).
+  - Animar apenas propriedades compositoras (`transform`, `opacity`), mantendo micro-interações em `<= 250ms`.
+  - Feedback tátil de clique em controles interativos (`active: scale(0.97)` quando não desabilitado).
+  - Respeitar `@media (prefers-reduced-motion: reduce)` removendo deslocamentos espaciais e preservando transições sutis de opacidade.
+- **Usabilidade Operacional**:
+  - **Atalhos Globais**: `Ctrl+K` / `⌘K` abre a Busca Rápida e Navegação; `Ctrl+Z` / `⌘Z` desfaz a última edição fora de campos de texto; `Escape` fecha qualquer modal, drawer ou popover aberto.
+  - **Feedback Reversível (Toasts estilo Sonner)**: Notificações empilháveis com pausa no hover e botão inline `"Desfazer"` para mutações no estado.
+  - **Visibilidade de Filtros**: Sempre exibir barra contextual removível quando filtros globais (`Docente`, `Turno`, `Busca`) estiverem ativos, além de CTA direto para limpar filtros em estados vazios.
+  - **Responsividade Mobile (`<1024px`)**: Navegação lateral recolhida em drawer acessível sob demanda, mantendo o conteúdo principal imediatamente visível acima da dobra sem overflow horizontal.
+
+---
+
+## 4. Fluxo de Verificação Obrigatório
+
+Antes de concluir qualquer alteração relevante:
+1. Executar testes unitários de domínio: `npx --yes tsx --test src/domain/integration.test.ts`
+2. Validar build e tipos/lint em paralelo: `compile_applet` + `lint_applet`
+3. Reiniciar o servidor dev e verificar fluxos críticos no navegador (desktop `1440x900` claro/escuro, mobile `390x844`, execução real de impressão e `@media print` sem cortes ou overflow horizontal).

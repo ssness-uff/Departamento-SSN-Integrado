@@ -1,0 +1,407 @@
+/**
+ * ═══════════════════════════════════════════════════════════════
+ *  GEDOC · SSN/ESS · UFF — Apps Script + Google Drive
+ * ═══════════════════════════════════════════════════════════════
+ *
+ * Arquivos do projeto:
+ *   Code.gs      (este arquivo)
+ *   Index.html   (interface do gerador de documentos)
+ *
+ * Recursos implementados:
+ *   - Web App servindo o Index.html
+ *   - Salvamento de documentos HTML no Google Drive (com subpastas)
+ *   - Endpoint POST opcional (integração externa)
+ *   - Listagem de arquivos da pasta principal
+ *   - Leitura do Cadastro de Docentes do SSN/ESS direto da planilha oficial
+ *     com cache de 6 horas (evita estourar cota do Sheets)
+ *   - Testes de configuração
+ */
+
+// ═══════════════════════════════════════════════════════════════
+//  CONFIGURAÇÃO
+// ═══════════════════════════════════════════════════════════════
+
+// Somente o ID da pasta, NÃO a URL completa.
+const PASTA_ID = '1HUBL85oFy42xMG6bPIOtekTgBevlgtde';
+
+// ID da planilha oficial do Cadastro de Docentes do SSN/ESS.
+// (Referência enviada pelo usuário: Cadastro docente)
+const PLANILHA_DOCENTES_ID = '16X6rd6ZfNasrMYj654-me_AuUHR52jKGp1JPZjyAxqo';
+
+// Nome da aba e coluna do nome completo (índice 1 = coluna A).
+// Ajuste se o cabeçalho mudar de posição.
+const DOCENTES_ABA = 0;      // primeira aba
+const DOCENTES_LINHA_INICIO = 2; // linha 1 = cabeçalho
+const DOCENTES_COLUNA_NOME = 1;  // coluna A
+
+// Tempo de cache da lista de docentes (em segundos).
+const DOCENTES_CACHE_TTL = 6 * 60 * 60; // 6 horas
+const DOCS_MIME = 'application/vnd.google-apps.document';
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+// ═══════════════════════════════════════════════════════════════
+//  WEB APP
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * Ponto de entrada do Web App — serve o arquivo Index.html.
+ */
+function doGet() {
+  return HtmlService
+    .createHtmlOutputFromFile('Index')
+    .setTitle('GEDOC · SSN/ESS · UFF')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/**
+ * Endpoint POST opcional — permite integração externa (Webhook, Zapier, etc.).
+ * Espera um JSON no corpo com: { conteudo, nomeArquivo, pastaDestino }
+ */
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return jsonOut({ sucesso: false, erro: 'Nenhum dado recebido no corpo da requisicao.' });
+    }
+    const dados = JSON.parse(e.postData.contents);
+    const tokenConfigurado = PropertiesService.getScriptProperties().getProperty('WEBHOOK_TOKEN');
+    if (!tokenConfigurado) {
+      return jsonOut({ sucesso: false, erro: 'Webhook desativado. Configure WEBHOOK_TOKEN nas propriedades do script.' });
+    }
+    if (!dados || !dados.token || !tokenIgual_(String(dados.token), tokenConfigurado)) {
+      return jsonOut({ sucesso: false, erro: 'Token do webhook invalido.' });
+    }
+    delete dados.token;
+    return jsonOut(salvarDocumentoDrive(dados));
+  } catch (erro) {
+    console.error('doPost falhou: ' + (erro && erro.message ? erro.message : String(erro)));
+    return jsonOut({ sucesso: false, erro: erro && erro.message ? erro.message : 'Falha ao processar a requisicao.' });
+  }
+}
+
+function tokenIgual_(recebido, esperado) {
+  if (recebido.length !== esperado.length) return false;
+  let diferenca = 0;
+  for (let i = 0; i < recebido.length; i++) diferenca |= recebido.charCodeAt(i) ^ esperado.charCodeAt(i);
+  return diferenca === 0;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SALVAMENTO NO DRIVE
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * Salva (ou atualiza) um documento HTML no Google Drive.
+ * @param {Object} dados
+ * @param {string} dados.conteudo      HTML completo do documento
+ * @param {string} dados.nomeArquivo   Nome do arquivo (sem extensão ou com .html)
+ * @param {string} [dados.pastaDestino] Subpasta dentro da pasta principal
+ * @returns {Object} { sucesso, id, nome, url, pasta, atualizadoEm }
+ */
+function salvarDocumentoDrive(dados) {
+  if (!dados || typeof dados !== 'object') {
+    throw new Error('Dados do documento não foram recebidos.');
+  }
+
+  const conteudo = String(dados.conteudo || '');
+  const nomeArquivo = String(dados.nomeArquivo || '').trim();
+  const pastaDestino = String(dados.pastaDestino || '').trim();
+
+  if (!conteudo) throw new Error('O conteúdo HTML está vazio.');
+  if (!nomeArquivo) throw new Error('O nome do arquivo não foi informado.');
+  if (conteudo.length > 5 * 1024 * 1024) throw new Error('Documento excede o limite de 5 MB.');
+  const pastaFinal = getPastaDestino_(pastaDestino);
+
+  const nomeSeguro = sanitizeNome(nomeArquivo) || 'documento';
+  const nomeFinal = nameWithHtmlExtension(nomeSeguro);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let arquivo;
+  try {
+    const existentes = pastaFinal.getFilesByName(nomeFinal);
+    if (existentes.hasNext()) {
+      arquivo = existentes.next();
+      arquivo.makeCopy(nomeComVersao_(nomeFinal), pastaFinal);
+      arquivo.setContent(conteudo);
+    } else {
+      arquivo = pastaFinal.createFile(
+        Utilities.newBlob(conteudo, 'text/html', nomeFinal)
+      );
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  return {
+    sucesso: true,
+    id: arquivo.getId(),
+    nome: arquivo.getName(),
+    url: arquivo.getUrl(),
+    pasta: pastaFinal.getName(),
+    atualizadoEm: new Date().toISOString()
+  };
+}
+
+/**
+ * Importa HTML como Google Docs e exporta um DOCX real para o Drive.
+ * Requer o servico avancado Google Drive API v3 habilitado no Apps Script.
+ * O conversor do Google pode ajustar CSS; PDF continua sendo a versao de pagina fixa.
+ */
+function salvarDocumentoDocxDrive(dados) {
+  if (!dados || typeof dados !== 'object') throw new Error('Dados do documento nao foram recebidos.');
+  const html = String(dados.conteudo || '');
+  const base = sanitizeNome(dados.nomeArquivo || '') || 'documento';
+  const pastaDestino = String(dados.pastaDestino || '').trim();
+  if (!html || !/<html[\s>]/i.test(html)) throw new Error('Informe um documento HTML completo.');
+  if (html.length > 5 * 1024 * 1024) throw new Error('Documento excede o limite de 5 MB.');
+
+  const pasta = getPastaDestino_(pastaDestino);
+  const nomeDocx = /\.docx$/i.test(base) ? base : base + '.docx';
+  let docTemporarioId = '';
+  try {
+    const htmlBlob = Utilities.newBlob(html, 'text/html', base + '.html');
+    const doc = Drive.Files.create({
+      name: base + ' (conversao temporaria)',
+      mimeType: DOCS_MIME,
+      parents: [pasta.getId()]
+    }, htmlBlob, { fields: 'id,mimeType' });
+    docTemporarioId = doc.id;
+
+    const url = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(doc.id) +
+      '/export?mimeType=' + encodeURIComponent(DOCX_MIME);
+    const resposta = UrlFetchApp.fetch(url, {
+      method: 'get',
+      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+      muteHttpExceptions: true
+    });
+    if (resposta.getResponseCode() !== 200) {
+      throw new Error('A conversao para DOCX falhou (HTTP ' + resposta.getResponseCode() + ').');
+    }
+
+    const blobDocx = resposta.getBlob().setName(nomeDocx).setContentType(DOCX_MIME);
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    let arquivo;
+    try {
+      const existentes = pasta.getFilesByName(nomeDocx);
+      if (existentes.hasNext()) {
+        const existente = existentes.next();
+        DriveApp.getFileById(existente.getId()).makeCopy(nomeComVersao_(nomeDocx), pasta);
+        arquivo = Drive.Files.update({ name: nomeDocx, mimeType: DOCX_MIME }, existente.getId(), blobDocx, { fields: 'id,name,webViewLink' });
+      } else {
+        arquivo = Drive.Files.create({ name: nomeDocx, mimeType: DOCX_MIME, parents: [pasta.getId()] }, blobDocx, { fields: 'id,name,webViewLink' });
+      }
+    } finally {
+      lock.releaseLock();
+    }
+    return {
+      sucesso: true,
+      id: arquivo.id,
+      nome: arquivo.name,
+      url: arquivo.webViewLink || ('https://drive.google.com/file/d/' + arquivo.id + '/view'),
+      pasta: pasta.getName(),
+      mensagem: 'DOCX gerado e salvo no Drive. Revise a paginação após abrir no Word ou Google Docs.'
+    };
+  } catch (erro) {
+    console.error('salvarDocumentoDocxDrive falhou: ' + (erro && erro.message ? erro.message : String(erro)));
+    throw new Error('Nao foi possivel gerar o DOCX. Confira o servico avancado Drive API e as permissoes. Detalhe: ' + (erro.message || erro));
+  } finally {
+    if (docTemporarioId) {
+      try { DriveApp.getFileById(docTemporarioId).setTrashed(true); }
+      catch (limpezaErro) { console.error('Nao foi possivel remover o documento temporario: ' + limpezaErro.message); }
+    }
+  }
+}
+
+function nomeComVersao_(nome) {
+  const ponto = nome.lastIndexOf('.');
+  const base = ponto > 0 ? nome.substring(0, ponto) : nome;
+  const ext = ponto > 0 ? nome.substring(ponto) : '';
+  const timestamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss_SSS');
+  return base + '_versao_' + timestamp + ext;
+}
+
+function getPastaDestino_(nomeSubpasta) {
+  const nome = String(nomeSubpasta || '').trim();
+  if (/[\\/]/.test(nome) || nome.length > 100) throw new Error('Nome de subpasta invalido.');
+  const principal = getPastaPrincipal();
+  if (!nome) return principal;
+  const pastas = principal.getFoldersByName(nome);
+  return pastas.hasNext() ? pastas.next() : principal.createFolder(nome);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CADASTRO DE DOCENTES DO SSN/ESS
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * Retorna a lista de docentes do SSN/ESS lida da planilha oficial.
+ * Usa CacheService para evitar requisições repetidas ao Sheets.
+ * @returns {Array<{nome:string}>} Ordenada alfabeticamente, sem duplicatas.
+ */
+function getDocentesSSN() {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'ssn_docentes_cache_v1';
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    try { return JSON.parse(cached); } catch (e) { /* ignora e recarrega */ }
+  }
+
+  let nomes = [];
+  try {
+    const ss = SpreadsheetApp.openById(PLANILHA_DOCENTES_ID);
+    const sheet = ss.getSheets()[DOCENTES_ABA];
+    if (!sheet) throw new Error('A aba configurada para o cadastro de docentes nao existe.');
+    const lastRow = sheet.getLastRow();
+    if (lastRow >= DOCENTES_LINHA_INICIO) {
+      const qtdLinhas = lastRow - DOCENTES_LINHA_INICIO + 1;
+      const valores = sheet
+        .getRange(DOCENTES_LINHA_INICIO, DOCENTES_COLUNA_NOME, qtdLinhas, 1)
+        .getValues();
+
+      const vistos = new Set();
+      valores.forEach(function (row) {
+        const nome = String(row[0] || '').trim().toUpperCase();
+        if (!nome || nome.length < 3) return;
+        // Ignora linhas de cabeçalho que porventura escapem
+        if (/^(NOME|DOCENTE|PROFESSOR)/.test(nome)) return;
+        if (vistos.has(nome)) return;
+        vistos.add(nome);
+        nomes.push({ nome: nome });
+      });
+
+      nomes.sort(function (a, b) {
+        return a.nome.localeCompare(b.nome, 'pt-BR');
+      });
+    }
+
+    try {
+      cache.put(cacheKey, JSON.stringify(nomes), DOCENTES_CACHE_TTL);
+    } catch (e) { /* cache cheio? ignora */ }
+
+    return nomes;
+  } catch (err) {
+    // Se a planilha mudar de ID ou perder permissão, devolve lista vazia
+    // para não travar a interface. O erro fica registrado no log.
+    console.error('getDocentesSSN falhou: ' + err.message);
+    return [];
+  }
+}
+
+/**
+ * Limpa o cache de docentes (útil quando a planilha for atualizada).
+ * Pode ser executada manualmente pelo editor do Apps Script.
+ */
+function limparCacheDocentes() {
+  CacheService.getScriptCache().remove('ssn_docentes_cache_v1');
+  return { ok: true, mensagem: 'Cache de docentes limpo.' };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  TESTES E LISTAGEM
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * Verifica se a pasta principal do Drive está acessível.
+ * Execute pelo editor do Apps Script para conferir a configuração.
+ */
+function testarConfiguracao() {
+  const pasta = getPastaPrincipal();
+  const docentes = getDocentesSSN();
+  return {
+    ok: true,
+    pasta: pasta.getName(),
+    id: pasta.getId(),
+    url: pasta.getUrl(),
+    docentesCadastrados: docentes.length,
+    exemploDocentes: docentes.slice(0, 5).map(function (d) { return d.nome; }),
+    mensagem: 'Configuração do GEDOC verificada com sucesso.'
+  };
+}
+
+/**
+ * Lista todos os arquivos da pasta principal (não recursivo).
+ */
+function listarArquivos() {
+  const pasta = getPastaPrincipal();
+  const it = pasta.getFiles();
+  const arquivos = [];
+  while (it.hasNext()) {
+    const f = it.next();
+    arquivos.push({
+      nome: f.getName(),
+      url: f.getUrl(),
+      id: f.getId(),
+      atualizadoEm: f.getLastUpdated().toISOString()
+    });
+  }
+  return arquivos;
+}
+
+/**
+ * Lista todas as subpastas da pasta principal.
+ */
+function listarSubpastas() {
+  const pasta = getPastaPrincipal();
+  const it = pasta.getFolders();
+  const pastas = [];
+  while (it.hasNext()) {
+    const f = it.next();
+    pastas.push({
+      nome: f.getName(),
+      id: f.getId(),
+      url: f.getUrl()
+    });
+  }
+  return pastas;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * Retorna a pasta principal configurada.
+ */
+function getPastaPrincipal() {
+  if (!PASTA_ID || PASTA_ID === 'COLE_AQUI_O_ID_DA_PASTA') {
+    throw new Error('PASTA_ID não configurado.');
+  }
+  try {
+    return DriveApp.getFolderById(PASTA_ID);
+  } catch (err) {
+    throw new Error(
+      'Não foi possível acessar a pasta principal no Drive. ' +
+      'Verifique o ID da pasta e a permissão da conta que executa o Web App. ' +
+      'Detalhe: ' + err.message
+    );
+  }
+}
+
+/**
+ * Garante que o nome do arquivo termine em .html ou .htm.
+ */
+function nameWithHtmlExtension(nome) {
+  return /\.html?$/i.test(nome) ? nome : nome + '.html';
+}
+
+/**
+ * Sanitiza o nome do arquivo: remove acentos, troca caracteres especiais.
+ */
+function sanitizeNome(s) {
+  return String(s || 'documento')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .substring(0, 120);
+}
+
+/**
+ * Serializa um objeto como JSON na resposta HTTP.
+ */
+function jsonOut(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}

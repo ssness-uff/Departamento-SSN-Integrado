@@ -1,0 +1,6 @@
+{
+  "name": "Departamento SSN Integrado — Plataforma Integrada SSN/UFF",
+  "description": "Plataforma centralizada de operações acadêmicas, administrativas e automação de fluxos do Departamento de Serviço Social de Niterói (SSN/UFF) integrada ao Google Workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

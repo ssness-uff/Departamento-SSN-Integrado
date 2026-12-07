@@ -1,0 +1,2304 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Award,
+  BookOpen,
+  Building2,
+  CalendarRange,
+  CheckCircle2,
+  ClipboardList,
+  Cloud,
+  ExternalLink,
+  FileCheck2,
+  FileSpreadsheet,
+  FileText,
+  FlaskConical,
+  FolderGit2,
+  KeyRound,
+  LayoutDashboard,
+  Lock,
+  Menu,
+  Moon,
+  Plus,
+  Search,
+  Shield,
+  Sun,
+  Trash2,
+  Undo2,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  AccessRole,
+  ChecklistItem,
+  DriveWorkspaceFile,
+  FormRespostaMapa,
+  GoogleDocPreview,
+  ModuloHubId,
+  RouteMode,
+  SheetIdsConfig,
+  SsnCrossModuleDraft,
+  UnifiedOperationsState,
+} from './domain/types';
+import { INITIAL_STATE } from './domain/seedData';
+import {
+  ACCESS_ROLE_LABELS,
+  BANCA_ALLOWED_MODULES,
+  COMISSAO_ALLOWED_MODULES,
+  DEFAULT_ACCESS_CONTROL_STATE,
+  createAccessKeyRecord,
+  evaluateRoleCapabilities,
+  resolveEffectiveKeyWindow,
+  verifyAccessKey,
+} from './domain/accessControl';
+import {
+  advanceSeiWorkflow,
+  applyFormularioSubmission,
+  buildLivingManualSections,
+  computeCrossProjectAlerts,
+  syncEmentasFromGrade,
+} from './domain/integration';
+import { sanitizePatrimonioBens } from './domain/legacyModules';
+import { parseMapaSpreadsheetTabs } from './domain/mapaSheetsParser';
+import { unifyCadastrosFromWorkspace } from './domain/unification';
+import {
+  extractGoogleResourceId,
+  parseAfastamentosSheetTabs,
+  parseCadastroDocentesRows,
+  parseDtsSheetTabs,
+  parseEmentasSheetTabs,
+  parseFilaOptativasMatrix,
+  parseFuncionalSheetMatrix,
+  parsePatrimonioSheetRows,
+  parsePlanejamentoBaseTabs,
+  parsePlenariasSheetTabs,
+  parseScdpSheetTabs,
+  parseSeiSheetMatrix,
+} from './domain/workspaceSheetsParsers';
+import { buildCommandSearchIndex, CommandSearchItem } from './domain/commandSearch';
+import {
+  getAccessToken,
+  googleSignIn,
+  initAuth,
+  isAuthorizedManagerEmail,
+  logout,
+} from './services/googleAuth';
+import {
+  LinkedSheetSyncReportItem,
+  appendToGoogleDocument,
+  buildManualGoogleDocText,
+  buildPlenariaAtaGoogleDocText,
+  createConsolidatedOperationsSheet,
+  createGoogleDocument,
+  fetchMapaProducaoRawTabs,
+  listDriveWorkspaceFiles,
+  pushDtsToSheet,
+  pushFilaOptativasToSheet,
+  pushMapaValidacoesToSheet,
+  pushPatrimonioToSheet,
+  pushPlanejamentoBaseToSheet,
+  pushSeiToSheet,
+  readGoogleDocument,
+  syncLinkedSpreadsheets,
+  writeChecklistsToSpreadsheet,
+} from './services/googleWorkspaceSync';
+import { executeElementPrint } from './utils/printSheet';
+import { safeJsonParse } from './utils/security';
+import { GoogleSignInButton } from './components/GoogleSignInButton';
+import { ConfirmMutationDialog } from './components/ConfirmMutationDialog';
+import { CommandPaletteModal } from './components/CommandPaletteModal';
+import { OverviewDashboardView } from './components/OverviewDashboardView';
+import { PlanejamentoView } from './components/PlanejamentoView';
+import { MapaProducaoView } from './components/MapaProducaoView';
+import { SeiScdpView } from './components/SeiScdpView';
+import { DtsView } from './components/DtsView';
+import { PlenariasView } from './components/PlenariasView';
+import { ConcursosView } from './components/ConcursosView';
+import { ColegiadoView } from './components/ColegiadoView';
+import { WorkspaceIntegracaoView } from './components/WorkspaceIntegracaoView';
+import { StandaloneFormView } from './components/StandaloneFormView';
+import { ManagerManualDashboardView } from './components/ManagerManualDashboardView';
+import { UnificacaoCadastrosModal } from './components/UnificacaoCadastrosModal';
+import { PrototypeTestLabModal } from './components/PrototypeTestLabModal';
+import { GedocView } from './components/GedocView';
+import { PatrimonioView } from './components/PatrimonioView';
+import { SistemasUffView } from './components/SistemasUffView';
+
+const STORAGE_KEY = 'ssn_operacoes_state_v2';
+
+interface ToastMessage {
+  id: string;
+  text: string;
+  canUndo?: boolean;
+}
+
+function getInitialRouteMode(): RouteMode {
+  const params = new URLSearchParams(window.location.search);
+  const mode = params.get('mode');
+  const perfil = params.get('perfil');
+  if (mode === 'form' || perfil === 'respondente') return 'form';
+  if (mode === 'gestao-manual') return 'gestao-manual';
+  return 'hub';
+}
+
+function getIsRespondentUrl(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('perfil') === 'respondente';
+}
+
+function loadPersistedState(): UnifiedOperationsState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const synced = syncEmentasFromGrade(
+        INITIAL_STATE.ementas,
+        INITIAL_STATE.alocacoesGrade,
+        INITIAL_STATE.semestreAtivo
+      );
+      return synced.adicionadas > 0
+        ? { ...INITIAL_STATE, ementas: synced.nextEmentas }
+        : INITIAL_STATE;
+    }
+    const parsed = safeJsonParse<Partial<UnifiedOperationsState> | null>(raw, null);
+    if (!parsed || typeof parsed !== 'object') {
+      return INITIAL_STATE;
+    }
+    const rawBens = parsed.patrimonioBens;
+    const cleanBens = rawBens
+      ? sanitizePatrimonioBens(rawBens)
+      : INITIAL_STATE.patrimonioBens || [];
+    const finalBens =
+      rawBens && rawBens.length > 0 && cleanBens.length === 0
+        ? INITIAL_STATE.patrimonioBens || []
+        : cleanBens;
+
+    const baseSemestre = parsed.semestreAtivo || INITIAL_STATE.semestreAtivo;
+    const baseAlocacoes = parsed.alocacoesGrade || INITIAL_STATE.alocacoesGrade;
+    const baseEmentas = parsed.ementas || INITIAL_STATE.ementas;
+    const syncedEmentas = syncEmentasFromGrade(baseEmentas, baseAlocacoes, baseSemestre);
+
+    const mergedSheetIds: SheetIdsConfig = { ...INITIAL_STATE.sheetIds };
+    if (parsed.sheetIds && typeof parsed.sheetIds === 'object') {
+      (Object.keys(parsed.sheetIds) as Array<keyof SheetIdsConfig>).forEach((k) => {
+        const cleaned = extractGoogleResourceId(String(parsed.sheetIds?.[k] || ''));
+        if (cleaned) {
+          mergedSheetIds[k] = cleaned;
+        }
+      });
+    }
+
+    return {
+      ...INITIAL_STATE,
+      ...parsed,
+      ementas: syncedEmentas.nextEmentas,
+      sheetIds: mergedSheetIds,
+      semestreStatus: { ...(INITIAL_STATE.semestreStatus || {}), ...(parsed.semestreStatus || {}) },
+      docentesOcultosSemestre: {
+        ...(INITIAL_STATE.docentesOcultosSemestre || {}),
+        ...(parsed.docentesOcultosSemestre || {}),
+      },
+      regrasCH: parsed.regrasCH?.length ? parsed.regrasCH : INITIAL_STATE.regrasCH,
+      criteriosOptativas: parsed.criteriosOptativas?.length
+        ? parsed.criteriosOptativas
+        : INITIAL_STATE.criteriosOptativas,
+      dtsPublicacoes: parsed.dtsPublicacoes?.length
+        ? parsed.dtsPublicacoes
+        : INITIAL_STATE.dtsPublicacoes,
+      membrosNaoDocentes: parsed.membrosNaoDocentes?.length
+        ? parsed.membrosNaoDocentes
+        : INITIAL_STATE.membrosNaoDocentes,
+      plenariaPreparacoes: parsed.plenariaPreparacoes?.length
+        ? parsed.plenariaPreparacoes
+        : INITIAL_STATE.plenariaPreparacoes,
+      gedocDocumentos: parsed.gedocDocumentos?.length
+        ? parsed.gedocDocumentos
+        : INITIAL_STATE.gedocDocumentos,
+      concursosCertames: parsed.concursosCertames?.length
+        ? parsed.concursosCertames
+        : INITIAL_STATE.concursosCertames,
+      patrimonioBens: finalBens,
+      patrimonioCompras: parsed.patrimonioCompras?.length
+        ? parsed.patrimonioCompras
+        : INITIAL_STATE.patrimonioCompras,
+      sistemasUffLinks: parsed.sistemasUffLinks?.length
+        ? parsed.sistemasUffLinks
+        : INITIAL_STATE.sistemasUffLinks,
+      accessControl: parsed.accessControl
+        ? {
+            ...DEFAULT_ACCESS_CONTROL_STATE,
+            ...parsed.accessControl,
+            keys: Array.isArray(parsed.accessControl.keys) ? parsed.accessControl.keys : [],
+          }
+        : DEFAULT_ACCESS_CONTROL_STATE,
+    };
+  } catch {
+    return INITIAL_STATE;
+  }
+}
+
+export default function App() {
+  const [routeMode, setRouteMode] = useState<RouteMode>(getInitialRouteMode);
+  const [isRespondentUrl, setIsRespondentUrl] = useState<boolean>(getIsRespondentUrl);
+  const [activeModule, setActiveModule] = useState<ModuloHubId>('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('ssn_theme');
+    return saved === 'dark' ? 'dark' : 'light';
+  });
+
+  const [state, setState] = useState<UnifiedOperationsState>(loadPersistedState);
+  const [pastStates, setPastStates] = useState<UnifiedOperationsState[]>([]);
+
+  // Global filters
+  const [docenteFilter, setDocenteFilter] = useState('');
+  const [turnoFilter, setTurnoFilter] = useState('');
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [unificacaoOpen, setUnificacaoOpen] = useState(false);
+  const [testLabOpen, setTestLabOpen] = useState(false);
+  const [accessModalOpen, setAccessModalOpen] = useState(false);
+  const [accessKeyInput, setAccessKeyInput] = useState('');
+  const [accessAuthError, setAccessAuthError] = useState<string | null>(null);
+  const [newKeyLabel, setNewKeyLabel] = useState('');
+  const [newKeyRole, setNewKeyRole] = useState<AccessRole>('comissao_planejamento');
+  const [newKeySecret, setNewKeySecret] = useState('');
+  const [newKeyCertameId, setNewKeyCertameId] = useState('');
+  const [newKeyFrom, setNewKeyFrom] = useState('');
+  const [newKeyTo, setNewKeyTo] = useState('');
+  const [crossDraft, setCrossDraft] = useState<SsnCrossModuleDraft | null>(null);
+  const [workspaceSubTab, setWorkspaceSubTab] = useState<'workspace' | 'manuais'>('workspace');
+
+  // Google Auth & Workspace states (token never stored in localStorage)
+  const [authUserEmail, setAuthUserEmail] = useState<string | null>(null);
+  const [authUserName, setAuthUserName] = useState<string | null>(null);
+  const [hasToken, setHasToken] = useState(false);
+  const [isAuthLoading, setIsAuthLoading] = useState(false);
+  const [managerSessionEmail, setManagerSessionEmail] = useState<string | null>(null);
+  const [driveFiles, setDriveFiles] = useState<DriveWorkspaceFile[]>([]);
+  const [isDriveLoading, setIsDriveLoading] = useState(false);
+  const [isSyncingSheets, setIsSyncingSheets] = useState(false);
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
+  const [lastSyncReport, setLastSyncReport] = useState<LinkedSheetSyncReportItem[]>([]);
+  const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
+  const [activeDocPreview, setActiveDocPreview] = useState<GoogleDocPreview | null>(null);
+  const [isDocLoading, setIsDocLoading] = useState(false);
+
+  // Confirm dialog for Google Workspace writes
+  const [confirmState, setConfirmState] = useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    affectedItems: string[];
+    actionType:
+      | 'write-checklists'
+      | 'create-base'
+      | 'create-doc'
+      | 'append-doc'
+      | 'push-planejamento'
+      | 'push-patrimonio'
+      | 'push-sei'
+      | 'push-dts'
+      | 'push-mapa'
+      | null;
+    docTitle?: string;
+    docText?: string;
+    docId?: string;
+    isBusy: boolean;
+  }>({
+    open: false,
+    title: '',
+    description: '',
+    affectedItems: [],
+    actionType: null,
+    isBusy: false,
+  });
+
+  // Reversible Toasts
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const pushToast = useCallback((text: string, canUndo = false) => {
+    const id = `T-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-2), { id, text, canUndo }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 5000);
+  }, []);
+
+  const commitState = useCallback(
+    (updater: (prev: UnifiedOperationsState) => UnifiedOperationsState, toastMsg?: string) => {
+      setState((prev) => {
+        let next = updater(prev);
+        if (
+          next.alocacoesGrade !== prev.alocacoesGrade ||
+          next.semestreAtivo !== prev.semestreAtivo ||
+          next.respostasFormulario !== prev.respostasFormulario
+        ) {
+          const synced = syncEmentasFromGrade(
+            next.ementas,
+            next.alocacoesGrade,
+            next.semestreAtivo
+          );
+          if (synced.adicionadas > 0) {
+            next = { ...next, ementas: synced.nextEmentas };
+          }
+        }
+        setPastStates((hist) => [...hist.slice(-14), prev]);
+        return next;
+      });
+      if (toastMsg) pushToast(toastMsg, true);
+    },
+    [pushToast]
+  );
+
+  const handleUndo = useCallback(() => {
+    setPastStates((hist) => {
+      if (hist.length === 0) return hist;
+      const previous = hist[hist.length - 1];
+      setState(previous);
+      pushToast('Última alteração desfeita.');
+      return hist.slice(0, -1);
+    });
+  }, [pushToast]);
+
+  // Persist operational state (non-sensitive operational state only; zero tokens)
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [state]);
+
+  // Sync theme attribute
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('ssn_theme', theme);
+  }, [theme]);
+
+  // Sync URL ?mode=... via History API
+  const switchRouteMode = useCallback((nextMode: RouteMode, options?: { respondent?: boolean }) => {
+    setRouteMode(nextMode);
+    const url = new URL(window.location.href);
+    if (nextMode === 'hub') {
+      url.searchParams.delete('mode');
+      url.searchParams.delete('perfil');
+      setIsRespondentUrl(false);
+    } else {
+      url.searchParams.set('mode', nextMode);
+      if (options?.respondent) {
+        url.searchParams.set('perfil', 'respondente');
+        setIsRespondentUrl(true);
+      } else {
+        url.searchParams.delete('perfil');
+        setIsRespondentUrl(false);
+      }
+    }
+    window.history.pushState({ mode: nextMode }, '', url.toString());
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setRouteMode(getInitialRouteMode());
+      setIsRespondentUrl(getIsRespondentUrl());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Firebase Google Auth listener
+  useEffect(() => {
+    const unsub = initAuth(
+      (user, token) => {
+        setAuthUserEmail(user.email);
+        setAuthUserName(user.displayName);
+        setHasToken(Boolean(token));
+      },
+      () => {
+        setAuthUserEmail(null);
+        setAuthUserName(null);
+        setHasToken(false);
+        setDriveFiles([]);
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  // Global keyboard shortcuts (Ctrl+K, Ctrl+Z, Escape)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+          e.preventDefault();
+          handleUndo();
+        }
+      } else if (e.key === 'Escape') {
+        setCmdOpen(false);
+        setMobileNavOpen(false);
+        setUnificacaoOpen(false);
+        setTestLabOpen(false);
+        setAccessModalOpen(false);
+        setConfirmState((prev) => ({ ...prev, open: false }));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo]);
+
+  const accessControl = state.accessControl || DEFAULT_ACCESS_CONTROL_STATE;
+  const activeKeyRecord = useMemo(
+    () => accessControl.keys.find((k) => k.id === accessControl.activeKeyId),
+    [accessControl.keys, accessControl.activeKeyId]
+  );
+  const effectiveAccessRole: AccessRole = isRespondentUrl
+    ? 'docente_respondente'
+    : accessControl.activeRole;
+  const roleCapabilities = useMemo(
+    () =>
+      evaluateRoleCapabilities(
+        effectiveAccessRole,
+        state.concursosCertames,
+        effectiveAccessRole === 'docente_respondente' ? undefined : activeKeyRecord
+      ),
+    [effectiveAccessRole, state.concursosCertames, activeKeyRecord]
+  );
+
+  useEffect(() => {
+    if (
+      roleCapabilities.allowedModules.length > 0 &&
+      !roleCapabilities.allowedModules.includes(activeModule)
+    ) {
+      setActiveModule(roleCapabilities.allowedModules[0]);
+    }
+  }, [roleCapabilities.allowedModules, activeModule]);
+
+  const availableSemestres = useMemo(() => {
+    const set = new Set<string>(['2026.2', '2027.1', state.semestreAtivo]);
+    Object.keys(state.semestreStatus || {}).forEach((s) => set.add(s));
+    state.alocacoesGrade.forEach((a) => set.add(a.semestre));
+    state.respostasFormulario.forEach((r) => set.add(r.semestre));
+    return Array.from(set).sort();
+  }, [state.semestreAtivo, state.semestreStatus, state.alocacoesGrade, state.respostasFormulario]);
+
+  // Compute live Living Manuals & Cross-Project Alerts
+  const stateWithLivingManuals = useMemo<UnifiedOperationsState>(() => {
+    return {
+      ...state,
+      manuaisVivos: buildLivingManualSections(state.semestreAtivo, state),
+    };
+  }, [state]);
+
+  const crossAlerts = useMemo(
+    () => computeCrossProjectAlerts(stateWithLivingManuals),
+    [stateWithLivingManuals]
+  );
+
+  const cmdItems = useMemo(
+    () => buildCommandSearchIndex(stateWithLivingManuals),
+    [stateWithLivingManuals]
+  );
+
+  // Google Sign-In / Sign-Out
+  const handleGoogleSignIn = async () => {
+    setIsAuthLoading(true);
+    try {
+      const res = await googleSignIn();
+      if (res) {
+        setAuthUserEmail(res.user.email);
+        setAuthUserName(res.user.displayName);
+        setHasToken(true);
+        pushToast(`Conectado ao Google Workspace como ${res.user.email}. Sincronizando planilhas...`);
+        await handleSyncSheets(res.accessToken);
+      }
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : 'Autenticação cancelada ou bloqueada pelo navegador.'
+      );
+    } finally {
+      setIsAuthLoading(false);
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    await logout();
+    setAuthUserEmail(null);
+    setAuthUserName(null);
+    setHasToken(false);
+    setDriveFiles([]);
+    setSyncStatusMessage(null);
+    setLastSyncAt(null);
+    setLastSyncReport([]);
+    pushToast('Sessão Google encerrada.');
+  };
+
+  const handleRefreshDrive = async () => {
+    const token = await getAccessToken();
+    if (!token) {
+      pushToast('Entre com sua conta Google antes de listar o Drive.');
+      return;
+    }
+    setIsDriveLoading(true);
+    try {
+      const files = await listDriveWorkspaceFiles(token);
+      setDriveFiles(files);
+      setSyncStatusMessage(`${files.length} arquivos localizados no Google Drive.`);
+      pushToast(`Google Drive sincronizado (${files.length} arquivos).`);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Falha ao consultar Google Drive.');
+    } finally {
+      setIsDriveLoading(false);
+    }
+  };
+
+  const applyMapaRawTabsToState = (rawTabs: Record<string, string[][]>) => {
+    const parsed = parseMapaSpreadsheetTabs(rawTabs, stateWithLivingManuals);
+    if (parsed.abasLidas.length === 0) return parsed;
+    commitState(
+      (prev) => ({
+        ...prev,
+        ...parsed.patch,
+        atividadesRecentes: [
+          {
+            id: `ACT-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            regra: 'Mapa de Produção · Google Sheets',
+            detalhe: `Importadas ${parsed.abasLidas.length} abas (${parsed.counts.respostas} respostas, ${parsed.counts.disciplinas} disciplinas, ${parsed.counts.validacoes} validações) · Semestres: ${parsed.semestresDetectados.join(', ') || prev.semestreAtivo}.`,
+            ator: authUserEmail || 'ssn.ess@id.uff.br',
+            modulo: 'mapa-form',
+          },
+          ...prev.atividadesRecentes.slice(0, 19),
+        ],
+      }),
+      `Mapa real importado (${parsed.counts.respostas} respostas, ${parsed.counts.disciplinas} disciplinas).`
+    );
+    return parsed;
+  };
+
+  const handleSyncSheets = async (explicitToken?: string) => {
+    const token = explicitToken || (await getAccessToken());
+    if (!token) {
+      pushToast('Entre com sua conta Google para ler as planilhas.');
+      return;
+    }
+    setIsSyncingSheets(true);
+    try {
+      const res = await syncLinkedSpreadsheets(token, state.sheetIds);
+      setLastSyncReport(res.report);
+      const nowIso = new Date().toISOString();
+      setLastSyncAt(nowIso);
+
+      const importedSummaries: string[] = [];
+      commitState((prev) => {
+        let next = { ...prev };
+
+        // 1. Mapa de Produção
+        const mapaRaw = res.rawByKey.mapaId;
+        if (mapaRaw && Object.keys(mapaRaw).length > 0) {
+          const parsedMapa = parseMapaSpreadsheetTabs(mapaRaw, next);
+          if (parsedMapa.abasLidas.length > 0) {
+            next = { ...next, ...parsedMapa.patch };
+            importedSummaries.push(
+              `Mapa (${parsedMapa.counts.respostas} resp., ${parsedMapa.semestreRecomendado || next.semestreAtivo})`
+            );
+          }
+        }
+
+        // 2. Cadastro de Docentes Planejamento (Zero-PII)
+        const cadRaw = res.rawByKey.cadId;
+        if (cadRaw) {
+          const firstRows = Object.values(cadRaw)[0] || [];
+          const docsCad = parseCadastroDocentesRows(firstRows);
+          if (docsCad.length > 0) {
+            const unified = unifyCadastrosFromWorkspace(next, {
+              origem: 'Google Sheets',
+              docentes: docsCad,
+            });
+            next = unified.nextState;
+            importedSummaries.push(`Cadastro (${docsCad.length} doc.)`);
+          }
+        }
+
+        // 3. Base Integrada do Planejamento
+        const baseRaw = res.rawByKey.baseId;
+        if (baseRaw && Object.keys(baseRaw).length > 0) {
+          const parsedBase = parsePlanejamentoBaseTabs(baseRaw, next);
+          next = {
+            ...next,
+            semestreStatus: parsedBase.semestreStatus,
+            salas: parsedBase.salas,
+            ...(parsedBase.hasAulasTab && parsedBase.alocacoesGrade.length > 0
+              ? { alocacoesGrade: parsedBase.alocacoesGrade }
+              : {}),
+          };
+          if (parsedBase.alocacoesGrade.length > 0) {
+            importedSummaries.push(`Grade Base (${parsedBase.alocacoesGrade.length} aulas)`);
+          }
+        }
+
+        // 4. Fila de Optativas
+        const filaRaw = res.rawByKey.filaId;
+        if (filaRaw) {
+          const firstRows = Object.values(filaRaw)[0] || [];
+          const parsedFila = parseFilaOptativasMatrix(firstRows, next);
+          if (parsedFila.length > 0) {
+            next = { ...next, filaOptativas: parsedFila };
+            importedSummaries.push(`Fila Optativas (${parsedFila.length})`);
+          }
+        }
+
+        // 5. Afastamentos
+        const afastRaw = res.rawByKey.afastId;
+        if (afastRaw && Object.keys(afastRaw).length > 0) {
+          const parsedAfast = parseAfastamentosSheetTabs(afastRaw);
+          if (parsedAfast.length > 0) {
+            next = { ...next, afastamentos: parsedAfast };
+            importedSummaries.push(`Afastamentos (${parsedAfast.length})`);
+          }
+        }
+
+        // 6. Patrimônio & Compras
+        const patRaw = res.rawByKey.patrimonioId;
+        if (patRaw) {
+          const firstRows = Object.values(patRaw)[0] || [];
+          const parsedPat = parsePatrimonioSheetRows(firstRows);
+          if (parsedPat.bens.length > 0 || parsedPat.compras.length > 0) {
+            next = {
+              ...next,
+              ...(parsedPat.bens.length > 0 ? { patrimonioBens: parsedPat.bens } : {}),
+              ...(parsedPat.compras.length > 0 ? { patrimonioCompras: parsedPat.compras } : {}),
+            };
+            importedSummaries.push(
+              `Patrimônio (${parsedPat.bens.length} bens, ${parsedPat.compras.length} compras)`
+            );
+          }
+        }
+
+        // 7. SEI & SCDP
+        const seiRaw = res.rawByKey.seiId;
+        if (seiRaw) {
+          const firstRows = Object.values(seiRaw)[0] || [];
+          const parsedSei = parseSeiSheetMatrix(firstRows);
+          if (parsedSei.length > 0) {
+            next = { ...next, sei: parsedSei };
+            importedSummaries.push(`SEI (${parsedSei.length})`);
+          }
+        }
+        const scdpRaw = res.rawByKey.scdpId;
+        if (scdpRaw && Object.keys(scdpRaw).length > 0) {
+          const parsedScdp = parseScdpSheetTabs(scdpRaw);
+          if (parsedScdp.length > 0) {
+            next = { ...next, scdp: parsedScdp };
+            importedSummaries.push(`SCDP (${parsedScdp.length})`);
+          }
+        }
+
+        // 8. DTS
+        const dtsRaw = res.rawByKey.dtsId;
+        if (dtsRaw && Object.keys(dtsRaw).length > 0) {
+          const parsedDts = parseDtsSheetTabs(dtsRaw);
+          if (parsedDts.length > 0) {
+            next = { ...next, dtsPublicacoes: parsedDts };
+            importedSummaries.push(`DTS (${parsedDts.length})`);
+          }
+        }
+
+        // 9. Plenárias
+        const plenRaw = res.rawByKey.plenariasId;
+        if (plenRaw && Object.keys(plenRaw).length > 0) {
+          const parsedPlen = parsePlenariasSheetTabs(plenRaw);
+          if (Object.keys(parsedPlen).length > 0) {
+            next = {
+              ...next,
+              plenarias: { ...next.plenarias, ...parsedPlen },
+            };
+            importedSummaries.push(`Plenárias (${Object.keys(parsedPlen).length} anos)`);
+          }
+        }
+
+        // 10. Ementas & Funcional
+        const emRaw = res.rawByKey.ementasId;
+        if (emRaw && Object.keys(emRaw).length > 0) {
+          const parsedEm = parseEmentasSheetTabs(emRaw, next.ementas);
+          if (parsedEm.length > 0) {
+            next = { ...next, ementas: parsedEm };
+            importedSummaries.push(`Ementas (${parsedEm.length})`);
+          }
+        }
+        const syncedEm = syncEmentasFromGrade(next.ementas, next.alocacoesGrade, next.semestreAtivo);
+        if (syncedEm.adicionadas > 0) {
+          next = { ...next, ementas: syncedEm.nextEmentas };
+        }
+
+        const funcRaw = res.rawByKey.funcionalId;
+        if (funcRaw) {
+          const firstRows = Object.values(funcRaw)[0] || [];
+          const parsedFunc = parseFuncionalSheetMatrix(firstRows);
+          if (parsedFunc.length > 0) {
+            next = { ...next, funcional: parsedFunc };
+            importedSummaries.push(`Funcional (${parsedFunc.length})`);
+          }
+        }
+
+        next = {
+          ...next,
+          atividadesRecentes: [
+            {
+              id: `ACT-SYNC-${Date.now()}`,
+              timestamp: nowIso,
+              regra: 'Sincronização Real · Google Sheets',
+              detalhe:
+                importedSummaries.length > 0
+                  ? `Hidratados: ${importedSummaries.join(' · ')}`
+                  : `${res.syncedCount} planilha(s) lidas sem novos registros tabulares.`,
+              ator: authUserEmail || 'ssn.ess@id.uff.br',
+              modulo: 'workspace',
+            },
+            ...next.atividadesRecentes.slice(0, 19),
+          ],
+        };
+
+        return next;
+      });
+
+      const okCount = res.report.filter((r) => r.ok).length;
+      const summary = `${okCount}/${res.report.length} planilha(s) lidas · ${
+        importedSummaries.join(' | ') || res.details.slice(0, 3).join(' | ')
+      }`;
+      setSyncStatusMessage(summary);
+      pushToast(`Sincronização real concluída (${okCount} planilha(s) conectadas).`);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Erro ao ler planilhas.');
+    } finally {
+      setIsSyncingSheets(false);
+    }
+  };
+
+  const handleSyncMapaReal = async () => {
+    const token = await getAccessToken();
+    if (!token) {
+      pushToast('Conecte sua conta Google (@id.uff.br) em "Conectar Google" para importar o Mapa real.');
+      return;
+    }
+    const mapaId = extractGoogleResourceId(state.sheetIds.mapaId || '');
+    if (!mapaId) {
+      pushToast('Informe o ID da planilha do Mapa de Produção na aba Google Workspace.');
+      return;
+    }
+    setIsSyncingSheets(true);
+    try {
+      const mapaRes = await fetchMapaProducaoRawTabs(token, mapaId);
+      const parsed = applyMapaRawTabsToState(mapaRes.rawTabs);
+      setLastSyncAt(new Date().toISOString());
+      setSyncStatusMessage(
+        `Mapa "${mapaRes.title}": ${parsed.abasLidas.length} abas lidas (${parsed.counts.respostas} respostas, ${parsed.counts.disciplinas} disciplinas).`
+      );
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Falha ao importar planilha do Mapa de Produção.');
+    } finally {
+      setIsSyncingSheets(false);
+    }
+  };
+
+  const handleRequestPushPlanejamento = () => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de gravar no Google Sheets.');
+      return;
+    }
+    const alvoBase = extractGoogleResourceId(state.sheetIds.baseId || '') || '(será criada nova Base no Drive)';
+    const alvoFila = extractGoogleResourceId(state.sheetIds.filaId || '') || '(Fila não vinculada)';
+    setConfirmState({
+      open: true,
+      title: 'Enviar Planejamento & Fila de Optativas ao Google Sheets?',
+      description:
+        'A Grade Unificada (Aulas), Semestres, Salas, Checklist e a ordem atual da Fila de Optativas serão gravados nas planilhas vinculadas.',
+      affectedItems: [
+        `Planilha Base: ${alvoBase} (${state.alocacoesGrade.length} aulas)`,
+        `Planilha Fila de Optativas: ${alvoFila} (${state.filaOptativas.length} docentes)`,
+      ],
+      actionType: 'push-planejamento',
+      isBusy: false,
+    });
+  };
+
+  const handleRequestPushPatrimonio = () => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de gravar no Google Sheets.');
+      return;
+    }
+    const alvo = extractGoogleResourceId(state.sheetIds.patrimonioId || '');
+    if (!alvo) {
+      pushToast('Informe o ID da Planilha de Patrimônio & Compras na aba Google Workspace.');
+      return;
+    }
+    setConfirmState({
+      open: true,
+      title: 'Enviar Patrimônio & Lista de Compras ao Google Sheets?',
+      description:
+        'Os bens patrimoniais (restritos à Sala 516 e Sala da Chefia SSN) e os itens de compras serão gravados na planilha oficial.',
+      affectedItems: [
+        `Planilha: ${alvo}`,
+        `${sanitizePatrimonioBens(state.patrimonioBens || []).length} bem(ns) e ${(state.patrimonioCompras || []).length} item(ns) de compra`,
+      ],
+      actionType: 'push-patrimonio',
+      isBusy: false,
+    });
+  };
+
+  const handleRequestPushSei = () => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de gravar no Google Sheets.');
+      return;
+    }
+    const alvo = extractGoogleResourceId(state.sheetIds.seiId || '');
+    if (!alvo) {
+      pushToast('Informe o ID da Planilha de Processos SEI na aba Google Workspace.');
+      return;
+    }
+    setConfirmState({
+      open: true,
+      title: 'Enviar Processos SEI ao Google Sheets?',
+      description:
+        'A lista atualizada de processos SEI, vistos, ciências e encaminhamentos será gravada na planilha SEI vinculada.',
+      affectedItems: [`Planilha SEI: ${alvo}`, `${state.sei.length} processo(s) registrado(s)`],
+      actionType: 'push-sei',
+      isBusy: false,
+    });
+  };
+
+  const handleRequestPushDts = () => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de gravar no Google Sheets.');
+      return;
+    }
+    const alvo = extractGoogleResourceId(state.sheetIds.dtsId || '');
+    if (!alvo) {
+      pushToast('Informe o ID da Planilha de DTSs & Comissões na aba Google Workspace.');
+      return;
+    }
+    setConfirmState({
+      open: true,
+      title: 'Enviar DTSs & Comissões ao Google Sheets?',
+      description:
+        'Todas as DTSs cadastradas (EM CONSTRUÇÃO, ENVIADA e PUBLICADA) serão gravadas na planilha vinculada.',
+      affectedItems: [`Planilha DTS: ${alvo}`, `${(state.dtsPublicacoes || []).length} DTS(s)`],
+      actionType: 'push-dts',
+      isBusy: false,
+    });
+  };
+
+  const handleRequestPushMapa = () => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de gravar no Google Sheets.');
+      return;
+    }
+    const alvo = extractGoogleResourceId(state.sheetIds.mapaId || '');
+    if (!alvo) {
+      pushToast('Informe o ID da Planilha do Mapa de Produção na aba Google Workspace.');
+      return;
+    }
+    const manuais = (state.mapaEntregas || []).filter((e) => e.origem === 'Validacao Manual');
+    setConfirmState({
+      open: true,
+      title: 'Salvar Validações Manuais na Planilha do Mapa?',
+      description:
+        'As validações manuais registradas na plataforma serão gravadas na aba Validações do Mapa de Produção (Zero-PII).',
+      affectedItems: [`Planilha Mapa: ${alvo}`, `${manuais.length} validação(ões) manual(is)`],
+      actionType: 'push-mapa',
+      isBusy: false,
+    });
+  };
+
+  const handleReadGoogleDoc = async (documentId: string) => {
+    const token = await getAccessToken();
+    if (!token) {
+      pushToast('Entre com sua conta Google antes de ler documentos do Google Docs.');
+      return;
+    }
+    setIsDocLoading(true);
+    try {
+      const preview = await readGoogleDocument(token, documentId);
+      setActiveDocPreview(preview);
+      setSyncStatusMessage(`Google Doc lido: "${preview.title}" (${preview.wordCount} palavras).`);
+      pushToast(`Documento "${preview.title}" carregado do Google Docs.`);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Falha ao ler documento do Google Docs.');
+    } finally {
+      setIsDocLoading(false);
+    }
+  };
+
+  const handleRequestCreateGoogleDoc = (title: string, bodyText: string) => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de gerar documentos no Google Docs.');
+      return;
+    }
+    setConfirmState({
+      open: true,
+      title: 'Criar Documento no Google Docs?',
+      description:
+        'Será criado um novo documento Google Docs na sua conta conectada com o conteúdo consolidado da plataforma.',
+      affectedItems: [
+        `Título: ${title}`,
+        `Tamanho aproximado: ${bodyText.split('\n').length} linhas`,
+      ],
+      actionType: 'create-doc',
+      docTitle: title,
+      docText: bodyText,
+      isBusy: false,
+    });
+  };
+
+  const handleRequestAppendGoogleDoc = (
+    documentId: string,
+    docTitle: string,
+    textToAppend: string
+  ) => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de editar documentos no Google Docs.');
+      return;
+    }
+    setConfirmState({
+      open: true,
+      title: `Anexar Registro em "${docTitle}"?`,
+      description:
+        'O texto informado será inserido ao final do documento selecionado no Google Docs.',
+      affectedItems: [
+        `Documento ID: ${documentId}`,
+        `Trecho: ${textToAppend.slice(0, 120)}${textToAppend.length > 120 ? '...' : ''}`,
+      ],
+      actionType: 'append-doc',
+      docId: documentId,
+      docTitle,
+      docText: textToAppend,
+      isBusy: false,
+    });
+  };
+
+  const handleConfirmedWorkspaceWrite = async () => {
+    const token = await getAccessToken();
+    if (!token) {
+      setConfirmState((p) => ({ ...p, open: false }));
+      pushToast('Sessão Google expirada. Faça login novamente.');
+      return;
+    }
+    setConfirmState((p) => ({ ...p, isBusy: true }));
+    try {
+      if (confirmState.actionType === 'create-base') {
+        const created = await createConsolidatedOperationsSheet(token, stateWithLivingManuals);
+        commitState(
+          (prev) => ({
+            ...prev,
+            sheetIds: { ...prev.sheetIds, baseId: created.spreadsheetId },
+          }),
+          'Nova Planilha Base criada e vinculada no Google Drive.'
+        );
+        setSyncStatusMessage(`Planilha Base criada: ${created.spreadsheetId}`);
+      } else if (confirmState.actionType === 'write-checklists') {
+        const targetId = state.sheetIds.baseId || state.sheetIds.seiId;
+        if (!targetId) {
+          throw new Error('Configure o ID da Base Integrada ou crie uma nova planilha antes de gravar.');
+        }
+        await writeChecklistsToSpreadsheet(token, targetId, state.checklists);
+        setSyncStatusMessage(`Checklists gravados na planilha ${targetId}.`);
+        pushToast('Checklists gravados no Google Sheets com sucesso.');
+      } else if (confirmState.actionType === 'push-planejamento') {
+        const resBase = await pushPlanejamentoBaseToSheet(
+          token,
+          state.sheetIds.baseId || '',
+          stateWithLivingManuals
+        );
+        if (resBase.created) {
+          commitState((prev) => ({
+            ...prev,
+            sheetIds: { ...prev.sheetIds, baseId: resBase.spreadsheetId },
+          }));
+        }
+        const filaId = extractGoogleResourceId(state.sheetIds.filaId || '');
+        if (filaId) {
+          await pushFilaOptativasToSheet(token, filaId, state.filaOptativas);
+        }
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage(
+          `Planejamento salvo no Sheets (Base: ${resBase.spreadsheetId}${filaId ? ` · Fila: ${filaId}` : ''}).`
+        );
+        pushToast('Planejamento (Grade, Salas e Fila de Optativas) salvo no Google Sheets.');
+      } else if (confirmState.actionType === 'push-patrimonio') {
+        await pushPatrimonioToSheet(
+          token,
+          state.sheetIds.patrimonioId || '',
+          state.patrimonioBens || [],
+          state.patrimonioCompras || []
+        );
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage('Patrimônio & Compras gravados no Google Sheets.');
+        pushToast('Patrimônio & Compras salvos no Google Sheets.');
+      } else if (confirmState.actionType === 'push-sei') {
+        await pushSeiToSheet(token, state.sheetIds.seiId || '', state.sei);
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage('Processos SEI gravados no Google Sheets.');
+        pushToast('Processos SEI salvos no Google Sheets.');
+      } else if (confirmState.actionType === 'push-dts') {
+        await pushDtsToSheet(token, state.sheetIds.dtsId || '', state.dtsPublicacoes || []);
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage('DTSs & Comissões gravados no Google Sheets.');
+        pushToast('DTSs & Comissões salvos no Google Sheets.');
+      } else if (confirmState.actionType === 'push-mapa') {
+        await pushMapaValidacoesToSheet(
+          token,
+          state.sheetIds.mapaId,
+          state.mapaEntregas || [],
+          state.semestreAtivo
+        );
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage('Validações do Mapa gravadas no Google Sheets.');
+        pushToast('Validações do Mapa salvas no Google Sheets.');
+      } else if (confirmState.actionType === 'create-doc') {
+        const createdDoc = await createGoogleDocument(
+          token,
+          confirmState.docTitle || `Departamento SSN Integrado · ${state.semestreAtivo}`,
+          confirmState.docText || ''
+        );
+        const preview = await readGoogleDocument(token, createdDoc.documentId);
+        setActiveDocPreview(preview);
+        setActiveModule('workspace');
+        setSyncStatusMessage(`Google Doc criado: "${createdDoc.title}" (${createdDoc.documentId}).`);
+        pushToast(`Documento "${createdDoc.title}" criado no Google Docs.`);
+      } else if (confirmState.actionType === 'append-doc' && confirmState.docId) {
+        const updatedDoc = await appendToGoogleDocument(
+          token,
+          confirmState.docId,
+          confirmState.docText || ''
+        );
+        setActiveDocPreview(updatedDoc);
+        setSyncStatusMessage(`Google Doc atualizado: "${updatedDoc.title}".`);
+        pushToast(`Registro anexado ao Google Doc "${updatedDoc.title}".`);
+      }
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Erro ao gravar no Google Workspace.');
+    } finally {
+      setConfirmState({
+        open: false,
+        title: '',
+        description: '',
+        affectedItems: [],
+        actionType: null,
+        isBusy: false,
+      });
+    }
+  };
+
+  // Domain action handlers
+  const handleToggleChecklist = (id: string) => {
+    commitState(
+      (prev) => ({
+        ...prev,
+        checklists: prev.checklists.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                concluido: !c.concluido,
+                concluidoEm: !c.concluido ? new Date().toISOString().slice(0, 10) : undefined,
+                concluidoPor: !c.concluido ? authUserEmail || managerSessionEmail || 'Equipe SSN' : undefined,
+              }
+            : c
+        ),
+      }),
+      'Status do checklist atualizado.'
+    );
+  };
+
+  const handleAddChecklistItem = (item: Omit<ChecklistItem, 'id' | 'concluido'>) => {
+    commitState(
+      (prev) => ({
+        ...prev,
+        checklists: [
+          { ...item, id: `CHK-${Date.now()}`, concluido: false },
+          ...prev.checklists,
+        ],
+      }),
+      'Nova tarefa adicionada ao Checklist dos Manuais.'
+    );
+  };
+
+  const handleToggleAutomation = (id: string) => {
+    commitState(
+      (prev) => ({
+        ...prev,
+        automacoes: prev.automacoes.map((a) =>
+          a.id === id ? { ...a, ativa: !a.ativa } : a
+        ),
+      }),
+      'Regra de automação atualizada.'
+    );
+  };
+
+  const handleAdvanceSei = (
+    processoId: number,
+    field: 'vistoSSN' | 'cienciaChefia' | 'cienciaInteressado' | 'encaminhado'
+  ) => {
+    commitState(
+      (prev) =>
+        advanceSeiWorkflow(
+          prev,
+          processoId,
+          field,
+          authUserEmail || 'Operador SSN'
+        ),
+      'Tramitação SEI atualizada.'
+    );
+  };
+
+  const handleSubmitForm = (payload: Omit<FormRespostaMapa, 'id' | 'enviadoEm'>) => {
+    commitState(
+      (prev) => applyFormularioSubmission(prev, payload),
+      `Planejamento de ${payload.docenteNome} sincronizado com a Grade.`
+    );
+  };
+
+  const handleCopyShareLink = async (mode: RouteMode, label: string) => {
+    const url = new URL(window.location.href);
+    if (mode === 'hub') {
+      url.searchParams.delete('mode');
+      url.searchParams.delete('perfil');
+    } else {
+      url.searchParams.set('mode', mode);
+      if (mode === 'form') {
+        url.searchParams.set('perfil', 'respondente');
+      } else {
+        url.searchParams.delete('perfil');
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      pushToast(`${label} copiado: ${url.toString()}`);
+    } catch {
+      pushToast(`URL do ${label}: ${url.toString()}`);
+    }
+  };
+
+  const handleSendCrossDraft = useCallback(
+    (draft: SsnCrossModuleDraft) => {
+      setCrossDraft(draft);
+      setActiveModule(draft.targetModule);
+      setMobileNavOpen(false);
+      const targetLabel =
+        draft.targetModule === 'gedoc'
+          ? 'Gerador de Documentos'
+          : draft.targetModule.toUpperCase();
+      pushToast(`Rascunho enviado para ${targetLabel}: ${draft.summary}`);
+    },
+    [pushToast]
+  );
+
+  const handleCommandSelect = (item: CommandSearchItem) => {
+    if (item.action === 'open-form-link') {
+      switchRouteMode('form');
+      return;
+    }
+    if (item.action === 'open-manager-link') {
+      switchRouteMode('gestao-manual');
+      return;
+    }
+    if (item.action === 'toggle-theme') {
+      setTheme((t) => (t === 'light' ? 'dark' : 'light'));
+      return;
+    }
+    if (item.action === 'sync-google') {
+      setWorkspaceSubTab('workspace');
+      setActiveModule('workspace');
+      return;
+    }
+    if (item.docenteFilter) {
+      setDocenteFilter(item.docenteFilter);
+    }
+    if (item.modulo === 'workspace') {
+      setWorkspaceSubTab(item.categoria === 'Manual & Checklist' ? 'manuais' : 'workspace');
+    }
+    if (item.modulo) {
+      setActiveModule(item.modulo);
+    }
+  };
+
+  // Render Separated Routes First (e visitante docente_respondente nunca acessa a Plataforma Central)
+  if (routeMode === 'form' || roleCapabilities.role === 'docente_respondente' || !roleCapabilities.canAccessCentralHub) {
+    return (
+      <>
+        <StandaloneFormView
+          state={stateWithLivingManuals}
+          onSubmit={handleSubmitForm}
+          onBackToHub={switchRouteMode}
+          canReturnToHub={roleCapabilities.canAccessHubFromForm}
+          activeRoleLabel={ACCESS_ROLE_LABELS[roleCapabilities.role]}
+        />
+        <ToastStack toasts={toasts} onUndo={handleUndo} />
+      </>
+    );
+  }
+
+  if (routeMode === 'gestao-manual') {
+    return (
+      <>
+        <ManagerManualDashboardView
+          state={stateWithLivingManuals}
+          userEmail={authUserEmail}
+          userName={authUserName}
+          hasToken={hasToken}
+          isAuthLoading={isAuthLoading}
+          managerSessionEmail={managerSessionEmail}
+          onGoogleSignIn={handleGoogleSignIn}
+          onGoogleSignOut={handleGoogleSignOut}
+          onAuthorizeManagerEmail={(email) => {
+            if (!isAuthorizedManagerEmail(email)) return false;
+            setManagerSessionEmail(email.trim().toLowerCase());
+            pushToast(`Sessão de gestor validada para ${email.trim().toLowerCase()}.`);
+            return true;
+          }}
+          onToggleChecklist={handleToggleChecklist}
+          onAddChecklistItem={handleAddChecklistItem}
+          onRequestSyncChecklistsToSheets={() =>
+            setConfirmState({
+              open: true,
+              title: 'Gravar Checklists no Google Sheets?',
+              description:
+                'Esta operação atualizará a aba ChecklistOperacional da sua planilha integrada no Google Drive.',
+              affectedItems: state.checklists.map((c) => `${c.id}: ${c.titulo}`),
+              actionType: 'write-checklists',
+              isBusy: false,
+            })
+          }
+          onPrintReport={() =>
+            executeElementPrint(
+              'ssn-gestor-print',
+              `Relatório Consolidado Manual & Checklist · ${state.semestreAtivo}`,
+              'portrait'
+            )
+          }
+          onBackToHub={switchRouteMode}
+          onCommitState={commitState}
+        />
+        <ConfirmMutationDialog
+          open={confirmState.open}
+          title={confirmState.title}
+          description={confirmState.description}
+          affectedItems={confirmState.affectedItems}
+          isBusy={confirmState.isBusy}
+          onConfirm={handleConfirmedWorkspaceWrite}
+          onCancel={() => setConfirmState((p) => ({ ...p, open: false }))}
+        />
+        <ToastStack toasts={toasts} onUndo={handleUndo} />
+      </>
+    );
+  }
+
+  // Central Hub Navigation Items (ordem alfabética entre Painel & Fluxos e Sistemas UFF)
+  const allNavItems: Array<{
+    id: ModuloHubId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'overview', label: 'Painel & Fluxos', icon: LayoutDashboard },
+    { id: 'concursos', label: 'Concursos & Seleções', icon: Award },
+    { id: 'dts', label: 'DTS & Comissões', icon: FileCheck2 },
+    { id: 'colegiado', label: 'Ementas & Funcional', icon: BookOpen },
+    { id: 'gedoc', label: 'Gerador de Documentos', icon: FileText },
+    { id: 'mapa-form', label: 'Mapa & Formulário', icon: ClipboardList },
+    { id: 'patrimonio', label: 'Patrimônio & Compras', icon: Building2 },
+    { id: 'planejamento', label: 'Planejamento & Salas', icon: CalendarRange },
+    { id: 'plenarias', label: 'Plenárias SSN', icon: Users },
+    { id: 'sei-scdp', label: 'Processos SEI & SCDP', icon: FolderGit2 },
+    { id: 'sistemas-uff', label: 'Sistemas UFF', icon: ExternalLink },
+    { id: 'workspace', label: 'Google Workspace', icon: Cloud },
+  ];
+
+  const navItems = allNavItems.filter((item) =>
+    roleCapabilities.allowedModules.includes(item.id)
+  );
+  const activeNavMeta =
+    navItems.find((n) => n.id === activeModule) || navItems[0] || allNavItems[0];
+
+  const handleAuthenticateAccessKey = async () => {
+    setAccessAuthError(null);
+    const result = await verifyAccessKey(
+      accessKeyInput,
+      accessControl.keys,
+      state.concursosCertames
+    );
+    if (!result.ok || !result.matchedKey) {
+      setAccessAuthError(result.reason || 'Chave inválida.');
+      return;
+    }
+    const matched = result.matchedKey;
+    commitState(
+      (prev) => ({
+        ...prev,
+        accessControl: {
+          ...(prev.accessControl || DEFAULT_ACCESS_CONTROL_STATE),
+          activeRole: matched.role,
+          activeKeyId: matched.id,
+          activeLabel: matched.label,
+        },
+      }),
+      `Acesso autenticado: ${matched.label} (${ACCESS_ROLE_LABELS[matched.role]}).`
+    );
+    setAccessKeyInput('');
+    if (matched.role === 'banca_temporaria' && !BANCA_ALLOWED_MODULES.includes(activeModule)) {
+      setActiveModule('concursos');
+    } else if (
+      matched.role === 'comissao_planejamento' &&
+      !COMISSAO_ALLOWED_MODULES.includes(activeModule)
+    ) {
+      setActiveModule('planejamento');
+    } else if (matched.role === 'docente_respondente') {
+      switchRouteMode('form', { respondent: true });
+    }
+    setAccessModalOpen(false);
+  };
+
+  const handleCreateNewAccessKey = async () => {
+    setAccessAuthError(null);
+    if (!newKeySecret.trim()) {
+      setAccessAuthError('Defina o segredo/código da nova chave antes de gravar.');
+      return;
+    }
+    if (
+      newKeyRole === 'banca_temporaria' &&
+      !newKeyCertameId &&
+      (!newKeyFrom || !newKeyTo)
+    ) {
+      setAccessAuthError(
+        'Para Banca Temporária, vincule a um certame ou informe a janela de datas (início e fim).'
+      );
+      return;
+    }
+    const created = await createAccessKeyRecord({
+      label: newKeyLabel || ACCESS_ROLE_LABELS[newKeyRole],
+      role: newKeyRole,
+      secret: newKeySecret,
+      certameId: newKeyCertameId || undefined,
+      validFrom: newKeyFrom || undefined,
+      validTo: newKeyTo || undefined,
+    });
+    commitState(
+      (prev) => ({
+        ...prev,
+        accessControl: {
+          ...(prev.accessControl || DEFAULT_ACCESS_CONTROL_STATE),
+          keys: [created, ...(prev.accessControl?.keys || [])],
+        },
+      }),
+      `Chave "${created.label}" registrada com hash SHA-256 + salt.`
+    );
+    setNewKeyLabel('');
+    setNewKeySecret('');
+    setNewKeyCertameId('');
+    setNewKeyFrom('');
+    setNewKeyTo('');
+  };
+
+  return (
+    <div className="min-h-screen flex bg-[var(--paper-0)] text-[var(--ink-0)]">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/45 lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Botanical Dark Left Rail */}
+      <aside
+        className={`botanical-rail fixed inset-y-0 left-0 z-50 w-64 shrink-0 flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 ${
+          mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div>
+          <div className="px-5 pt-6 pb-5 flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold tracking-wide text-[#A9C78B]">
+                SSN · ESS · UFF
+              </div>
+              <div className="font-serif-editorial text-lg font-semibold text-white leading-tight">
+                Departamento SSN Integrado
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Fechar menu lateral"
+              className="lg:hidden rounded-lg p-1.5 text-[#A9C78B] hover:bg-white/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Semestre Selector inside Rail */}
+          <div className="px-5 pb-4">
+            <label
+              htmlFor="semestre-ativo-select"
+              className="block text-[11px] text-[#A9C78B] mb-1"
+            >
+              Semestre Ativo
+            </label>
+            <select
+              id="semestre-ativo-select"
+              value={state.semestreAtivo}
+              onChange={(e) =>
+                commitState(
+                  (prev) => ({ ...prev, semestreAtivo: e.target.value }),
+                  `Semestre ativo alterado para ${e.target.value}.`
+                )
+              }
+              className="w-full rounded-lg bg-white/10 border border-white/15 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none"
+            >
+              {availableSemestres.map((semCode) => (
+                <option key={semCode} value={semCode} className="text-[#111D13]">
+                  {semCode} ({semCode.endsWith('.2') ? '2º Semestre' : '1º Semestre'})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Main Navigation Links */}
+          <nav aria-label="Navegação principal" className="pl-3 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isOn = activeModule === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveModule(item.id);
+                    setMobileNavOpen(false);
+                  }}
+                  className={`nav-item w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold cursor-pointer ${
+                    isOn
+                      ? 'on text-[var(--ink-0)]'
+                      : 'text-[#DCE9DC] hover:bg-white/10 rounded-l-full'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isOn ? 'text-[#245A1F] dark:text-[#A9C78B]' : 'text-[#A9C78B]'
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Separated Links Shortcut Footer inside Rail */}
+        <div className="p-4 space-y-2 border-t border-white/10">
+          <button
+            type="button"
+            onClick={() => switchRouteMode('form')}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium text-white cursor-pointer"
+          >
+            <span>Link do Formulário</span>
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#A9C78B]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => switchRouteMode('gestao-manual')}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-xs font-semibold text-[#111D13] cursor-pointer"
+          >
+            <span>Dashboard Gestores</span>
+            <BookOpen className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Clean Top Bar */}
+        <header className="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--paper-1)]/95 backdrop-blur px-3 sm:px-6 py-3">
+          <div className="flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                aria-label="Abrir menu lateral"
+                className="lg:hidden rounded-lg p-2 border border-[var(--hairline)] text-[var(--ink-0)] cursor-pointer shrink-0"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <h1 className="font-serif-editorial text-base sm:text-xl font-semibold text-[var(--ink-0)] truncate">
+                {activeNavMeta.label}
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                aria-label="Buscar na plataforma (Ctrl+K)"
+                className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-2 text-xs rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-2)] hover:text-[var(--ink-0)] cursor-pointer whitespace-nowrap"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Buscar</span>
+                <kbd className="hidden md:inline font-mono-code text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper-1)] border border-[var(--hairline)]">
+                  Ctrl+K
+                </kbd>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTestLabOpen(true)}
+                aria-label="Testar Protótipo"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+              >
+                <FlaskConical className="w-3.5 h-3.5 text-[#D4A017]" />
+                <span className="hidden md:inline">Testar Protótipo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAccessModalOpen(true)}
+                aria-label="Perfil e Chave de Acesso"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[#245A1F]" />
+                <span className="hidden md:inline">
+                  {ACCESS_ROLE_LABELS[roleCapabilities.role]}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+                aria-label="Alternar tema claro ou escuro"
+                className="p-2 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--paper-2)] cursor-pointer"
+              >
+                {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              </button>
+
+              <GoogleSignInButton
+                userEmail={authUserEmail}
+                userName={authUserName}
+                hasToken={hasToken}
+                isLoading={isAuthLoading}
+                onSignIn={handleGoogleSignIn}
+                onSignOut={handleGoogleSignOut}
+                compact
+              />
+            </div>
+          </div>
+        </header>
+
+        {/* Contextual Global Filter Bar */}
+        <div className="border-b border-[var(--hairline)] bg-[var(--paper-0)] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filtrar plataforma por docente"
+              value={docenteFilter}
+              onChange={(e) => setDocenteFilter(e.target.value)}
+              className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5 text-xs text-[var(--ink-0)] max-w-[230px]"
+            >
+              <option value="">Todos os docentes ({state.docentes.length})</option>
+              {state.docentes.map((d) => (
+                <option key={d.id} value={d.nome}>
+                  {d.nome}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filtrar plataforma por turno"
+              value={turnoFilter}
+              onChange={(e) => setTurnoFilter(e.target.value)}
+              className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5 text-xs text-[var(--ink-0)]"
+            >
+              <option value="">Todos os turnos</option>
+              <option value="Tarde">Vespertino</option>
+              <option value="Noite">Noturno</option>
+            </select>
+
+            {(docenteFilter || turnoFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDocenteFilter('');
+                  setTurnoFilter('');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--paper-2)] text-[var(--ink-0)] hover:opacity-80 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+                <span>Limpar filtros</span>
+              </button>
+            )}
+          </div>
+
+          {pastStates.length > 0 && (
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#245A1F] dark:text-[#A9C78B] hover:underline cursor-pointer"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>Desfazer (Ctrl+Z)</span>
+            </button>
+          )}
+        </div>
+
+        {/* Active Module Viewport */}
+        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+          {activeModule === 'overview' && (
+            <OverviewDashboardView
+              state={stateWithLivingManuals}
+              alerts={crossAlerts}
+              onNavigateModule={setActiveModule}
+              onToggleChecklist={handleToggleChecklist}
+              onToggleAutomation={handleToggleAutomation}
+              onSwitchRouteMode={switchRouteMode}
+              onCopyShareLink={handleCopyShareLink}
+              onPrintSummary={() =>
+                executeElementPrint(
+                  'ssn-overview-print',
+                  `Relatório Executivo — Departamento SSN Integrado · ${state.semestreAtivo}`,
+                  'landscape'
+                )
+              }
+            />
+          )}
+
+          {activeModule === 'planejamento' && (
+            <PlanejamentoView
+              state={stateWithLivingManuals}
+              docenteFilter={docenteFilter}
+              turnoFilter={turnoFilter}
+              roleCapabilities={roleCapabilities}
+              hasGoogleToken={hasToken}
+              isSyncingSheets={isSyncingSheets}
+              lastSyncAt={lastSyncAt}
+              onGoogleSignIn={handleGoogleSignIn}
+              onPullFromSheets={() => handleSyncSheets()}
+              onRequestPushPlanejamento={handleRequestPushPlanejamento}
+              onCommitState={commitState}
+              onUpdateEspacoAvancado={(modulacao) =>
+                commitState(
+                  (prev) => ({
+                    ...prev,
+                    salas: prev.salas.map((s) =>
+                      s.codigo === 'AV' ? { ...s, modulacaoEspacoAvancado: modulacao } : s
+                    ),
+                  }),
+                  `Espaço Avançado ajustado para ${modulacao} lugares.`
+                )
+              }
+              onOpenUnificacaoModal={() => setUnificacaoOpen(true)}
+            />
+          )}
+
+          {activeModule === 'mapa-form' && (
+            <MapaProducaoView
+              state={stateWithLivingManuals}
+              docenteFilter={docenteFilter}
+              roleCapabilities={roleCapabilities}
+              hasGoogleToken={hasToken}
+              isSyncingSheets={isSyncingSheets}
+              lastSyncAt={lastSyncAt}
+              onGoogleSignIn={handleGoogleSignIn}
+              onSyncMapaReal={handleSyncMapaReal}
+              onRequestPushMapa={handleRequestPushMapa}
+              onCommitState={commitState}
+              onSwitchRouteMode={switchRouteMode}
+              onCopyFormLink={() =>
+                handleCopyShareLink('form', 'Link do Formulário (Modo Respondente)')
+              }
+              onNotify={(msg) => pushToast(msg)}
+            />
+          )}
+
+          {activeModule === 'sei-scdp' && (
+            <SeiScdpView
+              state={stateWithLivingManuals}
+              docenteFilter={docenteFilter}
+              canEditAfastamentos={roleCapabilities.canEditAfastamentos}
+              hasGoogleToken={hasToken}
+              isSyncingSheets={isSyncingSheets}
+              onGoogleSignIn={handleGoogleSignIn}
+              onPullFromSheets={() => handleSyncSheets()}
+              onRequestPushSei={handleRequestPushSei}
+              onAdvanceSei={handleAdvanceSei}
+              onCommitState={commitState}
+              onNotify={(msg) => pushToast(msg)}
+            />
+          )}
+
+          {activeModule === 'dts' && (
+            <DtsView
+              state={stateWithLivingManuals}
+              docenteFilter={docenteFilter}
+              canViewSiapeInDts={roleCapabilities.canViewSiapeInDts}
+              hasGoogleToken={hasToken}
+              isSyncingSheets={isSyncingSheets}
+              onGoogleSignIn={handleGoogleSignIn}
+              onPullFromSheets={() => handleSyncSheets()}
+              onRequestPushDts={handleRequestPushDts}
+              crossDraft={crossDraft}
+              onConsumeCrossDraft={() => setCrossDraft(null)}
+              onSendCrossDraft={handleSendCrossDraft}
+              onCommitState={commitState}
+              onNotify={(msg) => pushToast(msg)}
+            />
+          )}
+
+          {activeModule === 'plenarias' && (
+            <PlenariasView
+              state={stateWithLivingManuals}
+              docenteFilter={docenteFilter}
+              crossDraft={crossDraft}
+              onConsumeCrossDraft={() => setCrossDraft(null)}
+              onSendCrossDraft={handleSendCrossDraft}
+              onCommitState={commitState}
+              onExportPlenariaAtaDoc={(plenaria) => {
+                if (!hasToken) {
+                  setWorkspaceSubTab('workspace');
+                  setActiveModule('workspace');
+                  pushToast('Conecte sua conta Google Workspace para gerar a ata no Google Docs.');
+                  return;
+                }
+                const ataText = buildPlenariaAtaGoogleDocText(
+                  state.semestreAtivo,
+                  plenaria.ano,
+                  plenaria.datas,
+                  plenaria.docentes
+                );
+                handleRequestCreateGoogleDoc(
+                  `Ata Plenária SSN/UFF — Exercício ${plenaria.ano} (${state.semestreAtivo})`,
+                  ataText
+                );
+              }}
+              onCreateGoogleDoc={(title, bodyText) => {
+                if (!hasToken) {
+                  setWorkspaceSubTab('workspace');
+                  setActiveModule('workspace');
+                  pushToast('Conecte sua conta Google Workspace para gerar documentos no Google Docs.');
+                  return;
+                }
+                handleRequestCreateGoogleDoc(title, bodyText);
+              }}
+              onNotify={(msg) => pushToast(msg)}
+            />
+          )}
+
+          {activeModule === 'concursos' && (
+            <ConcursosView
+              state={stateWithLivingManuals}
+              onCommitState={commitState}
+              onSendCrossDraft={handleSendCrossDraft}
+            />
+          )}
+
+          {activeModule === 'colegiado' && (
+            <ColegiadoView
+              state={stateWithLivingManuals}
+              docenteFilter={docenteFilter}
+              onToggleEmentaField={(ementaId, field) =>
+                commitState(
+                  (prev) => ({
+                    ...prev,
+                    ementas: prev.ementas.map((e) =>
+                      e.id === ementaId
+                        ? { ...e, [field]: e[field] === 'Sim' ? 'Não' : 'Sim' }
+                        : e
+                    ),
+                  }),
+                  'Registro de ementa atualizado.'
+                )
+              }
+              onCommitState={commitState}
+              onNotify={(msg) => pushToast(msg)}
+            />
+          )}
+
+          {activeModule === 'gedoc' && (
+            <GedocView
+              state={stateWithLivingManuals}
+              crossDraft={crossDraft}
+              onConsumeCrossDraft={() => setCrossDraft(null)}
+              onSendCrossDraft={handleSendCrossDraft}
+              onCommitState={commitState}
+              onCreateGoogleDoc={(title, bodyText) => {
+                if (!hasToken) {
+                  setWorkspaceSubTab('workspace');
+                  setActiveModule('workspace');
+                  pushToast('Conecte sua conta Google Workspace para exportar ao Google Docs.');
+                  return;
+                }
+                handleRequestCreateGoogleDoc(title, bodyText);
+              }}
+              onNotify={(msg) => pushToast(msg)}
+            />
+          )}
+
+          {activeModule === 'patrimonio' && (
+            <PatrimonioView
+              state={stateWithLivingManuals}
+              hasGoogleToken={hasToken}
+              isSyncingSheets={isSyncingSheets}
+              lastSyncAt={lastSyncAt}
+              onGoogleSignIn={handleGoogleSignIn}
+              onPullFromSheets={() => handleSyncSheets()}
+              onRequestPushPatrimonio={handleRequestPushPatrimonio}
+              onCommitState={commitState}
+              onSendCrossDraft={handleSendCrossDraft}
+            />
+          )}
+
+          {activeModule === 'sistemas-uff' && (
+            <SistemasUffView state={stateWithLivingManuals} onCommitState={commitState} />
+          )}
+
+          {activeModule === 'workspace' && (
+            <WorkspaceIntegracaoView
+              state={stateWithLivingManuals}
+              userEmail={authUserEmail}
+              userName={authUserName}
+              hasToken={hasToken}
+              isAuthLoading={isAuthLoading}
+              isSyncingSheets={isSyncingSheets}
+              lastSyncAt={lastSyncAt}
+              lastSyncReport={lastSyncReport}
+              driveFiles={driveFiles}
+              isDriveLoading={isDriveLoading}
+              syncStatusMessage={syncStatusMessage}
+              activeDocPreview={activeDocPreview}
+              isDocLoading={isDocLoading}
+              onSignIn={handleGoogleSignIn}
+              onSignOut={handleGoogleSignOut}
+              onRefreshDrive={handleRefreshDrive}
+              onSyncSheets={() => handleSyncSheets()}
+              onUpdateSheetId={(key: keyof SheetIdsConfig, value: string) =>
+                setState((prev) => ({
+                  ...prev,
+                  sheetIds: { ...prev.sheetIds, [key]: extractGoogleResourceId(value) },
+                }))
+              }
+              onRequestWriteChecklists={() =>
+                setConfirmState({
+                  open: true,
+                  title: 'Gravar Checklists no Google Sheets?',
+                  description:
+                    'Os itens atuais do Checklist Operacional serão gravados na aba ChecklistOperacional da planilha configurada.',
+                  affectedItems: state.checklists.map((c) => `${c.id}: ${c.titulo}`),
+                  actionType: 'write-checklists',
+                  isBusy: false,
+                })
+              }
+              onRequestCreateBaseSheet={() =>
+                setConfirmState({
+                  open: true,
+                  title: 'Criar Planilha Base no Google Drive?',
+                  description:
+                    'Será criada uma nova planilha consolidada no seu Google Drive com abas para Aulas, Semestres, Salas e ChecklistOperacional.',
+                  affectedItems: [
+                    `Título: Planejamento SSN — Base Integrada (${state.semestreAtivo})`,
+                    '4 abas estruturadas compatíveis com Apps Script',
+                  ],
+                  actionType: 'create-base',
+                  isBusy: false,
+                })
+              }
+              onRequestPushPlanejamento={handleRequestPushPlanejamento}
+              onRequestPushPatrimonio={handleRequestPushPatrimonio}
+              onRequestPushSei={handleRequestPushSei}
+              onRequestPushDts={handleRequestPushDts}
+              onRequestPushMapa={handleRequestPushMapa}
+              onReadGoogleDoc={handleReadGoogleDoc}
+              onRequestCreateGoogleDoc={handleRequestCreateGoogleDoc}
+              onRequestAppendGoogleDoc={handleRequestAppendGoogleDoc}
+              onOpenUnificacaoModal={() => setUnificacaoOpen(true)}
+              onOpenTestLab={() => setTestLabOpen(true)}
+              onToggleChecklist={handleToggleChecklist}
+              onNavigateModule={(mod) => {
+                if (mod === 'workspace') setWorkspaceSubTab('manuais');
+                setActiveModule(mod);
+              }}
+              onSwitchRouteMode={switchRouteMode}
+              onExportManualToDoc={(manual, itens) => {
+                if (!hasToken) {
+                  setWorkspaceSubTab('workspace');
+                  setActiveModule('workspace');
+                  pushToast(
+                    'Conecte sua conta Google Workspace para exportar o Manual Vivo ao Google Docs.'
+                  );
+                  return;
+                }
+                const docText = buildManualGoogleDocText(state.semestreAtivo, manual, itens);
+                handleRequestCreateGoogleDoc(
+                  `${manual.codigo} · ${manual.titulo} (${state.semestreAtivo})`,
+                  docText
+                );
+              }}
+              activeSubTab={workspaceSubTab}
+              onSubTabChange={setWorkspaceSubTab}
+              onNotify={(msg) => pushToast(msg)}
+            />
+          )}
+        </main>
+      </div>
+
+      <CommandPaletteModal
+        open={cmdOpen}
+        items={cmdItems}
+        onClose={() => setCmdOpen(false)}
+        onSelect={handleCommandSelect}
+      />
+
+      <UnificacaoCadastrosModal
+        open={unificacaoOpen}
+        state={stateWithLivingManuals}
+        activeDocPreview={activeDocPreview}
+        onClose={() => setUnificacaoOpen(false)}
+        onApplyUnification={(nextState, summary) =>
+          commitState(
+            () => nextState,
+            `Unificação (${summary.origem}): +${summary.docentesAdicionados + summary.salasAdicionadas + summary.disciplinasAdicionadas} cadastros · Grade (${summary.alocacoesPreservadas}) preservada.`
+          )
+        }
+      />
+
+      <PrototypeTestLabModal
+        open={testLabOpen}
+        state={stateWithLivingManuals}
+        onClose={() => setTestLabOpen(false)}
+        onCommitState={commitState}
+        onOpenUnificacaoModal={() => setUnificacaoOpen(true)}
+        onSwitchRouteMode={switchRouteMode}
+        onResetDemoState={() => {
+          localStorage.removeItem(STORAGE_KEY);
+          setState(INITIAL_STATE);
+          setPastStates([]);
+          pushToast('Estado inicial oficial restaurado.');
+        }}
+      />
+
+      <ConfirmMutationDialog
+        open={confirmState.open}
+        title={confirmState.title}
+        description={confirmState.description}
+        affectedItems={confirmState.affectedItems}
+        isBusy={confirmState.isBusy}
+        onConfirm={handleConfirmedWorkspaceWrite}
+        onCancel={() => setConfirmState((p) => ({ ...p, open: false }))}
+      />
+
+      {accessModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Perfil e Chaves de Acesso"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+        >
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-[#0F2E12] text-white flex items-center justify-between">
+              <div>
+                <h3 className="font-serif-editorial text-base font-semibold flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-[#D4A017]" />
+                  <span>Governança de Perfis &amp; Chaves de Acesso</span>
+                </h3>
+                <p className="text-[11px] text-[#DCE9DC] mt-0.5">
+                  Chaves protegidas por hash SHA-256 + salt aleatório (nenhuma senha em texto claro).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAccessModalOpen(false)}
+                aria-label="Fechar"
+                className="p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wider font-bold text-[var(--ink-2)]">
+                      Sessão Ativa
+                    </div>
+                    <div className="font-semibold text-sm text-[var(--ink-0)]">
+                      {ACCESS_ROLE_LABELS[roleCapabilities.role]} · {accessControl.activeLabel || 'Padrão'}
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-2)] space-y-0.5 text-right">
+                    <div>
+                      Afastamentos: {roleCapabilities.canEditAfastamentos ? 'Editável' : 'Bloqueado'}
+                    </div>
+                    <div>
+                      SIAPE em DTS: {roleCapabilities.canViewSiapeInDts ? 'Visível' : 'Oculto'}
+                    </div>
+                    <div>
+                      Fila Optativas (giro): {roleCapabilities.canRotateOptativas ? 'Liberado' : 'Bloqueado'}
+                    </div>
+                  </div>
+                </div>
+                {roleCapabilities.windowExpired && (
+                  <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-red-800 font-semibold">
+                    Chave temporária de Banca fora da janela do certame. Solicite renovação ao Departamento.
+                  </div>
+                )}
+              </div>
+
+              {/* Alternância de perfil para simulação quando nenhuma chave de chefia bloqueia ou quando já em Departamento */}
+              {(roleCapabilities.role === 'departamento' ||
+                !accessControl.keys.some((k) => !k.revoked && k.role === 'departamento')) && (
+                <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-2">
+                  <div className="font-semibold text-[var(--ink-0)]">
+                    Alternância de Perfil (Avaliação do Protótipo)
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        'departamento',
+                        'comissao_planejamento',
+                        'docente_respondente',
+                        'banca_temporaria',
+                      ] as AccessRole[]
+                    ).map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => {
+                          if (r === 'docente_respondente') {
+                            setAccessModalOpen(false);
+                            switchRouteMode('form', { respondent: true });
+                            pushToast(
+                              'Visualização aberta em modo Docente Respondente (use Voltar do navegador para retornar ao Departamento).'
+                            );
+                            return;
+                          }
+                          commitState(
+                            (prev) => ({
+                              ...prev,
+                              accessControl: {
+                                ...(prev.accessControl || DEFAULT_ACCESS_CONTROL_STATE),
+                                activeRole: r,
+                                activeKeyId: undefined,
+                                activeLabel: `Modo ${ACCESS_ROLE_LABELS[r]}`,
+                              },
+                            }),
+                            `Perfil alternado para ${ACCESS_ROLE_LABELS[r]}.`
+                          );
+                          if (r === 'banca_temporaria' && !BANCA_ALLOWED_MODULES.includes(activeModule)) {
+                            setActiveModule('concursos');
+                          } else if (
+                            r === 'comissao_planejamento' &&
+                            !COMISSAO_ALLOWED_MODULES.includes(activeModule)
+                          ) {
+                            setActiveModule('planejamento');
+                          }
+                        }}
+                        className={`rounded-lg border px-3 py-1.5 font-semibold cursor-pointer ${
+                          roleCapabilities.role === r
+                            ? 'border-[#245A1F] bg-[#EBF0E8] text-[#245A1F]'
+                            : 'border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-1)]'
+                        }`}
+                      >
+                        {ACCESS_ROLE_LABELS[r]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Autenticar via chave de acesso */}
+              <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-2">
+                <label htmlFor="access-key-unlock-input" className="block font-semibold text-[var(--ink-0)]">
+                  Entrar com Chave de Acesso Criptografada
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    id="access-key-unlock-input"
+                    type="password"
+                    value={accessKeyInput}
+                    onChange={(e) => setAccessKeyInput(e.target.value)}
+                    placeholder="Digite sua chave de acesso..."
+                    className="flex-1 min-w-[200px] rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAuthenticateAccessKey}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3.5 py-1.5 font-semibold cursor-pointer"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Validar Chave</span>
+                  </button>
+                </div>
+                {accessAuthError && (
+                  <p className="text-red-700 font-semibold">{accessAuthError}</p>
+                )}
+              </div>
+
+              {/* Emissão de novas chaves (somente Departamento / Chefia) */}
+              {roleCapabilities.canManageAccessKeys && (
+                <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-3">
+                  <div className="font-semibold text-[var(--ink-0)]">
+                    Emitir Nova Chave de Acesso (SHA-256 + Salt)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      value={newKeyLabel}
+                      onChange={(e) => setNewKeyLabel(e.target.value)}
+                      placeholder="Identificação (ex.: Banca Edital 112)"
+                      className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5"
+                    />
+                    <select
+                      aria-label="Perfil da nova chave"
+                      value={newKeyRole}
+                      onChange={(e) => setNewKeyRole(e.target.value as AccessRole)}
+                      className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5"
+                    >
+                      <option value="comissao_planejamento">Comissão de Planejamento</option>
+                      <option value="docente_respondente">Docente Respondente (Formulário)</option>
+                      <option value="banca_temporaria">Banca Temporária</option>
+                      <option value="departamento">Departamento / Chefia</option>
+                    </select>
+                    <input
+                      type="password"
+                      value={newKeySecret}
+                      onChange={(e) => setNewKeySecret(e.target.value)}
+                      placeholder="Definir código secreto..."
+                      className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5"
+                    />
+                  </div>
+
+                  {newKeyRole === 'banca_temporaria' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <select
+                        aria-label="Vincular certame à chave temporária"
+                        value={newKeyCertameId}
+                        onChange={(e) => setNewKeyCertameId(e.target.value)}
+                        className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5"
+                      >
+                        <option value="">— Certame vinculado —</option>
+                        {(state.concursosCertames || []).map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.edital} — {c.area}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="date"
+                        aria-label="Início da validade da chave"
+                        value={newKeyFrom}
+                        onChange={(e) => setNewKeyFrom(e.target.value)}
+                        className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5"
+                      />
+                      <input
+                        type="date"
+                        aria-label="Fim da validade da chave"
+                        value={newKeyTo}
+                        onChange={(e) => setNewKeyTo(e.target.value)}
+                        className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5"
+                      />
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleCreateNewAccessKey}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] px-3.5 py-1.5 font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Gerar e Armazenar Hash da Chave</span>
+                  </button>
+
+                  {accessControl.keys.length > 0 && (
+                    <div className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)] pt-2">
+                      {accessControl.keys.map((k) => {
+                        const win = resolveEffectiveKeyWindow(k, state.concursosCertames);
+                        return (
+                          <div
+                            key={k.id}
+                            className="py-2 flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <div>
+                              <div className="font-semibold">
+                                {k.label} · {ACCESS_ROLE_LABELS[k.role]}{' '}
+                                {k.revoked && <span className="text-red-700">(Revogada)</span>}
+                              </div>
+                              <div className="text-[11px] text-[var(--ink-2)] font-mono-code">
+                                Hash SHA-256: {k.hashHex.slice(0, 12)}…
+                                {k.role === 'banca_temporaria' &&
+                                  ` · Janela: ${win.validFrom || '—'} a ${win.validTo || '—'}`}
+                              </div>
+                            </div>
+                            {!k.revoked && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  commitState(
+                                    (prev) => ({
+                                      ...prev,
+                                      accessControl: {
+                                        ...(prev.accessControl || DEFAULT_ACCESS_CONTROL_STATE),
+                                        keys: (prev.accessControl?.keys || []).map((item) =>
+                                          item.id === k.id ? { ...item, revoked: true } : item
+                                        ),
+                                      },
+                                    }),
+                                    `Chave "${k.label}" revogada.`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded border border-red-200 px-2 py-1 text-red-700 hover:bg-red-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" /> Revogar
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ToastStack toasts={toasts} onUndo={handleUndo} />
+    </div>
+  );
+}
+
+const ToastStack: React.FC<{ toasts: ToastMessage[]; onUndo: () => void }> = ({
+  toasts,
+  onUndo,
+}) => {
+  if (toasts.length === 0) return null;
+  return (
+    <div
+      aria-live="polite"
+      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"
+    >
+      {toasts.map((t) => (
+        <div
+          key={t.id}
+          className="animate-toast-enter flex items-center justify-between gap-3 rounded-xl border border-[var(--hairline)] bg-[#0F2E12] text-white px-4 py-3 text-xs shadow-lg"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-[#A9C78B] shrink-0" />
+            <span className="truncate">{t.text}</span>
+          </div>
+          {t.canUndo && (
+            <button
+              type="button"
+              onClick={onUndo}
+              className="shrink-0 font-semibold text-[#D4A017] hover:underline cursor-pointer"
+            >
+              Desfazer
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+};

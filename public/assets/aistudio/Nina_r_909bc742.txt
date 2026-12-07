@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão Patrimonial Integrada — SSN/UFF</title>
+
+    <!-- Fontes Institucionais & Ícones -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,600;1,8..60,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            /* Papel (Fundos) */
+            --paper-0: #faf7f1;
+            --paper-1: #ffffff;
+            --paper-2: #f4efe4;
+            --paper-3: #ebe4d2;
+
+            /* Tinta (Textos) */
+            --ink-0: #131820;
+            --ink-1: #232b38;
+            --ink-2: #47505f;
+            --ink-3: #79808f;
+
+            /* Linhas */
+            --line-1: #e8dfcc;
+            --line-2: #d6caae;
+
+            /* Marca - Verde Floresta */
+            --brand: #2c5a3e;
+            --brand-2: #1f4229;
+            --brand-3: #16311e;
+            --brand-soft: #e6f0e9;
+            --brand-text: #1f4229;
+
+            /* Acento - Ouro */
+            --gold: #b58a3f;
+            --gold-2: #97702a;
+            --gold-soft: #f6ecd4;
+
+            /* Estados Semânticos */
+            --ok: #2c7a4a;       --ok-bg: #e3f1e6;
+            --warn: #a97418;     --warn-bg: #f7ebd0;
+            --danger: #b03a3a;   --danger-bg: #f7e2e2;
+            --info: #355a7a;     --info-bg: #e2eaf2;
+
+            /* Raios e Sombras */
+            --r-sm: 8px;
+            --r: 12px;
+            --r-lg: 16px;
+            --r-full: 999px;
+
+            --sh-xs: 0 1px 2px rgba(20, 24, 32, .04);
+            --sh-sm: 0 1px 2px rgba(20, 24, 32, .05), 0 1px 3px rgba(20, 24, 32, .06);
+            --sh-md: 0 2px 4px rgba(20, 24, 32, .05), 0 10px 24px rgba(20, 24, 32, .08);
+
+            --transition: all 180ms cubic-bezier(.2, .7, .2, 1);
+        }
+
+        /* Dark Mode Suporte */
+        @media (prefers-color-scheme: dark) {
+            [data-theme="dark"] {
+                --paper-0: #14110d;
+                --paper-1: #1d1914;
+                --paper-2: #26211a;
+                --paper-3: #332c23;
+
+                --ink-0: #f6efe2;
+                --ink-1: #e2d7c5;
+                --ink-2: #b5a995;
+                --ink-3: #8a7e6c;
+
+                --line-1: #3d3428;
+                --line-2: #544738;
+
+                --brand-soft: #1a3323;
+                --brand-text: #60a377;
+            }
+        }
+
+        /* Reset & Globais */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            background-color: var(--paper-0);
+            color: var(--ink-1);
+            font-family: "Inter", system-ui, sans-serif;
+            font-size: 14px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        ::selection { background: var(--gold-soft); color: var(--ink-0); }
+
+        :focus-visible {
+            outline: 2px solid var(--gold);
+            outline-offset: 2px;
+        }
+
+        /* Scrollbar Personalizado */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--paper-0); }
+        ::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: var(--r-full); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--ink-3); }
+
+        /* Typography */
+        h1, h2, h3, h4 {
+            font-family: "Source Serif 4", Georgia, serif;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            color: var(--ink-0);
+        }
+
+        .mono {
+            font-family: ui-monospace, "SF Mono", Menlo, monospace;
+            letter-spacing: 0.03em;
+        }
+
+        /* Layout Grid */
+        .app-header {
+            background: linear-gradient(180deg, var(--brand), var(--brand-2));
+            position: relative;
+            color: #faf7f1;
+            padding: 18px 28px;
+            box-shadow: var(--sh-md);
+        }
+
+        .app-header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, var(--gold) 20%, var(--gold) 80%, transparent);
+        }
+
+        .header-content {
+            max-width: 1360px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .brand-crest {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .crest-logo {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(246, 239, 226, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            color: var(--gold-soft);
+            box-shadow: inset 0 0 12px rgba(0,0,0,0.2);
+        }
+
+        .brand-title {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .brand-title h1 {
+            color: #ffffff;
+            font-size: 20px;
+            line-height: 1.2;
+        }
+
+        .pill-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: var(--r-full);
+            background-color: var(--gold);
+            color: var(--brand-2);
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            width: fit-content;
+        }
+
+        /* Subbar */
+        .subbar {
+            background-color: var(--paper-1);
+            border-bottom: 1px solid var(--line-1);
+            padding: 10px 28px;
+        }
+
+        .subbar-container {
+            max-width: 1360px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--ink-2);
+        }
+
+        .meta-group {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .meta-item i { color: var(--gold); }
+        .meta-label { text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; color: var(--ink-3); font-size: 10.5px; }
+
+        .progress-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 220px;
+        }
+
+        .progress-bar-track {
+            flex: 1;
+            height: 6px;
+            background: var(--paper-3);
+            border-radius: var(--r-full);
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, var(--brand), var(--gold));
+            box-shadow: 0 0 8px rgba(181, 138, 63, 0.4);
+            border-radius: var(--r-full);
+        }
+
+        /* Structure Main Layout */
+        .app-body {
+            max-width: 1360px;
+            width: 100%;
+            margin: 24px auto;
+            padding: 0 28px;
+            display: grid;
+            grid-template-columns: 272px 1fr;
+            gap: 24px;
+            flex: 1;
+        }
+
+        /* Sidebar Navigation */
+        aside.sidebar-card {
+            background: var(--paper-1);
+            border: 1px solid var(--line-1);
+            border-radius: var(--r-lg);
+            padding: 16px;
+            height: fit-content;
+            box-shadow: var(--sh-xs);
+        }
+
+        .filter-block {
+            background: var(--paper-2);
+            padding: 12px;
+            border-radius: var(--r);
+            margin-bottom: 16px;
+        }
+
+        .filter-title {
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            color: var(--ink-3);
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .filter-pills-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .nav-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-item-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            border-radius: var(--r-sm);
+            color: var(--ink-1);
+            font-weight: 500;
+            cursor: pointer;
+            border: 1px solid transparent;
+            background: transparent;
+            width: 100%;
+            text-align: left;
+            transition: var(--transition);
+        }
+
+        .nav-item-btn:hover {
+            background-color: var(--paper-2);
+        }
+
+        .nav-item-btn.active {
+            background-color: var(--brand-soft);
+            border-left: 3px solid var(--gold);
+            color: var(--brand-text);
+            font-weight: 600;
+        }
+
+        .nav-item-btn.active i { color: var(--brand); }
+
+        .count-badge {
+            background: var(--paper-3);
+            color: var(--ink-3);
+            padding: 2px 6px;
+            border-radius: var(--r-full);
+            font-size: 11px;
+        }
+
+        .nav-item-btn.active .count-badge {
+            background: var(--gold);
+            color: var(--brand-2);
+            font-weight: 700;
+        }
+
+        /* Content Panel */
+        .main-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Control Bar / Header Inside Main */
+        .panel-header-actions {
+            background: var(--paper-1);
+            border: 1px solid var(--line-1);
+            border-radius: var(--r-lg);
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            box-shadow: var(--sh-xs);
+        }
+
+        .search-field {
+            position: relative;
+            flex: 1;
+            max-width: 360px;
+        }
+
+        .search-field i {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--ink-3);
+            font-size: 13px;
+        }
+
+        .input-control {
+            width: 100%;
+            background: var(--paper-1);
+            border: 1px solid var(--line-1);
+            border-radius: var(--r-sm);
+            padding: 9px 12px 9px 36px;
+            font-size: 13px;
+            color: var(--ink-1);
+            transition: var(--transition);
+        }
+
+        .input-control:focus {
+            border-color: var(--gold);
+            box-shadow: 0 0 0 4px var(--gold-soft);
+            outline: none;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 9px 15px;
+            border-radius: var(--r-sm);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: var(--transition);
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .btn-brand {
+            background-color: var(--brand);
+            color: #f6efe2;
+            box-shadow: 0 1px 2px rgba(44, 90, 62, .22);
+        }
+        .btn-brand:hover { background-color: var(--brand-2); }
+
+        .btn-gold {
+            background-color: var(--gold);
+            color: var(--brand-2);
+        }
+        .btn-gold:hover { background-color: var(--gold-2); }
+
+        .btn-outline {
+            background-color: var(--paper-1);
+            border-color: var(--line-1);
+            color: var(--ink-1);
+        }
+        .btn-outline:hover { background-color: var(--paper-2); }
+
+        .btn-disabled {
+            opacity: 0.5;
+            cursor: not-allowed !important;
+            pointer-events: none;
+        }
+
+        .btn-sm-pill {
+            padding: 5px 12px;
+            border-radius: var(--r-full);
+            font-size: 12px;
+            background: var(--paper-1);
+            border: 1px solid var(--line-1);
+            color: var(--ink-2);
+            cursor: pointer;
+        }
+
+        .btn-sm-pill.active {
+            background: var(--brand);
+            color: #fff;
+            border-color: var(--brand);
+        }
+
+        /* Table Card Container */
+        .table-card {
+            background: var(--paper-1);
+            border: 1px solid var(--line-1);
+            border-radius: var(--r-lg);
+            box-shadow: var(--sh-xs);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .table-card-header {
+            padding: 16px 20px;
+            background: radial-gradient(circle at top right, var(--gold-soft), transparent 40%), var(--paper-1);
+            border-bottom: 1px solid var(--line-1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .table-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .icon-box-sm {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--brand), var(--brand-2));
+            color: var(--gold-soft);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        /* Custom Editorial Table */
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 620px;
+            overflow-y: auto;
+        }
+
+        table.data-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        table.data-table th {
+            background-color: var(--paper-2);
+            color: var(--ink-2);
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            font-weight: 600;
+            padding: 12px 16px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-bottom: 1px solid var(--line-2);
+        }
+
+        table.data-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--line-1);
+            vertical-align: middle;
+            color: var(--ink-1);
+            background-color: var(--paper-1);
+        }
+
+        table.data-table tr:hover td {
+            background-color: var(--paper-2);
+        }
+
+        .col-highlight {
+            background-color: var(--gold-soft) !important;
+            color: var(--brand-2) !important;
+            font-weight: 600;
+        }
+
+        /* Inline Input Elements inside Table */
+        .table-input, .table-select {
+            width: 100%;
+            background: var(--paper-1);
+            border: 1px solid var(--line-1);
+            border-radius: var(--r-sm);
+            padding: 6px 10px;
+            font-size: 13px;
+            color: var(--ink-1);
+            transition: var(--transition);
+        }
+
+        .table-input:focus, .table-select:focus {
+            border-color: var(--gold);
+            background: #ffffff;
+            box-shadow: 0 0 0 3px var(--gold-soft);
+            outline: none;
+        }
+
+        .table-select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2379808f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+            padding-right: 24px;
+        }
+
+        /* Status Pills */
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: var(--r-full);
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            font-weight: 600;
+        }
+
+        .status-pill::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: currentColor;
+        }
+
+        .pill-ok { background: var(--ok-bg); color: var(--ok); }
+        .pill-warn { background: var(--warn-bg); color: var(--warn); }
+        .pill-danger { background: var(--danger-bg); color: var(--danger); }
+        .pill-info { background: var(--info-bg); color: var(--info); }
+
+        /* Action Buttons Inside Table */
+        .btn-icon-danger {
+            background: transparent;
+            border: none;
+            color: var(--ink-3);
+            width: 32px;
+            height: 32px;
+            border-radius: var(--r-sm);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+        }
+
+        .btn-icon-danger:hover {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        /* Modal Overlays */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(19, 24, 32, 0.45);
+            backdrop-filter: blur(2px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: var(--transition);
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-card {
+            background: var(--paper-1);
+            border: 1px solid var(--line-1);
+            border-radius: var(--r-lg);
+            width: 100%;
+            max-width: 460px;
+            box-shadow: var(--sh-md);
+            transform: translateY(10px);
+            transition: var(--transition);
+            overflow: hidden;
+        }
+
+        .modal-overlay.active .modal-card {
+            transform: translateY(0);
+        }
+
+        .modal-header {
+            padding: 18px 24px;
+            border-bottom: 1px solid var(--line-1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--paper-2);
+        }
+
+        .modal-body {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            font-weight: 700;
+            color: var(--ink-2);
+        }
+
+        .modal-footer {
+            padding: 16px 24px;
+            border-top: 1px solid var(--line-1);
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            background: var(--paper-0);
+        }
+
+        /* Empty States & Feedback */
+        .state-container {
+            padding: 60px 20px;
+            text-align: center;
+            color: var(--ink-3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .state-container i {
+            font-size: 32px;
+            color: var(--line-2);
+        }
+
+        /* Toast Component */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast-item {
+            background: var(--ink-0);
+            color: var(--paper-0);
+            padding: 12px 18px;
+            border-radius: var(--r-sm);
+            font-size: 13px;
+            box-shadow: var(--sh-md);
+            border-left: 4px solid var(--gold);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            animation: slideIn 200ms ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* Media Queries Print & Responsive */
+        @media (max-width: 900px) {
+            .app-body { grid-template-columns: 1fr; }
+            .sidebar-card { width: 100%; }
+        }
+
+        @media print {
+            .app-header, .subbar, .sidebar-card, .panel-header-actions, .btn-icon-danger {
+                display: none !important;
+            }
+            body { background: #fff; color: #000; }
+            .app-body { display: block; max-width: 100%; padding: 0; }
+            .table-card { border: none; box-shadow: none; }
+            .print-heading { display: block; margin-bottom: 14px; color: #000; }
+            .print-heading h1 { font: 700 18pt Arial, sans-serif; color: #000; margin-bottom: 4px; }
+            .print-heading p { font: 10pt Arial, sans-serif; margin: 3px 0; }
+            .table-card-header { padding: 0 0 10px; border: 0; background: #fff !important; }
+            .table-title h3 { font: 700 13pt Arial, sans-serif; color: #000; }
+            .table-wrapper { overflow: visible; max-height: none; }
+            table.data-table { border-collapse: collapse; font-size: 9pt; }
+            table.data-table th { position: static; background: #eee !important; color: #000; border: 1px solid #777; }
+            table.data-table td { color: #000; border: 1px solid #aaa; padding: 7px 8px; }
+            table.data-table th:last-child, table.data-table td:last-child { display: none; }
+            table.data-table tr { break-inside: avoid; page-break-inside: avoid; }
+            .table-input, .table-select { border: 0; padding: 0; background: transparent; color: #000; box-shadow: none; appearance: none; font: inherit; }
+        }
+    </style>
+
+<style>
+:root,:root:not([data-theme="light"]),:root[data-theme="dark"],:root[data-theme=dark]{
+  color-scheme:light;
+  --paper-0:#F5F8F3;--paper-1:#FFFFFF;--paper-2:#ECF2E8;--paper-3:#D9E4D2;
+  --ink-0:#0C1A10;--ink-1:#1B2A1E;--ink-2:#46584A;--ink-3:#7B8A7E;
+  --line-1:#D9E3D3;--line-2:#B9C7B2;
+  --brand:#2F6B4F;--brand-2:#1B4332;--brand-3:#173A2A;--brand-soft:#DCEFE2;--brand-text:#173A2A;--brand-glow:rgba(47,107,79,.28);
+  --gold:#D4A017;--gold-2:#B3860F;--gold-soft:#FBEFC9;
+  --ok:#2F6B4F;--ok-bg:#DCEFE2;--warn:#8A6508;--warn-bg:#FBEFC9;--danger:#B03A3A;--danger-bg:#F7E0E0;--info:#2F6B4F;--info-bg:#ECF2E8;
+  --paper:#F5F8F3;--card:#FFFFFF;--alt:#ECF2E8;--line:#D9E3D3;--forest:#2F6B4F;--forest-d:#1B4332;--soft:#46584A;--muted:#7B8A7E;
+  --p0:#F5F8F3;--p1:#FFFFFF;--p2:#ECF2E8;--p3:#D9E4D2;--i0:#0C1A10;--i1:#1B2A1E;--i2:#46584A;--i3:#7B8A7E;--l1:#D9E3D3;--l2:#B9C7B2;--br:#2F6B4F;--br2:#1B4332;--bs:#DCEFE2;--go:#D4A017;--gs:#FBEFC9;--okb:#DCEFE2;--wa:#8A6508;--wab:#FBEFC9;--da:#B03A3A;--dab:#F7E0E0;
+}
+html,body{background:var(--paper-0,#F5F8F3);color:var(--ink-1,#1B2A1E);font-family:Inter,system-ui,sans-serif}
+h1,h2,h3,h4{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.01em;color:var(--ink-0,#0C1A10)}
+::selection{background:#FBEFC9;color:#0C1A10}
+:focus-visible{outline:2px solid #D4A017!important;outline-offset:2px!important}
+::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-thumb{background:#B9C7B2;border-radius:999px}
+button,input,select,textarea{font-family:Inter,system-ui,sans-serif}
+.card,.panel,.kpi,.modal,.modal-content,.dialog,.table-wrap,.table-container,.sidebar,.filter-card,.stat-card,.metric-card,.section-card,.content-card,.surface,.sheet,.drawer{background-color:#FFFFFF;border-color:#D9E3D3}
+.app-header,.header,.topbar,.hero,.page-header{background-color:#1B4332;color:#F3F8F1}
+.app-header h1,.header h1,.topbar h1,.hero h1,.page-header h1{color:#F3F8F1}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+<style>.table-card-header {background-image:none!important}</style>
+<style>
+.print-action{flex-shrink:0}.print-heading{display:none}
+@media print{
+@page{size:A4 landscape;margin:14mm}
+.print-heading{display:block;margin-bottom:14px;color:#000}
+.print-heading h1{font:700 18pt Arial,sans-serif;color:#000;margin-bottom:4px}
+.print-heading p{font:10pt Arial,sans-serif;margin:3px 0}
+.table-card-header{padding:0 0 10px;border:0;background:#fff!important}
+.table-title h3{font:700 13pt Arial,sans-serif;color:#000}
+.table-wrapper{overflow:visible;max-height:none}
+table.data-table{border-collapse:collapse;font-size:9pt}
+table.data-table th{position:static;background:#eee!important;color:#000;border:1px solid #777}
+table.data-table td{color:#000;border:1px solid #aaa;padding:7px 8px}
+table.data-table th:last-child,table.data-table td:last-child{display:none}
+table.data-table tr{break-inside:avoid;page-break-inside:avoid}
+.table-input,.table-select{border:0;padding:0;background:transparent;color:#000;box-shadow:none;appearance:none;font:inherit}
+}
+</style>
+</head>
+<body>
+
+    <!-- Header Principal Institucional -->
+    <header class="app-header">
+        <div class="header-content">
+            <div class="brand-crest">
+                <div class="crest-logo">
+                    <i class="fa-solid fa-building-columns"></i>
+                </div>
+                <div class="brand-title">
+                    <span class="pill-badge">SSN / UFF</span>
+                    <h1>Gestão Patrimonial Integrada</h1>
+                </div>
+            </div>
+            <div>
+                <button class="btn btn-gold" onclick="abrirModal()">
+                    <i class="fa-solid fa-plus"></i> Novo Item
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Subbar Metadata -->
+    <section class="subbar">
+        <div class="subbar-container">
+            <div class="meta-group">
+                <div class="meta-item">
+                    <i class="fa-solid fa-database"></i>
+                    <span class="meta-label">Módulo:</span>
+                    <strong id="label-modulo-ativo">Patrimônio</strong>
+                </div>
+                <div class="meta-item">
+                    <i class="fa-solid fa-folder-tree"></i>
+                    <span class="meta-label">Filtro Ativo:</span>
+                    <strong id="label-filtro-ativo">Todos</strong>
+                </div>
+            </div>
+            <div class="progress-box">
+                <span class="meta-label">Sincronização</span>
+                <div class="progress-bar-track">
+                    <div class="progress-bar-fill" id="sync-bar"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- App Body Content Layout -->
+    <main class="app-body">
+        
+        <!-- Sidebar Navigation & Filters -->
+        <aside class="sidebar-card">
+            <div class="filter-block">
+                <div class="filter-title">Visualizações</div>
+                <div class="filter-pills-grid" id="container-filtros-rapidos">
+                    <!-- Dinâmico via JS -->
+                </div>
+            </div>
+
+            <nav>
+                <div class="filter-title" style="padding-left: 4px;">Módulos</div>
+                <ul class="nav-list">
+                    <li>
+                        <button class="nav-item-btn active" id="nav-patrimonio" onclick="mudarModulo('Patrimônio')">
+                            <span><i class="fa-solid fa-desktop" style="margin-right: 10px;"></i> Bens Patrimoniais</span>
+                            <span class="count-badge mono" id="cnt-patrimonio">0</span>
+                        </button>
+                    </li>
+                    <li>
+                        <button class="nav-item-btn" id="nav-compras" onclick="mudarModulo('Compras')">
+                            <span><i class="fa-solid fa-cart-shopping" style="margin-right: 10px;"></i> Lista de Compras</span>
+                            <span class="count-badge mono" id="cnt-compras">0</span>
+                        </button>
+                    </li>
+                </ul>
+            </nav>
+        </aside>
+
+        <!-- Main Workspace -->
+        <section class="main-panel">
+
+            <!-- Control Bar -->
+            <div class="panel-header-actions">
+                <div class="search-field">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="input-busca" class="input-control" placeholder="Buscar por descrição, código, tombamento...">
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span id="status-msg" style="font-size: 12px; color: var(--ink-3);" class="mono">
+                        <i class="fa-solid fa-circle-check" style="color: var(--ok);"></i> Atualizado
+                    </span>
+                    <button class="btn btn-outline btn-disabled" id="btn-salvar" onclick="salvarAlteracoesManual()">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Salvar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table Card Data View -->
+            <div class="table-card">
+                <div id="print-heading" class="print-heading" aria-hidden="true"></div>
+                <div class="table-card-header">
+                    <div class="table-title">
+                        <div class="icon-box-sm">
+                            <i class="fa-solid fa-table-list"></i>
+                        </div>
+                        <h3 id="titulo-tabela">Listagem de Bens Patrimoniais</h3>
+                    <button class="btn btn-outline print-action" type="button" onclick="imprimirLista()" title="Imprimir a lista exibida"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimir lista</button>
+                    </div>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead id="table-head">
+                            <!-- Headers Dinâmicos -->
+                        </thead>
+                        <tbody id="table-body">
+                            <!-- Inserção otimizada via DocumentFragment -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Form (Inserção) -->
+    <div class="modal-overlay" id="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modal-titulo">Adicionar Registro</h3>
+                <button class="btn-icon-danger" onclick="fecharModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" id="modal-form">
+                <!-- Form Inputs Dinâmicos -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="fecharModal()">Cancelar</button>
+                <button class="btn btn-brand" id="btn-submit-modal" onclick="submeterNovoItem()">Confirmar Inclusão</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Container Notificações Toast -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Application Script Optimization Logic -->
+    <script>
+        // ESTADO GLOBAL DA APLICAÇÃO
+        let dbFull = [];
+        let moduloAtual = 'Patrimônio';
+        let filtroAtual = '';
+        let timeoutSave = null;
+        let timeoutSearch = null;
+        let temAlteracao = false;
+
+        // UI UTILITIES
+        function showToast(mensagem) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast-item';
+            toast.innerHTML = `<i class="fa-solid fa-circle-info" style="color: var(--gold)"></i> <span>${mensagem}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 200);
+            }, 3000);
+        }
+
+        // INICIALIZAÇÃO OTIMIZADA
+        function iniciar() {
+            if (typeof google !== 'undefined' && google.script) {
+                google.script.run.withSuccessHandler(dados => {
+                    dbFull = dados || [];
+                    atualizarContadores();
+                    mudarModulo('Patrimônio');
+                }).getDados();
+            } else {
+                // Mock de Dados para Desenvolvimento/Testes Locais
+                dbFull = [
+                    { linhaPlanilha: 2, tipo: 'Patrimônio', quantidade: 2, descricao: 'Monitor Dell 27"', tombamento: 'UFF-2023-891', local: 'Sala 516', estado_conservacao: 'Normal', observacao: 'Em uso' },
+                    { linhaPlanilha: 3, tipo: 'Patrimônio', quantidade: 1, descricao: 'Cadeira Ergonômica', tombamento: 'UFF-2021-102', local: 'Sala 516', estado_conservacao: 'Atenção', observacao: 'Ajuste de braço folgado' },
+                    { linhaPlanilha: 4, tipo: 'Compras', quantidade: 5, descricao: 'Teclado Mecânico USB', ano: '2026', qtd_recebida: 2, status_entrega: 'Parcial', observacao: 'Aguardando lote 2' }
+                ];
+                atualizarContadores();
+                mudarModulo('Patrimônio');
+            }
+        }
+
+        function atualizarContadores() {
+            const cntPatrimonio = dbFull.filter(i => (i.tipo || '').toLowerCase() === 'patrimônio').length;
+            const cntCompras = dbFull.filter(i => (i.tipo || '').toLowerCase() === 'compras').length;
+            document.getElementById('cnt-patrimonio').innerText = cntPatrimonio;
+            document.getElementById('cnt-compras').innerText = cntCompras;
+        }
+
+        function mudarModulo(modulo) {
+            moduloAtual = modulo;
+            
+            // Alternância de abas na UI
+            document.getElementById('nav-patrimonio').classList.toggle('active', modulo === 'Patrimônio');
+            document.getElementById('nav-compras').classList.toggle('active', modulo === 'Compras');
+            document.getElementById('label-modulo-ativo').innerText = modulo;
+            document.getElementById('titulo-tabela').innerText = modulo === 'Patrimônio' ? 'Listagem de Bens Patrimoniais' : 'Itens da Lista de Compras';
+
+            document.getElementById('input-busca').value = '';
+            
+            const dadosModulo = dbFull.filter(i => (i.tipo || '').toLowerCase() === moduloAtual.toLowerCase());
+            
+            if (moduloAtual === 'Patrimônio') {
+                const locais = [...new Set(dadosModulo.map(i => i.local).filter(Boolean))];
+                filtroAtual = locais.includes('Sala 516') ? 'Sala 516' : (locais[0] || '');
+            } else {
+                const anos = [...new Set(dadosModulo.map(i => i.ano).filter(Boolean))].sort().reverse();
+                filtroAtual = anos[0] || '';
+            }
+
+            renderizarFiltros();
+            renderizarTabela();
+        }
+
+        function imprimirLista() {
+            const heading = document.getElementById("print-heading");
+            const filtro = filtroAtual || "Todos";
+            const total = [...document.querySelectorAll("#table-body tr")].filter(tr => !tr.querySelector(".state-container")).length;
+            const hoje = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(new Date());
+            const texto = document.createElement("span");
+            const esc = valor => { texto.textContent = String(valor); return texto.innerHTML; };
+            heading.innerHTML = `<h1>Gestão Patrimonial Integrada — SSN/UFF</h1><p><strong>${esc(document.getElementById("titulo-tabela").textContent)}</strong></p><p>Filtro: ${esc(filtro)} · ${total} registro(s) · Emitido em ${esc(hoje)}</p>`;
+            window.print();
+        }
+
+        function renderizarFiltros() {
+            const container = document.getElementById('container-filtros-rapidos');
+            const dadosModulo = dbFull.filter(i => (i.tipo || '').toLowerCase() === moduloAtual.toLowerCase());
+            document.getElementById('label-filtro-ativo').innerText = filtroAtual || 'Geral';
+
+            if (moduloAtual === 'Patrimônio') {
+                const locais = [...new Set(dadosModulo.map(i => i.local).filter(Boolean))];
+                container.innerHTML = locais.map(loc => 
+                    `<button class="btn-sm-pill ${filtroAtual === loc ? 'active' : ''}" onclick="selecionarFiltro('${loc}')">${loc}</button>`
+                ).join('');
+            } else {
+                const anos = [...new Set(dadosModulo.map(i => i.ano).filter(Boolean))].sort().reverse();
+                let html = anos.map(a => 
+                    `<button class="btn-sm-pill ${filtroAtual === a ? 'active' : ''}" onclick="selecionarFiltro('${a}')">Ano ${a}</button>`
+                ).join('');
+                
+                html += `<button class="btn-sm-pill" style="border-style:dashed; color:var(--gold)" onclick="iniciarNovoAno()"><i class="fa-solid fa-plus"></i> Ano</button>`;
+                container.innerHTML = html;
+            }
+        }
+
+        function selecionarFiltro(val) {
+            filtroAtual = val;
+            renderizarFiltros();
+            renderizarTabela();
+        }
+
+        // RENDERIZAÇÃO ALTA PERFORMANCE COM FRAGMENTOS
+        function renderizarTabela() {
+            const termoBusca = (document.getElementById('input-busca').value || '').toLowerCase();
+            const thead = document.getElementById('table-head');
+            const tbody = document.getElementById('table-body');
+
+            // Filtragem Otimizada
+            const dados = dbFull.filter(i => {
+                const isModulo = (i.tipo || '').toLowerCase() === moduloAtual.toLowerCase();
+                const isFiltro = moduloAtual === 'Patrimônio' ? i.local == filtroAtual : i.ano == filtroAtual;
+                const matchTexto = !termoBusca || `${i.descricao} ${i.tombamento} ${i.observacao}`.toLowerCase().includes(termoBusca);
+                return isModulo && isFiltro && matchTexto;
+            });
+
+            // Montagem dos Cabeçalhos
+            if (moduloAtual === 'Patrimônio') {
+                thead.innerHTML = `
+                    <tr>
+                        <th style="width:70px; text-align:center;">Qtd</th>
+                        <th>Descrição do Item</th>
+                        <th>Tombamento</th>
+                        <th>Localização</th>
+                        <th style="width:160px;">Conservação</th>
+                        <th>Observações</th>
+                        <th style="width:60px; text-align:center;">Ação</th>
+                    </tr>`;
+            } else {
+                thead.innerHTML = `
+                    <tr>
+                        <th style="width:70px; text-align:center;">Qtd</th>
+                        <th>Descrição do Item</th>
+                        <th>Ano Base</th>
+                        <th style="width:110px;">Qtd Recebida</th>
+                        <th style="width:160px;">Status Entrega</th>
+                        <th>Observações</th>
+                        <th style="width:60px; text-align:center;">Ação</th>
+                    </tr>`;
+            }
+
+            tbody.innerHTML = '';
+
+            if (dados.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7">
+                            <div class="state-container">
+                                <i class="fa-solid fa-folder-open"></i>
+                                <div>Nenhum registro localizado nesta visualização.</div>
+                            </div>
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            // Fragmento de Memória Otimizado
+            const fragment = document.createDocumentFragment();
+
+            dados.forEach(d => {
+                const tr = document.createElement('tr');
+                
+                if (moduloAtual === 'Patrimônio') {
+                    tr.innerHTML = `
+                        <td style="text-align:center;" class="mono">${d.quantidade || 1}</td>
+                        <td><strong>${d.descricao || ''}</strong></td>
+                        <td><span class="mono">${d.tombamento || '—'}</span></td>
+                        <td>${d.local || '—'}</td>
+                        <td>
+                            <select class="table-select" onchange="registrarEdicao(${d.linhaPlanilha}, 'estado_conservacao', this.value)">
+                                <option value=""></option>
+                                <option value="Normal" ${d.estado_conservacao === 'Normal' ? 'selected' : ''}>Normal</option>
+                                <option value="Atenção" ${d.estado_conservacao === 'Atenção' ? 'selected' : ''}>Atenção</option>
+                                <option value="Quebrado" ${d.estado_conservacao === 'Quebrado' ? 'selected' : ''}>Quebrado</option>
+                            </select>
+                        </td>
+                        <td><input type="text" class="table-input" value="${d.observacao || ''}" oninput="registrarEdicao(${d.linhaPlanilha}, 'observacao', this.value)"></td>
+                        <td style="text-align:center;">
+                            <button class="btn-icon-danger" title="Excluir Item" onclick="excluirLinha(${d.linhaPlanilha})">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    `;
+                } else {
+                    tr.innerHTML = `
+                        <td style="text-align:center;" class="mono">${d.quantidade || 1}</td>
+                        <td><strong>${d.descricao || ''}</strong></td>
+                        <td class="mono">${d.ano || '—'}</td>
+                        <td><input type="number" class="table-input mono" value="${d.qtd_recebida || 0}" min="0" oninput="registrarEdicao(${d.linhaPlanilha}, 'qtd_recebida', this.value)"></td>
+                        <td>
+                            <select class="table-select" onchange="registrarEdicao(${d.linhaPlanilha}, 'status_entrega', this.value)">
+                                <option value=""></option>
+                                <option value="Pendente" ${d.status_entrega === 'Pendente' ? 'selected' : ''}>Pendente</option>
+                                <option value="Parcial" ${d.status_entrega === 'Parcial' ? 'selected' : ''}>Parcial</option>
+                                <option value="Completo" ${d.status_entrega === 'Completo' ? 'selected' : ''}>Completo</option>
+                            </select>
+                        </td>
+                        <td><input type="text" class="table-input" value="${d.observacao || ''}" oninput="registrarEdicao(${d.linhaPlanilha}, 'observacao', this.value)"></td>
+                        <td style="text-align:center;">
+                            <button class="btn-icon-danger" title="Excluir Item" onclick="excluirLinha(${d.linhaPlanilha})">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    `;
+                }
+                fragment.appendChild(tr);
+            });
+
+            tbody.appendChild(fragment);
+        }
+
+        // DEBOUNCE DA BUSCA PARA EVITAR TRAVAMENTOS
+        document.getElementById('input-busca').addEventListener('input', () => {
+            clearTimeout(timeoutSearch);
+            timeoutSearch = setTimeout(renderizarTabela, 200);
+        });
+
+        // EDICÃO E SINCRONIZAÇÃO
+        function registrarEdicao(linha, campo, valor) {
+            const item = dbFull.find(i => i.linhaPlanilha === linha);
+            if (item) {
+                item[campo] = valor;
+                item.alterado = true;
+                temAlteracao = true;
+
+                document.getElementById('status-msg').innerHTML = `<i class="fa-solid fa-circle-dot" style="color: var(--warn)"></i> Modificações Pendentes`;
+                const btnSalvar = document.getElementById('btn-salvar');
+                btnSalvar.classList.remove('btn-disabled');
+                btnSalvar.classList.add('btn-brand');
+
+                clearTimeout(timeoutSave);
+                timeoutSave = setTimeout(executarSalvamento, 3000);
+            }
+        }
+
+        function salvarAlteracoesManual() {
+            if (!temAlteracao) return;
+            executarSalvamento();
+        }
+
+        function executarSalvamento() {
+            if (!temAlteracao) return;
+
+            document.getElementById('status-msg').innerHTML = `<i class="fa-solid fa-spinner fa-spin" style="color: var(--gold)"></i> Salvando...`;
+            const modificados = dbFull.filter(i => i.alterado);
+
+            if (typeof google !== 'undefined' && google.script) {
+                google.script.run.withSuccessHandler(() => {
+                    modificados.forEach(i => i.alterado = false);
+                    temAlteracao = false;
+                    document.getElementById('status-msg').innerHTML = `<i class="fa-solid fa-circle-check" style="color: var(--ok)"></i> Atualizado`;
+                    const btnSalvar = document.getElementById('btn-salvar');
+                    btnSalvar.classList.add('btn-disabled');
+                    btnSalvar.classList.remove('btn-brand');
+                    showToast("Registros atualizados com sucesso.");
+                }).salvarLote(modificados);
+            } else {
+                // Mock local
+                setTimeout(() => {
+                    modificados.forEach(i => i.alterado = false);
+                    temAlteracao = false;
+                    document.getElementById('status-msg').innerHTML = `<i class="fa-solid fa-circle-check" style="color: var(--ok)"></i> Atualizado`;
+                    document.getElementById('btn-salvar').classList.add('btn-disabled');
+                    showToast("Simulação: Alterações salvas!");
+                }, 800);
+            }
+        }
+
+        // MODAIS E INSERÇÃO
+        function abrirModal(anoPreDefinido = '') {
+            const form = document.getElementById('modal-form');
+            document.getElementById('modal-titulo').innerText = moduloAtual === 'Compras' ? 'Nova Solicitação de Compra' : 'Cadastrar Novo Bem Patrimonial';
+
+            if (moduloAtual === 'Compras') {
+                const anoAtual = anoPreDefinido || filtroAtual || new Date().getFullYear();
+                form.innerHTML = `
+                    <div class="form-group">
+                        <label>Ano Base</label>
+                        <input type="number" id="novo_ano" class="input-control" value="${anoAtual}">
+                    </div>
+                    <div class="form-group">
+                        <label>Quantidade Solicitada</label>
+                        <input type="number" id="novo_qtd" class="input-control" value="1" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label>Descrição do Item</label>
+                        <input type="text" id="novo_desc" class="input-control" placeholder="Ex: Cadeira de Escritório, Monitor...">
+                    </div>
+                `;
+            } else {
+                form.innerHTML = `
+                    <div class="form-group">
+                        <label>Local / Sala</label>
+                        <input type="text" id="novo_local" class="input-control" value="${filtroAtual}">
+                    </div>
+                    <div class="form-group">
+                        <label>Quantidade</label>
+                        <input type="number" id="novo_qtd" class="input-control" value="1" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label>Número de Tombamento</label>
+                        <input type="text" id="novo_tombamento" class="input-control" placeholder="Ex: UFF-567890 ou SEM PLACA">
+                    </div>
+                    <div class="form-group">
+                        <label>Descrição do Bem</label>
+                        <input type="text" id="novo_desc" class="input-control" placeholder="Ex: Mesa para Computador...">
+                    </div>
+                `;
+            }
+            document.getElementById('modal-overlay').classList.add('active');
+        }
+
+        function fecharModal() {
+            document.getElementById('modal-overlay').classList.remove('active');
+        }
+
+        function submeterNovoItem() {
+            const desc = document.getElementById('novo_desc').value;
+            if (!desc) {
+                showToast("A descrição do item é obrigatória.");
+                return;
+            }
+
+            const novoObj = {
+                tipo: moduloAtual,
+                quantidade: document.getElementById('novo_qtd').value || 1,
+                descricao: desc
+            };
+
+            if (moduloAtual === 'Compras') {
+                novoObj.ano = document.getElementById('novo_ano').value;
+                filtroAtual = novoObj.ano;
+            } else {
+                novoObj.tombamento = document.getElementById('novo_tombamento').value || 'SEM PLACA PATRIMONIAL';
+                novoObj.local = document.getElementById('novo_local').value;
+            }
+
+            fecharModal();
+            
+            if (typeof google !== 'undefined' && google.script) {
+                google.script.run.withSuccessHandler((novosDados) => {
+                    dbFull = novosDados;
+                    atualizarContadores();
+                    renderizarFiltros();
+                    renderizarTabela();
+                    showToast("Registro inserido no banco de dados.");
+                }).adicionarItem(novoObj);
+            } else {
+                novoObj.linhaPlanilha = Date.now();
+                dbFull.push(novoObj);
+                atualizarContadores();
+                renderizarFiltros();
+                renderizarTabela();
+                showToast("Simulação: Registro inserido.");
+            }
+        }
+
+        function excluirLinha(linha) {
+            const item = dbFull.find(i => i.linhaPlanilha === linha);
+            if (!item) return;
+
+            if (confirm(`Confirma a remoção definitiva do item "${item.descricao}"?`)) {
+                if (typeof google !== 'undefined' && google.script) {
+                    google.script.run.withSuccessHandler((novosDados) => {
+                        dbFull = novosDados;
+                        atualizarContadores();
+                        renderizarTabela();
+                        showToast("Item excluído.");
+                    }).excluirItem(linha);
+                } else {
+                    dbFull = dbFull.filter(i => i.linhaPlanilha !== linha);
+                    atualizarContadores();
+                    renderizarTabela();
+                    showToast("Simulação: Registro excluído.");
+                }
+            }
+        }
+
+        function iniciarNovoAno() {
+            const novo = prompt("Informe o novo ano base a ser cadastrado:");
+            if (novo && !isNaN(novo)) {
+                abrirModal(novo);
+            }
+        }
+
+        window.onload = iniciar;
+    </script>
+</body>
+</html>

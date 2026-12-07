@@ -1,0 +1,1766 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formulário de Planejamento Docente · SSN/UFF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root{
+  --paper-0:#F6F7F4;--paper-1:#FFFFFF;--paper-2:#EEF1EB;--paper-3:#E1E6DC;
+  --ink-0:#111B13;--ink-1:#1F2B21;--ink-2:#4B5A4E;--ink-3:#657367;
+  --line-1:#D8E0D4;--line-2:#B8C4B3;
+  --brand:#265C43;--brand-2:#173D2B;--brand-soft:#E4EFE8;--brand-text:#153827;--brand-glow:rgba(38,92,67,.16);
+  --gold:#B6860E;--gold-2:#7E5D08;--gold-soft:#FBF4DB;--gold-line:#DFC67A;
+  --danger:#B03A3A;--danger-soft:#F9E5E5;
+  --r-xs:4px;--r-sm:6px;--r:8px;--r-lg:10px;
+  --sh-xs:0 1px 2px rgba(17,27,19,.04);--sh-md:0 6px 20px rgba(17,27,19,.10);
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--paper-0);color:var(--ink-1);font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{font-family:'Source Serif 4',Georgia,serif;font-weight:600;letter-spacing:-.015em;margin:0;text-wrap:balance}
+::selection{background:var(--gold-soft);color:var(--ink-0)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+input,select,textarea,button{font:inherit;color:inherit}
+::-webkit-scrollbar{width:7px}::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:4px}
+
+/* Comunicado institucional no topo da página */
+.top-alert{background:var(--gold-soft);border-bottom:1px solid var(--gold-line);color:var(--ink-0);padding:14px 28px}
+.top-alert-inner{max-width:1320px;margin:0 auto;display:flex;align-items:flex-start;gap:12px}
+.top-alert-icon{color:var(--gold-2);font-size:15px;margin-top:3px;flex-shrink:0}
+.top-alert-body{font-size:13px;line-height:1.55;color:var(--ink-1)}
+.top-alert-body p{margin:0 0 5px}
+.top-alert-body p:last-child{margin-bottom:0}
+.top-alert-body strong{color:var(--brand-2)}
+
+header.dept{position:relative;color:#F4F7F3;padding:20px 28px 18px;background:var(--brand-2);border-bottom:3px solid var(--gold)}
+.hd-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;max-width:1320px;margin:0 auto}
+.hd-brand{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hd-kicker{font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#DFC67A}
+header.dept h1{font-size:20px;color:#FFFFFF;line-height:1.25}
+header.dept p{margin:2px 0 0;font-size:12.5px;color:rgba(244,247,243,.84)}
+.btn-manual-form{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:var(--r-sm);border:1px solid var(--gold-line);background:var(--gold-soft);color:var(--brand-2);font-size:12.5px;font-weight:600;cursor:pointer;transition:background-color .15s var(--ease),transform .15s var(--ease);white-space:nowrap;flex-shrink:0}
+.btn-manual-form:hover{background:#F4E4AD}
+.btn-manual-form:active{transform:translateY(1px)}
+.btn-manual-form:disabled{opacity:.65;cursor:not-allowed;transform:none}
+
+.subbar{background:var(--paper-1);border-bottom:1px solid var(--line-1);padding:10px 28px;position:sticky;top:0;z-index:40}
+.subbar-inner{max-width:1320px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.meta-items{display:flex;align-items:center;gap:0;flex-wrap:wrap;font-size:12px;color:var(--ink-2)}
+.meta-item{display:inline-flex;align-items:center;gap:6px;padding:2px 14px 2px 0;margin-right:14px;border-right:1px solid var(--line-1)}
+.meta-item:last-child{border-right:none;margin-right:0;padding-right:0}
+.meta-item i{color:var(--brand);font-size:11px}
+.meta-item strong{color:var(--ink-1);font-weight:600}
+.meta-item .val{color:var(--brand-text);font-weight:700;font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.meta-item.ok .val,.meta-item.ok{color:var(--brand-text)}
+.prog-wrap{display:flex;align-items:center;gap:10px;min-width:210px}
+.prog-track{flex:1;height:6px;border-radius:3px;background:var(--paper-3);overflow:hidden}
+.prog-fill{height:100%;width:0;border-radius:3px;background:var(--brand);transition:width .24s var(--ease)}
+.prog-wrap span{font-size:12px;color:var(--brand-text);font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:600;min-width:36px;text-align:right}
+
+.layout{max-width:1320px;margin:0 auto;padding:24px 28px;display:grid;grid-template-columns:272px 1fr;gap:24px;align-items:start}
+aside.sidebar{position:sticky;top:62px;background:var(--paper-1);border:1px solid var(--line-1);border-radius:var(--r-lg);box-shadow:var(--sh-xs);overflow:hidden}
+.sb-head{padding:12px 16px;background:var(--paper-2);border-bottom:1px solid var(--line-1);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);display:flex;justify-content:space-between;align-items:center}
+.sb-head .sb-total{color:var(--brand-text);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.nav-tab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;font-size:13px;color:var(--ink-2);cursor:pointer;border-bottom:1px solid var(--paper-2);transition:background-color .14s var(--ease),color .14s var(--ease)}
+.nav-tab:last-child{border-bottom:none}
+.nav-tab:hover{background:var(--paper-2);color:var(--ink-0)}
+.nav-tab .lbl{display:flex;align-items:center;gap:9px;min-width:0}
+.nav-tab .lbl>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-tab .step{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:var(--r-xs);background:var(--paper-2);border:1px solid var(--line-1);color:var(--ink-2);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:10.5px;font-weight:600;flex-shrink:0}
+.nav-tab.partial .step{background:var(--gold-soft);border-color:var(--gold-line);color:var(--gold-2)}
+.nav-tab.complete .step{background:var(--brand);border-color:var(--brand);color:#fff}
+.nav-tab.active{background:var(--brand-soft);color:var(--brand-text);font-weight:600}
+.count{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:var(--r-xs);background:var(--paper-2);border:1px solid var(--line-1);color:var(--ink-2);flex-shrink:0;min-width:24px;text-align:center}
+.count.full{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-text)}
+.nav-tab.partial .count{background:var(--gold-soft);border-color:var(--gold-line);color:var(--gold-2)}
+.sb-foot{padding:12px 16px;background:var(--paper-2);border-top:1px solid var(--line-1);font-size:11.5px;color:var(--ink-2);line-height:1.45}
+
+main{min-width:0}
+.panel{background:var(--paper-1);border:1px solid var(--line-1);border-radius:var(--r-lg);box-shadow:var(--sh-xs);margin-bottom:20px;overflow:hidden;scroll-margin-top:76px;transition:border-color .15s var(--ease)}
+.panel.invalid{border-color:var(--danger);box-shadow:0 0 0 3px var(--danger-soft)}
+.panel-head{padding:16px 22px 13px;border-bottom:1px solid var(--line-1);background:var(--paper-1);display:flex;gap:12px;align-items:baseline;justify-content:space-between}
+.panel-head-main{display:flex;gap:10px;align-items:baseline}
+.panel-step-num{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;font-weight:600;color:var(--brand);flex-shrink:0}
+.panel-title{font-size:16.5px;color:var(--ink-0)}
+.panel-sub{margin:3px 0 0;font-size:12px;color:var(--ink-3)}
+.panel-body{padding:18px 22px 22px}
+label{display:block;font-size:12px;color:var(--ink-2);font-weight:600;margin-bottom:5px}
+.req::after{content:" *";color:var(--danger)}
+.field{margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+input,select,textarea{width:100%;padding:8px 11px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--paper-1);font-size:13.5px;transition:border-color .14s var(--ease)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+textarea{resize:vertical;min-height:64px}
+select{appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%234B5A4E' stroke-width='2.2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:32px}
+.hint{font-size:11.5px;color:var(--ink-3);margin-top:6px;line-height:1.45}
+.pill-group{display:flex;flex-wrap:wrap;gap:7px}
+.pill-group button{border:1px solid var(--line-2);background:var(--paper-1);color:var(--ink-1);padding:7px 13px;border-radius:var(--r-sm);font-size:12.5px;font-weight:500;cursor:pointer;transition:background-color .14s var(--ease),border-color .14s var(--ease),color .14s var(--ease)}
+.pill-group button:hover{background:var(--paper-2);border-color:var(--brand)}
+.pill-group button.active{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.pill-group.check button.active{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-text)}
+.pill-group.block{flex-direction:column;gap:6px}
+.pill-group.block button{width:100%;text-align:left;border-radius:var(--r-sm);padding:10px 14px;font-size:13px;line-height:1.4}
+.reveal{margin-top:12px;padding:14px 16px;background:var(--paper-2);border:1px solid var(--line-2);border-radius:var(--r)}
+.entry{border:1px solid var(--line-1);border-radius:var(--r);padding:15px 16px;margin-bottom:12px;background:var(--paper-0)}
+.entry-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line-1)}
+.entry-head span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+.rm{border:none;background:none;color:var(--danger);cursor:pointer;font-size:12px;font-weight:600}
+.rm:hover{text-decoration:underline}
+.rm-inline{border:1px solid var(--line-2);background:var(--paper-1);color:var(--danger);cursor:pointer;border-radius:var(--r-sm);width:36px;flex-shrink:0}
+.multi-row{display:flex;gap:6px;margin-bottom:7px}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:var(--r-sm);border:1px solid var(--line-2);background:var(--paper-1);color:var(--ink-1);font-size:12.5px;font-weight:500;cursor:pointer;transition:background-color .14s var(--ease),border-color .14s var(--ease);white-space:nowrap}
+.btn:hover{border-color:var(--ink-3);background:var(--paper-2)}
+.btn i{font-size:11.5px}
+.btn-primary{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
+.btn-primary:hover{background:var(--brand-2);border-color:var(--brand-2);color:#fff}
+.btn-danger{background:var(--danger);color:#fff;border-color:var(--danger);font-weight:600}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-add{width:100%;justify-content:center;border-style:dashed;color:var(--brand-text)}
+.btn-add:hover{background:var(--brand-soft);border-color:var(--brand)}
+.btn-sm{padding:6px 11px;font-size:12px}
+.chips-box{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:var(--r-sm);padding:7px 9px;background:var(--paper-1);min-height:42px}
+.chips-box:empty{display:none}
+.chips-box.always{display:flex}
+.chips-box input{border:none;box-shadow:none!important;flex:1;min-width:160px;padding:4px}
+.chips-add{border:1px solid var(--line-2);background:var(--paper-2);color:var(--brand-text);border-radius:var(--r-sm);padding:5px 10px;font-size:11.5px;font-weight:600;cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;gap:5px;transition:background-color .14s var(--ease)}
+.chips-add:hover{background:var(--brand-soft);border-color:var(--brand)}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--brand-soft);border:1px solid #C2D6C8;color:var(--brand-text);border-radius:var(--r-xs);padding:3px 6px 3px 9px;font-size:12px;font-weight:600}
+.chip button{border:none;background:none;color:inherit;opacity:.6;cursor:pointer;font-size:14px;line-height:1}
+.chip button:hover{opacity:1}
+
+/* Dispensa por cargo de chefia */
+.dispensa-box{margin:12px 0 14px;padding:13px 15px;border:1px solid var(--line-1);border-radius:var(--r);background:var(--paper-2);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.dispensa-box.available{background:var(--gold-soft);border-color:var(--gold-line)}
+.dispensa-box.active{background:var(--brand-soft);border-color:var(--brand)}
+.dispensa-info{flex:1;min-width:220px}
+.dispensa-info strong{display:block;font-size:13px;color:var(--ink-0);margin-bottom:2px}
+.dispensa-info span{display:block;font-size:12px;color:var(--ink-2)}
+.btn-dispensa{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:var(--r-sm);border:1px solid var(--line-2);background:var(--paper-1);color:var(--ink-1);font-size:12.5px;font-weight:600;cursor:pointer;transition:background-color .14s var(--ease),border-color .14s var(--ease);white-space:nowrap}
+.btn-dispensa:hover:not(:disabled){border-color:var(--brand);color:var(--brand-text)}
+.btn-dispensa.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn-dispensa:disabled{opacity:.5;cursor:not-allowed;background:var(--paper-2);color:var(--ink-3)}
+.disc-list-disabled{opacity:.48;pointer-events:none;user-select:none}
+
+.disc-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line-1)}
+.disc-row:last-child{border-bottom:none}
+.disc-check{display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;min-width:240px;margin:0;font-weight:400}
+.disc-check input{width:16px;height:16px;accent-color:var(--brand);flex-shrink:0;cursor:pointer}
+.disc-name{font-size:13px;color:var(--ink-1)}
+.disc-code{font-size:11px;color:var(--ink-3);font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;margin-left:8px}
+.seg{display:inline-flex;gap:2px;background:var(--paper-2);border:1px solid var(--line-2);border-radius:var(--r-sm);padding:2px;flex-shrink:0}
+.seg button{border:none;background:none;padding:4px 10px;border-radius:var(--r-xs);font-size:11.5px;font-weight:600;color:var(--ink-2);cursor:pointer}
+.seg button.active{background:var(--brand);color:#fff}
+.disc-req{font-size:12px;color:var(--ink-2);margin-bottom:12px}
+.actions-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.received-card{display:none;margin-top:16px;padding:18px 20px;border:1px solid var(--brand);border-radius:var(--r-lg);background:var(--brand-soft);color:var(--brand-text)}
+.received-card.show{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.received-icon{width:36px;height:36px;border-radius:var(--r-sm);background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.received-body{flex:1;min-width:240px}
+.received-body h3{font-size:16px;color:var(--brand-2);margin:0 0 4px}
+.received-body p{margin:0;font-size:13px;color:var(--ink-1);line-height:1.5}
+.received-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,16px);background:var(--ink-0);color:#fff;padding:10px 16px;border-radius:var(--r-sm);font-size:13px;opacity:0;pointer-events:none;transition:transform .16s var(--ease),opacity .16s var(--ease);z-index:400;max-width:90vw;text-align:center}
+.toast.show{transform:translate(-50%,0);opacity:1}
+.toast.ok{background:var(--brand-2)}.toast.err{background:var(--danger)}
+.modal-overlay{position:fixed;inset:0;background:rgba(17,27,19,.52);display:flex;align-items:center;justify-content:center;padding:20px;z-index:300;opacity:0;visibility:hidden;transition:opacity .16s var(--ease),visibility .16s var(--ease)}
+.modal-overlay.show{opacity:1;visibility:visible}
+.modal{background:var(--paper-1);border:1px solid var(--line-2);border-top:3px solid var(--gold);border-radius:var(--r-lg);max-width:840px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:var(--sh-md);transform:translateY(8px);transition:transform .16s var(--ease)}
+.modal-overlay.show .modal{transform:none}
+.modal-head{padding:16px 22px 13px;border-bottom:1px solid var(--line-1);display:flex;justify-content:space-between;align-items:flex-start;gap:14px;background:var(--paper-1);border-radius:var(--r-lg) var(--r-lg) 0 0}
+.modal-head h3{font-size:17px;color:var(--ink-0)}
+.modal-head p{margin:3px 0 0;font-size:12px;color:var(--ink-3)}
+.modal-close{border:none;background:none;font-size:22px;line-height:1;color:var(--ink-3);cursor:pointer;width:32px;height:32px;border-radius:var(--r-sm);flex-shrink:0}
+.modal-close:hover{background:var(--paper-2);color:var(--ink-0)}
+.modal-body{padding:16px 22px;overflow-y:auto;flex:1}
+.modal-foot{padding:13px 22px;border-top:1px solid var(--line-1);display:flex;justify-content:flex-end;gap:10px;background:var(--paper-2);border-radius:0 0 var(--r-lg) var(--r-lg);flex-wrap:wrap}
+.review-section{margin-bottom:12px;padding:12px 14px;background:var(--paper-0);border-radius:var(--r);border:1px solid var(--line-1)}
+.review-section h4{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--brand-text);margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--line-1);display:flex;align-items:center;gap:8px}
+.review-section h4 i{color:var(--gold-2);font-size:11px}
+.review-row{display:grid;grid-template-columns:180px 1fr;gap:8px;font-size:12.5px;padding:5px 0;border-bottom:1px dashed var(--line-1)}
+.review-row:last-child{border-bottom:none}
+.review-row .k{color:var(--ink-3);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;padding-top:3px}
+.review-row .v{color:var(--ink-1);white-space:pre-wrap;word-break:break-word}
+.review-empty{color:var(--ink-3);font-style:italic;font-size:12px;padding:4px 0}
+.review-chips{display:flex;flex-wrap:wrap;gap:5px}
+.review-chip{background:var(--brand-soft);border:1px solid #C2D6C8;color:var(--brand-text);border-radius:var(--r-xs);padding:2px 8px;font-size:11px;font-weight:600}
+.review-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;background:var(--paper-1)}
+.review-table th{text-align:left;background:var(--paper-2);padding:6px 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);border-bottom:1px solid var(--line-1)}
+.review-table td{padding:6px 8px;border-bottom:1px solid var(--line-1);vertical-align:top}
+.review-table tr:last-child td{border-bottom:none}
+#manualModal{z-index:320}
+#confirmModal{z-index:360}
+.modal.sm{max-width:440px}
+.confirm-msg{margin:0;font-size:13.5px;line-height:1.55;color:var(--ink-1);white-space:pre-line}
+.mf-hd{background:var(--brand-2);color:#F4F7F3;padding:15px 18px;border-bottom:3px solid var(--gold);border-radius:var(--r);margin-bottom:14px}
+.mf-hd small{display:block;color:#DFC67A;font-weight:700;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+.mf-hd h1{color:#fff;margin:4px 0 3px;font-size:17px}
+.mf-hd div{font-size:12px;color:rgba(244,247,243,.86)}
+.mf-box{background:var(--gold-soft);border:1px solid var(--gold-line);padding:10px 13px;border-radius:var(--r-sm);margin:10px 0;font-size:12.5px;color:var(--ink-1)}
+.mf-box.green{background:var(--brand-soft);border-color:#C2D6C8;color:var(--brand-text)}
+.mf-step{margin-top:12px;padding:6px 11px;background:var(--paper-2);border:1px solid var(--line-1);border-bottom:2px solid var(--brand);border-radius:var(--r-sm);font-weight:700;font-size:13px;color:var(--ink-0)}
+ul.mf-list{margin:6px 0 10px 20px;padding:0;font-size:12.5px;color:var(--ink-1)}
+ul.mf-list li{margin:4px 0}
+#printArea{display:none}
+@media(max-width:900px){.layout{grid-template-columns:1fr}aside.sidebar{position:static}.subbar{position:static}}
+@media(max-width:640px){.review-row{grid-template-columns:1fr;gap:2px}.modal-foot{flex-direction:column-reverse}.modal-foot button{width:100%;justify-content:center}.grid2{grid-template-columns:1fr}.top-alert{padding:14px 16px}.meta-item{border-right:none;margin-right:10px;padding-right:0}}
+@media print{aside.sidebar,.subbar,.actions-row,header.dept,.modal-close,.modal-foot{display:none}.layout{display:block;padding:0}.panel{box-shadow:none;break-inside:avoid}body{background:#fff}body.printing-area>*:not(#printArea){display:none!important}body.printing-area #printArea{display:block;padding:12px}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+<script src="/_aistudio-iframe.js?v=29045eb3"></script></head>
+<body>
+
+<div class="top-alert" role="region" aria-label="Comunicado da Comissão de Planejamento">
+  <div class="top-alert-inner">
+    <div class="top-alert-icon" aria-hidden="true"><i class="fa-solid fa-circle-info"></i></div>
+    <div class="top-alert-body">
+      <p><strong>Prezadas/os docentes,</strong></p>
+      <p>Este levantamento tem como objetivo alimentar o planejamento do próximo semestre do Departamento de Serviço Social de Niterói (SSN).<br>Solicitamos que o preencham com atenção às informações de oferta e disponibilidades.</p>
+      <p>Atenciosamente, <strong>Comissão de Planejamento – SSN</strong></p>
+    </div>
+  </div>
+</div>
+
+<header class="dept">
+  <div class="hd-inner">
+    <div class="hd-brand">
+      <span class="hd-kicker">UFF · Escola de Serviço Social · SSN</span>
+      <h1>Formulário de Planejamento Docente</h1>
+      <p>Departamento de Serviço Social de Niterói · <span id="hdPeriodo"></span></p>
+    </div>
+    <button type="button" class="btn-manual-form" id="btnManualForm" title="Baixar guia rápido em PDF com instruções antes de preencher">
+      <i class="fa-solid fa-book-open"></i>
+      <span>Manual de Instruções (PDF)</span>
+    </button>
+  </div>
+</header>
+
+<div class="subbar"><div class="subbar-inner">
+  <div class="meta-items">
+    <span class="meta-item"><i class="fa-solid fa-calendar-days"></i><strong>Planejamento</strong><span class="val" id="subPeriodo"></span></span>
+    <span class="meta-item"><i class="fa-solid fa-layer-group"></i><strong>Etapas</strong><span class="val" id="subEtapasVal">8</span></span>
+    <span class="meta-item" id="autosaveChip"><span id="autosave">Preenchimento em sessão ativa</span></span>
+  </div>
+  <div class="prog-wrap"><div class="prog-track"><div class="prog-fill" id="progFill"></div></div><span id="progPct">0%</span></div>
+</div></div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sb-head"><span>Etapas do formulário</span><span class="sb-total" id="sbTotal">0/8</span></div>
+    <div id="navlist"></div>
+    <div class="sb-foot">
+      Confira todas as etapas antes de clicar em <strong>Revisar e enviar</strong>.
+    </div>
+  </aside>
+
+  <main>
+    <div id="deadlineBanner" role="alert" style="display:none;margin:0 0 18px;padding:16px 20px;border:1px solid var(--gold-line);border-radius:8px;background:var(--gold-soft);color:#5b4314"><strong>Prazo encerrado</strong><div id="deadlineText" style="margin-top:4px"></div></div>
+    <form id="form" novalidate>
+
+      <section class="panel" id="identificacao">
+        <div class="panel-head"><div class="panel-head-main"><span class="panel-step-num">01</span>
+          <div><h3 class="panel-title">Identificação</h3><p class="panel-sub">Preencha seus dados de identificação</p></div></div></div>
+        <div class="panel-body">
+          <div class="field"><label class="req" for="email">E-mail pessoal institucional (@id.uff.br)</label>
+            <input type="email" id="email" placeholder="docente@id.uff.br" autocomplete="email">
+          </div>
+          <div class="field"><label class="req" for="nome">Nome do docente</label>
+            <select id="nome"><option value="">Selecione...</option></select>
+          </div>
+
+          <div class="field"><label class="req" for="nivel">Em qual nível o docente se encontra?</label>
+            <select id="nivel">
+              <option value="">Selecione...</option>
+              <option>Substituto</option><option>Assistente I</option><option>Adjunto I</option><option>Adjunto II</option>
+              <option>Adjunto III</option><option>Adjunto IV</option><option>Associado I</option><option>Associado II</option>
+              <option>Associado III</option><option>Associado IV</option><option>Titular</option>
+            </select>
+          </div>
+          <div class="reveal" id="substWrap" style="display:none">
+            <div class="field"><label class="req" for="substNome">Nome do(a) Substituto(a)</label><input id="substNome" placeholder="Nome completo"></div>
+            <div class="field" style="margin-bottom:0"><label class="req" for="substSiape">SIAPE do(a) Substituto(a)</label><input id="substSiape" placeholder="Número do SIAPE" inputmode="numeric"></div>
+          </div>
+          <div class="grid2">
+            <div class="field"><label for="cress">Nº CRESS-RJ (opcional)</label><input id="cress" placeholder="Resposta curta"></div>
+            <div class="field"><label class="req" for="cargo">Atividade de Administração / Chefia</label>
+              <select id="cargo">
+                <option value="">Selecione...</option>
+                <option>Não exercendo cargo</option><option>Direção ESS</option><option>Vice-Direção ESS</option><option>Chefia de Departamento SSN</option><option>Subchefia de Departamento SSN</option><option>Coordenação de Curso ESS</option><option>Subcoordenação de Curso ESS</option><option>Coordenação de Estágio</option><option>Coordenação de Extensão</option><option>Coordenação de Pós-Graduação</option><option>Vice-Coordenação de Pós-Graduação</option>
+                <option>Na Proad (Administração)</option><option>Na Proaes (Assuntos Estudantis)</option><option>Na Proex (Extensão)</option><option>Na Progepe (Gestão de Pessoas)</option><option>Na Prograd (Graduação)</option><option>Na Proppi (Pesquisa, Pós-graduação e Inovação)</option><option>Na Proplan (Planejamento)</option><option>Na Reitoria (Eleito ou Indicado para...)</option><option>Outro Cargo UFF limitante de hora em Sala de Aula</option>
+              </select>
+            </div>
+          </div>
+          <div class="reveal" id="cargoFuncaoWrap" style="display:none;margin-top:12px">
+            <label class="req" for="cargoFuncao">Cargo/Função</label>
+            <select id="cargoFuncao"><option value="">Selecione...</option><option>Pró-Reitor(a)</option><option>Pró-Reitor(a) adjunto(a)</option><option>Coordenador(a)</option><option>Secretária(o) Administrativa(o)</option></select>
+          </div>
+          <div class="reveal" id="cargoOutroWrap" style="display:none">
+            <label class="req" for="cargoOutro">Especifique o cargo</label>
+            <input id="cargoOutro" placeholder="Especifique em até 40 caracteres" maxlength="40">
+          </div>
+          <div class="field" style="margin-top:14px;margin-bottom:0">
+            <label class="req" for="licencaProxSem">Entrará em Licença no próximo semestre?</label>
+            <select id="licencaProxSem">
+              <option value="">Selecione...</option>
+              <option value="Sim">Sim</option>
+              <option value="Não">Não</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="disciplinas">
+        <div class="panel-head"><div class="panel-head-main"><span class="panel-step-num">02</span>
+          <div><h3 class="panel-title">Disciplinas da Graduação</h3><p class="panel-sub req">Selecione as disciplinas que deseja ministrar no próximo semestre</p></div></div></div>
+        <div class="panel-body">
+          <p class="disc-req">Não necessariamente serão atendidas pela comissão de planejamento.</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <strong style="font-size:12.5px;color:var(--ink-1)">Disciplinas Obrigatórias</strong>
+            <span class="count" id="discCount">0/4</span>
+          </div>
+          <p class="disc-req">Assinale, obrigatoriamente, ao menos 4 opções de possibilidades de oferta (disciplinas diferentes, não apenas horários diferentes), em ordem alfabética. Ao marcar, escolha o turno.</p>
+
+          <div class="dispensa-box" id="dispensaBox">
+            <div class="dispensa-info">
+              <strong>Dispensa por Cargo de Chefia</strong>
+              <span id="dispensaHint">Disponível apenas quando um cargo de administração/chefia é selecionado na etapa Identificação.</span>
+            </div>
+            <button type="button" class="btn-dispensa" id="btnDispensaChefia" disabled aria-pressed="false">
+              <i class="fa-solid fa-user-shield"></i>
+              <span>Dispensado por cargo de chefia</span>
+            </button>
+          </div>
+
+          <div class="dispensa-box available" id="dispensaLicencaBox" style="display:none">
+            <div class="dispensa-info">
+              <strong>Dispensa por Licença</strong>
+              <span id="dispensaLicencaHint">Licença para o próximo semestre informada na etapa Identificação. Caso deseje não selecionar disciplinas obrigatórias por conta da licença, clique no botão ao lado.</span>
+            </div>
+            <button type="button" class="btn-dispensa" id="btnDispensaLicenca" aria-pressed="false">
+              <i class="fa-solid fa-calendar-check"></i>
+              <span>Dispensado por licença</span>
+            </button>
+          </div>
+
+          <div class="disc-dias-box" id="discDiasBox" style="margin:0 0 14px;padding:12px 15px;border:1px solid var(--line-1);border-radius:var(--r);background:var(--paper-0);transition:.2s var(--ease)"><label style="margin-bottom:8px">Dias da semana preferenciais (opcional)</label><div class="pill-group" id="discDias"></div></div>
+          <div id="discList"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="optativas">
+        <div class="panel-head"><div class="panel-head-main"><span class="panel-step-num">03</span>
+          <div><h3 class="panel-title">Interesse em Optativas</h3><p class="panel-sub">Núcleo de fundamentação de interesse para ministrar disciplina optativa</p></div></div></div>
+        <div class="panel-body">
+          <div class="field"><label>Núcleo de Fundamentação (escolha única)</label><div class="pill-group" id="optNucleo"></div></div>
+          <div id="optOutroWrap" class="reveal" style="display:none"><label for="optOutro">Especifique a opção</label><input id="optOutro" placeholder="Descreva o núcleo/tema de interesse"></div>
+          <div id="optDisciplinaWrap" class="reveal" style="display:none"><label for="optDisciplina">Nome da Disciplina Optativa</label><input id="optDisciplina" list="dl-opt-cat" placeholder="Título da disciplina que deseja propor/ministrar"><datalist id="dl-opt-cat"></datalist></div>
+          <div id="optTurnoWrap" class="reveal" style="display:none"><div style="margin-bottom:12px"><label>Turno</label><div class="pill-group" id="optTurno"></div></div><div><label>Dias da semana preferenciais (opcional)</label><div class="pill-group" id="optDias"></div></div></div>
+          <div id="optConfirmWrap" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--line-1)">
+            <p class="hint" style="margin-bottom:10px">Apresentado o interesse, o docente fica ciente de que vai para uma fila originada em pedidos de semestres anteriores, relação entregue à Comissão de Planejamento.</p>
+            <button type="button" class="btn" id="optConfirmBtn"><i class="fa-solid fa-check"></i>Estou ciente e confirmo</button>
+          </div>
+          <div id="optQueueBar" style="margin-top:14px;padding:12px 14px;border:1px solid var(--line-1);border-radius:var(--r);background:var(--paper-0);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <div style="font-size:12.5px;color:var(--ink-2)"><strong>Fila de Optativas:</strong> O Departamento SSN e a Comissão de Planejamento definem o quantitativo semestral de disciplinas optativas ofertadas.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-sm" id="btnVerFilaOpt"><i class="fa-solid fa-list-ol"></i>Ver Fila &amp; Critérios</button>
+              <button type="button" class="btn btn-sm" id="btnBaixarFilaOpt"><i class="fa-solid fa-download"></i>Baixar Resumo da Fila</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="orientacao">
+        <div class="panel-head"><div class="panel-head-main"><span class="panel-step-num">04</span>
+          <div><h3 class="panel-title">Possibilidades de Orientação e Temas de Interesse</h3><p class="panel-sub">Panorama de orientação na graduação e pós-graduação</p></div></div></div>
+        <div class="panel-body">
+          <div class="field"><label>Possibilidades de Orientação para o próximo período</label><div class="pill-group" id="oriQtd"></div></div>
+          <div id="oriJustifWrap" class="reveal" style="display:none"><label for="oriJustif">Justifique</label><textarea id="oriJustif" placeholder="Explique o motivo de não ter vagas de orientação no momento"></textarea></div>
+          <div class="field" style="margin-top:16px"><label>Quantidade de Orientandos de Graduação no período corrente</label><div class="pill-group" id="oriAtual"></div></div>
+          <div class="field"><label id="lblTemas">Temas de pesquisa disponíveis para orientação de alunos</label>
+            <div class="chips-box always" id="chips-temas"><input placeholder="Ex.: Gênero, raça e classe" aria-label="Adicionar tema de pesquisa para orientação"><button type="button" class="chips-add" id="btnAddTema"><i class="fa-solid fa-plus"></i>Adicionar</button></div>
+            <p class="hint">Você pode digitar um ou mais temas (separados por Enter ou ponto e vírgula <code>;</code>); o texto digitado também é salvo automaticamente ao avançar.</p>
+          </div>
+          <div class="field" style="margin-top:16px;margin-bottom:0"><label>Quantidade de Orientandos de Pós-Graduação no período corrente</label><div class="pill-group" id="oriPosAtual"></div></div>
+        </div>
+      </section>
+
+      <section class="panel" id="pesquisa">
+        <div class="panel-head"><div class="panel-head-main"><span class="panel-step-num">05</span>
+          <div><h3 class="panel-title">Projetos de Pesquisa</h3><p class="panel-sub">Núcleos/grupos que você integra, pesquisadores e linhas envolvidas</p></div></div></div>
+        <div class="panel-body"><div id="list-pesquisa"></div>
+          <button type="button" class="btn btn-add" id="btnAddPesquisa"><i class="fa-solid fa-plus"></i>Informar Projeto/Núcleo</button>
+        </div>
+      </section>
+
+      <section class="panel" id="extensao">
+        <div class="panel-head"><div class="panel-head-main"><span class="panel-step-num">06</span>
+          <div><h3 class="panel-title">Ações de Extensão</h3><p class="panel-sub">Cursos, programas ou projetos de extensão que você coordena ou coparticipa</p></div></div></div>
+        <div class="panel-body"><div id="list-extensao"></div>
+          <button type="button" class="btn btn-add" id="btnAddExtensao"><i class="fa-solid fa-plus"></i>Adicionar ação de extensão</button>
+        </div>
+      </section>
+
+      <section class="panel" id="licenca">
+        <div class="panel-head"><div class="panel-head-main"><span class="panel-step-num">07</span>
+          <div><h3 class="panel-title">Programação de Licença</h3><p class="panel-sub">Solicitação de licença para o ano de <strong id="licYearLbl"></strong></p></div></div></div>
+        <div class="panel-body">
+          <p class="disc-req" style="margin-top:0">Marque a opção que melhor se aplica ao seu planejamento de licença para <strong id="licYearInstr"></strong>. As vagas ofertadas neste formulário seguem o calendário institucional.</p>
+          <div class="field"><label>Selecione uma opção</label><div class="pill-group block" id="licencaPills"></div></div>
+          <div id="licencaOutroWrap" class="reveal" style="display:none">
+            <label for="licencaOutro">Especifique (máximo 20 caracteres)</label>
+            <input id="licencaOutro" maxlength="20" placeholder="Resposta curta">
+            <p class="hint">Limite de 20 caracteres. <span id="licencaOutroCount">0/20</span></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="sugestoes">
+        <div class="panel-head"><div class="panel-head-main"><span class="panel-step-num">08</span>
+          <div><h3 class="panel-title">Sugestões</h3><p class="panel-sub">Espaço para sugestões ou informações importantes para o planejamento</p></div></div></div>
+        <div class="panel-body"><textarea id="sugestoesTxt" style="min-height:110px" placeholder="Escreva aqui suas sugestões ou outras informações relevantes..."></textarea></div>
+      </section>
+
+      <div class="actions-row">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn" id="btnClear"><i class="fa-solid fa-trash"></i>Apagar respostas</button>
+          <button type="button" class="btn" id="btnPrint"><i class="fa-solid fa-print"></i>Imprimir / PDF das respostas</button>
+        </div>
+        <button type="submit" class="btn btn-primary" id="btnReview"><i class="fa-solid fa-list-check"></i>Revisar e enviar</button>
+      </div>
+
+      <section class="received-card" id="receivedCard" role="status" aria-live="polite" aria-hidden="true">
+        <div class="received-icon"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="received-body">
+          <h3>O formulário foi finalizado e enviado para o Departamento SSN</h3>
+          <p id="receivedText">O formulário foi finalizado e enviado para o Departamento SSN.</p>
+          <div class="received-actions">
+            <button type="button" class="btn btn-sm" id="btnPrintReceipt"><i class="fa-solid fa-print"></i>Imprimir / Salvar comprovante (PDF)</button>
+            <button type="button" class="btn btn-sm" id="btnNewSubmission"><i class="fa-solid fa-rotate-right"></i>Novo envio</button>
+          </div>
+        </div>
+      </section>
+    </form>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal-overlay" id="reviewModal" role="dialog" aria-modal="true" aria-labelledby="reviewTitle" aria-hidden="true">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3 id="reviewTitle"><i class="fa-solid fa-clipboard-check" style="color:var(--brand);margin-right:6px"></i>Confira suas respostas</h3>
+        <p>Revise as informações abaixo antes de enviar. Você pode voltar e ajustar qualquer bloco.</p>
+      </div>
+      <button type="button" class="modal-close" id="modalClose" aria-label="Fechar">×</button>
+    </div>
+    <div class="modal-body" id="reviewBody"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="modalEdit"><i class="fa-solid fa-pen"></i>Voltar e editar</button>
+      <button type="button" class="btn btn-primary" id="modalConfirm"><i class="fa-solid fa-paper-plane"></i>Confirmar envio</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="manualModal" role="dialog" aria-modal="true" aria-labelledby="manualTitle" aria-hidden="true">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3 id="manualTitle"><i class="fa-solid fa-book-open" style="color:var(--brand);margin-right:6px"></i>Manual de Instruções do Formulário</h3>
+        <p>Guia rápido das 8 etapas para consulta ou impressão em PDF.</p>
+      </div>
+      <button type="button" class="modal-close" id="manualClose" aria-label="Fechar">×</button>
+    </div>
+    <div class="modal-body" id="manualBody"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="manualCloseBtn">Fechar</button>
+      <button type="button" class="btn btn-primary" id="manualPrintBtn"><i class="fa-solid fa-print"></i>Imprimir / Salvar como PDF</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-hidden="true">
+  <div class="modal sm">
+    <div class="modal-head">
+      <div>
+        <h3 id="confirmTitle">Confirmação</h3>
+      </div>
+      <button type="button" class="modal-close" id="confirmClose" aria-label="Fechar">×</button>
+    </div>
+    <div class="modal-body"><p class="confirm-msg" id="confirmText"></p></div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="confirmCancel">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="confirmOk">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="optFilaModal" role="dialog" aria-modal="true" aria-labelledby="optFilaTitle" aria-hidden="true">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3 id="optFilaTitle"><i class="fa-solid fa-list-ol" style="color:var(--brand);margin-right:6px"></i>Fila de Optativas &amp; Critérios SSN</h3>
+        <p id="optFilaPosMsg">Consulta transparente ao posicionamento e critérios definidos pelo Departamento SSN e Comissão de Planejamento.</p>
+      </div>
+      <button type="button" class="modal-close" id="optFilaClose" aria-label="Fechar">×</button>
+    </div>
+    <div class="modal-body" id="optFilaBody"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="optFilaCloseBtn">Fechar</button>
+      <button type="button" class="btn btn-primary" id="optFilaDownloadBtn"><i class="fa-solid fa-download"></i>Baixar Resumo (HTML/TXT)</button>
+    </div>
+  </div>
+</div>
+
+<div id="printArea" aria-hidden="true"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ───────── Período ───────── */
+function dataSaoPaulo(){
+  const parts = new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date());
+  const v = {}; parts.forEach(p => { if (p.type !== 'literal') v[p.type] = Number(p.value); });
+  return {year:v.year, month:v.month, day:v.day};
+}
+function getPeriodo(){
+  const d=dataSaoPaulo(), y=d.year, m=d.month;
+  if (m === 11 || m === 12) return (y+1)+'.1';
+  if (m >= 1 && m <= 7) return y+'.1';
+  return y+'.2';
+}
+const DATA_FORM = dataSaoPaulo();
+const PERIODO = "2027.1";
+$('hdPeriodo').textContent = 'Planejamento ' + PERIODO;
+$('subPeriodo').textContent = PERIODO;
+const PRAZO_SEMESTRE1_ABERTO = DATA_FORM.month >= 11 || DATA_FORM.month <= 3;
+const PRAZO_SEMESTRE2_ABERTO = DATA_FORM.month >= 8 && DATA_FORM.month <= 9;
+const PRAZO_ENCERRADO = PERIODO.split('.')[1] === '1' ? !PRAZO_SEMESTRE1_ABERTO : !PRAZO_SEMESTRE2_ABERTO;
+const DATA_LIMITE = PERIODO.split('.')[1] === '1' ? '31 de março de '+PERIODO.split('.')[0] : '30 de setembro de '+PERIODO.split('.')[0];
+const LIC_YEAR = (function(){ const p = PERIODO.split('.'), a = parseInt(p[0], 10); return p[1] === '1' ? a + 1 : a + 2; })();
+$('licYearLbl').textContent = LIC_YEAR;
+$('licYearInstr').textContent = LIC_YEAR;
+const IS_SEMESTRE_2 = PERIODO.split('.')[1] === '2';
+const TOTAL_ETAPAS = IS_SEMESTRE_2 ? 7 : 8;
+if ($('subEtapasVal')) $('subEtapasVal').textContent = String(TOTAL_ETAPAS);
+if (IS_SEMESTRE_2) {
+  if ($('licenca')) $('licenca').style.display = 'none';
+  const sugStep = document.querySelector('#sugestoes .panel-step-num');
+  if (sugStep) sugStep.textContent = '07';
+  const manSub = document.querySelector('#manualModal .modal-head p');
+  if (manSub) manSub.textContent = 'Guia rápido das 7 etapas para consulta ou impressão em PDF.';
+}
+
+/* ───────── Dados fixos (SIAPE não fica no navegador) ───────── */
+let DOCENTES = ["ADRIANA RAMOS","ADRIANA SOARES DUTRA","ADRIANYCE ANGELICA SILVA DE SOUSA","ANA CAROLINA BRANDAO VAZQUEZ","ANA CRISTINA OLIVEIRA DE OLIVEIRA","ANA LIVIA ADRIANO","ANA PAULA ORNELLAS MAURIEL","ANDRE AUGUSTO PEREIRA BRANDAO","ANDREA ARAUJO DO VALE","ANGELA MAGALHAES VASCONCELOS","ANTONIO CESAR PIMENTEL CALDEIRA","AUREA CRISTINA SANTOS DIAS","CAMILA CARDUZ ROCHA","DOUGLAS RIBEIRO BARBOZA","EBE CAMPINHA DOS SANTOS","EBLIN JOSEPH FARAGE","ELIANE MARTINS DE SOUZA GUIMARAES","EMILIE FAEDO DELLA GIUSTINA","ETHIENE DA PURIFICAÇÃO DOS ANJOS SANTOS","FABIO DO NASCIMENTO SIMAS","FRANCINE HELFREICH COUTINHO DOS SANTOS","FRANCISCO HENRIQUE DA COSTA ROZENDO","GLEYCE FIGUEIREDO DE LIMA","GUSTAVO FRANCA GOMES","IVAN DUCATTI","JACQUELINE ALINE BOTELHO LIMA BARBOZA","JANAINA ALBUQUERQUE DE CAMARGO","JAVIER BLANK","JOAO BOSCO HORA GOIS","JULIA APARECIDA SOARES DE PAULA","JULIANO ZANCANELO REZENDE","JUSSARA FRANCISCA DE ASSIS DOS SANTOS","KATIA REGINA DE SOUZA LIMA","LARISSA DAHMER PEREIRA","LENAUA DE VASCONCELOS COSTA LOBATO","LETICIA BATISTA DA SILVA","LUCI FARIA PINHEIRO","LUCIA MARIA DA SILVA SOARES","LUIZ MARCOS DE LIMA JORGE","LUZIA HELENA GALAXE DE LIMA TAVARES","MARCO MARQUES PESTANA DE AGUIAR GUEDES","MARIA CRISTINA PAULO RODRIGUES","MONICA DE CASTRO MAIA SENNA","PAULA DOS SANTOS KROPF","PRISCILA KEIKO COSSUAL SAKURADA","ROBSON ROBERTO DA SILVA","RODRIGO SILVA LIMA","SANDRA REGINA VAZ DA SILVA","SULAMITA BEZERRA DE LIMA","TATHIANA MEYRE DA SILVA GOMES","TATIANA DAHMER PEREIRA","TATIANA RANGEL REIS","VALERIA ROSA BICUDO"];
+
+/* Disciplinas em ordem alfabética (retiradas SSN00280, SSN00281, SSN00282) */
+let DISCIPLINAS_GRAD = [
+  ["ACUMULAÇÃO CAPITALISTA E QUESTÃO SOCIAL-A","SSN00284"],
+  ["CIDADANIA, DIREITOS SOCIAIS E ESPAÇOS SÓCIO-POLÍTICOS","SSN00143"],
+  ["DIREITOS HUMANOS E LEGISLAÇÃO SOCIAL","SSN00285"],
+  ["FAMÍLIAS, POLÍTICAS SOCIAIS E SERVIÇO SOCIAL NO BRASIL","SSN00289"],
+  ["FORMAÇÃO SOCIAL BRASILEIRA","SSN00290"],
+  ["FUNDAMENTOS HISTÓRICOS E TEÓRICO-METODOLÓGICOS DO SERVIÇO SOCIAL I-A","SSN00291"],
+  ["FUNDAMENTOS HISTÓRICOS E TEÓRICO-METODOLÓGICOS DO SERVIÇO SOCIAL II-A","SSN00292"],
+  ["FUNDAMENTOS HISTÓRICOS E TEÓRICO-METODOLÓGICOS DO SERVIÇO SOCIAL III-A","SSN00293"],
+  ["FUNDAMENTOS HISTÓRICOS TEÓRICOS E METODOLÓGICOS DO SERVIÇO SOCIAL - IV","SSN00294"],
+  ["FUNDAMENTOS ONTOLÓGICOS DA ÉTICA E ÉTICA PROFISSIONAL","SSN00295"],
+  ["INTRODUÇÃO À CRÍTICA DA ECONOMIA POLÍTICA","SSN00296"],
+  ["INTRODUÇÃO AO SERVIÇO SOCIAL-A","SSN00298"],
+  ["INTRODUÇÃO AOS ESTUDOS FILOSÓFICOS - A","SSN00299"],
+  ["MOVIMENTOS SOCIAIS E SERVIÇO SOCIAL","SSN00300"],
+  ["OFICINA DE SUPERVISÃO DE ESTÁGIO EM SERVIÇO SOCIAL","SSN00322"],
+  ["OFICINA DE SUPERVISÃO DE ESTÁGIO II","SSN00323"],
+  ["OFICINA TEÓRICO-PRÁTICA DO SERVIÇO SOCIAL I-A","SSN00301"],
+  ["OFICINA TEÓRICO-PRÁTICA DO SERVIÇO SOCIAL II-A","SSN00302"],
+  ["ORIENTAÇÃO DE PROJETO DE TRABALHO DE CONCLUSÃO DE CURSO","SSN00303"],
+  ["ORIENTAÇÃO DE TRABALHO DE CONCLUSÃO DE CURSO I - A","SSN00304"],
+  ["ORIENTAÇÃO DE TRABALHO DE CONCLUSÃO DE CURSO II-A","SSN00305"],
+  ["PENSAMENTO SOCIAL I-A","SSN00306"],
+  ["PENSAMENTO SOCIAL II - A","SSN00311"],
+  ["PESQUISA SOCIAL E SERVIÇO SOCIAL","SSN00307"],
+  ["PLANEJAMENTO SOCIAL E SERVIÇO SOCIAL","SSN00308"],
+  ["POLÍTICA SOCIAL I - A","SSN00309"],
+  ["POLÍTICA SOCIAL II - A","SSN00310"],
+  ["QUESTÃO ÉTNICO-RACIAL NO BRASIL E SERVIÇO SOCIAL","SSN00313"],
+  ["QUESTÃO URBANA, AGRÁRIA E AMBIENTAL","SSN00314"],
+  ["RELAÇÕES SOCIAIS DE GÊNERO, QUESTÃO SOCIAL E SERVIÇO SOCIAL","SSN00315"],
+  ["SERVIÇO SOCIAL E OS ESPAÇOS SÓCIO-OCUPACIONAIS","SSN00316"],
+  ["SUPERVISÃO ACADÊMICA DE ESTÁGIO I-A","SSN00317"],
+  ["SUPERVISÃO ACADÊMICA DE ESTÁGIO II - A","SSN00318"],
+  ["SUPERVISÃO ACADÊMICA DE ESTÁGIO III - A","SSN00319"],
+  ["TEORIA POLÍTICA","SSN00320"],
+  ["UNIVERSIDADE E PRODUÇÃO DO CONHECIMENTO","SSN00321"]
+].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
+DISCIPLINAS_GRAD = (typeof DISCIPLINAS_GRAD !== 'undefined' ? DISCIPLINAS_GRAD : []).filter(d => !['SSN00303', 'SSN00304', 'SSN00305'].includes(String(d[1] || '').toUpperCase()));
+let OPTATIVAS_CAT = [];
+
+const OPT_NUCLEOS = ["Não tenho interesse.","Vida Social e Formação Social Brasileira.","Políticas Sociais e Serviço Social.","Serviço Social, geração e classes sociais.","Fundamentos do Serviço Social.","Outro (adicionar opção)"];
+const OPT_TURNOS = ["Vespertino","Noturno","A critério da comissão de Planejamento"];
+const ORI_QTD = ["Nenhum","1","2","3"];
+const ORI_ATUAL = ["Nenhum","1","2","3","4","5","Mais de 5"];
+const LIC_OPT = ["Não tenho interesse ou possibilidade de licença para o ano de " + LIC_YEAR, "Capacitação", "Pós-Doc", "Outro"];
+const TIPOS_EXT = ['Curso','Programa','Projeto'];
+const CARGOS_SEM_CHEFIA = ['', 'Não exercendo cargo'];
+const CARGOS_COM_ESPECIFICACAO = ['Na Reitoria (Eleito ou Indicado para...)', 'Outro Cargo UFF limitante de hora em Sala de Aula'];
+
+/* ───────── Utilidades ───────── */
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const dividir = s => String(s || '').split(/\s*(?:;|\n|\||·)\s*/).map(x => x.trim()).filter(Boolean);
+function toast(msg, kind){
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (kind ? ' ' + kind : '');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove('show'), kind === 'err' ? 5200 : 3400);
+}
+const ERRO_REDE = 'Não foi possível falar com o servidor. Verifique sua conexão e tente novamente.';
+const TEM_GS = !!(window.google && google.script && google.script.run);
+function srv(fn){
+  const args = Array.prototype.slice.call(arguments, 1);
+  return new Promise((resolve, reject) => {
+    if (!TEM_GS) {
+      if (fn === 'saveResponse') {
+        console.log('Payload (modo teste):', args[0]);
+        try { window.parent && window.parent.postMessage({ type: 'ssn-form-submit', payload: args[0] }, '*'); } catch (e) {}
+        return setTimeout(() => resolve({ ok: true, demo: true, mensagem: 'Modo de teste: envio simulado com sucesso (confira o payload registrado).' }), 450);
+      }
+      return resolve({ ok: true, encontrado: false });
+    }
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(err => reject(new Error(err && err.message ? String(err.message) : 'rede')))[fn].apply(null, args);
+  });
+}
+
+/* ───────── Pills ───────── */
+function buildPills(container, options, opts){
+  opts = opts || {};
+  container.innerHTML = options.map(o => '<button type="button" data-val="' + esc(o) + '">' + esc(o) + '</button>').join('');
+  container.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (opts.multi) btn.classList.toggle('active');
+      else { container.querySelectorAll('button').forEach(b => b.classList.remove('active')); btn.classList.add('active'); }
+      if (opts.onchange) opts.onchange(getPillValue(container, opts.multi));
+      tocar();
+    });
+  });
+}
+function getPillValue(c, multi){
+  const a = [].slice.call(c.querySelectorAll('button.active')).map(b => b.dataset.val);
+  return multi ? a : (a[0] || '');
+}
+function setPillValue(c, val, multi){
+  c.querySelectorAll('button').forEach(b => {
+    if (multi) b.classList.toggle('active', Array.isArray(val) && val.indexOf(b.dataset.val) >= 0);
+    else b.classList.toggle('active', b.dataset.val === val);
+  });
+}
+
+/* ───────── Identificação ───────── */
+const nomeSel = $('nome');
+const INATIVOS_SET = new Set(["ETHIENE DA PURIFICACAO DOS ANJOS SANTOS"].map(n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim()));
+DOCENTES = DOCENTES.filter(n => !INATIVOS_SET.has(String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim()));
+function renderDocentesSelect(listaDocs){
+  const cur = nomeSel.value;
+  DOCENTES = (listaDocs || DOCENTES).filter(n => !INATIVOS_SET.has(String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim())).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  nomeSel.innerHTML = '<option value="">Selecione...</option>';
+  DOCENTES.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; nomeSel.appendChild(o); });
+  ['Substituto','Novo docente'].forEach(v => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = v === 'Substituto' ? 'Sou substituto(a) — informar meus dados' : 'Sou docente e não estou na lista — cadastrar';
+    nomeSel.appendChild(o);
+  });
+  if (cur && [].some.call(nomeSel.options, o => o.value === cur)) nomeSel.value = cur;
+}
+function aplicarCatalogoFormulario(r){
+  if (!r || r.ok === false) return;
+  if (Array.isArray(r.docentes) && r.docentes.length) {
+    const nomesEfetivos = r.docentes.filter(d => d && d.tipo !== 'Substituto' && d.ativo !== false && d.nome).map(d => d.nome);
+    if (nomesEfetivos.length) renderDocentesSelect(nomesEfetivos);
+  }
+  if (Array.isArray(r.disciplinas) && r.disciplinas.length) {
+    DISCIPLINAS_GRAD = r.disciplinas.slice().sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
+    if (typeof renderDisciplinas === 'function' && $('discList')) renderDisciplinas();
+  }
+  if (Array.isArray(r.optativas)) {
+    OPTATIVAS_CAT = r.optativas.slice();
+    const dl = $('dl-opt-cat');
+    if (dl) dl.innerHTML = OPTATIVAS_CAT.map(op => '<option value="' + esc(op.nome) + '" label="' + esc((op.codigo || '') + (op.enfase ? ' · Ênfase: ' + op.enfase : '')) + '"></option>').join('');
+  }
+  if (typeof drawPesquisa === 'function' && state && state.pesquisa.length) drawPesquisa();
+  if (typeof drawExtensao === 'function' && state && state.extensao.length) drawExtensao();
+}
+renderDocentesSelect(DOCENTES);
+try {
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    google.script.run.withSuccessHandler(aplicarCatalogoFormulario).listarConfiguracaoFormulario();
+  }
+} catch(e) {}
+try {
+  if (typeof BroadcastChannel !== 'undefined') {
+    const ch = new BroadcastChannel('ssn-catalog-sync');
+    ch.onmessage = ev => {
+      const msg = ev && ev.data;
+      if (!msg || !msg.type) return;
+      if (msg.type === 'disc-added' && msg.item) {
+        if (msg.item.tipo === 'Optativa') {
+          if (!OPTATIVAS_CAT.some(x => x.codigo === msg.item.codigo)) OPTATIVAS_CAT.push(msg.item);
+          aplicarCatalogoFormulario({ ok: true, optativas: OPTATIVAS_CAT });
+        } else {
+          if (!DISCIPLINAS_GRAD.some(x => x[1] === msg.item.codigo)) {
+            DISCIPLINAS_GRAD.push([msg.item.nome, msg.item.codigo]);
+            aplicarCatalogoFormulario({ ok: true, disciplinas: DISCIPLINAS_GRAD });
+          }
+        }
+      } else if (msg.type === 'doc-confirmed' && typeof msg.nome === 'string' && msg.nome) {
+        const alvo = norm(msg.nome);
+        if (msg.tipo === 'Substituto' || msg.ativo === false) {
+          const filtrada = DOCENTES.filter(d => norm(d) !== alvo);
+          if (filtrada.length !== DOCENTES.length) {
+            if (norm(nomeSel.value) === alvo) { nomeSel.value = ''; nomeSel.dispatchEvent(new Event('change')); }
+            renderDocentesSelect(filtrada);
+            drawPesquisa(); drawExtensao();
+          }
+        } else if (!DOCENTES.some(d => norm(d) === alvo)) {
+          renderDocentesSelect(DOCENTES.concat([msg.nome]));
+          drawPesquisa(); drawExtensao();
+        }
+      } else if (msg.type === 'doc-removed' && typeof msg.nome === 'string' && msg.nome) {
+        const alvo = norm(msg.nome);
+        const filtrada = DOCENTES.filter(d => norm(d) !== alvo);
+        if (filtrada.length !== DOCENTES.length) {
+          if (norm(nomeSel.value) === alvo) { nomeSel.value = ''; nomeSel.dispatchEvent(new Event('change')); }
+          renderDocentesSelect(filtrada);
+          drawPesquisa(); drawExtensao();
+        }
+      }
+    };
+  }
+} catch(e) {}
+
+let semBuscaAnterior = false;
+nomeSel.addEventListener('change', function(){
+  $('substWrap').style.display = (this.value === 'Substituto' || this.value === 'Novo docente') ? 'block' : 'none';
+  $('substNome').previousElementSibling.textContent = this.value === 'Novo docente' ? 'Nome completo do docente' : 'Nome completo do(a) substituto(a)';
+  $('substSiape').previousElementSibling.textContent = this.value === 'Novo docente' ? 'SIAPE do novo docente' : 'SIAPE do(a) Substituto(a)';
+});
+const cargosProReitoria = ['Na Proad (Administração)','Na Proaes (Assuntos Estudantis)','Na Proex (Extensão)','Na Progepe (Gestão de Pessoas)','Na Prograd (Graduação)','Na Proppi (Pesquisa, Pós-graduação e Inovação)','Na Proplan (Planejamento)'];
+const temCargoChefia = () => {
+  const c = $('cargo').value;
+  return !!c && !CARGOS_SEM_CHEFIA.includes(c);
+};
+$('cargo').addEventListener('change', function(){
+  const precisaEspec = CARGOS_COM_ESPECIFICACAO.includes(this.value);
+  $('cargoOutroWrap').style.display = precisaEspec ? 'block' : 'none';
+  $('cargoFuncaoWrap').style.display = cargosProReitoria.includes(this.value) ? 'block' : 'none';
+  if (!precisaEspec) $('cargoOutro').value = '';
+  if (!cargosProReitoria.includes(this.value)) $('cargoFuncao').value = '';
+  if (!temCargoChefia() && state.dispensadoChefia) state.dispensadoChefia = false;
+  syncDispensaChefia();
+});
+$('licencaProxSem').addEventListener('change', function(){
+  if (this.value !== 'Sim' && state.dispensadoLicenca) state.dispensadoLicenca = false;
+  syncDispensaChefia();
+});
+function resetarFormulario(){
+  try { localStorage.removeItem(RASCUNHO); } catch (e) {}
+  ['email','substNome','substSiape','cress','cargoOutro','optOutro','optDisciplina','oriJustif','licencaOutro','sugestoesTxt'].forEach(id => { if ($(id)) $(id).value = ''; });
+  ['nome','nivel','cargo','cargoFuncao','licencaProxSem'].forEach(id => { if ($(id)) $(id).value = ''; });
+  if (typeof chipsInput !== 'undefined' && chipsInput) chipsInput.value = '';
+  ['substWrap','cargoOutroWrap','cargoFuncaoWrap','oriJustifWrap','licencaOutroWrap'].forEach(id => { if ($(id)) $(id).style.display = 'none'; });
+  ['optNucleo','optTurno','oriQtd','oriAtual','oriPosAtual','licencaPills'].forEach(id => { if ($(id)) setPillValue($(id), ''); });
+  if ($('optDias')) setPillValue($('optDias'), [], true);
+  if ($('discDias')) setPillValue($('discDias'), [], true);
+  optConfirmed = false; updateOptConfirmBtn(); applyOptReveals();
+  state.disciplinas = {}; state.dispensadoChefia = false; state.dispensadoLicenca = false;
+  state.pesquisa = [novaPesq()]; state.extensao = [novaExt()];
+  limparTemas();
+  $('licencaOutroCount').textContent = '0/20';
+  $('autosave').textContent = 'Preenchimento em sessão ativa';
+  document.querySelectorAll('.panel.invalid').forEach(p => p.classList.remove('invalid'));
+  const card = $('receivedCard');
+  if (card) { card.classList.remove('show'); card.setAttribute('aria-hidden', 'true'); }
+  syncDispensaChefia(); drawPesquisa(); drawExtensao(); renderNav();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+let clearArmTimer = null;
+$('btnClear').addEventListener('click', function(){
+  if (!this.dataset.armed) {
+    this.dataset.armed = '1';
+    this._origHtml = this.innerHTML;
+    this.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>Confirmar limpeza?';
+    this.classList.add('btn-danger');
+    clearTimeout(clearArmTimer);
+    clearArmTimer = setTimeout(() => {
+      delete this.dataset.armed;
+      this.classList.remove('btn-danger');
+      if (this._origHtml) this.innerHTML = this._origHtml;
+    }, 3500);
+    return;
+  }
+  clearTimeout(clearArmTimer);
+  delete this.dataset.armed;
+  this.classList.remove('btn-danger');
+  if (this._origHtml) this.innerHTML = this._origHtml;
+  resetarFormulario();
+  toast('Formulário limpo.', 'ok');
+});
+
+/* ───────── Optativas ───────── */
+let optConfirmed = false;
+function updateOptConfirmBtn(){
+  const b = $('optConfirmBtn');
+  b.classList.toggle('btn-primary', optConfirmed);
+  b.innerHTML = optConfirmed ? '<i class="fa-solid fa-check-double"></i>Confirmado' : '<i class="fa-solid fa-check"></i>Estou ciente e confirmo';
+}
+function applyOptReveals(){
+  const val = getPillValue($('optNucleo'), false), interesse = !!val && val !== 'Não tenho interesse.';
+  $('optOutroWrap').style.display = val === 'Outro (adicionar opção)' ? 'block' : 'none';
+  ['optDisciplinaWrap','optTurnoWrap','optConfirmWrap'].forEach(id => { $(id).style.display = interesse ? 'block' : 'none'; });
+}
+buildPills($('optNucleo'), OPT_NUCLEOS, { onchange: () => { applyOptReveals(); optConfirmed = false; updateOptConfirmBtn(); } });
+const DIAS_PREF_OPTS = ['Seg','Ter','Qua','Qui','Sex','A critério da Comissão de Planejamento'];
+const CRITERIO_COMISSAO_LBL = 'A critério da Comissão de Planejamento';
+function buildDayPrefPills(container){
+  if (!container) return;
+  container.innerHTML = DIAS_PREF_OPTS.map(o => '<button type="button" data-val="' + esc(o) + '">' + esc(o) + '</button>').join('');
+  container.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.val;
+      if (val === CRITERIO_COMISSAO_LBL) {
+        const was = btn.classList.contains('active');
+        container.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        if (!was) btn.classList.add('active');
+      } else {
+        const critBtn = container.querySelector('button[data-val="' + CRITERIO_COMISSAO_LBL + '"]');
+        if (critBtn) critBtn.classList.remove('active');
+        btn.classList.toggle('active');
+      }
+      tocar();
+    });
+  });
+}
+buildPills($('optTurno'), OPT_TURNOS);
+buildDayPrefPills($('optDias'));
+buildDayPrefPills($('discDias'));
+
+const PT_SIGLAS_SET = new Set(['UFF','SSN','ESS','PROGRAD','PROEX','PROAES','PROGEPE','PROPLAN','PROPPI','PROAD','PIBIC','PIBID','PIBITI','CAPES','CNPQ','FAPERJ','TCC','SAE','OTP','NETESS','UFFESPA','HDMI','AC','EV','OP','PDF','LGPD','CRESS','SIAPE','UERJ','UFRJ','FIOCRUZ','SUAS','SUS','INSS','ONU','CNJ']);
+const PT_PREP_SET = new Set(['de','da','do','das','dos','e','em','na','no','nas','nos','a','o','as','os','com','por','para','ao','aos','à','às','ou','sob','entre','sem']);
+function isUpperCaseDominant(s){
+  const letters = String(s || '').replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '');
+  if (letters.length < 3) return false;
+  let up = 0;
+  for (let i = 0; i < letters.length; i++) if (letters[i] === letters[i].toUpperCase() && letters[i] !== letters[i].toLowerCase()) up++;
+  return (up / letters.length) >= 0.72;
+}
+function ptTitleCase(input){
+  const s = String(input || '').trim().replace(/\s+/g, ' ');
+  if (!s || !isUpperCaseDominant(s)) return s;
+  const words = s.split(' ');
+  return words.map((w, idx) => {
+    const clean = w.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ0-9-]/g, '');
+    const upClean = clean.toUpperCase();
+    if (PT_SIGLAS_SET.has(upClean)) return w.toUpperCase();
+    const low = w.toLowerCase();
+    if (idx > 0 && idx < words.length - 1 && PT_PREP_SET.has(low)) return low;
+    return low.charAt(0).toUpperCase() + low.slice(1);
+  }).join(' ');
+}
+function ptSentCase(input){
+  const s = String(input || '').trim();
+  if (!s || !isUpperCaseDominant(s)) return s;
+  return s.toLowerCase().replace(/(^|[.!?\n]\s*)([a-zà-öø-ÿ])/g, (_, p, c) => p + c.toUpperCase())
+    .replace(/\b([a-z]{2,8})\b/gi, m => PT_SIGLAS_SET.has(m.toUpperCase()) ? m.toUpperCase() : m);
+}
+
+const FILA_OPTATIVAS_DATA = [{"pos":1,"docente":"Valeria Rosa Bicudo","prioridade":"Não tem participação anterior a 2024.2","observacoes":"Licença / Afastamento ativo (reserva p/ retorno)"},{"pos":2,"docente":"Camila Carduz Rocha","prioridade":"Não tem participação anterior a 2024.2","observacoes":"Prioritário na fila do período"},{"pos":3,"docente":"João Bosco Hora Gois","prioridade":"Não tem participação anterior a 2024.2","observacoes":"Prioritário na fila do período"},{"pos":4,"docente":"Francisco Henrique da Costa Rozendo","prioridade":"Não tem participação anterior a 2024.2","observacoes":"Prioritário na fila do período"},{"pos":5,"docente":"Adriana Soares Dutra","prioridade":"Não tem participação anterior a 2024.2","observacoes":"Prioritário na fila do período"},{"pos":6,"docente":"André Augusto Pereira Brandão","prioridade":"Não tem participação anterior a 2024.2","observacoes":"Licença / Afastamento ativo (reserva p/ retorno)"},{"pos":7,"docente":"Sandra Regina Vaz da Silva","prioridade":"Não tem participação anterior a 2024.2","observacoes":"Prioritário na fila do período"},{"pos":8,"docente":"Emilie Faedo Della Giustina","prioridade":"Não tem participação anterior a 2024.2","observacoes":"Prioritário na fila do período"},{"pos":9,"docente":"Jacqueline Aline Botelho Lima","prioridade":"Não tem participação anterior a 2024.2","observacoes":"Prioritário na fila do período"},{"pos":10,"docente":"Priscila Keiko Cossual Sakurada","prioridade":"Participou em 2024.2","observacoes":"Elegível na fila (próximo período ou ampliação da oferta)"},{"pos":11,"docente":"Luiz Marcos de Lima Jorge","prioridade":"Participou em 2024.2","observacoes":"Elegível na fila (próximo período ou ampliação da oferta)"},{"pos":12,"docente":"Ângela Magalhães Vasconcelos","prioridade":"Participou em 2024.2","observacoes":"VERIFICAR: TEM OPTATIVA NA GRADE; A FILA NÃO REGISTRA 2027.1"},{"pos":13,"docente":"Tatiana Rangel Reis","prioridade":"Participou em 2025.1","observacoes":"Bloco III (Apto a partir de 2027.2)"},{"pos":14,"docente":"Rodrigo Silva Lima","prioridade":"Participou em 2025.1","observacoes":"Bloco III (Apto a partir de 2027.2)"},{"pos":15,"docente":"Lucilia Carvalho da Silva","prioridade":"Participou em 2025.1","observacoes":"Bloco III (Apto a partir de 2027.2)"},{"pos":16,"docente":"Lenaura de Vasconcelos Costa Lobato","prioridade":"Participou em 2025.1","observacoes":"Licença / Afastamento ativo (reserva p/ retorno)"},{"pos":17,"docente":"Fábio do Nascimento Simas","prioridade":"Participou em 2025.1","observacoes":"Bloco III (Apto a partir de 2027.2)"},{"pos":18,"docente":"Ebe Campinha dos Santos","prioridade":"Participou em 2025.1","observacoes":"Bloco III (Apto a partir de 2027.2)"},{"pos":19,"docente":"Kátia Regina de Souza Lima","prioridade":"Participou em 2025.2","observacoes":"Bloco IV (Apto a partir de 2028.1)"},{"pos":20,"docente":"Janaina Albuquerque de Camargo","prioridade":"Participou em 2025.2","observacoes":"Licença / Afastamento ativo (reserva p/ retorno)"},{"pos":21,"docente":"Julia Aparecida Soares de Paula","prioridade":"Participou em 2026.1","observacoes":"VERIFICAR: TEM OPTATIVA NA GRADE; A FILA NÃO REGISTRA 2027.1"},{"pos":22,"docente":"Gustavo França Gomes","prioridade":"Participou em 2026.1","observacoes":"VERIFICAR: TEM OPTATIVA NA GRADE; A FILA NÃO REGISTRA 2027.1"},{"pos":23,"docente":"Andréa Araujo do Vale","prioridade":"Participou em 2026.1","observacoes":"VERIFICAR: TEM OPTATIVA NA GRADE; A FILA NÃO REGISTRA 2027.1"},{"pos":24,"docente":"Robson Roberto da Silva","prioridade":"Participou em 2026.1","observacoes":"VERIFICAR: TEM OPTATIVA NA GRADE; A FILA NÃO REGISTRA 2027.1"},{"pos":25,"docente":"Luzia Helena Galaxe de Lima","prioridade":"Participou em 2026.2","observacoes":"Bloco V (Apto a partir de 2029.1)"},{"pos":26,"docente":"Sulamita Bezerra de Lima","prioridade":"Participou em 2026.1 e 2026.2","observacoes":"VERIFICAR: TEM OPTATIVA NA GRADE; A FILA NÃO REGISTRA 2027.1"}];
+const CRITERIOS_FILA_DATA = [{"codigo":"VIG-01","titulo":"Vigência do Pedido","descricao":"O pedido via formulário cria a possibilidade de ministrar optativa a partir do ano seguinte (ex.: pedido em 2026.2 gera aptidão em 2027.2)."},{"codigo":"VIG-02","titulo":"Interstício Mínimo de 4 Semestres","descricao":"O(a) docente não pode ter ministrado disciplina optativa nos últimos 4 semestres letivos."},{"codigo":"VIG-03","titulo":"Licenças e Afastamentos","descricao":"Ausência de licença ou afastamento no semestre requerido; se houver licença legal, reserva a prioridade no retorno."},{"codigo":"VIG-04","titulo":"Disponibilidade em Grade Horária","descricao":"A disciplina proposta precisa encaixar na grade horária do curso sem choque de sala ou horário obrigatório do período."},{"codigo":"VIG-05","titulo":"Permanência e Rotatividade (~8 semestres)","descricao":"Permanecer solicitando até ser atendido(a) e, após ofertar a optativa, migrar para o final da fila (ciclo estimado de 4 anos / 8 semestres)."},{"codigo":"VIG-06","titulo":"Deliberação Departamental & Comissão de Planejamento","descricao":"O Departamento SSN e a Comissão de Planejamento definem semestralmente a quantidade de turmas optativas ofertadas conforme a demanda e deliberam sobre casos excepcionais em plenária."},{"codigo":"GES-01","titulo":"Sincronização Obrigatória Fila × Grade","descricao":"Toda oferta confirmada em Grade (OP) desloca automaticamente o(a) docente ao fim da fila e reinicia a quarentena de 4 semestres, evitando ofertas fora de ordem."},{"codigo":"GES-02","titulo":"Regra de Adiamento Controlado (\"Pulo\" Limitado)","descricao":"Máximo 1 adiamento voluntário sem perda de posição; no 2º consecutivo vai para o fim da fila. Licença legal garante até 2 semestres preservando a ponta; incompatibilidade de grade não consome o limite."},{"codigo":"GES-03","titulo":"Renovação Semestral Obrigatória","descricao":"Confirmar interesse semestralmente no Formulário de Planejamento mantendo ementa atualizada; omissão sem justificativa aplica penalidade de -10 pts ou fim da fila."},{"codigo":"GES-04","titulo":"Entrada de Novos Docentes / Estágio Probatório","descricao":"Ingressa após o último docente da fila vigente; em ingresso simultâneo no mesmo semestre, ordena-se pela Tabela de Pontuação Objetiva e CH na graduação."},{"codigo":"PTS-01","titulo":"Antiguidade na Fila de Espera","descricao":"Tempo contínuo de espera com renovação ativa sem ter sido contemplado(a)."},{"codigo":"PTS-02","titulo":"Ensino Regular na Graduação (últimos 4 sem.)","descricao":"1,0 pt por disciplina obrigatória ministrada na graduação nos últimos 4 semestres (teto de 8,0 pts)."},{"codigo":"PTS-03","titulo":"Interstício / Ineditismo","descricao":"1,5 pt por semestre adicional após cumprir 4 semestres sem ministrar optativa; docente que nunca ministrou recebe 6,0 pts fixos."},{"codigo":"PTS-04","titulo":"Chefia ou Gestão Departamental","descricao":"Exercício de chefia, coordenação ou vice-direção nos últimos 2 semestres letivos."},{"codigo":"PTS-05","titulo":"Não Renovação Semestral","descricao":"Omissão na confirmação semestral via formulário sem licença formal registrada."},{"codigo":"DEP-01","titulo":"Opção de Oferta Departamental de Optativas","descricao":"Por decisão do Departamento SSN e da Comissão de Planejamento, diante da procura discente e disponibilidade docente, o quantitativo semestral de turmas optativas pode ser ajustado diretamente na Opção do Planejamento."},{"codigo":"ART-01","titulo":"Art. 1º — Ingresso, Precedência e Vigência","descricao":"Ingresso mediante manifestação no Formulário SSN após o último da fila vigente (§1º); simultaneidade ordenada pela Tabela de Pontuação (§2º); pedido gera aptidão a partir do ano letivo subsequente (§3º)."},{"codigo":"ART-02","titulo":"Art. 2º — Elegibilidade e Sincronização com a Grade","descricao":"Requer ausência de oferta optativa nos últimos 4 semestres, ausência de afastamento e compatibilidade horária (§1º). Oferta confirmada desloca o(a) docente ao final da fila e reinicia a contagem (§2º)."},{"codigo":"ART-03","titulo":"Art. 3º — Renovação, Adiamentos e Desempate","descricao":"Renovação obrigatória a cada semestre (§1º); máx. 1 recusa voluntária preservando posição, 2ª vai ao fim da fila, afastamento legal até 2 semestres (§2º); empate resolvido por maior CH em graduação no último semestre (§3º)."}];
+function renderOptFilaBody(){
+  const body = $('optFilaBody'), msg = $('optFilaPosMsg');
+  if (!body) return;
+  const docSel = nomeSel ? nomeSel.value : '';
+  const mine = docSel && docSel !== 'Substituto' && docSel !== 'Novo docente'
+    ? FILA_OPTATIVAS_DATA.find(f => norm(f.docente) === norm(docSel))
+    : null;
+  if (msg) {
+    msg.textContent = mine
+      ? ('Sua posição registrada na Fila de Optativas: #' + mine.pos + ' (' + (mine.prioridade || 'em acompanhamento') + ').')
+      : 'A definição do quantitativo semestral de optativas pertence ao Departamento SSN e à Comissão de Planejamento.';
+  }
+  const critHtml = CRITERIOS_FILA_DATA.length
+    ? '<div class="review-section"><h4>Critérios Ativos (Departamento SSN &amp; Comissão de Planejamento)</h4>' +
+      CRITERIOS_FILA_DATA.map(c => '<div class="review-row"><div class="k">' + esc(c.codigo) + '</div><div class="v"><strong>' + esc(c.titulo) + '</strong> — ' + esc(c.descricao) + '</div></div>').join('') +
+      '</div>'
+    : '<div class="review-section"><h4>Critérios Departamento SSN</h4><div class="v">O Departamento SSN e a Comissão de Planejamento definem o quantitativo semestral de turmas optativas, considerando vigência do pedido, interstício de 4 semestres e regularidade no formulário.</div></div>';
+  const filaHtml = FILA_OPTATIVAS_DATA.length
+    ? '<div class="review-section"><h4>Posicionamento Atual na Fila (' + FILA_OPTATIVAS_DATA.length + ' docentes)</h4>' +
+      '<table class="review-table"><thead><tr><th style="width:48px">#</th><th>Docente</th><th>Histórico / Prioridade</th><th>Observação</th></tr></thead><tbody>' +
+      FILA_OPTATIVAS_DATA.map(f => {
+        const isMe = mine && mine.pos === f.pos;
+        return '<tr' + (isMe ? ' style="background:var(--brand-soft);font-weight:600"' : '') + '><td>' + esc(f.pos) + '</td><td>' + esc(f.docente) + (isMe ? ' (Você)' : '') + '</td><td>' + esc(f.prioridade) + '</td><td>' + esc(f.observacoes || '—') + '</td></tr>';
+      }).join('') + '</tbody></table></div>'
+    : '<div class="review-empty">A fila completa pode ser consultada na Secretaria do Departamento SSN.</div>';
+  body.innerHTML = critHtml + filaHtml;
+}
+function baixarResumoFilaTxt(){
+  const linhas = [
+    'DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI (SSN/ESS/UFF)',
+    'FILA DE OPTATIVAS & CRITÉRIOS DO DEPARTAMENTO — ' + PERIODO,
+    'Observação: O Departamento SSN e a Comissão de Planejamento definem o quantitativo semestral de disciplinas optativas ofertadas.',
+    '',
+    'CRITÉRIOS ATIVOS:',
+    ...CRITERIOS_FILA_DATA.map(c => '- [' + c.codigo + '] ' + c.titulo + ': ' + c.descricao),
+    '',
+    'FILA ATUAL (' + FILA_OPTATIVAS_DATA.length + '):',
+    ...FILA_OPTATIVAS_DATA.map(f => '#' + f.pos + ' | ' + f.docente + ' | ' + f.prioridade + (f.observacoes ? ' | ' + f.observacoes : ''))
+  ];
+  baixarBlobArquivo('Fila_Optativas_Criterios_SSN_' + PERIODO.replace('.', '_') + '.txt', new Blob([linhas.join('\n')], { type: 'text/plain;charset=utf-8' }));
+  toast('Resumo da Fila de Optativas baixado.', 'ok');
+}
+if ($('btnVerFilaOpt')) $('btnVerFilaOpt').addEventListener('click', () => { renderOptFilaBody(); abrirDialogoOverlay($('optFilaModal'), $('optFilaClose')); });
+if ($('btnBaixarFilaOpt')) $('btnBaixarFilaOpt').addEventListener('click', baixarResumoFilaTxt);
+if ($('optFilaDownloadBtn')) $('optFilaDownloadBtn').addEventListener('click', baixarResumoFilaTxt);
+if ($('optFilaClose')) $('optFilaClose').addEventListener('click', () => fecharDialogoOverlay($('optFilaModal')));
+if ($('optFilaCloseBtn')) $('optFilaCloseBtn').addEventListener('click', () => fecharDialogoOverlay($('optFilaModal')));
+if ($('optFilaModal')) $('optFilaModal').addEventListener('click', e => { if (e.target === $('optFilaModal')) fecharDialogoOverlay($('optFilaModal')); });
+$('optConfirmBtn').addEventListener('click', () => { optConfirmed = !optConfirmed; updateOptConfirmBtn(); tocar(); });
+['optDisciplina','optOutro'].forEach(id => $(id).addEventListener('input', () => { if (optConfirmed) { optConfirmed = false; updateOptConfirmBtn(); } }));
+
+/* ───────── Orientação ───────── */
+buildPills($('oriQtd'), ORI_QTD, { onchange: v => { $('oriJustifWrap').style.display = v === 'Nenhum' ? 'block' : 'none'; } });
+buildPills($('oriAtual'), ORI_ATUAL);
+buildPills($('oriPosAtual'), ORI_ATUAL);
+buildPills($('licencaPills'), LIC_OPT, { onchange: v => {
+  $('licencaOutroWrap').style.display = v === 'Outro' ? 'block' : 'none';
+  if (v !== 'Outro') $('licencaOutro').value = '';
+} });
+$('licencaOutro').addEventListener('input', function(){ $('licencaOutroCount').textContent = this.value.length + '/20'; });
+
+/* ───────── Estado ───────── */
+const state = { disciplinas: {}, dispensadoChefia: false, dispensadoLicenca: false, pesquisa: [], extensao: [], temas: [] };
+
+const temLicencaProxSem = () => $('licencaProxSem') && $('licencaProxSem').value === 'Sim';
+const motivoDispensaAtivo = () => {
+  if (state.dispensadoLicenca && temLicencaProxSem()) return 'licenca';
+  if (state.dispensadoChefia && temCargoChefia()) return 'chefia';
+  return '';
+};
+const estaDispensado = () => !!motivoDispensaAtivo();
+
+/* Disciplinas + integração com Cargo de Chefia e Licença */
+function syncDispensaChefia(){
+  const podeChefia = temCargoChefia();
+  const ativoChefia = podeChefia && state.dispensadoChefia;
+  const box = $('dispensaBox'), btn = $('btnDispensaChefia'), hint = $('dispensaHint');
+  btn.disabled = !podeChefia || PRAZO_ENCERRADO;
+  btn.classList.toggle('active', ativoChefia);
+  btn.setAttribute('aria-pressed', ativoChefia ? 'true' : 'false');
+  box.classList.toggle('available', podeChefia && !ativoChefia);
+  box.classList.toggle('active', ativoChefia);
+  if (!podeChefia) {
+    hint.textContent = 'Disponível apenas quando um cargo de administração/chefia é selecionado na etapa Identificação.';
+  } else if (ativoChefia) {
+    hint.textContent = 'Cargo informado ("' + $('cargo').value + '"). Você está dispensado(a) de escolher disciplinas obrigatórias; clique no botão ao lado para reabilitar a seleção.';
+  } else {
+    hint.textContent = 'Cargo informado ("' + $('cargo').value + '"). Caso deseje não selecionar disciplinas obrigatórias por conta do cargo, clique no botão ao lado.';
+  }
+
+  const podeLic = temLicencaProxSem();
+  const ativoLic = podeLic && state.dispensadoLicenca;
+  const boxLic = $('dispensaLicencaBox'), btnLic = $('btnDispensaLicenca'), hintLic = $('dispensaLicencaHint');
+  if (boxLic && btnLic && hintLic) {
+    boxLic.style.display = podeLic ? 'flex' : 'none';
+    btnLic.disabled = !podeLic || PRAZO_ENCERRADO;
+    btnLic.classList.toggle('active', ativoLic);
+    btnLic.setAttribute('aria-pressed', ativoLic ? 'true' : 'false');
+    boxLic.classList.toggle('available', podeLic && !ativoLic);
+    boxLic.classList.toggle('active', ativoLic);
+    hintLic.textContent = ativoLic
+      ? 'Licença informada para o próximo semestre. Você está dispensado(a) de escolher disciplinas obrigatórias; clique no botão ao lado para reabilitar a seleção.'
+      : 'Licença para o próximo semestre informada na etapa Identificação. Caso deseje não selecionar disciplinas obrigatórias por conta da licença, clique no botão ao lado.';
+  }
+
+  $('discList').classList.toggle('disc-list-disabled', estaDispensado());
+  if ($('discDiasBox')) $('discDiasBox').classList.toggle('disc-list-disabled', estaDispensado());
+  renderDisciplinas();
+}
+
+$('btnDispensaChefia').addEventListener('click', () => {
+  if (!temCargoChefia()) return;
+  state.dispensadoChefia = !state.dispensadoChefia;
+  if (state.dispensadoChefia) { state.dispensadoLicenca = false; state.disciplinas = {}; }
+  syncDispensaChefia();
+  tocar();
+});
+if ($('btnDispensaLicenca')) $('btnDispensaLicenca').addEventListener('click', () => {
+  if (!temLicencaProxSem()) return;
+  state.dispensadoLicenca = !state.dispensadoLicenca;
+  if (state.dispensadoLicenca) { state.dispensadoChefia = false; state.disciplinas = {}; }
+  syncDispensaChefia();
+  tocar();
+});
+
+function renderDisciplinas(){
+  const bloqueado = estaDispensado();
+  $('discList').innerHTML = DISCIPLINAS_GRAD.map(pair => {
+    const nome = pair[0], cod = pair[1], sel = state.disciplinas[cod];
+    const seg = ['Vespertino','Noturno','Ambas'].map(t => '<button type="button" class="' + (sel && sel.turno === t ? 'active' : '') + '" data-act="turno" data-cod="' + esc(cod) + '" data-turno="' + t + '"' + (bloqueado ? ' disabled' : '') + '>' + t + '</button>').join('');
+    return '<div class="disc-row"><label class="disc-check"><input type="checkbox" data-act="toggle-disc" data-cod="' + esc(cod) + '" ' + (sel ? 'checked' : '') + (bloqueado ? ' disabled' : '') + '><span class="disc-name">' + esc(nome) + '</span><span class="disc-code">' + esc(cod) + '</span></label>' + (sel ? '<div class="seg">' + seg + '</div>' : '') + '</div>';
+  }).join('');
+  const n = Object.keys(state.disciplinas).length, c = $('discCount');
+  if (bloqueado) {
+    c.textContent = 'Dispensado';
+    c.classList.add('full');
+  } else {
+    c.textContent = n + '/4';
+    c.classList.toggle('full', n >= 4);
+  }
+}
+function toggleDisc(cod, on){
+  if (estaDispensado()) return;
+  if (on) state.disciplinas[cod] = { turno: null }; else delete state.disciplinas[cod];
+  renderDisciplinas();
+  tocar();
+}
+function setTurno(cod, t){
+  if (estaDispensado()) return;
+  if (!state.disciplinas[cod]) state.disciplinas[cod] = { turno: null };
+  state.disciplinas[cod].turno = t;
+  renderDisciplinas();
+  tocar();
+}
+$('discList').addEventListener('change', e => {
+  const cb = e.target.closest('input[data-act="toggle-disc"]');
+  if (cb) toggleDisc(cb.dataset.cod, cb.checked);
+});
+$('discList').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-act="turno"]');
+  if (btn) setTurno(btn.dataset.cod, btn.dataset.turno);
+});
+
+/* Bolsistas (compartilhado) */
+function bolsHtml(col, i, it){
+  const sim = it.possuiBolsistas === 'Sim', nao = it.possuiBolsistas === 'Não';
+  let h = '<div class="field"><label>Possui bolsistas de graduação?</label><div class="pill-group">' +
+    '<button type="button" class="' + (sim ? 'active' : '') + '" data-act="bols" data-col="' + col + '" data-i="' + i + '" data-v="Sim">Sim</button>' +
+    '<button type="button" class="' + (nao ? 'active' : '') + '" data-act="bols" data-col="' + col + '" data-i="' + i + '" data-v="Não">Não</button></div></div>';
+  if (sim) h += '<div class="field" style="margin-bottom:0"><label>Qual tipo de bolsa? (máximo 50 caracteres)</label><input maxlength="50" value="' + esc(it.tipoBolsa || '') + '" placeholder="Ex.: PIBIC, PIBID, PROEX..." data-col="' + col + '" data-i="' + i + '" data-field="tipoBolsa"></div>';
+  return h;
+}
+function setBols(col, i, v){ state[col][i].possuiBolsistas = v; if (v !== 'Sim') state[col][i].tipoBolsa = ''; col === 'pesquisa' ? drawPesquisa() : drawExtensao(); tocar(); }
+
+/* Pesquisa (Grupo/Núcleo ou Projeto Isolado + Bolsistas creditados + Não-bolsistas) */
+function pesqBolsHtml(i, r){
+  const sim = r.possuiBolsistas === 'Sim', nao = r.possuiBolsistas === 'Não';
+  const naoBolSim = r.possuiNaoBolsistas === 'Sim', naoBolNao = r.possuiNaoBolsistas === 'Não';
+  let h = '<div class="field"><label>Possui bolsistas de graduação?</label><div class="pill-group">' +
+    '<button type="button" class="' + (sim ? 'active' : '') + '" data-act="bols" data-col="pesquisa" data-i="' + i + '" data-v="Sim">Sim</button>' +
+    '<button type="button" class="' + (nao ? 'active' : '') + '" data-act="bols" data-col="pesquisa" data-i="' + i + '" data-v="Não">Não</button></div></div>';
+  if (sim) {
+    h += '<div class="field"><label>Quantos bolsistas?</label><div class="pill-group">' +
+      ['1','2','3 ou mais'].map(q => '<button type="button" class="' + (r.qtdBolsistas === q ? 'active' : '') + '" data-act="qtd-bols" data-i="' + i + '" data-v="' + q + '">' + q + '</button>').join('') +
+      '</div></div>' +
+      '<div class="field"><label>Qual tipo de bolsa? (máximo 50 caracteres)</label><input maxlength="50" value="' + esc(r.tipoBolsa || '') + '" placeholder="Ex.: PIBIC, PIBIT, PROEX..." data-col="pesquisa" data-i="' + i + '" data-field="tipoBolsa"></div>' +
+      '<div class="field"><label>Se possível, nome completo do(s) bolsista(s) para que ele seja creditado (opcional, até 100 caracteres)</label><input maxlength="100" value="' + esc(r.nomesBolsistas || '') + '" placeholder="Ex.: Maria Silva; João Pereira" data-col="pesquisa" data-i="' + i + '" data-field="nomesBolsistas"></div>';
+  }
+  h += '<div class="field" style="margin-bottom:' + (naoBolSim ? '10px' : '0') + '"><label>Existem alunos de graduação não-bolsistas?</label><div class="pill-group">' +
+    '<button type="button" class="' + (naoBolSim ? 'active' : '') + '" data-act="nao-bols" data-i="' + i + '" data-v="Sim">Sim</button>' +
+    '<button type="button" class="' + (naoBolNao ? 'active' : '') + '" data-act="nao-bols" data-i="' + i + '" data-v="Não">Não</button></div></div>';
+  if (naoBolSim) {
+    h += '<div class="field" style="margin-bottom:0"><label>Quantidade de alunos não-bolsistas</label><div class="pill-group">' +
+      ['1','2','3 ou mais'].map(q => '<button type="button" class="' + (r.qtdNaoBolsistas === q ? 'active' : '') + '" data-act="qtd-nao-bols" data-i="' + i + '" data-v="' + q + '">' + q + '</button>').join('') +
+      '</div></div>';
+  }
+  return h;
+}
+const novaPesq = () => ({ tipoPesquisa: 'Grupo', nucleo: '', pesq: [], externos: '', linhas: '', possuiBolsistas: '', tipoBolsa: '', qtdBolsistas: '', nomesBolsistas: '', possuiNaoBolsistas: '', qtdNaoBolsistas: '' });
+function drawPesquisa(){
+  const opts = '<option value="">+ Adicionar docente do SSN…</option>' + DOCENTES.map(d => '<option>' + esc(d) + '</option>').join('');
+  $('list-pesquisa').innerHTML = state.pesquisa.map((r, i) => {
+    const isIso = r.tipoPesquisa === 'Projeto Isolado';
+    return '<div class="entry"><div class="entry-head"><span>Registro ' + (i + 1) + '</span><button type="button" class="rm" data-act="rm-pesquisa" data-i="' + i + '">Remover</button></div>' +
+    '<div class="field"><label>Modalidade da Pesquisa</label><div class="pill-group">' +
+      '<button type="button" class="' + (!isIso ? 'active' : '') + '" data-act="tipo-pesq" data-i="' + i + '" data-v="Grupo">Grupo / Núcleo de Pesquisa</button>' +
+      '<button type="button" class="' + (isIso ? 'active' : '') + '" data-act="tipo-pesq" data-i="' + i + '" data-v="Projeto Isolado">Projeto Isolado (individual ou inicial)</button>' +
+    '</div></div>' +
+    '<div class="field"><label>' + (isIso ? 'Título do Projeto Isolado' : 'Núcleo / Grupo de Pesquisa') + '</label><input value="' + esc(r.nucleo) + '" placeholder="' + (isIso ? 'Título do projeto individual ou inicial' : 'Nome ou sigla do núcleo/grupo') + '" data-col="pesquisa" data-i="' + i + '" data-field="nucleo"></div>' +
+    '<div class="field"><label>Pesquisadoras/es do SSN</label>' +
+      '<div class="chips-box" style="margin-bottom:6px">' + r.pesq.map((n, j) => '<span class="chip">' + esc(n) + '<button type="button" aria-label="Remover ' + esc(n) + '" data-act="rm-pesq-doc" data-i="' + i + '" data-j="' + j + '">×</button></span>').join('') + '</div>' +
+      '<select data-act="add-pesq-doc" data-i="' + i + '">' + opts + '</select>' +
+      '<p class="hint">Você é incluído(a) automaticamente — não precisa se adicionar.</p></div>' +
+    '<div class="field"><label>Pesquisadoras/es externos ao SSN (separe com ponto e vírgula)</label><input value="' + esc(r.externos) + '" placeholder="Ex.: Prof. Dr. Silva (USP); Dra. Joana (UFRJ)" data-col="pesquisa" data-i="' + i + '" data-field="externos"></div>' +
+    '<div class="field"><label>Linhas de Pesquisa</label><textarea data-col="pesquisa" data-i="' + i + '" data-field="linhas">' + esc(r.linhas) + '</textarea></div>' +
+    pesqBolsHtml(i, r) + '</div>';
+  }).join('') || '<p class="hint">Nenhum registro ainda.</p>';
+  $('btnAddPesquisa').innerHTML = '<i class="fa-solid fa-plus"></i>' + (state.pesquisa.length ? 'Adicionar' : 'Informar') + ' Grupo ou Projeto Isolado';
+  renderNav();
+}
+function addPesq(i, sel){ const v = sel.value; if (v && state.pesquisa[i].pesq.indexOf(v) < 0) state.pesquisa[i].pesq.push(v); drawPesquisa(); tocar(); }
+function rmPesq(i, j){ state.pesquisa[i].pesq.splice(j, 1); drawPesquisa(); tocar(); }
+function rmPesquisa(i){ state.pesquisa.splice(i, 1); drawPesquisa(); tocar(); }
+$('list-pesquisa').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const i = Number(b.dataset.i);
+  if (b.dataset.act === 'rm-pesquisa') rmPesquisa(i);
+  else if (b.dataset.act === 'rm-pesq-doc') rmPesq(i, Number(b.dataset.j));
+  else if (b.dataset.act === 'bols') {
+    if (b.dataset.col === 'pesquisa' && b.dataset.v !== 'Sim') {
+      state.pesquisa[i].qtdBolsistas = '';
+      state.pesquisa[i].nomesBolsistas = '';
+    }
+    setBols(b.dataset.col, i, b.dataset.v);
+  }
+  else if (b.dataset.act === 'tipo-pesq') { state.pesquisa[i].tipoPesquisa = b.dataset.v; drawPesquisa(); tocar(); }
+  else if (b.dataset.act === 'qtd-bols') { state.pesquisa[i].qtdBolsistas = b.dataset.v; drawPesquisa(); tocar(); }
+  else if (b.dataset.act === 'nao-bols') { state.pesquisa[i].possuiNaoBolsistas = b.dataset.v; if (b.dataset.v !== 'Sim') state.pesquisa[i].qtdNaoBolsistas = ''; drawPesquisa(); tocar(); }
+  else if (b.dataset.act === 'qtd-nao-bols') { state.pesquisa[i].qtdNaoBolsistas = b.dataset.v; drawPesquisa(); tocar(); }
+});
+$('list-pesquisa').addEventListener('change', e => {
+  const sel = e.target.closest('select[data-act="add-pesq-doc"]');
+  if (sel) addPesq(Number(sel.dataset.i), sel);
+});
+$('list-pesquisa').addEventListener('input', e => {
+  const el = e.target.closest('[data-col="pesquisa"][data-field]');
+  if (el) state.pesquisa[Number(el.dataset.i)][el.dataset.field] = el.value;
+});
+$('btnAddPesquisa').addEventListener('click', () => { state.pesquisa.push(novaPesq()); drawPesquisa(); tocar(); });
+
+/* Extensão */
+const novaExt = () => ({ tipo: '', titulo: '', coordenacao: [''], externos: '', periodo: PERIODO, possuiBolsistas: '', tipoBolsa: '' });
+function docSelectHtml(val, i, c){
+  return '<select data-act="ext-coord" data-i="' + i + '" data-c="' + c + '"><option value="">Selecione...</option>' + DOCENTES.map(d => '<option ' + (d === val ? 'selected' : '') + '>' + esc(d) + '</option>').join('') + '</select>';
+}
+function drawExtensao(){
+  $('list-extensao').innerHTML = state.extensao.map((r, i) => {
+    const coord = r.coordenacao.map((n, c) => '<div class="multi-row">' + docSelectHtml(n, i, c) +
+      (r.coordenacao.length > 1 ? '<button type="button" class="rm-inline" aria-label="Remover" data-act="rm-ext-coord" data-i="' + i + '" data-c="' + c + '">✕</button>' : '') + '</div>').join('');
+    return '<div class="entry"><div class="entry-head"><span>Ação ' + (i + 1) + '</span><button type="button" class="rm" data-act="rm-extensao" data-i="' + i + '">Remover</button></div>' +
+      '<div class="field"><label>Tipo</label><select data-col="extensao" data-i="' + i + '" data-field="tipo"><option value="">Selecione...</option>' + TIPOS_EXT.map(o => '<option ' + (r.tipo === o ? 'selected' : '') + '>' + o + '</option>').join('') + '</select></div>' +
+      '<div class="field"><label>Título da Ação</label><input value="' + esc(r.titulo) + '" data-col="extensao" data-i="' + i + '" data-field="titulo"></div>' +
+      '<div class="field"><label>Coordenação (docentes do SSN)</label>' + coord + '<button type="button" class="btn btn-sm" data-act="add-ext-coord" data-i="' + i + '"><i class="fa-solid fa-plus"></i>Incluir mais docentes</button><p class="hint">Você é incluído(a) automaticamente.</p></div>' +
+      '<div class="field"><label>Docentes externos ao SSN (separe com ponto e vírgula)</label><input value="' + esc(r.externos) + '" placeholder="Ex.: Prof. Dr. Souza (UFRJ); Dra. Maria Oliveira" data-col="extensao" data-i="' + i + '" data-field="externos"></div>' +
+      '<div class="field"><label>Período</label><input value="' + esc(r.periodo) + '" data-col="extensao" data-i="' + i + '" data-field="periodo"></div>' +
+      bolsHtml('extensao', i, r) + '</div>';
+  }).join('') || '<p class="hint">Nenhum registro ainda.</p>';
+  renderNav();
+}
+function addExtCoord(i){ state.extensao[i].coordenacao.push(''); drawExtensao(); tocar(); }
+function rmExtCoord(i, c){ state.extensao[i].coordenacao.splice(c, 1); drawExtensao(); tocar(); }
+function rmExtensao(i){ state.extensao.splice(i, 1); drawExtensao(); tocar(); }
+$('list-extensao').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const i = Number(b.dataset.i);
+  if (b.dataset.act === 'rm-extensao') rmExtensao(i);
+  else if (b.dataset.act === 'rm-ext-coord') rmExtCoord(i, Number(b.dataset.c));
+  else if (b.dataset.act === 'add-ext-coord') addExtCoord(i);
+  else if (b.dataset.act === 'bols') setBols(b.dataset.col, i, b.dataset.v);
+});
+$('list-extensao').addEventListener('change', e => {
+  const cs = e.target.closest('select[data-act="ext-coord"]');
+  if (cs) { state.extensao[Number(cs.dataset.i)].coordenacao[Number(cs.dataset.c)] = cs.value; return; }
+  const sel = e.target.closest('select[data-col="extensao"][data-field]');
+  if (sel) state.extensao[Number(sel.dataset.i)][sel.dataset.field] = sel.value;
+});
+$('list-extensao').addEventListener('input', e => {
+  const el = e.target.closest('input[data-col="extensao"][data-field]');
+  if (el) state.extensao[Number(el.dataset.i)][el.dataset.field] = el.value;
+});
+$('btnAddExtensao').addEventListener('click', () => { state.extensao.push(novaExt()); drawExtensao(); tocar(); });
+
+/* Temas (chips) */
+const chipsBox = $('chips-temas'), chipsInput = chipsBox.querySelector('input'), btnAddTema = $('btnAddTema');
+function addTemaChip(val, opts){
+  const limpo = String(val || '').trim();
+  if (!limpo) return false;
+  const k = norm(limpo);
+  if (state.temas.some(t => norm(t) === k)) return false;
+  state.temas.push(limpo);
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.innerHTML = esc(limpo) + '<button type="button" aria-label="Remover tema ' + esc(limpo) + '">×</button>';
+  chip.querySelector('button').onclick = () => { state.temas = state.temas.filter(t => norm(t) !== k); chip.remove(); tocar(); };
+  chipsBox.insertBefore(chip, chipsInput);
+  if (!opts || !opts.silent) tocar();
+  return true;
+}
+function commitTemaInput(opts){
+  if (!chipsInput) return false;
+  const bruto = String(chipsInput.value || '').trim();
+  if (!bruto) { chipsInput.value = ''; return false; }
+  const partes = bruto.split(/\s*[;\r\n]+\s*/).map(s => s.trim()).filter(Boolean);
+  let adicionou = false;
+  partes.forEach(p => { if (addTemaChip(p, { silent: true })) adicionou = true; });
+  chipsInput.value = '';
+  if ((!opts || !opts.silent) && (adicionou || bruto)) tocar();
+  return adicionou;
+}
+function limparTemas(){ state.temas = []; if (chipsInput) chipsInput.value = ''; chipsBox.querySelectorAll('.chip').forEach(c => c.remove()); }
+chipsInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.keyCode === 13) {
+    e.preventDefault();
+    commitTemaInput();
+  }
+});
+chipsInput.addEventListener('blur', () => { commitTemaInput(); });
+chipsInput.addEventListener('paste', () => {
+  setTimeout(() => { if (/[;\r\n]/.test(chipsInput.value)) commitTemaInput(); }, 0);
+});
+if (btnAddTema) {
+  btnAddTema.addEventListener('mousedown', e => e.preventDefault());
+  btnAddTema.addEventListener('click', () => { commitTemaInput(); chipsInput.focus(); });
+}
+
+/* ───────── Navegação lateral e progresso ───────── */
+const LABELS = { identificacao: "Identificação", disciplinas: "Disciplinas da Graduação", optativas: "Interesse em Optativas", orientacao: "Orientação", pesquisa: "Projetos de Pesquisa", extensao: "Ações de Extensão", licenca: "Programação de Licença", sugestoes: "Sugestões" };
+const ORDER = IS_SEMESTRE_2 ? ['identificacao','disciplinas','optativas','orientacao','pesquisa','extensao','sugestoes'] : ['identificacao','disciplinas','optativas','orientacao','pesquisa','extensao','licenca','sugestoes'];
+function statusEtapas(){
+  const s = {};
+  const idOk = $('email').value && nomeSel.value && $('nivel').value && $('cargo').value && ($('licencaProxSem') ? $('licencaProxSem').value : true);
+  s.identificacao = { n: idOk ? 1 : 0, full: !!idOk };
+  const disp = estaDispensado();
+  const nd = Object.keys(state.disciplinas).length;
+  s.disciplinas = disp ? { n: 'Disp.', full: true, partial: false } : { n: nd, full: nd >= 4, partial: nd > 0 && nd < 4 };
+  const on = getPillValue($('optNucleo'), false); s.optativas = { n: on ? 1 : 0, full: !!on };
+  const oriVaga = getPillValue($('oriQtd'), false);
+  const temTextoTema = !!(chipsInput && chipsInput.value.trim());
+  const qtdTemas = state.temas.length + (temTextoTema ? 1 : 0);
+  const ori = !!(qtdTemas || oriVaga || getPillValue($('oriAtual'), false) || getPillValue($('oriPosAtual'), false));
+  s.orientacao = { n: qtdTemas || (ori ? 1 : 0), full: ori, partial: false };
+  const np = state.pesquisa.filter(r => r.nucleo || r.pesq.length || r.externos || r.linhas).length; s.pesquisa = { n: np, full: np > 0 };
+  const ne = state.extensao.filter(r => r.titulo || r.coordenacao.some(Boolean)).length; s.extensao = { n: ne, full: ne > 0 };
+  const lc = getPillValue($('licencaPills'), false); s.licenca = { n: lc ? 1 : 0, full: !!lc };
+  s.sugestoes = { n: $('sugestoesTxt').value ? 1 : 0, full: !!$('sugestoesTxt').value };
+  return s;
+}
+function renderNav(){
+  const s = statusEtapas(); let done = 0;
+  $('navlist').innerHTML = ORDER.map((k, i) => {
+    const e = s[k]; if (e.full) done++;
+    return '<div class="nav-tab ' + (e.full ? 'complete' : (e.partial ? 'partial' : 'pending')) + '" data-t="' + k + '"><span class="lbl"><span class="step">' + (i + 1) + '</span><span>' + LABELS[k] + '</span></span><span class="count ' + (e.full ? 'full' : '') + '">' + e.n + '</span></div>';
+  }).join('');
+  $('navlist').querySelectorAll('.nav-tab').forEach(el => el.addEventListener('click', () => $(el.dataset.t).scrollIntoView({ behavior: 'smooth' })));
+  $('sbTotal').textContent = done + '/' + TOTAL_ETAPAS;
+  const pct = Math.round(done / TOTAL_ETAPAS * 100);
+  $('progFill').style.width = pct + '%'; $('progPct').textContent = pct + '%';
+  $('autosaveChip').classList.toggle('ok', pct === 100);
+}
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) document.querySelectorAll('.nav-tab').forEach(s => s.classList.toggle('active', s.dataset.t === e.target.id));
+}), { rootMargin: '-20% 0px -70% 0px' });
+document.querySelectorAll('.panel').forEach(s => io.observe(s));
+
+/* ───────── Rascunho automático ───────── */
+const RASCUNHO = 'ssn_form_draft_v2';
+let tRascunho = null;
+function tocar(){ renderNav(); agendarRascunho(); }
+function agendarRascunho(){ clearTimeout(tRascunho); }
+function salvarRascunho(silencioso){
+  try { localStorage.removeItem(RASCUNHO); } catch (e) {}
+  $('autosave').textContent = 'Preenchimento em sessão ativa';
+  if (!silencioso) toast('Por privacidade, respostas não ficam salvas neste navegador.', 'ok');
+}
+$('form').addEventListener('input', tocar);
+$('form').addEventListener('change', tocar);
+
+/* ───────── Aplicar dados ───────── */
+function aplicarDados(d, modo){
+  const i = d.identificacao || {};
+  if (modo === 'rascunho') {
+    $('email').value = i.email || '';
+    if (i.nome) { semBuscaAnterior = true; nomeSel.value = i.nome; nomeSel.dispatchEvent(new Event('change')); semBuscaAnterior = false; }
+    $('substNome').value = i.substNome || ''; $('substSiape').value = i.substSiape || '';
+  }
+  const setSel = (id, v) => { const el = $(id); if (el && v && [].some.call(el.options, o => o.value === v || o.text === v)) el.value = v; };
+  setSel('nivel', i.nivel); setSel('cargo', i.cargo); setSel('licencaProxSem', i.licencaProxSem);
+  $('cargo').dispatchEvent(new Event('change'));
+  $('cargoOutro').value = i.cargoOutro || ''; $('cargoFuncao').value = i.cargoFuncao || ''; $('cress').value = i.cress || '';
+
+  state.disciplinas = {};
+  const mot = d.disciplinasDispensaMotivo || '';
+  state.dispensadoLicenca = !!(d.disciplinasDispensado && temLicencaProxSem() && (mot === 'licenca' || !temCargoChefia()));
+  state.dispensadoChefia = !!(d.disciplinasDispensado && !state.dispensadoLicenca && temCargoChefia());
+  if (!estaDispensado()) {
+    (d.disciplinasGraduacao || []).forEach(x => { if (x.codigo && x.codigo !== 'DISPENSADO') state.disciplinas[x.codigo] = { turno: x.turno || null }; });
+  }
+  syncDispensaChefia();
+
+  const dispAtivo = typeof estaDispensado === 'function' ? estaDispensado() : !!state.dispensadoChefia;
+  if (!dispAtivo && $('discDias')) {
+    const g0 = (d.disciplinasGraduacao || [])[0] || {};
+    const diasSalvos = g0.criterioComissao ? [CRITERIO_COMISSAO_LBL] : (Array.isArray(g0.diasPreferenciais) ? g0.diasPreferenciais : []);
+    setPillValue($('discDias'), diasSalvos, true);
+  } else if ($('discDias')) {
+    setPillValue($('discDias'), [], true);
+  }
+  const o = d.optativas || {};
+  setPillValue($('optNucleo'), o.nucleo || '');
+  $('optOutro').value = o.outro || ''; $('optDisciplina').value = o.disciplina || '';
+  setPillValue($('optTurno'), o.turno || '');
+  if ($('optDias')) setPillValue($('optDias'), Array.isArray(o.diasSemana) ? o.diasSemana : [], true);
+  optConfirmed = modo === 'rascunho' && !!o.confirmado; updateOptConfirmBtn(); applyOptReveals();
+
+  const r = d.orientacao || {};
+  setPillValue($('oriQtd'), r.possibilidades || ''); $('oriJustif').value = r.justificativa || '';
+  $('oriJustifWrap').style.display = r.possibilidades === 'Nenhum' ? 'block' : 'none';
+  setPillValue($('oriAtual'), r.orientandosAtual || '');
+  limparTemas(); (r.temasInteresse || []).forEach(addTemaChip);
+  setPillValue($('oriPosAtual'), r.orientandosPosAtual || '');
+
+  const eu = norm(nomeSel.value);
+  if (d._pesquisa) state.pesquisa = d._pesquisa;
+  else state.pesquisa = (d.pesquisa || []).map(p => Object.assign(novaPesq(), {
+    tipoPesquisa: p.tipoPesquisa === 'Projeto Isolado' ? 'Projeto Isolado' : 'Grupo',
+    nucleo: p.nucleo || '', pesq: dividir(p.pesquisadores).filter(n => norm(n) !== eu), externos: p.docentesExternos || '',
+    linhas: p.linhas || '', possuiBolsistas: p.possuiBolsistas || '', tipoBolsa: p.tipoBolsa || '',
+    qtdBolsistas: p.qtdBolsistas || '', nomesBolsistas: p.nomesBolsistas || '',
+    possuiNaoBolsistas: p.possuiNaoBolsistas || '', qtdNaoBolsistas: p.qtdNaoBolsistas || '' }));
+  if (d._extensao) state.extensao = d._extensao;
+  else state.extensao = (d.extensao || []).map(a => Object.assign(novaExt(), {
+    tipo: a.tipo || '', titulo: a.titulo || '', coordenacao: (a.coordenacao && a.coordenacao.length ? a.coordenacao : ['']),
+    externos: a.docentesExternos || '', periodo: modo === 'prefill' ? PERIODO : (a.periodo || PERIODO),
+    possuiBolsistas: a.possuiBolsistas || '', tipoBolsa: a.tipoBolsa || '' }));
+  if (!state.pesquisa.length) state.pesquisa.push(novaPesq());
+  if (!state.extensao.length) state.extensao.push(novaExt());
+  drawPesquisa(); drawExtensao();
+
+  const l = d.licenca || {}, lr = l.resposta || '';
+  const alvo = /^N[ãa]o tenho/i.test(lr) ? LIC_OPT[0] : lr;
+  setPillValue($('licencaPills'), alvo);
+  $('licencaOutroWrap').style.display = alvo === 'Outro' ? 'block' : 'none';
+  $('licencaOutro').value = l.outro || ''; $('licencaOutroCount').textContent = ($('licencaOutro').value).length + '/20';
+  $('sugestoesTxt').value = d.sugestoes || '';
+  renderNav();
+}
+function carregarRascunho(){ try { localStorage.removeItem(RASCUNHO); } catch (e) {} }
+
+/* ───────── Coleta e validação ───────── */
+function emailInstitucionalValido(em){
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return false;
+  const dom = em.split('@')[1].toLowerCase();
+  return ['uff.br', 'id.uff.br'].some(d => dom === d || dom.slice(-(d.length + 1)) === '.' + d);
+}
+function collect(){
+  commitTemaInput({ silent: true });
+  const lic = getPillValue($('licencaPills'), false);
+  const motivoDisp = motivoDispensaAtivo();
+  const dispensado = !!motivoDisp;
+  return {
+    semestre: PERIODO,
+    identificacao: { email: $('email').value.trim(), nome: nomeSel.value, nivel: $('nivel').value,
+      substNome: ptTitleCase($('substNome').value), substSiape: $('substSiape').value.trim(), cress: $('cress').value.trim(),
+      cargo: $('cargo').value, cargoOutro: ptTitleCase($('cargoOutro').value), cargoFuncao: $('cargoFuncao').value,
+      licencaProxSem: $('licencaProxSem') ? $('licencaProxSem').value : '' },
+    disciplinasDispensado: dispensado,
+    disciplinasDispensaMotivo: motivoDisp,
+    disciplinasGraduacao: dispensado ? [] : Object.keys(state.disciplinas).map(cod => {
+      const f = DISCIPLINAS_GRAD.find(d => d[1] === cod);
+      const discDiasSel = $('discDias') ? getPillValue($('discDias'), true) : [];
+      const discCrit = discDiasSel.indexOf(CRITERIO_COMISSAO_LBL) >= 0;
+      const discDiasPref = discDiasSel.filter(v => v !== CRITERIO_COMISSAO_LBL);
+      return { codigo: cod, nome: f ? f[0] : cod, turno: state.disciplinas[cod].turno, diasPreferenciais: discDiasPref, criterioComissao: discCrit };
+    }),
+    optativas: { nucleo: getPillValue($('optNucleo'), false), outro: ptTitleCase($('optOutro').value), disciplina: ptTitleCase($('optDisciplina').value),
+      turno: getPillValue($('optTurno'), false), diasSemana: $('optDias') ? getPillValue($('optDias'), true) : [], confirmado: optConfirmed },
+    orientacao: { possibilidades: getPillValue($('oriQtd'), false), justificativa: ptSentCase($('oriJustif').value),
+      orientandosAtual: getPillValue($('oriAtual'), false), temasInteresse: state.temas.map(ptTitleCase),
+      orientandosPosAtual: getPillValue($('oriPosAtual'), false) },
+    pesquisa: state.pesquisa.filter(r => r.nucleo.trim() || r.pesq.length || r.externos.trim() || r.linhas.trim()).map(r => ({
+      tipoPesquisa: r.tipoPesquisa === 'Projeto Isolado' ? 'Projeto Isolado' : 'Grupo',
+      nucleo: ptTitleCase(r.nucleo), pesquisadores: r.pesq.join('; '), docentesExternos: ptTitleCase(r.externos), linhas: ptSentCase(r.linhas),
+      possuiBolsistas: r.possuiBolsistas, tipoBolsa: ptTitleCase(r.tipoBolsa),
+      qtdBolsistas: r.possuiBolsistas === 'Sim' ? (r.qtdBolsistas || '') : '',
+      nomesBolsistas: r.possuiBolsistas === 'Sim' ? ptTitleCase(String(r.nomesBolsistas || '').slice(0, 100)) : '',
+      possuiNaoBolsistas: r.possuiNaoBolsistas || '',
+      qtdNaoBolsistas: r.possuiNaoBolsistas === 'Sim' ? (r.qtdNaoBolsistas || '') : '' })),
+    extensao: state.extensao.filter(r => r.titulo.trim()).map(r => ({
+      tipo: r.tipo, titulo: ptTitleCase(r.titulo), coordenacao: r.coordenacao.filter(Boolean), docentesExternos: ptTitleCase(r.externos),
+      periodo: r.periodo, possuiBolsistas: r.possuiBolsistas, tipoBolsa: ptTitleCase(r.tipoBolsa) })),
+    licenca: IS_SEMESTRE_2 ? { resposta: '', ano: LIC_YEAR, outro: '' } : { resposta: lic, ano: LIC_YEAR, outro: lic === 'Outro' ? ptSentCase($('licencaOutro').value) : '' },
+    sugestoes: ptSentCase($('sugestoesTxt').value)
+  };
+}
+function validateForm(){
+  commitTemaInput({ silent: true });
+  const errs = [], e = (target, msg) => errs.push({ target, msg });
+  const email = $('email').value.trim();
+  if (!email) e('identificacao', 'Informe seu e-mail institucional.');
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e('identificacao', 'O e-mail informado não parece válido.');
+  else if (!emailInstitucionalValido(email)) e('identificacao', 'Informe um e-mail institucional válido (@uff.br ou @id.uff.br).');
+  if (!nomeSel.value) e('identificacao', 'Selecione seu nome ou uma opção de cadastro.');
+  if (!$('nivel').value) e('identificacao', 'Selecione o nível do docente.');
+  if (nomeSel.value === 'Substituto' || nomeSel.value === 'Novo docente') {
+    const rotPessoa = nomeSel.value === 'Novo docente' ? 'do docente' : 'do(a) substituto(a)';
+    if (!$('substNome').value.trim()) e('identificacao', 'Informe o nome completo ' + rotPessoa + '.');
+    const siapeDigits = $('substSiape').value.replace(/\D+/g, '');
+    if (!/^\d{6,10}$/.test(siapeDigits)) e('identificacao', 'Informe um SIAPE válido (6 a 10 dígitos) ' + rotPessoa + '.');
+  }
+  if (!$('cargo').value) e('identificacao', 'Selecione a atividade de administração/chefia.');
+  if (CARGOS_COM_ESPECIFICACAO.includes($('cargo').value) && !$('cargoOutro').value.trim()) e('identificacao', 'Especifique o cargo selecionado.');
+  if ($('cargoOutro').value.trim().length > 40) e('identificacao', 'A especificação do cargo deve ter até 40 caracteres.');
+  if (cargosProReitoria.includes($('cargo').value) && !$('cargoFuncao').value) e('identificacao', 'Selecione o Cargo/Função.');
+  if ($('licencaProxSem') && !$('licencaProxSem').value) e('identificacao', 'Informe se entrará em licença no próximo semestre.');
+
+  const dispensado = estaDispensado();
+  if (!dispensado) {
+    if (Object.keys(state.disciplinas).length < 4) e('disciplinas', 'Selecione ao menos 4 disciplinas diferentes (ou marque dispensa por cargo de chefia ou por licença, se aplicável).');
+    if (Object.values(state.disciplinas).some(v => !v.turno)) e('disciplinas', 'Escolha o turno de cada disciplina marcada.');
+  }
+
+  const on = getPillValue($('optNucleo'), false);
+  if (!on) e('optativas', 'Escolha uma opção em Interesse em Optativas.');
+  else if (on !== 'Não tenho interesse.') {
+    if (on === 'Outro (adicionar opção)' && !$('optOutro').value.trim()) e('optativas', 'Descreva o núcleo em "Outro".');
+    if (!$('optDisciplina').value.trim()) e('optativas', 'Informe o nome da disciplina optativa que deseja propor.');
+    if (!getPillValue($('optTurno'), false)) e('optativas', 'Escolha o turno da disciplina optativa.');
+    if (!optConfirmed) e('optativas', 'Confirme que está ciente sobre a fila de optativas.');
+  }
+  const oriVaga = getPillValue($('oriQtd'), false);
+  if (oriVaga === 'Nenhum' && !$('oriJustif').value.trim()) e('orientacao', 'Justifique a ausência de vagas de orientação.');
+  /* "Temas de Interesse" é opcional: sem validação de obrigatoriedade. */
+  state.pesquisa.forEach((r, i) => { if ((r.pesq.length || r.externos.trim() || r.linhas.trim()) && !r.nucleo.trim()) e('pesquisa', 'Informe o núcleo/grupo do projeto de pesquisa ' + (i + 1) + '.'); });
+  state.extensao.forEach((r, i) => { if ((r.tipo || r.externos.trim() || r.coordenacao.some(Boolean)) && !r.titulo.trim()) e('extensao', 'Informe o título da ação de extensão ' + (i + 1) + '.'); });
+  if (!IS_SEMESTRE_2 && !getPillValue($('licencaPills'), false)) e('licenca', 'Escolha uma opção em Programação de Licença.');
+  return errs;
+}
+
+/* ───────── Revisão e envio ───────── */
+function buildReviewHtml(d){
+  const row = (k, v) => '<div class="review-row"><div class="k">' + esc(k) + '</div><div class="v">' + (v != null && v !== '' ? v : '—') + '</div></div>';
+  const chips = a => a && a.length ? '<div class="review-chips">' + a.map(x => '<span class="review-chip">' + esc(x) + '</span>').join('') + '</div>' : '—';
+  const bols = it => !it.possuiBolsistas ? '—' : (it.possuiBolsistas === 'Sim' ? 'Sim' + (it.tipoBolsa ? ' — ' + it.tipoBolsa : '') : 'Não');
+  const sub = d.identificacao.nome === 'Substituto';
+  const novo = d.identificacao.nome === 'Novo docente';
+  const nome = (sub || novo) ? (d.identificacao.substNome || '—') + ' (' + (sub ? 'substituto/a' : 'novo docente') + ', SIAPE ' + (d.identificacao.substSiape || '—') + ')' : (d.identificacao.nome || '—');
+  let h = '<div class="review-section"><h4><i class="fa-solid fa-id-badge"></i>Identificação</h4>' +
+    row('Nome', esc(nome)) + row('E-mail', esc(d.identificacao.email)) + row('Nível', esc(d.identificacao.nivel)) + row('CRESS-RJ', esc(d.identificacao.cress)) +
+    row('Cargo/Chefia', esc(d.identificacao.cargo) + (d.identificacao.cargoFuncao ? ' — ' + esc(d.identificacao.cargoFuncao) : '') + (d.identificacao.cargoOutro ? ' — ' + esc(d.identificacao.cargoOutro) : '')) +
+    row('Licença no próximo semestre', esc(d.identificacao.licencaProxSem)) + '</div>';
+  h += '<div class="review-section"><h4><i class="fa-solid fa-book"></i>Disciplinas da Graduação (' + (d.disciplinasDispensado ? 'Dispensado' : d.disciplinasGraduacao.length) + ')</h4>';
+  if (d.disciplinasDispensado) {
+    const txtDisp = d.disciplinasDispensaMotivo === 'licenca'
+      ? '<i class="fa-solid fa-calendar-check"></i> Dispensado por licença (próximo semestre)'
+      : '<i class="fa-solid fa-user-shield"></i> Dispensado por cargo de chefia (' + esc(d.identificacao.cargo) + ')';
+    h += row('Situação', '<span style="color:var(--brand-text);font-weight:600">' + txtDisp + '</span>');
+  } else {
+    const gFirst = d.disciplinasGraduacao[0] || {};
+    const prefDiscTxt = gFirst.criterioComissao ? CRITERIO_COMISSAO_LBL : (gFirst.diasPreferenciais && gFirst.diasPreferenciais.length ? gFirst.diasPreferenciais.join(', ') : '');
+    if (prefDiscTxt) h += row('Dias preferenciais', esc(prefDiscTxt));
+    h += d.disciplinasGraduacao.length ? '<table class="review-table"><thead><tr><th style="width:110px">Código</th><th>Disciplina</th><th style="width:110px">Turno</th></tr></thead><tbody>' +
+      d.disciplinasGraduacao.map(x => '<tr><td>' + esc(x.codigo) + '</td><td>' + esc(x.nome) + '</td><td>' + esc(x.turno || '—') + '</td></tr>').join('') + '</tbody></table>' : '<div class="review-empty">Nenhuma disciplina selecionada.</div>';
+  }
+  h += '</div><div class="review-section"><h4><i class="fa-solid fa-lightbulb"></i>Interesse em Optativas</h4>' + row('Núcleo', esc(d.optativas.nucleo));
+  if (d.optativas.outro) h += row('Especificação', esc(d.optativas.outro));
+  if (d.optativas.disciplina) h += row('Disciplina', esc(d.optativas.disciplina));
+  if (d.optativas.turno) h += row('Turno', esc(d.optativas.turno));
+  if (d.optativas.diasSemana && d.optativas.diasSemana.length) h += row('Dias preferenciais', esc(d.optativas.diasSemana.join(', ')));
+  if (d.optativas.nucleo && d.optativas.nucleo !== 'Não tenho interesse.') h += row('Ciência da fila', d.optativas.confirmado ? '<span style="color:var(--brand-text);font-weight:600"><i class="fa-solid fa-circle-check"></i> Confirmado</span>' : '<span style="color:var(--danger);font-weight:600">Não confirmado</span>');
+  h += '</div><div class="review-section"><h4><i class="fa-solid fa-user-graduate"></i>Orientação</h4>' + row('Possibilidades', esc(d.orientacao.possibilidades));
+  if (d.orientacao.justificativa) h += row('Justificativa', esc(d.orientacao.justificativa));
+  h += row('Orientandos Graduação', esc(d.orientacao.orientandosAtual)) + row('Temas de interesse', chips(d.orientacao.temasInteresse)) + row('Orientandos Pós-Grad.', esc(d.orientacao.orientandosPosAtual)) + '</div>';
+  h += '<div class="review-section"><h4><i class="fa-solid fa-microscope"></i>Projetos de Pesquisa (' + d.pesquisa.length + ')</h4>';
+  h += d.pesquisa.length ? '<table class="review-table"><thead><tr><th>Modalidade / Núcleo</th><th>Pesquisadoras/es (SSN)</th><th>Externos</th><th>Bolsistas &amp; Não-bolsistas</th></tr></thead><tbody>' +
+    d.pesquisa.map(p => {
+      const bTxt = (p.possuiBolsistas === 'Sim' ? ('Sim' + (p.qtdBolsistas ? ' (' + p.qtdBolsistas + ')' : '') + (p.tipoBolsa ? ' — ' + p.tipoBolsa : '') + (p.nomesBolsistas ? ' · Crédito: ' + p.nomesBolsistas : '')) : (p.possuiBolsistas || '—')) +
+        (p.possuiNaoBolsistas === 'Sim' ? ' · Não-bolsistas: ' + (p.qtdNaoBolsistas || 'Sim') : '');
+      return '<tr><td><strong>' + esc(p.tipoPesquisa || 'Grupo') + ':</strong> ' + esc(p.nucleo || '—') + '</td><td>' + esc(p.pesquisadores || 'só você') + '</td><td>' + esc(p.docentesExternos || '—') + '</td><td>' + esc(bTxt) + '</td></tr>';
+    }).join('') + '</tbody></table>' : '<div class="review-empty">Nenhum projeto informado.</div>';
+  h += '</div><div class="review-section"><h4><i class="fa-solid fa-people-group"></i>Ações de Extensão (' + d.extensao.length + ')</h4>';
+  h += d.extensao.length ? '<table class="review-table"><thead><tr><th style="width:70px">Tipo</th><th>Título</th><th>Coordenação</th><th>Externos</th><th style="width:70px">Período</th><th style="width:90px">Bolsistas</th></tr></thead><tbody>' +
+    d.extensao.map(a => '<tr><td>' + esc(a.tipo || '—') + '</td><td>' + esc(a.titulo) + '</td><td>' + esc((a.coordenacao || []).join(' · ') || 'só você') + '</td><td>' + esc(a.docentesExternos || '—') + '</td><td>' + esc(a.periodo || '—') + '</td><td>' + esc(bols(a)) + '</td></tr>').join('') + '</tbody></table>' : '<div class="review-empty">Nenhuma ação informada.</div>';
+  h += '</div>';
+  if (!IS_SEMESTRE_2) { h += '<div class="review-section"><h4><i class="fa-solid fa-plane-departure"></i>Programação de Licença — ' + LIC_YEAR + '</h4>' + row('Resposta', esc(d.licenca.resposta)) + (d.licenca.outro ? row('Especificação', esc(d.licenca.outro)) : '') + '</div>'; }
+  h += '<div class="review-section"><h4><i class="fa-solid fa-comment-dots"></i>Sugestões</h4><div class="v" style="white-space:pre-wrap;font-size:12.5px">' + (esc(d.sugestoes) || '—') + '</div></div>';
+  return h;
+}
+
+const reviewModal = $('reviewModal'), manualModal = $('manualModal'), confirmModal = $('confirmModal'), confirmBtn = $('modalConfirm');
+const MODAL_PILHA = [];
+let enviando = false, _confirmResolver = null;
+function abrirDialogoOverlay(el, focoEl){
+  if (!el) return;
+  if (MODAL_PILHA.indexOf(el) < 0) MODAL_PILHA.push(el);
+  el._lastFocused = document.activeElement;
+  el.classList.add('show');
+  el.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+  if (focoEl && focoEl.focus) setTimeout(() => focoEl.focus(), 50);
+}
+function fecharDialogoOverlay(el, pularFoco){
+  if (!el) return;
+  const idx = MODAL_PILHA.indexOf(el);
+  if (idx > -1) MODAL_PILHA.splice(idx, 1);
+  el.classList.remove('show');
+  el.setAttribute('aria-hidden', 'true');
+  if (!MODAL_PILHA.length) document.body.style.overflow = '';
+  if (!pularFoco && el._lastFocused && el._lastFocused.focus) {
+    try { el._lastFocused.focus(); } catch (e) {}
+  }
+  el._lastFocused = null;
+}
+function abrirConfirmacao(opts){
+  opts = opts || {};
+  if (_confirmResolver) {
+    const prev = _confirmResolver;
+    _confirmResolver = null;
+    prev(false);
+  }
+  $('confirmTitle').textContent = opts.titulo || 'Confirmação';
+  $('confirmText').textContent = opts.texto || '';
+  const btnOk = $('confirmOk'), btnCanc = $('confirmCancel');
+  btnOk.textContent = opts.okTexto || 'Confirmar';
+  btnOk.className = 'btn ' + (opts.perigo ? 'btn-danger' : 'btn-primary');
+  btnCanc.style.display = opts.semCancelar ? 'none' : '';
+  return new Promise(res => {
+    _confirmResolver = val => {
+      _confirmResolver = null;
+      fecharDialogoOverlay(confirmModal);
+      res(val);
+    };
+    abrirDialogoOverlay(confirmModal, btnOk);
+  });
+}
+if ($('confirmOk')) $('confirmOk').addEventListener('click', () => { if (_confirmResolver) _confirmResolver(true); });
+if ($('confirmCancel')) $('confirmCancel').addEventListener('click', () => { if (_confirmResolver) _confirmResolver(false); });
+if ($('confirmClose')) $('confirmClose').addEventListener('click', () => { if (_confirmResolver) _confirmResolver(false); });
+if (confirmModal) confirmModal.addEventListener('click', e => { if (e.target === confirmModal && _confirmResolver) _confirmResolver(false); });
+
+function abrirManualModal(){
+  if ($('manualBody')) $('manualBody').innerHTML = htmlManualFormulario();
+  abrirDialogoOverlay(manualModal, $('manualPrintBtn'));
+}
+function fecharManualModal(){ fecharDialogoOverlay(manualModal); }
+if ($('manualClose')) $('manualClose').addEventListener('click', fecharManualModal);
+if ($('manualCloseBtn')) $('manualCloseBtn').addEventListener('click', fecharManualModal);
+if (manualModal) manualModal.addEventListener('click', e => { if (e.target === manualModal) fecharManualModal(); });
+if ($('manualPrintBtn')) $('manualPrintBtn').addEventListener('click', () => {
+  const ok = abrirOuImprimirHtml('Manual de Instruções — Formulário SSN/UFF', htmlManualFormulario());
+  if (ok) toast('Use "Salvar como PDF" na janela de impressão.', 'ok');
+});
+
+function mostrarErrosValidacao(errs){
+  document.querySelectorAll('.panel.invalid').forEach(p => p.classList.remove('invalid'));
+  if (!errs || !errs.length) return false;
+  const p = $(errs[0].target);
+  if (p) { p.classList.add('invalid'); p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  toast(errs[0].msg + (errs.length > 1 ? ' (+' + (errs.length - 1) + ' pendência' + (errs.length > 2 ? 's' : '') + ')' : ''), 'err');
+  return true;
+}
+function abrirRevisao(){
+  const errs = validateForm();
+  if (mostrarErrosValidacao(errs)) return;
+  $('reviewBody').innerHTML = buildReviewHtml(collect());
+  abrirDialogoOverlay(reviewModal, confirmBtn);
+}
+function fecharRevisao(pularFoco){ fecharDialogoOverlay(reviewModal, pularFoco); }
+$('modalClose').addEventListener('click', () => fecharRevisao());
+$('modalEdit').addEventListener('click', () => { fecharRevisao(true); $('form').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+reviewModal.addEventListener('click', e => { if (e.target === reviewModal) fecharRevisao(); });
+document.addEventListener('keydown', e => {
+  const top = MODAL_PILHA[MODAL_PILHA.length - 1];
+  if (!top || !top.classList.contains('show')) return;
+  if (e.key === 'Escape') {
+    if (top === confirmModal && _confirmResolver) _confirmResolver(false);
+    else if (top === manualModal) fecharManualModal();
+    else if (top === reviewModal) fecharRevisao();
+    return;
+  }
+  if (e.key === 'Tab') {
+    const f = top.querySelectorAll('button:not([disabled]), [href], input, select, textarea');
+    if (!f.length) return;
+    const a = f[0], z = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+    else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+  }
+});
+$('form').addEventListener('submit', e => { e.preventDefault(); abrirRevisao(); });
+
+function mostrarRecebido(dados, resp){
+  const card = $('receivedCard');
+  if (!card) return;
+  const id = (dados && dados.identificacao) || {};
+  const isExtra = id.nome === 'Substituto' || id.nome === 'Novo docente';
+  const nomeDoc = isExtra ? (id.substNome || id.nome) : (id.nome || 'Docente');
+  const agora = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  let infoEmail = '';
+  if (resp && resp.demo) {
+    infoEmail = ' Em produção (Apps Script), a confirmação e o comprovante em PDF são enviados automaticamente de ssn.ess@id.uff.br para ' + (id.email || 'seu e-mail institucional') + '.';
+  } else if (resp && resp.emailEnviado) {
+    infoEmail = ' Uma confirmação de recebimento com o resumo em PDF foi enviada para ' + (resp.emailDestino || id.email) + '.';
+  } else if (resp && resp.emailErro) {
+    infoEmail = ' Respostas salvas na planilha, mas houve uma falha ao enviar o e-mail automático (' + resp.emailErro + '). Use o botão abaixo para imprimir ou salvar o PDF.';
+  }
+  $('receivedText').textContent = 'O formulário foi finalizado e enviado para o Departamento SSN (' + nomeDoc + ' · Planejamento ' + PERIODO + ' · ' + agora + ').' + infoEmail;
+  card.classList.add('show');
+  card.setAttribute('aria-hidden', 'false');
+  setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+}
+$('btnPrintReceipt').addEventListener('click', () => $('btnPrint').click());
+$('btnNewSubmission').addEventListener('click', () => {
+  resetarFormulario();
+  toast('Pronto para um novo preenchimento.', 'ok');
+});
+
+async function enviar(){
+  if (PRAZO_ENCERRADO) { toast('Prazo encerrado para o preenchimento de ' + PERIODO + '.', 'err'); return; }
+  if (enviando) return;
+  const errs = validateForm();
+  if (errs.length) {
+    fecharRevisao();
+    mostrarErrosValidacao(errs);
+    return;
+  }
+  enviando = true; confirmBtn.disabled = true;
+  confirmBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Enviando...';
+  try {
+    const payload = collect();
+    const r = await srv('saveResponse', payload);
+    if (r && r.ok !== false) {
+      try { localStorage.removeItem(RASCUNHO); } catch (e) {}
+      $('autosave').textContent = 'O formulário foi finalizado e enviado para o Departamento SSN';
+      fecharRevisao();
+      mostrarRecebido(payload, r);
+      toast('O formulário foi finalizado e enviado para o Departamento SSN.', 'ok');
+    } else toast((r && (r.mensagem || r.error)) || 'Não foi possível enviar. Tente novamente.', 'err');
+  } catch (e) { toast(e && e.message && e.message !== 'rede' ? e.message : ERRO_REDE, 'err'); }
+  enviando = false; confirmBtn.disabled = false;
+  confirmBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i>Confirmar envio';
+}
+confirmBtn.addEventListener('click', enviar);
+
+function abrirOuImprimirHtml(tituloDoc, corpoHtml){
+  const css = document.querySelector('style').textContent.replace(/<\/style/gi, '<\\/style');
+  let abriuPopup = false;
+  try {
+    const w = window.open('', '_blank', 'width=900,height=1000');
+    if (w) {
+      try { w.opener = null; } catch (e) {}
+      w.document.open();
+      w.document.write('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>' + esc(tituloDoc) + '</title>' +
+        '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"><style>' + css + '</style></head><body style="padding:24px;max-width:900px;margin:0 auto;background:#fff">' +
+        corpoHtml + '<script>setTimeout(function(){window.focus();window.print()},500)<\/script></body></html>');
+      w.document.close();
+      abriuPopup = true;
+    }
+  } catch (err) { abriuPopup = false; }
+  if (abriuPopup) return true;
+  const pa = $('printArea');
+  if (pa) {
+    pa.innerHTML = corpoHtml;
+    document.body.classList.add('printing-area');
+    const limparPrint = () => {
+      document.body.classList.remove('printing-area');
+      pa.innerHTML = '';
+    };
+    window.addEventListener('afterprint', limparPrint, { once: true });
+    setTimeout(() => { try { window.print(); } finally { setTimeout(limparPrint, 1200); } }, 80);
+    return true;
+  }
+  window.print();
+  return true;
+}
+
+/* Imprimir / salvar PDF das respostas */
+$('btnPrint').addEventListener('click', () => {
+  const html = '<h2 style="margin-bottom:4px">Respostas do Planejamento Docente — SSN/UFF · ' + esc(PERIODO) + '</h2>' +
+    '<p class="hint" style="margin-bottom:16px">Use Ctrl+P para salvar como PDF.</p>' + buildReviewHtml(collect());
+  abrirOuImprimirHtml('Respostas — Planejamento ' + PERIODO, html);
+});
+
+/* Baixar Manual de Instruções do Formulário (PDF) */
+function baixarBlobArquivo(nome, blob){
+  const u = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = u; a.download = nome; a.style.display = 'none';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 4000);
+}
+function baixarBase64Pdf(b64, nomeArquivo){
+  const limpo = String(b64 || '').replace(/\s+/g, '');
+  if (!limpo) return false;
+  const bin = atob(limpo), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  baixarBlobArquivo(nomeArquivo, new Blob([u8], { type: 'application/pdf' }));
+  return true;
+}
+function htmlManualFormulario(){
+  return '<div class="mf-hd"><small>Universidade Federal Fluminense · Escola de Serviço Social · SSN</small>' +
+    '<h1>Manual de Instruções — Formulário de Planejamento Docente</h1>' +
+    '<div>Guia passo a passo das ' + TOTAL_ETAPAS + ' etapas para preenchimento antes ou durante o envio (' + esc(PERIODO) + ')</div></div>' +
+    '<div class="mf-box green"><strong>Antes de começar:</strong> Tenha em mãos seu e-mail institucional (@uff.br ou @id.uff.br), número SIAPE (se for substituto/a ou docente ainda não listado), ao menos 4 disciplinas obrigatórias da graduação (salvo dispensa por cargo ou licença) e dados de pesquisa/extensão.</div>' +
+    '<div class="mf-step">1. Identificação</div>' +
+    '<ul class="mf-list"><li>Informe e-mail <strong>@uff.br</strong> ou <strong>@id.uff.br</strong> (o comprovante em PDF será enviado para ele).</li>' +
+    '<li>Selecione seu nome ou use <em>Substituto(a)</em> / <em>Novo docente</em> informando Nome completo e SIAPE (6 a 10 dígitos).</li>' +
+    '<li>Em <strong>Entrará em Licença no próximo semestre?</strong>, selecione <em>Sim</em> ou <em>Não</em>.</li>' +
+    '<li>Em <strong>Administração / Chefia</strong>: Pró-Reitorias solicitam <em>Cargo/Função</em>; <em>Na Reitoria (Eleito ou Indicado...)</em> e <em>Outro Cargo UFF</em> solicitam especificação obrigatória em até 40 caracteres.</li></ul>' +
+    '<div class="mf-step">2. Disciplinas da Graduação</div>' +
+    '<ul class="mf-list"><li>Marque ao menos <strong>4 disciplinas diferentes</strong> (em ordem alfabética) e escolha o turno de cada uma (<em>Vespertino</em>, <em>Noturno</em> ou <em>Ambas</em>).</li>' +
+    '<li>Se informou cargo na Etapa 1, o botão <strong>Dispensado por cargo de chefia</strong> fica habilitado caso opte pela dispensa. Se respondeu <em>Sim</em> em licença no próximo semestre, o quadro <strong>Dispensa por Licença</strong> exibe o botão <strong>Dispensado por licença</strong>.</li></ul>' +
+    '<div class="mf-step">3. Interesse em Optativas &amp; 4. Orientação e Temas</div>' +
+    '<ul class="mf-list"><li><strong>Optativas:</strong> Escolha o núcleo ou "Não tenho interesse.". Se houver interesse, informe disciplina, turno e clique em <strong>Estou ciente e confirmo</strong>.</li>' +
+    '<li><strong>Orientação:</strong> Informe novas vagas (se "Nenhum", justifique), orientandos de Graduação e Pós-Graduação atuais, e eventuais <em>Temas de pesquisa disponíveis para orientação de alunos</em> (opcional; ex.: Gênero, raça e classe — pressione Enter, clique em + Adicionar, cole separados por ";" ou saia do campo).</li></ul>' +
+    '<div class="mf-step">' + (IS_SEMESTRE_2 ? '5. Pesquisa, 6. Extensão &amp; 7. Sugestões' : '5. Pesquisa, 6. Extensão, 7. Licença &amp; 8. Sugestões') + '</div>' +
+    '<ul class="mf-list"><li><strong>Pesquisa e Extensão:</strong> Em Pesquisa, escolha entre <em>Grupo / Núcleo de Pesquisa</em> ou <em>Projeto Isolado (individual ou inicial)</em>, informe bolsistas (quantidade, tipo e nome opcional para crédito em até 100 caracteres) e alunos não-bolsistas.</li>' +
+    (!IS_SEMESTRE_2 ? '<li><strong>Programação de Licença:</strong> Escolha uma opção para ' + LIC_YEAR + ' (se "Outro", especifique em até 20 caracteres).</li>' : '') +
+    '<li><strong>Revisão e Envio:</strong> Use <em>Revisar e enviar</em> para conferir tudo e confirmar; o comprovante em PDF será exibido na tela e enviado por <em>ssn.ess@id.uff.br</em>.</li></ul>';
+}
+if ($('btnManualForm')) $('btnManualForm').addEventListener('click', async function(){
+  const btn = this;
+  btn.disabled = true;
+  try {
+    if (!TEM_GS) {
+      try {
+        const res = await fetch('/Manual_de_Instrucoes_Formulario_SSN.pdf', { credentials: 'same-origin' });
+        if (res.ok) {
+          const buf = await res.arrayBuffer(), u8 = new Uint8Array(buf);
+          if (u8.length > 1000 && u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46) {
+            baixarBlobArquivo('Manual_de_Instrucoes_Formulario_SSN.pdf', new Blob([u8], { type: 'application/pdf' }));
+            toast('Manual de Instruções do Formulário (PDF) baixado.', 'ok');
+            return;
+          }
+        }
+      } catch (err) {}
+      if (window.parent && window.parent !== window) {
+        try {
+          window.parent.postMessage({ type: 'ssn-download-form-manual' }, '*');
+          toast('Download do Manual de Instruções (PDF) iniciado.', 'ok');
+          return;
+        } catch (err) {}
+      }
+      abrirManualModal();
+      return;
+    }
+    toast('Gerando Manual de Instruções (PDF)…', 'ok');
+    const r = await srv('gerarManualFormularioPDF', htmlManualFormulario());
+    if (r && r.ok !== false && r.base64 && baixarBase64Pdf(r.base64, r.nomeArquivo || 'Manual_de_Instrucoes_Formulario_SSN.pdf')) {
+      toast('Manual de Instruções (PDF) gerado.', 'ok');
+    } else {
+      abrirManualModal();
+      toast('Abri o manual na tela — clique em "Imprimir / Salvar como PDF" para gravar.', 'ok');
+    }
+  } catch (err) {
+    abrirManualModal();
+    toast('Abri o manual na tela — clique em "Imprimir / Salvar como PDF" para gravar.', 'ok');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ───────── Início ───────── */
+if (PRAZO_ENCERRADO) {
+  $('deadlineBanner').style.display = 'block';
+  $('deadlineText').textContent = 'O prazo para preencher o semestre ' + PERIODO + ' encerrou em ' + DATA_LIMITE + '. O formulário não aceita novos envios fora do período de preenchimento.';
+  $('form').style.opacity = '.55';
+  $('form').querySelectorAll('input,select,textarea,button').forEach(el => el.disabled = true);
+}
+state.pesquisa.push(novaPesq()); state.extensao.push(novaExt());
+syncDispensaChefia(); drawPesquisa(); drawExtensao(); renderNav();
+carregarRascunho();
+</script>
+</body>
+</html>

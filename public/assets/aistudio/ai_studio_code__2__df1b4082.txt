@@ -1,0 +1,82 @@
+# Memória Técnica & Arquitetura de Integração — Plataforma SSN/ESS (UFF)
+
+Este documento consolida a arquitetura, os contratos de dados, as regras invariantes de domínio e os pontos de integração da **Plataforma Integrada de Planejamento Docente · SSN/ESS (UFF)** para acoplamento ou evolução em projetos irmãos (ex.: Portal do Departamento, Formulário Docente ou Painel de Coordenação).
+
+---
+
+## 1. Visão Geral & Stack
+
+- **Objetivo**: Unificar em um único workspace operacional o **Projeto 1 (Mapa de Produção Docente)**, o **Projeto 2 (Planejamento Acadêmico: Grade Horária, Ensalamento, CH, Afastamentos e Fila de Optativas)**, o **Simulador do Formulário Externo** e o **Histórico Plurianual (Dossiês Anuais + Acervo de Ementas + Projeção da Coordenação)**.
+- **Stack**: React 19 + TypeScript + Vite + Tailwind CSS v4 (`@import "tailwindcss";` em `src/index.css`) + `lucide-react`.
+- **Tema & Tipografia**: Sistema botânico em 5 tons (`#0F2E12` Deep Moss, `#245A1F` Hunter Green, `#3F7A2E` Forest Green, `#6E9A47` Leaf Green, `#A9C78B` Tea Green) e dourado UFF (`--gold: #D4A017`) sobre papel (`--paper-0: #F3F6F1`, `--paper-1: #FFFFFF`), com rail lateral escuro com recorte ativo contínuo, paridade `[data-theme="dark"]` (`#0D1510` / `#142018`), títulos em `Source Serif 4`, interface em `Plus Jakarta Sans`, códigos em `JetBrains Mono` e números em `tabular-nums`.
+
+---
+
+## 2. Mapa de Arquivos Principais
+
+- **Estado Raiz & Orquestração**: `src/App.tsx` (estado com histórico de undo `past/present`, filtros globais `Docente`/`Turno`/`Busca`, atalhos `Ctrl+K`/`Ctrl+Z`/`Escape`, barra de filtros ativos, toasts reversíveis e ponte Google Sheets).
+- **Domínio Puro (`src/domain/*`)**:
+  - `types.ts`: Contratos completos (`UnifiedPlatformState`, `DocenteUnificado`, `AlocacaoGrade`, `SalaCadastro`, `ProjecaoDisciplinaCurso`, `EmentaRegistro`, `HistoricoSemestreSnapshot`, `DossieAnualRegistro`, `FormFeederPayload`, `PrintRequest`).
+  - `normalization.ts`: Normalização pt-BR (`chaveNormalizada`), capitalização sem caixa alta excessiva preservando siglas, formatação de códigos (`toCodCompleto` -> `SSN00xxx`, `toCodCurto`), filtro `isDisciplinaOcultaTcc`, deduplicação canônica de docentes (`encontrarDocenteCanonico`) e ordenação `sortRecords`.
+  - `integration.ts`: Motor acadêmico:
+    - Construção Form-First da Grade (`criarSemestrePeloFormulario`, `construirGradeDoFormulario`) e agregação seletiva de lacunas (`agregarLacunasSemestreAnterior`).
+    - Cruzamento Mapa × Grade (`computeCrossProjectAlerts`, `computeWorkflowProgress`, `computeActiveAfastamentos`).
+    - Conflitos de horário 2h/4h (`computeGradeConflicts`) e carga horária docente (`4h` chefia/direção, `8h` coordenações, `12h` padrão).
+    - Capacidade e infraestrutura de salas (`avaliarCapacidadeAlocacao`, `sugerirAcoesSalaAlocacao`), tolerância `+8` lugares e modulação do Espaço Avançado.
+    - Fila de Optativas (`computeFilaCrossCheck`, `reorderFilaOptativas`, `gerarCodigoTurmaOptativa`, `computeOptativasSimulacaoOculta`).
+    - Projeção da Coordenação (`60` alunos padrão / alerta `55–65` / 2ª turma `> 65`), snapshots e dossiês anuais (`captureHistoricoSnapshot`, `buildDossiesAnuaisAno`).
+  - `commandSearch.ts`: Indexação e busca rápida para `CommandPaletteModal` (`Ctrl+K` / `⌘K`).
+  - `manualBuilder.ts`: Geração dinâmica dos Manuais Vivos (Operacional e Formulário, adaptados a `.1` ou `.2`).
+  - `appsScriptTemplates.ts` & `formHtmlPatcher.ts`: Templates completos de Google Apps Script (`.gs`) e patch HTML para manter compatibilidade com os projetos legados no Google Workspace.
+  - `seedData.ts`: Dados iniciais canônicos, 54 docentes sem PII, catálogo de disciplinas e quadro oficial de 18 salas ESS 2025/2.
+  - `integration.test.ts`: Suíte unitária (20 testes) executada com `npx --yes tsx --test src/domain/integration.test.ts`.
+- **Impressão A4 (`src/utils/printSheet.ts`)**:
+  - `buildPrintableHtmlDocument` & `executeElementPrint`: impressão via iframe oculto dedicado (`#ssn-print-frame`) contornando clipagem de modais `flex`/`overflow` e restrições de iframes embutidos, com sanitização de `<script>`, repetição de `<thead>` em múltiplas páginas e suporte a `[data-print-break="page"]`.
+- **Serviços Google (`src/services/*`)**:
+  - `googleAuth.ts`: Firebase Auth + Google OAuth (`https://www.googleapis.com/auth/spreadsheets`). Token mantido estritamente em memória JS (nunca em `localStorage`).
+  - `googleSheetsSync.ts`: Leitura (`loadAllFromGoogleSheets`), gravação granular confirmada (`executeConfirmedSheetsWrite`), apêndice de respostas do formulário (`appendFeederSubmissionToMapaSheet`) e criação de Planilha Base (`createBaseIntegradaSpreadsheet`).
+- **Interface (`src/components/*`)**:
+  - `HeaderBar.tsx`, `SidebarNav.tsx`, `CommandPaletteModal.tsx`, `Dialogs.tsx`
+  - `UnifiedWorkflowView.tsx`, `MapaProducaoView.tsx`, `PlanejamentoView.tsx`, `ExternalFormFeederView.tsx`
+  - `HistoricoView.tsx`, `HistoricoPlanejamentoView.tsx`, `SecurityAndCodeView.tsx`
+  - `GoogleSheetsSyncModal.tsx`, `PrintPreviewDialog.tsx`, `ManualModal.tsx`, `SortableTh.tsx`
+
+---
+
+## 3. Contrato de Planilhas Google Sheets (Integração com Projeto Irmão)
+
+IDs configuráveis em `SheetIdsConfig` (`localStorage` chave `ssn_sheets_ids_v1`):
+
+| Chave | Planilha | Abas Lidas / Gravadas |
+| :--- | :--- | :--- |
+| `mapaId` | Mapa de Produção Docente (Projeto 1) | `Identificação`, `Disciplinas`, `Optativas`, `Orientação`, `Pesquisa`, `Extensão`, `Licenças`, `Sugestões`, `Validações`, `AlertasConferidos`, `DisciplinasCatalogo`, `Docentes` (preservando coluna SIAPE no Sheets sem trazer PII ao cliente) |
+| `filaId` | Fila de Optativas | `Fila de Interesse` |
+| `afastId` | Afastamentos & Licenças | Abas anuais (`2024`–`2027+`) |
+| `cadId` | Cadastros Departamentais | Catálogos auxiliares |
+| `baseId` | Base Integrada do Planejamento (Projeto 2) | `Aulas`, `Semestres`, `Disciplinas`, `Salas`, `RegrasCH`, `Config`, `DocentesCfg`, `ProjecaoCoordenacao`, `BancoEmentas`, `HistoricoPlanejamento`, `DossiesAnuais` |
+
+---
+
+## 4. Regras Invariantes de Domínio (Não Violar ao Integrar)
+
+1. **Zero PII no Cliente**: Headers `siape`, `cress`, `email` pessoal são descartados no parser (`PII_HEADER_KEYS`) antes de entrar no `UnifiedPlatformState`.
+2. **Ocultação de Orientações TCC (`SSN00303`, `SSN00304`, `SSN00305`)**: Ocultas do Formulário Externo, Catálogo operacional, Mapa, Grade e busca `Ctrl+K`. **A Sala física `303` (55 lugares) deve sempre permanecer visível no cadastro e ensalamento.**
+3. **Afastamentos & Licenças**: Ordenação decrescente por ano (ano mais recente/futuro primeiro).
+4. **Optativas**: Proibido código genérico `OP`. Códigos seguem inicial do docente (ex.: `A9`, `B3`), `S*` para substitutos e `X*` em excesso. A simulação **"Opção do planejamento"** (`5..12` turmas) opera com cálculo oculto sem expor o limite numérico nos painéis públicos da fila.
+5. **Substitutos & Semestres `.2`**: Docentes substitutos (ex.: Ethiene) não aparecem na lista suspensa fixa para o próximo semestre, respondendo pela trilha de Substituto sem serem desativados no cadastro. No 2º semestre (`.2`), a pergunta sobre programação de licenças é ocultada no Formulário (documentada apenas no Manual do Planejamento).
+6. **Capacidade, Infraestrutura e Espaço Avançado**: Alertas de lotação (tolerância `+8` lugares antes do aviso crítico), ausência de ar-condicionado ou datashow/som são **não-bloqueantes** (botão azul `Atenção` + relatório indicativo em página separada na impressão). O Espaço Avançado aceita modulação `20` cadeiras brancas com mesa, `60` cadeiras pretas ou `80` completo.
+7. **Projeção da Coordenação**: Limite padrão de `60` alunos/turma, alerta entre `55–65` alunos e recomendação de abertura de 2ª turma acima de `65`.
+8. **Pesquisa & Extensão**: Pesquisa distingue `Grupo / Núcleo` vs `Projeto Isolado`, registra bolsistas (botões `1, 2, 3+` e nomes até `100` caracteres) e não-bolsistas (`1, 2, 3+`).
+9. **Tabela Disciplinas no Mapa**: Linhas agrupadas por docente via `rowSpan` na mesma tabela sem repetir o nome do docente.
+
+---
+
+## 5. Como Acoplar em um Projeto Irmão
+
+1. **Via URL / Iframe ou Portal Unificado**: Apontar o link/botão de *Planejamento* do painel irmão para a URL implantada da plataforma, mantendo `UnifiedPlatformState` sincronizado via as mesmas 5 planilhas Google (`DEFAULT_SHEET_IDS` / `localStorage['ssn_sheets_ids_v1']`).
+2. **Via Reuso de Módulos (`src/domain/*` + `src/services/*`)**: Copiar `src/domain/` e `src/services/` mantendo intactos `normalization.ts`, `integration.ts`, `googleSheetsSync.ts` e o contrato `UnifiedPlatformState`.
+3. **Via Formulário Externo (Apps Script)**: Utilizar os templates de `src/domain/appsScriptTemplates.ts` e `src/domain/formHtmlPatcher.ts` no projeto Apps Script irmão para garantir que cada envio do formulário chegue normalizado ao Mapa e dispare a construção Form-First da Grade.
+4. **Checklist de Regressão Pós-Integração**:
+   - Rodar `npx --yes tsx --test src/domain/integration.test.ts` (20 testes devem passar).
+   - Validar `tsc --noEmit` e `vite build`.
+   - Verificar em `1440x900` (claro/escuro) e `390x844` atalhos (`Ctrl+K`, `Ctrl+Z`, `Escape`), toasts com `Desfazer`, Sala `303` preservada, `SSN00303/304/305` ocultas, execução real de impressão (`#ssn-print-frame`) e visualização em `@media print` sem cortes.

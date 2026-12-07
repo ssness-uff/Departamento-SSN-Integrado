@@ -1,0 +1,97 @@
+// Substitua pela URL da sua planilha "Gestão Patrimonial"
+const PLANILHA_URL = 'https://docs.google.com/spreadsheets/d/1DqvNgN4SHF_abwd2ETOemfVorjDrcRaC57nz5knPj_Q/edit?gid=0#gid=0';
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Gestão Patrimonial Integrada')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function getDados() {
+  const ss = SpreadsheetApp.openByUrl(PLANILHA_URL);
+  const sheet = ss.getSheets()[0]; 
+  const data = sheet.getDataRange().getValues();
+  
+  if (data.length <= 1) return [];
+  const headers = data[0].map(h => h.toString().toLowerCase().trim());
+  
+  return data.slice(1).map((row, index) => {
+    let obj = { linhaPlanilha: index + 2, alterado: false };
+    obj.quantidade = row[headers.findIndex(h => h.includes('quantidade') && !h.includes('rec'))] || '';
+    obj.descricao = row[headers.findIndex(h => h.includes('descri'))] || '';
+    obj.tombamento = row[headers.findIndex(h => h.includes('tombamento'))] || '';
+    obj.local = row[headers.findIndex(h => h === 'local')] || '';
+    obj.tipo = row[headers.findIndex(h => h === 'tipo')] || '';
+    obj.ano = row[headers.findIndex(h => h === 'ano')] || '';
+    obj.qtd_recebida = row[headers.findIndex(h => h.includes('rec') && h.includes('quant'))] || '';
+    obj.estado_conservacao = row[headers.findIndex(h => h.includes('conserva'))] || '';
+    obj.status_entrega = row[headers.findIndex(h => h.includes('entrega'))] || '';
+    obj.observacao = row[headers.findIndex(h => h.includes('observa'))] || '';
+    return obj;
+  });
+}
+
+function salvarLote(dadosModificados) {
+  const ss = SpreadsheetApp.openByUrl(PLANILHA_URL);
+  const sheet = ss.getSheets()[0];
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => h.toString().toLowerCase().trim());
+  
+  const colQtdRecebida = headers.findIndex(h => h.includes('rec') && h.includes('quant')) + 1;
+  const colConservacao = headers.findIndex(h => h.includes('conserva')) + 1;
+  const colStatus = headers.findIndex(h => h.includes('entrega')) + 1;
+  const colObs = headers.findIndex(h => h.includes('observa')) + 1;
+
+  dadosModificados.forEach(reg => {
+    if (reg.tipo.toLowerCase() === 'compras') {
+      if(colQtdRecebida > 0) sheet.getRange(reg.linhaPlanilha, colQtdRecebida).setValue(reg.qtd_recebida);
+      if(colStatus > 0) sheet.getRange(reg.linhaPlanilha, colStatus).setValue(reg.status_entrega);
+    } else {
+      if(colConservacao > 0) sheet.getRange(reg.linhaPlanilha, colConservacao).setValue(reg.estado_conservacao);
+    }
+    if(colObs > 0) sheet.getRange(reg.linhaPlanilha, colObs).setValue(reg.observacao);
+  });
+  return { sucesso: true };
+}
+
+function adicionarItem(novoRegistro) {
+  const ss = SpreadsheetApp.openByUrl(PLANILHA_URL);
+  const sheet = ss.getSheets()[0];
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => h.toString().toLowerCase().trim());
+  
+  let novaLinha = new Array(headers.length).fill('');
+  
+  const colQtd = headers.findIndex(h => h.includes('quantidade') && !h.includes('rec'));
+  const colDesc = headers.findIndex(h => h.includes('descri'));
+  const colTomb = headers.findIndex(h => h.includes('tombamento'));
+  const colLocal = headers.findIndex(h => h === 'local');
+  const colTipo = headers.findIndex(h => h === 'tipo');
+  const colAno = headers.findIndex(h => h === 'ano');
+  const colStatus = headers.findIndex(h => h.includes('entrega'));
+  const colConserva = headers.findIndex(h => h.includes('conserva'));
+  const colQtdRec = headers.findIndex(h => h.includes('rec') && h.includes('quant'));
+  
+  if(colQtd !== -1) novaLinha[colQtd] = novoRegistro.quantidade;
+  if(colDesc !== -1) novaLinha[colDesc] = novoRegistro.descricao;
+  if(colTipo !== -1) novaLinha[colTipo] = novoRegistro.tipo;
+  
+  if (novoRegistro.tipo === 'Compras') {
+    if(colAno !== -1) novaLinha[colAno] = novoRegistro.ano;
+    if(colStatus !== -1) novaLinha[colStatus] = 'Pendente';
+    if(colQtdRec !== -1) novaLinha[colQtdRec] = 0;
+  } else {
+    if(colTomb !== -1) novaLinha[colTomb] = novoRegistro.tombamento;
+    if(colLocal !== -1) novaLinha[colLocal] = novoRegistro.local;
+    if(colConserva !== -1) novaLinha[colConserva] = 'Normal';
+  }
+  
+  sheet.appendRow(novaLinha);
+  return getDados();
+}
+
+function excluirItem(linhaPlanilha) {
+  const ss = SpreadsheetApp.openByUrl(PLANILHA_URL);
+  const sheet = ss.getSheets()[0];
+  sheet.deleteRow(linhaPlanilha);
+  return getDados();
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Operacional SSN",
+  "description": "Plataforma unificada de gestão administrativa, documental e acadêmica do Departamento de Serviço Social de Niterói (SSN/UFF).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

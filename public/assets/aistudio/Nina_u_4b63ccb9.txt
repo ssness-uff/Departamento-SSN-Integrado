@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preparação para Plenárias Departamental — SSN/UFF</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<style>
+/* ─────────────────────────────  TOKENS  ───────────────────────────── */
+:root {
+  --paper-0:#faf7f1; --paper-1:#ffffff; --paper-2:#f4efe4; --paper-3:#ebe4d2;
+  --ink-0:#131820;   --ink-1:#232b38;   --ink-2:#47505f;   --ink-3:#79808f;
+  --line-1:#e8dfcc;  --line-2:#d6caae;
+
+  --brand:#2c5a3e;   --brand-2:#1f4229; --brand-3:#16311e;
+  --brand-soft:#e6f0e9; --brand-text:#1f4229;
+
+  --gold:#b58a3f;    --gold-2:#97702a;  --gold-soft:#f6ecd4;
+
+  --ok:#2c7a4a;    --ok-bg:#e3f1e6;
+  --warn:#a97418;  --warn-bg:#f7ebd0;
+  --danger:#b03a3a;--danger-bg:#f7e2e2;
+  --info:#355a7a;  --info-bg:#e2eaf2;
+
+  --r-sm:8px; --r:12px; --r-lg:16px; --r-full:999px;
+
+  --sh-xs:0 1px 2px rgba(20,24,32,.04);
+  --sh-sm:0 1px 2px rgba(20,24,32,.05), 0 1px 3px rgba(20,24,32,.06);
+  --sh-md:0 2px 4px rgba(20,24,32,.05), 0 10px 24px rgba(20,24,32,.08);
+
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+
+/* ─────────────────────────────  RESET  ───────────────────────────── */
+*,*::before,*::after { box-sizing:border-box; }
+html,body { margin:0; padding:0; }
+body {
+  font-family:"Inter", system-ui, sans-serif;
+  background:var(--paper-0);
+  color:var(--ink-1);
+  font-size:14px;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4 {
+  font-family:"Source Serif 4", Georgia, serif;
+  font-weight:600;
+  letter-spacing:-0.01em;
+  color:var(--ink-0);
+  margin:0;
+}
+a { color:var(--brand); text-decoration:none; }
+a:hover { text-decoration:underline; }
+::selection { background:var(--gold-soft); color:var(--ink-0); }
+
+::-webkit-scrollbar { width:8px; height:8px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--line-2); border-radius:999px; }
+::-webkit-scrollbar-thumb:hover { background:var(--ink-3); }
+
+:focus-visible { outline:2px solid var(--gold); outline-offset:2px; border-radius:var(--r-sm); }
+
+/* ─────────────────────────────  HEADER  ───────────────────────────── */
+.app-header {
+  position:relative;
+  background:
+    radial-gradient(420px 180px at 8% 0%, rgba(181,138,63,.22), transparent 60%),
+    radial-gradient(520px 220px at 100% 100%, rgba(44,90,62,.45), transparent 70%),
+    linear-gradient(180deg, #2c5a3e, #1f4229);
+  color:#f6efe2;
+  overflow:hidden;
+}
+.app-header::after {
+  content:"";
+  position:absolute; left:0; right:0; bottom:0; height:3px;
+  background:linear-gradient(90deg, transparent, #b58a3f 20%, #b58a3f 80%, transparent);
+}
+.header-inner {
+  max-width:1360px; margin:0 auto;
+  padding:22px 28px;
+  display:flex; align-items:center; gap:18px;
+}
+.crest {
+  width:52px; height:52px; border-radius:14px;
+  background:rgba(255,255,255,.10);
+  border:1px solid rgba(246,239,226,.22);
+  display:grid; place-items:center;
+  color:#f6efe2; font-size:22px;
+  flex-shrink:0;
+}
+.header-title { flex:1; min-width:0; }
+.header-line { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.header-line h1 {
+  font-size:22px; color:#fdfaf3;
+  letter-spacing:-0.012em;
+}
+.header-sub {
+  margin:2px 0 0; font-size:12.5px;
+  color:rgba(246,239,226,.78);
+}
+.pill-gold {
+  display:inline-flex; align-items:center; gap:6px;
+  padding:4px 10px; border-radius:var(--r-full);
+  background:var(--gold); color:var(--brand-2);
+  font-size:10.5px; font-weight:700; letter-spacing:.14em;
+  text-transform:uppercase;
+}
+.header-actions { display:flex; gap:8px; }
+
+/* ─────────────────────────────  SUBBAR  ───────────────────────────── */
+.subbar {
+  background:var(--paper-1);
+  border-bottom:1px solid var(--line-1);
+}
+.subbar-inner {
+  max-width:1360px; margin:0 auto;
+  padding:12px 28px;
+  display:flex; align-items:center; gap:24px; flex-wrap:wrap;
+}
+.meta { display:flex; gap:26px; flex-wrap:wrap; }
+.meta-item {
+  display:flex; align-items:center; gap:8px;
+  font-size:12px; color:var(--ink-2);
+}
+.meta-item i { color:var(--gold); font-size:12px; }
+.meta-label {
+  font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ink-3); font-weight:600;
+}
+.meta-val {
+  color:var(--ink-0); font-weight:600;
+  font-variant-numeric:tabular-nums;
+}
+.progress-wrap {
+  margin-left:auto; display:flex; align-items:center; gap:12px;
+  min-width:260px;
+}
+.progress {
+  flex:1; height:6px; border-radius:999px;
+  background:var(--paper-3); overflow:hidden;
+}
+.progress-fill {
+  height:100%;
+  background:linear-gradient(90deg, var(--brand), var(--gold));
+  border-radius:999px;
+  box-shadow:0 0 10px rgba(181,138,63,.4);
+  transition:width .5s var(--ease);
+}
+
+/* ─────────────────────────────  SHELL  ───────────────────────────── */
+.app-shell {
+  max-width:1360px; margin:0 auto;
+  padding:24px 28px 60px;
+  display:grid;
+  grid-template-columns:272px 1fr;
+  gap:24px;
+  align-items:start;
+}
+
+/* ─────────────────────────────  SIDEBAR  ───────────────────────────── */
+.sidebar {
+  background:var(--paper-1);
+  border:1px solid var(--line-1);
+  border-radius:var(--r-lg);
+  box-shadow:var(--sh-xs);
+  padding:16px;
+  position:sticky; top:20px;
+}
+.filter-block {
+  background:var(--paper-2);
+  border:1px solid var(--line-1);
+  border-radius:var(--r);
+  padding:12px;
+  margin-bottom:16px;
+}
+.filter-label {
+  display:block;
+  font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ink-3); font-weight:600;
+  margin-bottom:8px;
+}
+.pill-grid {
+  display:grid; grid-template-columns:1fr 1fr; gap:6px;
+}
+.pill {
+  border:1px solid var(--line-1); background:var(--paper-1);
+  padding:6px 8px; border-radius:var(--r-full);
+  font-size:11px; font-weight:600; letter-spacing:.04em;
+  color:var(--ink-2); cursor:pointer;
+  transition:all .18s var(--ease);
+  text-transform:uppercase;
+}
+.pill:hover { background:var(--paper-2); border-color:var(--line-2); }
+.pill.active {
+  background:var(--brand-soft); color:var(--brand-text);
+  border-color:var(--brand); box-shadow:0 0 0 3px var(--gold-soft);
+}
+
+.nav { display:flex; flex-direction:column; gap:4px; margin-bottom:18px; }
+.nav-item {
+  position:relative;
+  display:flex; align-items:center; gap:10px;
+  padding:9px 12px; border-radius:var(--r-sm);
+  color:var(--ink-1); font-weight:500; font-size:13px;
+  transition:all .18s var(--ease);
+  text-decoration:none;
+}
+.nav-item:hover { background:var(--paper-2); text-decoration:none; }
+.nav-item i { width:16px; text-align:center; color:var(--ink-3); font-size:13px; }
+.nav-item.active {
+  background:var(--brand-soft);
+  color:var(--brand-text);
+  box-shadow:inset 3px 0 0 var(--gold);
+}
+.nav-item.active i { color:var(--brand); }
+.nav-badge {
+  margin-left:auto;
+  background:var(--paper-3); color:var(--ink-3);
+  font-family:ui-monospace, "SF Mono", Menlo, monospace;
+  font-size:10.5px; font-weight:600;
+  padding:2px 8px; border-radius:var(--r-full);
+  letter-spacing:.04em;
+}
+.nav-badge.complete { background:var(--gold); color:var(--brand-2); }
+
+.meetings-list {
+  border-top:1px solid var(--line-1);
+  padding-top:12px;
+}
+.list-header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:8px;
+}
+.icon-btn {
+  background:transparent; border:1px solid var(--line-1);
+  color:var(--ink-2); cursor:pointer;
+  width:26px; height:26px; border-radius:var(--r-sm);
+  display:grid; place-items:center;
+  transition:all .18s var(--ease);
+}
+.icon-btn:hover { background:var(--paper-2); color:var(--brand); }
+
+.meeting-items {
+  max-height:340px; overflow-y:auto;
+  display:flex; flex-direction:column; gap:4px;
+  padding-right:2px;
+}
+.meeting-item {
+  padding:9px 10px; border-radius:var(--r-sm);
+  border:1px solid transparent;
+  cursor:pointer;
+  transition:all .18s var(--ease);
+  font-size:12.5px;
+  color:var(--ink-1);
+  display:flex; flex-direction:column; gap:2px;
+}
+.meeting-item:hover { background:var(--paper-2); }
+.meeting-item.selected {
+  background:var(--brand-soft);
+  border-color:var(--brand);
+  color:var(--brand-text);
+}
+.meeting-item .mi-top {
+  display:flex; align-items:center; gap:6px;
+  font-weight:600;
+}
+.meeting-item .mi-date {
+  font-family:ui-monospace, "SF Mono", Menlo, monospace;
+  font-size:11px; color:var(--ink-3);
+}
+.meeting-item.selected .mi-date { color:var(--brand-2); }
+
+/* ─────────────────────────────  MAIN  ───────────────────────────── */
+main { display:flex; flex-direction:column; gap:20px; min-width:0; }
+.section { display:none; flex-direction:column; gap:20px; }
+.section.active { display:flex; }
+
+/* ─────────────────────────────  HERO  ───────────────────────────── */
+.hero {
+  position:relative;
+  background:
+    radial-gradient(320px 160px at 0% 0%, rgba(181,138,63,.28), transparent 55%),
+    linear-gradient(135deg, #2c5a3e 0%, #1f4229 60%, #16311e 100%);
+  color:#f6efe2;
+  border-radius:var(--r-lg);
+  padding:26px 28px;
+  overflow:hidden;
+  box-shadow:var(--sh-sm);
+}
+.hero::after {
+  content:"";
+  position:absolute; left:0; right:0; bottom:0; height:2px;
+  background:linear-gradient(90deg, transparent, rgba(181,138,63,.7) 20%, rgba(181,138,63,.7) 80%, transparent);
+}
+.hero-content { position:relative; z-index:1; max-width:640px; }
+.hero h2 {
+  font-size:22px; color:#fdfaf3; margin-bottom:6px;
+}
+.hero p {
+  margin:0; font-size:13.5px;
+  color:rgba(246,239,226,.82);
+  line-height:1.6;
+}
+.hero-watermark {
+  position:absolute; right:24px; bottom:-10px;
+  font-size:120px; color:rgba(246,239,226,.06);
+  pointer-events:none;
+}
+
+/* ─────────────────────────────  KPI CARDS  ───────────────────────────── */
+.kpi-grid {
+  display:grid; grid-template-columns:repeat(4,1fr); gap:14px;
+}
+.kpi {
+  background:var(--paper-1);
+  border:1px solid var(--line-1);
+  border-radius:var(--r-lg);
+  padding:16px;
+  box-shadow:var(--sh-xs);
+  display:flex; align-items:center; gap:12px;
+  transition:transform .2s var(--ease), box-shadow .2s var(--ease);
+}
+.kpi:hover { transform:translateY(-2px); box-shadow:var(--sh-md); }
+.kpi-icon {
+  width:44px; height:44px; border-radius:12px;
+  display:grid; place-items:center;
+  font-size:16px;
+  flex-shrink:0;
+}
+.kpi-icon.brand { background:var(--brand-soft); color:var(--brand); }
+.kpi-icon.gold  { background:var(--gold-soft);  color:var(--gold-2); }
+.kpi-icon.info  { background:var(--info-bg);    color:var(--info); }
+.kpi-icon.warn  { background:var(--warn-bg);    color:var(--warn); }
+.kpi-body { min-width:0; }
+.kpi-label {
+  font-size:11px; color:var(--ink-3); font-weight:500;
+  letter-spacing:.02em;
+}
+.kpi-value {
+  font-size:20px; font-weight:700; color:var(--ink-0);
+  font-variant-numeric:tabular-nums; line-height:1.2;
+}
+
+/* ─────────────────────────────  PANEL  ───────────────────────────── */
+.panel {
+  background:var(--paper-1);
+  border:1px solid var(--line-1);
+  border-radius:var(--r-lg);
+  box-shadow:var(--sh-xs);
+  overflow:hidden;
+  transition:box-shadow .2s var(--ease);
+}
+.panel:hover { box-shadow:var(--sh-sm); }
+
+.panel-head {
+  position:relative;
+  padding:16px 20px;
+  display:flex; align-items:center; gap:14px;
+  border-bottom:1px solid var(--line-1);
+  background:
+    radial-gradient(220px 80px at 100% 0%, rgba(181,138,63,.10), transparent 60%),
+    var(--paper-1);
+}
+.panel-head::after {
+  content:"";
+  position:absolute; left:20px; right:20px; bottom:-1px; height:1px;
+  background:linear-gradient(90deg, transparent, rgba(181,138,63,.35) 30%, rgba(181,138,63,.35) 70%, transparent);
+}
+.panel-icon {
+  width:42px; height:42px; border-radius:12px;
+  display:grid; place-items:center;
+  font-size:16px; color:#f6efe2; flex-shrink:0;
+  background:linear-gradient(135deg, #2c5a3e, #1f4229);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 1px 3px rgba(44,90,62,.25);
+}
+.panel-icon.gold {
+  background:linear-gradient(135deg, #b58a3f, #97702a);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.20), 0 1px 3px rgba(181,138,63,.30);
+}
+.panel-head h3 { font-size:16px; color:var(--ink-0); }
+.panel-sub { margin:2px 0 0; font-size:12px; color:var(--ink-3); }
+.panel-body { padding:20px; }
+
+/* ─────────────────────────────  FORM  ───────────────────────────── */
+.form-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px;
+}
+.form-grid .full { grid-column:1 / -1; }
+
+label {
+  display:block;
+  font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;
+  font-weight:600; color:var(--ink-2);
+  margin-bottom:6px;
+}
+input[type="text"], input[type="date"], select, textarea {
+  width:100%;
+  background:var(--paper-1);
+  border:1px solid var(--line-1);
+  border-radius:var(--r-sm);
+  padding:9px 12px;
+  font-family:"Inter", system-ui, sans-serif;
+  font-size:13.5px;
+  color:var(--ink-1);
+  transition:border-color .18s var(--ease), box-shadow .18s var(--ease);
+}
+input[type="text"]::placeholder,
+textarea::placeholder { color:var(--ink-3); }
+input:focus, select:focus, textarea:focus {
+  outline:none;
+  border-color:var(--gold);
+  box-shadow:0 0 0 4px var(--gold-soft);
+}
+input[readonly] {
+  background:var(--paper-2);
+  color:var(--ink-2);
+}
+textarea { resize:vertical; min-height:96px; line-height:1.5; }
+
+select {
+  appearance:none; -webkit-appearance:none;
+  background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2379808f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='M1 1l5 5 5-5'/%3e%3c/svg%3e");
+  background-repeat:no-repeat;
+  background-position:right 12px center;
+  background-size:11px;
+  padding-right:34px;
+}
+
+/* Numeração manual */
+.check-inline {
+  display:flex; align-items:center; gap:8px;
+  text-transform:none; letter-spacing:0;
+  font-size:13px; font-weight:500; color:var(--ink-1);
+  margin:0; padding-bottom:10px; cursor:pointer;
+}
+.check-inline input[type="checkbox"] {
+  width:16px; height:16px; accent-color:var(--brand); cursor:pointer;
+}
+.field-hint {
+  display:block; margin-top:5px;
+  font-size:11.5px; color:var(--ink-3);
+}
+.num-row { display:flex; gap:16px; align-items:flex-end; }
+.num-row > div:first-child { flex:1; }
+
+/* ─────────────────────────────  BUTTONS  ───────────────────────────── */
+.btn {
+  display:inline-flex; align-items:center; gap:8px;
+  padding:9px 15px;
+  border-radius:var(--r-sm);
+  font-family:"Inter", system-ui, sans-serif;
+  font-size:13px; font-weight:600;
+  cursor:pointer;
+  border:1px solid transparent;
+  transition:all .18s var(--ease);
+  text-decoration:none;
+}
+.btn i { font-size:11.5px; }
+.btn-primary {
+  background:var(--brand); color:#f6efe2; border-color:var(--brand);
+  box-shadow:0 1px 2px rgba(44,90,62,.22);
+}
+.btn-primary:hover { background:var(--brand-2); border-color:var(--brand-2); }
+.btn-gold {
+  background:var(--gold); color:var(--brand-2); border-color:var(--gold);
+  font-weight:600;
+}
+.btn-gold:hover { background:var(--gold-2); border-color:var(--gold-2); }
+.btn-outline {
+  background:var(--paper-1); border-color:var(--line-1); color:var(--ink-1);
+}
+.btn-outline:hover { background:var(--paper-2); border-color:var(--line-2); }
+.btn-ghost {
+  background:rgba(255,255,255,.08);
+  border:1px solid rgba(246,239,226,.2);
+  color:#f6efe2;
+}
+.btn-ghost:hover { background:rgba(255,255,255,.16); }
+.btn-block { width:100%; justify-content:center; }
+.btn-row {
+  display:flex; gap:10px; flex-wrap:wrap;
+  margin-top:16px;
+}
+
+/* ─────────────────────────────  FILE INPUT  ───────────────────────────── */
+.file-drop {
+  border:1.5px dashed var(--line-2);
+  border-radius:var(--r);
+  padding:22px;
+  text-align:center;
+  background:var(--paper-0);
+  cursor:pointer;
+  transition:all .18s var(--ease);
+  position:relative;
+}
+.file-drop:hover {
+  border-color:var(--gold);
+  background:var(--gold-soft);
+}
+.file-drop input[type="file"] {
+  position:absolute; inset:0; opacity:0; cursor:pointer;
+}
+.file-drop i {
+  font-size:22px; color:var(--gold); margin-bottom:6px; display:block;
+}
+.file-drop strong { display:block; color:var(--ink-0); font-size:13px; }
+.file-drop small { display:block; color:var(--ink-3); font-size:11.5px; margin-top:2px; }
+.file-name {
+  margin-top:8px; font-family:ui-monospace, monospace;
+  font-size:11.5px; color:var(--brand-text);
+}
+
+/* ─────────────────────────────  PREVIEW  ───────────────────────────── */
+.preview-box {
+  background:var(--paper-2);
+  border:1px solid var(--line-1);
+  border-radius:var(--r);
+  padding:14px;
+  font-family:ui-monospace, "SF Mono", Menlo, monospace;
+  font-size:12px;
+  line-height:1.65;
+  color:var(--ink-1);
+  white-space:pre-wrap;
+  max-height:300px;
+  overflow-y:auto;
+  margin-top:8px;
+  letter-spacing:.005em;
+}
+
+/* ─────────────────────────────  STATUS  ───────────────────────────── */
+.status-msg {
+  display:none;
+  margin-top:14px;
+  padding:11px 14px;
+  border-radius:var(--r);
+  font-size:12.5px;
+  align-items:flex-start; gap:10px;
+  border:1px solid transparent;
+}
+.status-msg.show { display:flex; }
+.status-msg i { margin-top:2px; font-size:13px; }
+.status-msg.success { background:var(--ok-bg);     color:var(--ok);     border-color:rgba(44,122,74,.25); }
+.status-msg.error   { background:var(--danger-bg); color:var(--danger); border-color:rgba(176,58,58,.25); }
+.status-msg.info    { background:var(--info-bg);   color:var(--info);   border-color:rgba(53,90,122,.25); }
+
+/* ─────────────────────────────  BADGES  ───────────────────────────── */
+.badge {
+  display:inline-flex; align-items:center; gap:6px;
+  padding:4px 10px; border-radius:var(--r-full);
+  font-size:10.5px; letter-spacing:.06em;
+  font-weight:600; text-transform:uppercase;
+}
+.badge .dot {
+  width:6px; height:6px; border-radius:50%;
+  background:currentColor; flex-shrink:0;
+}
+.badge.ok       { background:var(--ok-bg);    color:var(--ok); }
+.badge.warn     { background:var(--warn-bg);  color:var(--warn); }
+.badge.danger   { background:var(--danger-bg);color:var(--danger); }
+.badge.info     { background:var(--info-bg);  color:var(--info); }
+.badge.brand    { background:var(--brand-soft);color:var(--brand-text); }
+.badge.gold     { background:var(--gold-soft); color:var(--gold-2); }
+
+/* ─────────────────────────────  FOOTER  ───────────────────────────── */
+footer {
+  border-top:1px solid var(--line-1);
+  background:var(--paper-1);
+  padding:22px 28px;
+  text-align:center;
+  font-size:12px; color:var(--ink-3);
+}
+footer strong { color:var(--ink-2); font-weight:600; }
+
+/* ─────────────────────────────  RESPONSIVE  ───────────────────────────── */
+@media (max-width: 900px) {
+  .app-shell { grid-template-columns:1fr; padding:20px 18px 50px; }
+  .sidebar { position:static; }
+  .meeting-items { max-height:220px; }
+  .kpi-grid { grid-template-columns:repeat(2,1fr); }
+  .header-inner { padding:18px; flex-wrap:wrap; }
+  .subbar-inner { padding:12px 18px; }
+}
+@media (max-width: 760px) {
+  .form-grid { grid-template-columns:1fr; }
+  .header-line h1 { font-size:19px; }
+  .hero h2 { font-size:18px; }
+  .hero-watermark { font-size:80px; }
+}
+@media (max-width: 420px) {
+  .kpi-grid { grid-template-columns:1fr; }
+  .progress-wrap { display:none; }
+}
+
+/* ─────────────────────────────  PRINT  ───────────────────────────── */
+@media print {
+  body { background:#fff; }
+  .app-header, .subbar, .sidebar, .header-actions, .btn, .btn-row, footer { display:none !important; }
+  .app-shell { display:block; padding:0; max-width:100%; }
+  .section { display:block !important; page-break-inside:avoid; margin-bottom:20px; }
+  .panel, .hero, .kpi { box-shadow:none; border:1px solid #ddd; }
+}
+.drive-results{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.drive-results p{width:100%;margin:0;color:var(--ink-2);font-size:12px}</style>
+
+<style>
+:root,:root:not([data-theme="light"]),:root[data-theme="dark"],:root[data-theme=dark]{
+  color-scheme:light;
+  --paper-0:#F5F8F3;--paper-1:#FFFFFF;--paper-2:#ECF2E8;--paper-3:#D9E4D2;
+  --ink-0:#0C1A10;--ink-1:#1B2A1E;--ink-2:#46584A;--ink-3:#7B8A7E;
+  --line-1:#D9E3D3;--line-2:#B9C7B2;
+  --brand:#2F6B4F;--brand-2:#1B4332;--brand-3:#173A2A;--brand-soft:#DCEFE2;--brand-text:#173A2A;--brand-glow:rgba(47,107,79,.28);
+  --gold:#D4A017;--gold-2:#B3860F;--gold-soft:#FBEFC9;
+  --ok:#2F6B4F;--ok-bg:#DCEFE2;--warn:#8A6508;--warn-bg:#FBEFC9;--danger:#B03A3A;--danger-bg:#F7E0E0;--info:#2F6B4F;--info-bg:#ECF2E8;
+  --paper:#F5F8F3;--card:#FFFFFF;--alt:#ECF2E8;--line:#D9E3D3;--forest:#2F6B4F;--forest-d:#1B4332;--soft:#46584A;--muted:#7B8A7E;
+  --p0:#F5F8F3;--p1:#FFFFFF;--p2:#ECF2E8;--p3:#D9E4D2;--i0:#0C1A10;--i1:#1B2A1E;--i2:#46584A;--i3:#7B8A7E;--l1:#D9E3D3;--l2:#B9C7B2;--br:#2F6B4F;--br2:#1B4332;--bs:#DCEFE2;--go:#D4A017;--gs:#FBEFC9;--okb:#DCEFE2;--wa:#8A6508;--wab:#FBEFC9;--da:#B03A3A;--dab:#F7E0E0;
+}
+html,body{background:var(--paper-0,#F5F8F3);color:var(--ink-1,#1B2A1E);font-family:Inter,system-ui,sans-serif}
+h1,h2,h3,h4{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.01em;color:var(--ink-0,#0C1A10)}
+::selection{background:#FBEFC9;color:#0C1A10}
+:focus-visible{outline:2px solid #D4A017!important;outline-offset:2px!important}
+::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-thumb{background:#B9C7B2;border-radius:999px}
+button,input,select,textarea{font-family:Inter,system-ui,sans-serif}
+.card,.panel,.kpi,.modal,.modal-content,.dialog,.table-wrap,.table-container,.sidebar,.filter-card,.stat-card,.metric-card,.section-card,.content-card,.surface,.sheet,.drawer{background-color:#FFFFFF;border-color:#D9E3D3}
+.app-header,.header,.topbar,.hero,.page-header{background-color:#1B4332;color:#F3F8F1}
+.app-header h1,.header h1,.topbar h1,.hero h1,.page-header h1{color:#F3F8F1}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.drive-results{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.drive-results p{width:100%;margin:0;color:var(--ink-2);font-size:12px}</style>
+<style>/* ─────────────────────────────  HEADER  ───────────────────────────── */
+.app-header,
+/* ─────────────────────────────  HERO  ───────────────────────────── */
+.hero,
+.panel-head {background-image:none!important}.drive-results{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.drive-results p{width:100%;margin:0;color:var(--ink-2);font-size:12px}</style>
+</head>
+
+<body>
+
+<!-- ═══════════════════════  HEADER  ═══════════════════════ -->
+<header class="app-header">
+  <div class="header-inner">
+    <div class="crest" aria-hidden="true"><i class="fa-solid fa-landmark"></i></div>
+    <div class="header-title">
+      <div class="header-line">
+        <h1>Preparação para Plenárias</h1>
+        <span class="pill-gold">SSN · UFF</span>
+      </div>
+      <p class="header-sub">Departamento de Serviço Social de Niterói — Painel Institucional</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-ghost" type="button" onclick="carregarMetricas();carregarReunioes();atualizarNumeroSugerido();">
+        <i class="fa-solid fa-rotate"></i> Atualizar
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════  SUBBAR  ═══════════════════════ -->
+<div class="subbar">
+  <div class="subbar-inner">
+    <div class="meta">
+      <span class="meta-item">
+        <i class="fa-solid fa-envelope"></i>
+        <span class="meta-label">Canal</span>
+        <span class="meta-val">ssn.ess@id.uff.br</span>
+      </span>
+      <span class="meta-item">
+        <i class="fa-solid fa-user-tie"></i>
+        <span class="meta-label">Docentes</span>
+        <span class="meta-val" id="kpiDocentes">—</span>
+      </span>
+      <span class="meta-item">
+        <i class="fa-solid fa-calendar-days"></i>
+        <span class="meta-label">Reuniões</span>
+        <span class="meta-val" id="kpiReunioes">—</span>
+      </span>
+      <span class="meta-item">
+        <i class="fa-solid fa-circle-check"></i>
+        <span class="meta-label">Ordinárias</span>
+        <span class="meta-val" id="kpiOrdinarias">—</span>
+      </span>
+    </div>
+    <div class="progress-wrap">
+      <span class="meta-label">Fluxo da sessão</span>
+      <div class="progress"><div class="progress-fill" id="progressFill" style="width:33%"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════  SHELL  ═══════════════════════ -->
+<div class="app-shell">
+
+  <!-- ───────  SIDEBAR  ─────── -->
+  <aside class="sidebar">
+
+    <nav class="nav">
+      <a href="#" class="nav-item active" data-section="agendar">
+        <i class="fa-solid fa-calendar-plus"></i>
+        <span>Nova Reunião</span>
+        <span class="nav-badge">1/3</span>
+      </a>
+      <a href="#" class="nav-item" data-section="documentos">
+        <i class="fa-solid fa-folder-open"></i>
+        <span>Documentos</span>
+        <span class="nav-badge" id="badgeDocs">0/3</span>
+      </a>
+      <a href="#" class="nav-item" data-section="comunicacao">
+        <i class="fa-solid fa-paper-plane"></i>
+        <span>Comunicação</span>
+        <span class="nav-badge" id="badgeCom">0/3</span>
+      </a>
+    </nav>
+
+  </aside>
+
+  <!-- ───────  MAIN  ─────── -->
+  <main>
+
+    <!-- ══════ SEÇÃO 1: AGENDAR ══════ -->
+    <section id="sec-agendar" class="section active">
+
+      <div class="hero">
+        <div class="hero-content">
+          <h2>Agendar nova Plenária</h2>
+          <p>Crie a reunião, gere automaticamente as pastas no Google Drive e produza a Ata e a Lista de Presença com base no cadastro de docentes.</p>
+        </div>
+        <i class="fa-solid fa-calendar-plus hero-watermark"></i>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-icon brand"><i class="fa-solid fa-users"></i></div>
+          <div class="kpi-body">
+            <div class="kpi-label">Docentes ativos</div>
+            <div class="kpi-value" id="k1">—</div>
+          </div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-icon gold"><i class="fa-solid fa-calendar-days"></i></div>
+          <div class="kpi-body">
+            <div class="kpi-label">Reuniões totais</div>
+            <div class="kpi-value" id="k2">—</div>
+          </div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-icon info"><i class="fa-solid fa-gavel"></i></div>
+          <div class="kpi-body">
+            <div class="kpi-label">Ordinárias</div>
+            <div class="kpi-value" id="k3">—</div>
+          </div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-icon warn"><i class="fa-solid fa-bolt"></i></div>
+          <div class="kpi-body">
+            <div class="kpi-label">Extraordinárias</div>
+            <div class="kpi-value" id="k4">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-icon"><i class="fa-solid fa-pen-to-square"></i></div>
+          <div>
+            <h3>Configuração da Reunião</h3>
+            <p class="panel-sub">Defina tipo, data, horário e local da sessão</p>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+
+            <div>
+              <label for="tipoReuniao">Tipo de Reunião</label>
+              <select id="tipoReuniao" onchange="toggleTituloExtra(); atualizarNumeroSugerido(); gerarPreviewEmail();">
+                <option value="Ordinária">Ordinária</option>
+                <option value="Extraordinária">Extraordinária</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="anoPlenaria">Agenda Plenária de</label>
+              <select id="anoPlenaria" onchange="aoMudarAno();"></select>
+            </div>
+
+            <div id="boxExtra" class="full" style="display:none;">
+              <label for="tituloExtra">Motivo / Título da Extraordinária</label>
+              <input type="text" id="tituloExtra"
+                     placeholder="Ex.: Aprovação de edital de concurso"
+                     oninput="gerarPreviewEmail()">
+            </div>
+
+            <div>
+              <label for="dataReuniao">Data da Sessão</label>
+              <input type="date" id="dataReuniao"
+                     onchange="sincronizarAnoComData(); atualizarNumeroSugerido(); gerarPreviewEmail();">
+            </div>
+
+            <div>
+              <label for="horarioReuniao">Horário</label>
+              <input type="text" id="horarioReuniao" value="14:00"
+                     oninput="gerarPreviewEmail()">
+            </div>
+
+            <!-- Numeração da reunião (automática ou manual) -->
+            <div class="full">
+              <div class="num-row">
+                <div>
+                  <label for="numeroReuniao">Nº da Reunião (pasta)</label>
+                  <input type="text" id="numeroReuniao" readonly
+                         placeholder="Calculando…"
+                         oninput="gerarPreviewPasta(); gerarPreviewEmail();">
+                  <span class="field-hint" id="numeroHint">—</span>
+                </div>
+                <div>
+                  <label class="check-inline" for="chkNumManual">
+                    <input type="checkbox" id="chkNumManual" onchange="toggleNumeroManual()">
+                    Numerar manualmente
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="full">
+              <label for="localReuniao">Local / Link</label>
+              <input type="text" id="localReuniao"
+                     value="Sala 207 da ESS / Google Meet"
+                     oninput="gerarPreviewEmail()">
+            </div>
+
+          </div>
+
+          <div style="margin-top:16px;">
+            <label>Pré-visualização da pasta que será criada</label>
+            <div class="preview-box" id="folderPreview">—</div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnCriarReuniao" type="button" onclick="agendarReuniao()">
+              <i class="fa-solid fa-circle-plus"></i>
+              Criar Reunião, Pastas, Ata e Lista
+            </button>
+          </div>
+
+          <div id="statusCriacao" class="status-msg success"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════ SEÇÃO 2: DOCUMENTOS ══════ -->
+    <section id="sec-documentos" class="section">
+
+      <div class="hero">
+        <div class="hero-content">
+          <h2>Documentos & Pareceres</h2>
+          <p>Anexe PDFs, DOCX e arquivos complementares à subpasta de documentos da reunião selecionada no painel lateral.</p>
+        </div>
+        <i class="fa-solid fa-folder-open hero-watermark"></i>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-icon gold"><i class="fa-solid fa-paperclip"></i></div>
+          <div>
+            <h3>Enviar Arquivo para o Drive</h3>
+            <p class="panel-sub">O arquivo vai para a subpasta “Documentos e Pareceres” da reunião escolhida</p>
+          </div>
+        </div>
+        <div class="panel-body">
+
+          <label for="reuniaoSelectDocs">Reunião relacionada (opcional)</label>
+          <select id="reuniaoSelectDocs" onchange="reuniaoSelecionadaId=this.value; marcarSelecao(); gerarPreviewEmail(); atualizarBadges(); preencherCaminhoDaReuniao();"></select>
+          <div style="margin-top:16px;"><label for="caminhoDrive">Pasta de destino no Drive</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="caminhoDrive" placeholder="Cole URL/ID ou digite caminho dentro de PLENÁRIAS" autocomplete="off" style="flex:1;min-width:240px"><button class="btn btn-outline" type="button" onclick="buscarPastasDrive()"><i class="fa-solid fa-magnifying-glass"></i> Buscar no Drive</button></div><span class="field-hint">Somente pastas dentro da raiz PLENÁRIAS. Use nomes separados por /.</span><div id="driveBrowseResults" class="drive-results" aria-live="polite"></div></div>
+
+          <div style="margin-top:16px;">
+            <label>Arquivo (PDF / DOCX / etc.)</label>
+            <div class="file-drop">
+              <input type="file" id="fileInput" onchange="atualizarNomeArquivo()">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <strong>Clique para escolher o arquivo</strong>
+              <small>Formatos aceitos: PDF, DOCX, XLSX, imagens</small>
+              <div class="file-name" id="fileName"></div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-gold" type="button" onclick="enviarArquivoDrive()">
+              <i class="fa-solid fa-upload"></i>
+              Enviar para o Drive
+            </button>
+          </div>
+
+          <div id="statusUpload" class="status-msg success"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════ SEÇÃO 3: COMUNICAÇÃO ══════ -->
+    <section id="sec-comunicacao" class="section">
+
+      <div class="hero">
+        <div class="hero-content">
+          <h2>Comunicação & Pauta</h2>
+          <p>Gere o rascunho no Gmail (destinatários visíveis) e produza o Google Doc da pauta final, pronto para impressão.</p>
+        </div>
+        <i class="fa-solid fa-paper-plane hero-watermark"></i>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-icon"><i class="fa-solid fa-envelope-open-text"></i></div>
+          <div>
+            <h3>Fluxo de Comunicação</h3>
+            <p class="panel-sub">1ª chamada, 2ª chamada e pauta final consolidada</p>
+          </div>
+        </div>
+        <div class="panel-body">
+
+          <div class="form-grid">
+            <div>
+              <label for="etapaEmail">Etapa do fluxo</label>
+              <select id="etapaEmail" onchange="toggleEtapaUI(); gerarPreviewEmail();">
+                <option value="1a_chamada">1ª Chamada — Solicitação de Pauta</option>
+                <option value="2a_chamada">2ª Chamada — Convocação + Pauta Preliminar</option>
+                <option value="pauta_final">Pauta Final Consolidada (Gerar Doc)</option>
+              </select>
+            </div>
+
+            <div id="boxPrazoLimite" style="display:flex; gap:10px;">
+              <div style="flex:1;">
+                <label for="prazoData">Data limite</label>
+                <input type="date" id="prazoData" onchange="gerarPreviewEmail()">
+              </div>
+              <div style="flex:1;">
+                <label for="prazoHora">Hora limite</label>
+                <input type="text" id="prazoHora" value="18:00" oninput="gerarPreviewEmail()">
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:16px;">
+            <label for="itensPauta">Itens de Pauta</label>
+            <textarea id="itensPauta" rows="5"
+              placeholder="1) Aprovação da Ata Anterior;&#10;2) Parecer da Licença-Capacitação;&#10;3) Informes da Direção e Chefia."
+              oninput="gerarPreviewEmail()"></textarea>
+          </div>
+
+          <div style="margin-top:16px;">
+            <label for="emailSubject">Assunto</label>
+            <input type="text" id="emailSubject" readonly
+                   style="background:var(--paper-2); color:var(--ink-2);">
+          </div>
+
+          <div style="margin-top:16px;">
+            <label>Pré-visualização do E-mail</label>
+            <div class="preview-box" id="emailPreview"></div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-gold" id="btnCriarRascunho" type="button"
+                    onclick="criarRascunhoGmail()">
+              <i class="fa-solid fa-pen-fancy"></i>
+              Criar Rascunho no Gmail
+            </button>
+            <button class="btn btn-primary" id="btnGerarDocPauta" type="button"
+                    style="display:none;" onclick="gerarPautaDocDrive()">
+              <i class="fa-solid fa-file-lines"></i>
+              Criar Google Doc da Pauta
+            </button>
+          </div>
+
+          <div id="statusEmail" class="status-msg success"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ═══════════════════════  FOOTER  ═══════════════════════ -->
+<footer>
+  <strong>Universidade Federal Fluminense</strong> · Departamento de Serviço Social de Niterói<br>
+  Sistema de Gestão e Automação de Plenárias — <span style="font-family:ui-monospace, monospace;">ssn.ess@id.uff.br</span>
+</footer>
+
+<!-- ═══════════════════════  SCRIPT  ═══════════════════════ -->
+<script>
+/* ────────── ESTADO ────────── */
+let listaReunioesGlobal = [];
+let filtroAtual = 'todas';
+let reuniaoSelecionadaId = null;
+
+let numeroSugerido = '';     // número calculado pelo servidor a partir das pastas reais do Drive
+let seqNumero = 0;           // evita que respostas antigas sobrescrevam as novas
+
+const NOMES_MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+                   'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+/* ────────── ANOS DA AGENDA ────────── */
+function preencherAnosPlenaria() {
+  const sel = document.getElementById('anoPlenaria');
+  const anoAtual = new Date().getFullYear();
+  const anoInicial = anoAtual - 2;
+  const anoFinal = anoAtual + 2;
+  sel.innerHTML = '';
+
+  for (let ano = anoInicial; ano <= anoFinal; ano++) {
+    const opt = document.createElement('option');
+    opt.value = String(ano);
+    opt.textContent = String(ano);
+    if (ano === anoAtual) opt.selected = true;
+    sel.appendChild(opt);
+  }
+}
+
+/* ────────── INICIALIZAÇÃO ────────── */
+window.addEventListener('DOMContentLoaded', () => {
+  preencherAnosPlenaria();
+  const d = new Date(); d.setDate(d.getDate() + 10);
+  document.getElementById('dataReuniao').value = d.toISOString().split('T')[0];
+
+  const dl = new Date(); dl.setDate(dl.getDate() + 5);
+  document.getElementById('prazoData').value = dl.toISOString().split('T')[0];
+
+  sincronizarAnoComData();
+
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.addEventListener('click', e => {
+      e.preventDefault();
+      trocarSecao(el.dataset.section);
+    });
+  });
+
+  document.querySelectorAll('.pill').forEach(el => {
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+      el.classList.add('active');
+      filtroAtual = el.dataset.filtro;
+      renderizarReunioes();
+    });
+  });
+
+  carregarReunioes();
+  carregarMetricas();
+  atualizarNumeroSugerido();
+  gerarPreviewPasta();
+});
+
+/* ────────── NAVEGAÇÃO ────────── */
+function trocarSecao(nome) {
+  document.querySelectorAll('.nav-item').forEach(n =>
+    n.classList.toggle('active', n.dataset.section === nome));
+  document.querySelectorAll('.section').forEach(s =>
+    s.classList.toggle('active', s.id === 'sec-' + nome));
+  atualizarProgresso();
+}
+
+/* ────────── UI HELPERS ────────── */
+function toggleTituloExtra() {
+  const tipo = document.getElementById('tipoReuniao').value;
+  document.getElementById('boxExtra').style.display =
+    (tipo === 'Extraordinária') ? 'block' : 'none';
+}
+
+function toggleEtapaUI() {
+  const etapa = document.getElementById('etapaEmail').value;
+  document.getElementById('boxPrazoLimite').style.display =
+    (etapa === '1a_chamada') ? 'flex' : 'none';
+  document.getElementById('btnCriarRascunho').style.display =
+    (etapa !== 'pauta_final') ? 'inline-flex' : 'none';
+  document.getElementById('btnGerarDocPauta').style.display =
+    (etapa === 'pauta_final') ? 'inline-flex' : 'none';
+  atualizarProgresso();
+}
+
+function atualizarNomeArquivo() {
+  const inp = document.getElementById('fileInput');
+  const div = document.getElementById('fileName');
+  div.textContent = inp.files.length ? '📎 ' + inp.files[0].name : '';
+}
+
+function atualizarProgresso() {
+  const etapaAtiva = document.querySelector('.nav-item.active')?.dataset.section;
+  const etapas = ['agendar', 'documentos', 'comunicacao'];
+  const idx = etapas.indexOf(etapaAtiva) + 1;
+  const pct = Math.max(20, (idx / etapas.length) * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+
+function atualizarBadges() {
+  const reuniao = listaReunioesGlobal.find(r => r.id === reuniaoSelecionadaId);
+  const has = !!reuniao;
+  const bDocs = document.getElementById('badgeDocs');
+  const bCom  = document.getElementById('badgeCom');
+  bDocs.textContent = has ? '1/3' : '0/3';
+  bDocs.classList.toggle('complete', has);
+  bCom.textContent  = has ? '2/3' : '0/3';
+  bCom.classList.toggle('complete', has);
+}
+
+function setStatus(elId, tipo, html) {
+  const el = document.getElementById(elId);
+  el.className = 'status-msg show ' + tipo;
+  const icon = tipo === 'success' ? 'fa-circle-check'
+             : tipo === 'error'   ? 'fa-circle-exclamation'
+             : 'fa-circle-info';
+  el.innerHTML = `<i class="fa-solid ${icon}"></i><div>${html}</div>`;
+}
+
+/* ────────── SINCRONIZAÇÃO ANO ↔ DATA ────────── */
+function sincronizarAnoComData() {
+  const data = document.getElementById('dataReuniao').value;
+  if (!data) return;
+  const ano = data.split('-')[0];
+  const sel = document.getElementById('anoPlenaria');
+  if (![...sel.options].some(o => o.value === ano)) {
+    const opt = document.createElement('option');
+    opt.value = ano; opt.textContent = ano;
+    sel.appendChild(opt);
+  }
+  sel.value = ano;
+}
+
+/** Ao mudar o ano da agenda, ajusta o ano da data (a numeração usa o ano da data). */
+function aoMudarAno() {
+  const ano = document.getElementById('anoPlenaria').value;
+  const inp = document.getElementById('dataReuniao');
+  if (inp.value) {
+    const p = inp.value.split('-');
+    let novo = `${ano}-${p[1]}-${p[2]}`;
+    // 29/02 em ano não bissexto → 28/02
+    if (isNaN(new Date(novo + 'T00:00:00').getTime()) || new Date(novo + 'T00:00:00').getMonth() + 1 !== parseInt(p[1], 10)) {
+      novo = `${ano}-${p[1]}-28`;
+    }
+    inp.value = novo;
+  }
+  atualizarNumeroSugerido();
+  gerarPreviewEmail();
+}
+
+/* ────────── NUMERAÇÃO (manual = valor digitado; automático = servidor) ────────── */
+function numeroManualAtivo() {
+  return document.getElementById('chkNumManual').checked === true;
+}
+
+function normalizarNumeroUI_(valor) {
+  return String(valor == null ? '' : valor).trim().replace(',', '.');
+}
+
+function getNumeroEscolhido() {
+  const inp = document.getElementById('numeroReuniao');
+  return numeroManualAtivo()
+    ? normalizarNumeroUI_(inp.value)
+    : normalizarNumeroUI_(numeroSugerido);
+}
+
+function atualizarNumeroSugerido() {
+  const data = document.getElementById('dataReuniao').value;
+  const tipo = document.getElementById('tipoReuniao').value;
+  const hint = document.getElementById('numeroHint');
+
+  if (!data) {
+    numeroSugerido = '';
+    if (!numeroManualAtivo()) {
+      document.getElementById('numeroReuniao').value = '';
+    }
+    gerarPreviewPasta();
+    return;
+  }
+
+  const ano = data.split('-')[0];
+  const seq = ++seqNumero;
+
+  /* Nunca altere o campo enquanto o usuário estiver digitando manualmente. */
+  if (!numeroManualAtivo()) {
+    hint.textContent = 'Calculando com base nas pastas existentes no Google Drive…';
+  } else {
+    hint.textContent = 'Numeração manual ativa — o valor digitado será preservado.';
+  }
+
+  google.script.run
+    .withSuccessHandler(res => {
+      if (seq !== seqNumero) return;
+
+      if (res && res.sucesso) {
+        numeroSugerido = normalizarNumeroUI_(res.numero);
+
+        if (!numeroManualAtivo()) {
+          document.getElementById('numeroReuniao').value = numeroSugerido;
+          hint.textContent = res.detalhe || ('Sugestão automática: Nº ' + numeroSugerido);
+        } else {
+          hint.textContent = 'Numeração manual ativa — ' +
+            'sugestão do servidor: Nº ' + numeroSugerido +
+            '. O campo digitado não foi alterado.';
+        }
+      } else {
+        numeroSugerido = '';
+        if (!numeroManualAtivo()) {
+          document.getElementById('numeroReuniao').value = '';
+        }
+        hint.textContent = 'Não foi possível calcular o número automaticamente' +
+          (res && res.mensagem ? ': ' + res.mensagem : '.') +
+          ' Use a numeração manual.';
+      }
+
+      gerarPreviewPasta();
+      gerarPreviewEmail();
+    })
+    .withFailureHandler(err => {
+      if (seq !== seqNumero) return;
+
+      numeroSugerido = '';
+      if (!numeroManualAtivo()) {
+        document.getElementById('numeroReuniao').value = '';
+      }
+      hint.textContent = 'Erro ao calcular o número (' +
+        (err && err.message ? err.message : err) +
+        '). Use a numeração manual.';
+      gerarPreviewPasta();
+      gerarPreviewEmail();
+    })
+    .sugerirNumeroReuniao(ano, tipo, data);
+}
+
+function toggleNumeroManual() {
+  const inp = document.getElementById('numeroReuniao');
+  const manual = numeroManualAtivo();
+
+  if (manual) {
+    /*
+     * Ao entrar no modo manual, preserve o valor que já está visível.
+     * Se estiver vazio, use a sugestão apenas como ponto de partida.
+     */
+    if (!normalizarNumeroUI_(inp.value)) {
+      inp.value = normalizarNumeroUI_(numeroSugerido);
+    }
+    inp.readOnly = false;
+    inp.focus();
+    inp.select();
+
+    document.getElementById('numeroHint').textContent =
+      'Digite o número desejado. A sugestão automática não substituirá este valor.';
+  } else {
+    inp.readOnly = true;
+    inp.value = normalizarNumeroUI_(numeroSugerido);
+    atualizarNumeroSugerido();
+  }
+
+  gerarPreviewPasta();
+  gerarPreviewEmail();
+}
+
+/* ────────── PREVIEW DA PASTA ────────── */
+function gerarPreviewPasta() {
+  const box = document.getElementById('folderPreview');
+  const data = document.getElementById('dataReuniao').value;
+  if (!data) { box.textContent = '—'; return; }
+
+  const tipo = document.getElementById('tipoReuniao').value;
+  const partes = data.split('-');
+  const ano = partes[0];
+  const mes = parseInt(partes[1], 10);
+  const mesNome = NOMES_MES[mes - 1];
+  const dataPasta = `${partes[2]}.${partes[1]}.${partes[0]}`;
+
+  const numero = getNumeroEscolhido() || '…';
+  const rotulo = tipo === 'Extraordinária' ? 'Extraordinária' : 'ordinária';
+  const pastaAno = `PLENÁRIAS ${ano}`;
+  const pastaReuniao = `${numero}. ${mesNome} - Plenária ${rotulo} - ${dataPasta}`;
+
+  box.textContent =
+`PLENÁRIAS
+ └── ${pastaAno}
+      └── ${pastaReuniao}
+           ├── Ata_Minuta_${dataPasta}_Plenaria_${tipo}
+           ├── Lista_Presenca_${dataPasta}_Plenaria_${tipo}
+           └── Documentos e Pareceres`;
+}
+
+/* ────────── CARREGAMENTO DE DADOS ────────── */
+function carregarMetricas() {
+  google.script.run.withSuccessHandler(m => {
+    if (!m || !m.sucesso) return;
+    document.getElementById('kpiDocentes').textContent   = m.totalDocentes;
+    document.getElementById('kpiReunioes').textContent   = m.totalReunioes;
+    document.getElementById('kpiOrdinarias').textContent = m.totalOrdinarias;
+    document.getElementById('k1').textContent = m.totalDocentes;
+    document.getElementById('k2').textContent = m.totalReunioes;
+    document.getElementById('k3').textContent = m.totalOrdinarias;
+    document.getElementById('k4').textContent = m.totalExtraordinarias;
+  }).getMetricas();
+}
+
+function carregarReunioes() {
+  google.script.run.withSuccessHandler(reunioes => {
+    listaReunioesGlobal = reunioes || [];
+    renderizarReunioes();
+    popularSelectReunioes();
+    if (listaReunioesGlobal.length > 0 && !reuniaoSelecionadaId) {
+      reuniaoSelecionadaId = listaReunioesGlobal[listaReunioesGlobal.length - 1].id;
+      document.getElementById('reuniaoSelectDocs').value = reuniaoSelecionadaId;
+      marcarSelecao();
+      atualizarBadges();
+    }
+    gerarPreviewEmail();
+    gerarPreviewPasta();
+  }).listarReunioes();
+}
+
+function renderizarReunioes() {
+  const cont = document.getElementById('meetingsContainer');
+  if (!cont) return; // Registros continuam disponíveis no calendário e nos seletores.
+  const hoje = new Date().toISOString().split('T')[0];
+  let itens = listaReunioesGlobal.slice();
+
+  if (filtroAtual === 'ordinaria') {
+    itens = itens.filter(r => r.tipo === 'Ordinária');
+  } else if (filtroAtual === 'extraordinaria') {
+    itens = itens.filter(r => r.tipo === 'Extraordinária');
+  } else if (filtroAtual === 'futuras') {
+    itens = itens.filter(r => String(r.data) >= hoje);
+  }
+
+  if (itens.length === 0) {
+    cont.innerHTML = `<div style="font-size:12px; color:var(--ink-3); padding:8px 4px;">Nenhuma reunião encontrada.</div>`;
+    return;
+  }
+
+  cont.innerHTML = '';
+  itens.slice().reverse().forEach(r => {
+    const dataStr = formatarDataBR(String(r.data).split('T')[0] || r.data);
+    const el = document.createElement('div');
+    el.className = 'meeting-item';
+    el.dataset.id = r.id;
+    if (r.id === reuniaoSelecionadaId) el.classList.add('selected');
+    el.innerHTML = `
+      <div class="mi-top">
+        <span class="badge ${r.tipo === 'Extraordinária' ? 'warn' : 'brand'}">
+          <span class="dot"></span>${r.tipo === 'Extraordinária' ? 'Extra' : 'Ordin.'}
+        </span>
+        <span class="mi-date">${dataStr} · ${escapeHtml(r.horario || '')}</span>
+      </div>
+      <div style="font-size:12.5px; line-height:1.4;">
+        <strong>Nº ${escapeHtml(r.numero || '—')}</strong>
+        ${r.tituloExtra ? '· ' + escapeHtml(r.tituloExtra) : ''}
+      </div>
+    `;
+    el.addEventListener('click', () => {
+      reuniaoSelecionadaId = r.id;
+      document.getElementById('reuniaoSelectDocs').value = r.id;
+      marcarSelecao();
+      atualizarBadges();
+      gerarPreviewEmail();
+    });
+    cont.appendChild(el);
+  });
+}
+
+function marcarSelecao() {
+  document.querySelectorAll('.meeting-item').forEach(el =>
+    el.classList.toggle('selected', el.dataset.id === reuniaoSelecionadaId));
+}
+
+function popularSelectReunioes() {
+  const sel = document.getElementById('reuniaoSelectDocs');
+  const atual = sel.value;
+  sel.innerHTML = '';
+  if (listaReunioesGlobal.length === 0) {
+    const opt = document.createElement('option');
+    opt.textContent = '— Nenhuma reunião cadastrada —';
+    opt.value = '';
+    sel.appendChild(opt);
+    return;
+  }
+  listaReunioesGlobal.slice().reverse().forEach(r => {
+    const opt = document.createElement('option');
+    opt.value = r.id;
+    const dataStr = formatarDataBR(String(r.data).split('T')[0] || r.data);
+    opt.textContent = `Nº ${r.numero || '—'} · ${dataStr} · Plenária ${r.tipo}${r.tituloExtra ? ' — ' + r.tituloExtra : ''}`;
+    sel.appendChild(opt);
+  });
+  if (atual) sel.value = atual;
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+/* ────────── AÇÕES ────────── */
+function agendarReuniao() {
+  const manual = numeroManualAtivo();
+  const numeroManual = manual ? normalizarNumeroUI_(document.getElementById('numeroReuniao').value) : '';
+
+  const dados = {
+    tipo: document.getElementById('tipoReuniao').value,
+    tituloExtra: document.getElementById('tituloExtra').value,
+    data: document.getElementById('dataReuniao').value,
+    horario: document.getElementById('horarioReuniao').value,
+    anoPlenaria: document.getElementById('anoPlenaria').value,
+    local: document.getElementById('localReuniao').value,
+    numeroManual: numeroManual   // vazio = numeração automática no servidor
+  };
+
+  if (!dados.data) { alert('Informe a data da reunião.'); return; }
+
+  if (manual) {
+    if (!/^\d+(\.\d+)?$/.test(numeroManual)) {
+      alert('Número manual inválido. Use "8" para ordinária ou "8.1" para extraordinária.');
+      return;
+    }
+    if (dados.tipo === 'Extraordinária' && numeroManual.indexOf('.') < 0) {
+      alert('Extraordinária deve ter o formato "N.k" (ex.: 8.1).');
+      return;
+    }
+    if (dados.tipo !== 'Extraordinária' && numeroManual.indexOf('.') >= 0) {
+      alert('Ordinária deve ter número inteiro (ex.: 8).');
+      return;
+    }
+  }
+
+  const btn = document.getElementById('btnCriarReuniao');
+  const rotuloBtn = '<i class="fa-solid fa-circle-plus"></i> Criar Reunião, Pastas, Ata e Lista';
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processando…';
+
+  google.script.run
+    .withSuccessHandler(res => {
+      btn.disabled = false;
+      btn.innerHTML = rotuloBtn;
+      if (res.sucesso) {
+        setStatus('statusCriacao', 'success',
+          `${escapeHtml(res.mensagem)}<br><a href="${escapeHtml(res.folderUrl)}" target="_blank" rel="noopener noreferrer">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir pasta no Google Drive
+          </a>`);
+        // volta para numeração automática e recalcula a próxima
+        document.getElementById('chkNumManual').checked = false;
+        document.getElementById('numeroReuniao').readOnly = true;
+        carregarReunioes();
+        carregarMetricas();
+        atualizarNumeroSugerido();
+      } else {
+        setStatus('statusCriacao', 'error', res.mensagem);
+      }
+    })
+    .withFailureHandler(err => {
+      btn.disabled = false;
+      btn.innerHTML = rotuloBtn;
+      setStatus('statusCriacao', 'error', 'Falha na comunicação com o servidor: ' + (err && err.message ? err.message : err));
+    })
+    .criarNovaReuniao(dados);
+}
+
+function preencherCaminhoDaReuniao() {
+  const r = listaReunioesGlobal.find(x => x.id === document.getElementById("reuniaoSelectDocs").value);
+  if (r && r.nomePasta) document.getElementById("caminhoDrive").value = "PLENÁRIAS/" + r.ano + "/" + r.nomePasta + "/Documentos e Pareceres";
+}
+function buscarPastasDrive() {
+ const campo=document.getElementById("caminhoDrive"), box=document.getElementById("driveBrowseResults"); box.textContent="Buscando…"; google.script.run.withSuccessHandler(res=>{box.replaceChildren();if(!res.sucesso){box.textContent=res.mensagem;return;}const h=document.createElement("p");h.textContent="Pasta: "+res.caminho;box.appendChild(h);(res.itens||[]).forEach(item=>{const b=document.createElement("button");b.type="button";b.className="btn btn-outline";b.textContent=(item.tipo==="folder"?"📁 ":"📄 ")+item.nome;b.onclick=()=>{campo.value=item.tipo==="folder"?item.caminho:item.url;if(item.tipo==="folder")buscarPastasDrive();};box.appendChild(b);});}).withFailureHandler(e=>box.textContent="Falha ao consultar Drive: "+(e.message||e)).listarConteudoDrive(campo.value);
+}
+function enviarArquivoDrive() {
+  const fileInput = document.getElementById('fileInput');
+  const idReuniao = document.getElementById('reuniaoSelectDocs').value;
+  const reuniao = listaReunioesGlobal.find(r => r.id === idReuniao);
+  const destino = document.getElementById("caminhoDrive").value.trim();
+
+  if (!fileInput.files.length) { alert('Selecione um arquivo.'); return; }
+  if (!destino) { alert('Informe ou busque uma pasta de destino.'); return; }
+
+  const file = fileInput.files[0];
+  const reader = new FileReader();
+
+  reader.onload = e => {
+    setStatus('statusUpload', 'info', 'Enviando arquivo…');
+    google.script.run.withSuccessHandler(res => {
+      if (res.sucesso) {
+        setStatus('statusUpload', 'success',
+          `Arquivo enviado com sucesso — <strong>${escapeHtml(res.nome)}</strong>.
+           <a href="${escapeHtml(res.url)}" target="_blank" rel="noopener noreferrer">
+             <i class="fa-solid fa-arrow-up-right-from-square"></i> Ver no Drive
+           </a>`);
+        document.getElementById('fileInput').value = '';
+        document.getElementById('fileName').textContent = '';
+      } else {
+        setStatus('statusUpload', 'error', res.mensagem);
+      }
+    }).uploadArquivoParaDrive(e.target.result, file.name, file.type, destino);
+  };
+  reader.readAsDataURL(file);
+}
+
+function criarRascunhoGmail() {
+  const dados = {
+    subject: document.getElementById('emailSubject').value,
+    body: document.getElementById('emailPreview').innerText
+  };
+  setStatus('statusEmail', 'info', 'Criando rascunho…');
+  google.script.run.withSuccessHandler(res => {
+    setStatus('statusEmail', res.sucesso ? 'success' : 'error', res.mensagem);
+  }).criarRascunhoEmail(dados);
+}
+
+function gerarPautaDocDrive() {
+  const idReuniaoSel = document.getElementById('reuniaoSelectDocs').value;
+  const reuniao = listaReunioesGlobal.find(r => r.id === idReuniaoSel);
+  if (!destino) { alert('Informe ou busque uma pasta de destino.'); return; }
+
+  const dadosPauta = {
+    idPastaReuniao: reuniao.idPasta,
+    tipo: reuniao.tipo,
+    data: reuniao.data,
+    horario: reuniao.horario,
+    local: reuniao.local,
+    itensPauta: document.getElementById('itensPauta').value
+  };
+
+  setStatus('statusEmail', 'info', 'Gerando documento…');
+  google.script.run.withSuccessHandler(res => {
+    if (res.sucesso) {
+      setStatus('statusEmail', 'success',
+        `${escapeHtml(res.mensagem)}<br><a href="${escapeHtml(res.docUrl)}" target="_blank" rel="noopener noreferrer">
+          <i class="fa-solid fa-file-lines"></i> Abrir Pauta no Drive
+        </a>`);
+    } else {
+      setStatus('statusEmail', 'error', res.mensagem);
+    }
+  }).gerarDocumentoPautaFinal(dadosPauta);
+}
+
+/* ────────── PREVIEW DE EMAIL ────────── */
+function formatarDataBR(dataStr) {
+  if (!dataStr) return '[Data]';
+  const p = String(dataStr).split('-');
+  if (p.length < 3) return dataStr;
+  return `${p[2]}/${p[1]}/${p[0]}`;
+}
+
+function gerarPreviewEmail() {
+  const etapa = document.getElementById('etapaEmail').value;
+  const tipo = document.getElementById('tipoReuniao').value;
+  const tituloExtra = document.getElementById('tituloExtra').value;
+  const data = formatarDataBR(document.getElementById('dataReuniao').value);
+  const hora = document.getElementById('horarioReuniao').value;
+  const local = document.getElementById('localReuniao').value;
+  const pauta = document.getElementById('itensPauta').value
+    || '1) Informes;\n2) Aprovação da Ata Anterior;';
+  const prazoD = formatarDataBR(document.getElementById('prazoData').value);
+  const prazoH = document.getElementById('prazoHora').value;
+
+  const rotulo = tipo === 'Extraordinária'
+    ? `Extraordinária (${tituloExtra || 'sem título'})`
+    : 'Ordinária';
+
+  const idSel = document.getElementById('reuniaoSelectDocs').value;
+  const reuniao = listaReunioesGlobal.find(r => r.id === idSel);
+  const linkDrive = reuniao ? reuniao.urlPasta : '[Link da pasta no Drive]';
+
+  let subject = '', body = '';
+
+  if (etapa === '1a_chamada') {
+    subject = `[PLENÁRIA SSN] 1ª Chamada — Reunião ${rotulo}`;
+    body =
+`Prezadas e Prezados Docentes,
+
+Comunicamos que a próxima Plenária Departamental ${rotulo} será realizada no dia ${data}, às ${hora}, na ${local}.
+
+PAUTA PREVISTA:
+${pauta}
+
+Solicitamos que os pedidos de inclusão de pauta, pareceres e documentos sejam encaminhados para o e-mail do departamento (ssn.ess@id.uff.br) até o dia ${prazoD}, às ${prazoH}, para consolidação do expediente.
+
+Atenciosamente,
+Chefia do Departamento de Serviço Social de Niterói (SSN/UFF)`;
+  } else if (etapa === '2a_chamada') {
+    subject = `[PLENÁRIA SSN] 2ª Chamada e Pauta Preliminar — Reunião ${rotulo}`;
+    body =
+`Prezadas e Prezados Docentes,
+
+Convocamos a todos(as) para a Plenária Departamental ${rotulo}.
+
+📅 Data: ${data} às ${hora}
+📍 Local: ${local}
+
+PAUTA PRELIMINAR:
+${pauta}
+
+📁 Os pareceres e documentos de pauta estão disponíveis na pasta do Google Drive:
+${linkDrive}
+
+Atenciosamente,
+Chefia do Departamento de Serviço Social de Niterói (SSN/UFF)`;
+  } else {
+    subject = `[PAUTA DEFINITIVA] Plenária Departamental ${rotulo} — ${data}`;
+    body =
+`PAUTA OFICIAL CONSOLIDADA (Documento impresso disponível na reunião):
+
+DATA: ${data} às ${hora}
+LOCAL: ${local}
+
+PAUTA:
+${pauta}
+
+Acesse os arquivos digitais na pasta da reunião: ${linkDrive}`;
+  }
+
+  document.getElementById('emailSubject').value = subject;
+  document.getElementById('emailPreview').innerText = body;
+  atualizarProgresso();
+}
+</script>
+</body>
+</html>
+

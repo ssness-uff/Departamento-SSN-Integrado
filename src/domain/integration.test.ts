@@ -1,0 +1,1482 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  isDisciplinaOcultaGraduacao,
+  isDisciplinaOcultaTcc,
+  isSemestreSegundo,
+  sortAfastamentosDesc,
+  stripPiiFields,
+  toCodCompleto,
+} from './normalization';
+import {
+  advanceSeiWorkflow,
+  applyFormularioSubmission,
+  avaliarCapacidadeAlocacao,
+  buildLivingManualSections,
+  computeChecklistDashboardStats,
+  computeMapaMetricas,
+  computeProjecaoStatus,
+  computeSugestoesAlocacaoGrade,
+  filterOptativasInteressados,
+  gerarCodigoTurmaOptativa,
+  getCargaHorariaEsperada,
+  getDisciplinasGraduacaoFormulario,
+  getDisciplinasVisiveisCatalogo,
+  getDocentesElegiveisFormulario,
+  validateDualFormEmails,
+} from './integration';
+import {
+  createAccessKeyRecord,
+  evaluateRoleCapabilities,
+  verifyAccessKey,
+} from './accessControl';
+import { buildCommandSearchIndex } from './commandSearch';
+import {
+  getMapaSheetTabNamesToFetch,
+  parseMapaSpreadsheetTabs,
+} from './mapaSheetsParser';
+import {
+  buildGoogleResourceUrl,
+  extractGoogleResourceId,
+  parseAfastamentosSheetTabs,
+  parseDtsSheetTabs,
+  parseFilaOptativasMatrix,
+  parsePatrimonioSheetRows,
+  parsePlanejamentoBaseTabs,
+  parseSeiSheetMatrix,
+  serializeDtsToMatrix,
+  serializeFilaOptativasMatrix,
+  serializePatrimonioToMatrix,
+  serializePlanejamentoBaseTabs,
+  serializeSeiToMatrix,
+} from './workspaceSheetsParsers';
+import { INITIAL_STATE } from './seedData';
+import {
+  buildManualGoogleDocText,
+  buildPlenariaAtaGoogleDocText,
+  extractGoogleDocPlainText,
+} from '../services/googleWorkspaceSync';
+import {
+  PATRIMONIO_UNIDADES_OFICIAIS,
+  createConcursoFasesTemplate,
+  sortDtsRegistros,
+} from './legacyModules';
+import {
+  aplicarUnificacaoNomesDocentes,
+  detectarDuplicidadesDocentes,
+} from './unification';
+
+test('oculta SSN00303, SSN00304 e SSN00305 no catálogo e busca, preservando Sala 303', () => {
+  assert.equal(isDisciplinaOcultaTcc('SSN00303'), true);
+  assert.equal(isDisciplinaOcultaTcc('SSN00304'), true);
+  assert.equal(isDisciplinaOcultaTcc('SSN00305'), true);
+  assert.equal(isDisciplinaOcultaTcc('303'), true);
+
+  const visiveis = getDisciplinasVisiveisCatalogo(INITIAL_STATE.disciplinasCatalogo);
+  assert.equal(visiveis.some((d) => ['SSN00303', 'SSN00304', 'SSN00305'].includes(d.codigo)), false);
+
+  const sala303 = INITIAL_STATE.salas.find((s) => s.codigo === '303');
+  assert.ok(sala303, 'Sala física 303 deve permanecer cadastrada');
+  assert.equal(sala303?.capacidade, 55);
+
+  const cmdIndex = buildCommandSearchIndex(INITIAL_STATE);
+  assert.equal(cmdIndex.some((c) => c.titulo.includes('SSN00303') || c.titulo.includes('SSN00304') || c.titulo.includes('SSN00305')), false);
+});
+
+test('exclui substitutos (ex.: Ethiene) do dropdown fixo de efetivos sem desativá-los', () => {
+  const elegiveis = getDocentesElegiveisFormulario(INITIAL_STATE.docentes);
+  const ethiene = INITIAL_STATE.docentes.find((d) => d.nome.toLowerCase().includes('ethiene'));
+  assert.ok(ethiene && ethiene.ativo === true && ethiene.vinculo === 'substituto');
+  assert.equal(elegiveis.some((d) => d.id === ethiene?.id), false);
+});
+
+test('semestre .2 oculta programação de licenças no formulário e adapta Manual Vivo', () => {
+  assert.equal(isSemestreSegundo('2026.2'), true);
+  assert.equal(isSemestreSegundo('2026.1'), false);
+
+  const next = applyFormularioSubmission(INITIAL_STATE, {
+    semestre: '2026.2',
+    docenteId: 'DOC-001',
+    docenteNome: 'Adriana Ramos',
+    isSubstituto: false,
+    disciplinasSelecionadas: [
+      { codigo: 'SSN00303', nome: 'TCC Oculta', turno: 'Tarde', diaPreferido: 'Seg', horarioPreferido: '14:00–18:00' },
+      { codigo: 'SSN00291', nome: 'Fundamentos I-A', turno: 'Noite', diaPreferido: 'Qua', horarioPreferido: '18:00–22:00' },
+    ],
+    interesseOptativa: false,
+    programacaoLicenca: 'Julho/2027',
+    observacoes: 'Teste automatizado',
+    origem: 'formulario-publico',
+  });
+
+  const saved = next.respostasFormulario[0];
+  assert.equal(saved.programacaoLicenca, undefined);
+  assert.equal(saved.disciplinasSelecionadas.length, 1);
+  assert.equal(toCodCompleto(saved.disciplinasSelecionadas[0].codigo), 'SSN00291');
+
+  const manuais = buildLivingManualSections('2026.2', INITIAL_STATE);
+  assert.ok(manuais[0].regrasSemestre2?.includes('.2'));
+});
+
+test('códigos de optativas usam inicial docente e nunca OP genérico', () => {
+  const cod = gerarCodigoTurmaOptativa(
+    { id: 'DOC-01', nome: 'Adriana Ramos', vinculo: 'efetivo', depto: 'SSN', ativo: true },
+    ['A1', 'A2']
+  );
+  assert.equal(cod, 'A3');
+  assert.notEqual(cod, 'OP');
+
+  const codSub = gerarCodigoTurmaOptativa(
+    { id: 'SUB-05', nome: 'Ethiene Santos', vinculo: 'substituto', depto: 'SSN', ativo: true },
+    ['S1']
+  );
+  assert.equal(codSub, 'S2');
+});
+
+test('regras de CH docente, tolerância +8 de sala, modulação Espaço Avançado e projeção 60/65', () => {
+  const chefia = INITIAL_STATE.docentes.find((d) => d.cargoGestao === 'chefia')!;
+  const coord = INITIAL_STATE.docentes.find((d) => d.cargoGestao === 'coordenacao')!;
+  const padrao = INITIAL_STATE.docentes.find((d) => d.cargoGestao === 'nenhum')!;
+
+  assert.equal(getCargaHorariaEsperada(chefia), 4);
+  assert.equal(getCargaHorariaEsperada(coord), 8);
+  assert.equal(getCargaHorariaEsperada(padrao), 12);
+
+  const aval = avaliarCapacidadeAlocacao(
+    { ...INITIAL_STATE.alocacoesGrade[0], salaId: 'SALA-303', alunosPrevistos: 61 },
+    INITIAL_STATE.salas
+  );
+  assert.equal(aval.statusCapacidade, 'tolerancia');
+  assert.equal(aval.naoBloqueante, true);
+
+  const espacoAv = INITIAL_STATE.salas.find((s) => s.codigo === 'AV')!;
+  assert.equal(espacoAv.modulacaoEspacoAvancado, 60);
+
+  assert.equal(
+    computeProjecaoStatus({ id: '1', semestre: '2026.2', disciplinaCodigo: 'SSN00298', disciplinaNome: 'Intro', turno: 'Noite', alunosEstimados: 70, turmasPlanejadas: 1 }).status,
+    'segunda-turma'
+  );
+  assert.equal(
+    computeProjecaoStatus({ id: '2', semestre: '2026.2', disciplinaCodigo: 'SSN00306', disciplinaNome: 'Pensamento', turno: 'Tarde', alunosEstimados: 60, turmasPlanejadas: 1 }).status,
+    'atencao'
+  );
+});
+
+test('ordenação decrescente de afastamentos e remoção de PII', () => {
+  const sorted = sortAfastamentosDesc(INITIAL_STATE.afastamentos);
+  assert.ok(sorted[0].ano >= sorted[sorted.length - 1].ano);
+
+  const clean = stripPiiFields({ nome: 'Maria', cpf: '12345678900', siape: '999999', cargo: 'Docente' });
+  assert.equal('cpf' in clean, false);
+  assert.equal('siape' in clean, false);
+  assert.equal(clean.nome, 'Maria');
+});
+
+test('automação de fluxo SEI e consolidação do dashboard de Manual/Checklist', () => {
+  const next = advanceSeiWorkflow(INITIAL_STATE, 1, 'cienciaChefia', 'Chefia SSN');
+  const proc = next.sei.find((p) => p.id === 1)!;
+  assert.equal(proc.cienciaChefia, true);
+  assert.equal(proc.situacao, 'Concluir após ciência do Interessado');
+
+  const manuais = buildLivingManualSections('2026.2', INITIAL_STATE);
+  const stats = computeChecklistDashboardStats(INITIAL_STATE.checklists, manuais);
+  assert.equal(stats.total, INITIAL_STATE.checklists.length);
+  assert.ok(stats.percentualGeral >= 0 && stats.percentualGeral <= 100);
+  assert.equal(stats.porManual.length, manuais.length);
+});
+
+test('extração de texto do Google Docs e formatação de Manual Vivo e Ata de Plenária', () => {
+  const parsed = extractGoogleDocPlainText({
+    documentId: 'doc-123',
+    title: 'Ata SSN',
+    body: {
+      content: [
+        {
+          endIndex: 18,
+          paragraph: {
+            paragraphStyle: { namedStyleType: 'HEADING_1' },
+            elements: [{ textRun: { content: 'Pauta Ordinária\n' } }],
+          },
+        },
+        {
+          endIndex: 42,
+          paragraph: {
+            elements: [{ textRun: { content: 'Deliberação aprovada.\n' } }],
+          },
+        },
+        {
+          endIndex: 60,
+          table: {
+            tableRows: [
+              {
+                tableCells: [
+                  { content: [{ paragraph: { elements: [{ textRun: { content: 'Sala 303' } }] } }] },
+                  { content: [{ paragraph: { elements: [{ textRun: { content: '55 lugares' } }] } }] },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    },
+  });
+
+  assert.equal(parsed.headings[0], 'Pauta Ordinária');
+  assert.ok(parsed.contentText.includes('Deliberação aprovada.'));
+  assert.ok(parsed.contentText.includes('Sala 303 | 55 lugares'));
+  assert.equal(parsed.endIndex, 60);
+
+  const manuais = buildLivingManualSections('2026.2', INITIAL_STATE);
+  const manualDoc = buildManualGoogleDocText(
+    '2026.2',
+    manuais[0],
+    INITIAL_STATE.checklists.filter((c) => c.manualId === manuais[0].id)
+  );
+  assert.ok(manualDoc.includes(manuais[0].codigo));
+  assert.ok(manualDoc.includes('PROCEDIMENTOS OPERACIONAIS PADRONIZADOS'));
+
+  const plenaria = INITIAL_STATE.plenarias['2026'];
+  const ataDoc = buildPlenariaAtaGoogleDocText('2026.2', plenaria.ano, plenaria.datas, plenaria.docentes);
+  assert.ok(ataDoc.includes('MINUTA DE ATA'));
+  assert.ok(ataDoc.includes('QUÓRUM E REGISTRO DE PRESENÇA'));
+});
+
+import {
+  aggregateSemestreLacunas,
+  computeGradeConflicts,
+  computeMapaRelatorioAlocacao,
+  computeMapaRelatorioAta,
+  computeMapaRelatorioCobertura,
+  computeMapaRelatorioComparacao,
+  computeMapaRelatorioDossie,
+  computeMapaRelatorioOrientacao,
+  detectMapaAlertas,
+  moveFilaOptativa,
+  replicateSemestreGrade,
+} from './integration';
+import {
+  parseCadastrosPasteText,
+  runPrototypeIntegrityChecks,
+  unifyCadastrosFromWorkspace,
+} from './unification';
+
+test('detecta choques de sala, docente (incluindo co-docência) e período obrigatório na Grade', () => {
+  const baseA = INITIAL_STATE.alocacoesGrade[0];
+  const mockAlocs = [
+    {
+      ...baseA,
+      id: 'T1',
+      semestre: '2026.2',
+      dia: 'Seg' as const,
+      horario: '14-18',
+      salaId: 'SALA-201',
+      docenteNome: 'Tatiana Rangel Reis / Fábio do Nascimento Simas',
+      disciplinaCodigo: 'SSN00291',
+      periodoCodigo: '3V',
+    },
+    {
+      ...baseA,
+      id: 'T2',
+      semestre: '2026.2',
+      dia: 'Seg' as const,
+      horario: '16-18',
+      salaId: 'SALA-201',
+      docenteNome: 'Fábio Simas',
+      disciplinaCodigo: 'SSN00292',
+      periodoCodigo: '3V',
+    },
+  ];
+  const res = computeGradeConflicts(mockAlocs);
+  assert.equal(res.conflitosSala.length, 1);
+  assert.equal(res.conflitosDocente.length, 1);
+  assert.equal(res.conflitosPeriodo.length, 1);
+  assert.deepEqual(res.conflictingIds.sort(), ['T1', 'T2']);
+});
+
+test('unificação Drive/Sheets deduplica cadastros mestres via alias e preserva 100% das alocações', () => {
+  const parsedDocs = parseCadastrosPasteText(
+    'docentes',
+    'ADRIANA RAMOS\tefetivo\tPadrão (12h)\nLENAUA DE VASCONCELOS COSTA LOBATO\tefetivo\tPadrão (12h)\nNovo Docente Integrado\tefetivo\tPadrão (12h)'
+  );
+  const res = unifyCadastrosFromWorkspace(INITIAL_STATE, parsedDocs);
+  assert.equal(res.summary.docentesDeduplicados, 2);
+  assert.equal(res.summary.docentesAdicionados, 1);
+  assert.equal(res.summary.alocacoesPreservadas, INITIAL_STATE.alocacoesGrade.length);
+  assert.deepEqual(res.nextState.alocacoesGrade, INITIAL_STATE.alocacoesGrade);
+});
+
+test('replicação de semestre, agregação de lacunas e ordenação da fila de optativas', () => {
+  const rep = replicateSemestreGrade(INITIAL_STATE, '2026.2', '2027.1');
+  assert.ok(rep.addedCount > 0);
+  const lac = aggregateSemestreLacunas(INITIAL_STATE, '2026.2', '2027.1');
+  assert.ok(lac.addedCount > 0);
+
+  const firstId = INITIAL_STATE.filaOptativas[0].id;
+  const secondId = INITIAL_STATE.filaOptativas[1].id;
+  const moved = moveFilaOptativa(INITIAL_STATE.filaOptativas, firstId, 1);
+  assert.equal(moved[0].id, secondId);
+  assert.equal(moved[1].id, firstId);
+  assert.equal(moved[0].ordem, 1);
+  assert.equal(moved[1].ordem, 2);
+});
+
+test('calcula os 6 relatórios analíticos do Mapa, detecta alertas e aprova auditoria do protótipo', () => {
+  const r1 = computeMapaRelatorioAlocacao(INITIAL_STATE, '2026.2');
+  const r2 = computeMapaRelatorioCobertura(INITIAL_STATE, '2026.2');
+  const r3 = computeMapaRelatorioOrientacao(INITIAL_STATE, '2026.2');
+  const r4 = computeMapaRelatorioDossie(INITIAL_STATE, '2026.2');
+  const r5 = computeMapaRelatorioComparacao(INITIAL_STATE, '2026.2', '2027.1');
+  const r6 = computeMapaRelatorioAta(INITIAL_STATE, '2026.2');
+
+  assert.ok(r1.totalEscolhas > 0);
+  assert.ok(r2.totalObr > 0);
+  assert.ok(r3.rows.length > 0);
+  assert.ok(r4.pesquisas.length > 0 && r4.extensoes.length > 0);
+  assert.equal(r5.temComp, true);
+  assert.ok(r6.metricas.efetivosAtivos > 0);
+
+  const alertas = detectMapaAlertas(INITIAL_STATE, '2026.2');
+  assert.ok(Array.isArray(alertas));
+
+  const checks = runPrototypeIntegrityChecks(INITIAL_STATE);
+  assert.equal(checks.length, 6);
+  assert.equal(
+    checks.every((c) => c.passou),
+    true,
+    `Falha em check: ${JSON.stringify(checks.filter((c) => !c.passou))}`
+  );
+});
+
+import {
+  APPS_SCRIPT_REGISTRY,
+  aplicarChamadaRapidaPlenaria,
+  avaliarConformidadeGedoc,
+  buildPlenariaDriveFolderPreview,
+  calcularDiasRestantesScdp,
+  calcularMediaCandidato,
+  classificarUrgenciaSei,
+  compararCaixaSei,
+  computeFuncionalStats,
+  createDefaultConcursoCertame,
+  detectarAvisosComissao,
+  formatDtsEpigrafe,
+  formatarMascaraSei,
+  gerarRascunhoSemanalSei,
+  interpolateCertameText,
+  isValidMesAno,
+  normalizarMesAno,
+  ordenarScdpPorPcdpDesc,
+  parseBlocoSeiImport,
+  replicarEmentasSemestre,
+  sortPresidenteNoTopo,
+  stripSiapeFromText,
+  sugerirNumeroPlenaria,
+  toggleEmentaComRegra,
+  validarBaremaCandidato,
+} from './legacyModules';
+
+test('SEI legacy: máscara, parser em lote, comparador de caixa, urgência e rascunho semanal', () => {
+  assert.equal(formatarMascaraSei('23069162706202612'), '23069.162706/2026-12');
+
+  const lote = parseBlocoSeiImport(
+    '23069.999999/2026-01; Progressão Funcional; Maria Docente; PROGEPE\n' +
+      `${INITIAL_STATE.sei[0].numero}; Repetido; Fulano; SSN`,
+    INITIAL_STATE.sei
+  );
+  assert.equal(lote.length, 2);
+  assert.equal(lote[0].jaExiste, false);
+  assert.equal(lote[1].jaExiste, true);
+
+  const caixaDiff = compararCaixaSei(
+    `${INITIAL_STATE.sei[0].numero}\n23069.888888/2026-55`,
+    INITIAL_STATE.sei
+  );
+  assert.deepEqual(caixaDiff.apenasNaCaixa, ['23069.888888/2026-55']);
+  assert.ok(caixaDiff.emAmbos.some((p) => p.numero === INITIAL_STATE.sei[0].numero));
+
+  const urg = classificarUrgenciaSei(
+    {
+      ...INITIAL_STATE.sei[0],
+      dataEntrada: '2026-01-01',
+      situacao: 'Em andamento',
+      encaminhado: false,
+    },
+    new Date('2026-03-01T12:00:00')
+  );
+  assert.equal(urg, 'critico');
+
+  const rascunho = gerarRascunhoSemanalSei(INITIAL_STATE.sei);
+  assert.ok(rascunho.includes('RESUMO SEMANAL DE TRAMITAÇÃO SEI'));
+});
+
+test('SCDP legacy: ordenação decrescente por PCDP e countdown de prazos', () => {
+  const ordered = ordenarScdpPorPcdpDesc([
+    { ...INITIAL_STATE.scdp[0], id: 'A', pcdp: '012/2025' },
+    { ...INITIAL_STATE.scdp[0], id: 'B', pcdp: '089/2026' },
+    { ...INITIAL_STATE.scdp[0], id: 'C', pcdp: '005/2026' },
+  ]);
+  assert.deepEqual(ordered.map((x) => x.id), ['B', 'C', 'A']);
+
+  const crit = calcularDiasRestantesScdp('2026-12-05', new Date('2026-12-03T12:00:00'));
+  assert.equal(crit.dias, 2);
+  assert.equal(crit.nivel, 'critico');
+
+  const venc = calcularDiasRestantesScdp('2026-12-01', new Date('2026-12-03T12:00:00'));
+  assert.equal(venc.nivel, 'critico');
+  assert.ok(venc.label.includes('Encerrado'));
+});
+
+test('DTS & Comissões: epígrafe, limpeza Zero-PII de SIAPE, Presidente no topo e avisos', () => {
+  assert.equal(formatDtsEpigrafe('14/2026', '2026-03-09'), 'DTS SSN Nº 14/2026, de 9 de março de 2026');
+
+  const stripped = stripSiapeFromText('Adriana Ramos (SIAPE: 1234567) - CPF 111.222.333-44');
+  assert.equal(stripped.includes('1234567'), false);
+  assert.equal(stripped.includes('111.222'), false);
+
+  const reordered = sortPresidenteNoTopo('Maria Silva (Titular)\nJoão Costa (Presidente)\nAna Souza (Suplente)');
+  assert.ok(reordered.startsWith('João Costa (Presidente)'));
+
+  const warns = detectarAvisosComissao('João Costa (Presidente)\nMaria Silva (Presidente)\nMaria Silva (Titular)');
+  assert.equal(warns.length, 2);
+});
+
+test('Plenárias & Preparação: chamada rápida, numeração ordinária/extraordinária e pasta Drive', () => {
+  const plen2026 = INITIAL_STATE.plenarias['2026'];
+  const firstDoc = plen2026.docentes[0].nome;
+  const secondDoc = plen2026.docentes[1].nome;
+  const res = aplicarChamadaRapidaPlenaria(
+    plen2026.docentes,
+    '2026-12-10',
+    firstDoc,
+    `${secondDoc} - atestado médico`,
+    true
+  );
+  assert.equal(res.aplicadosPresentes, 1);
+  assert.equal(res.aplicadosJustificados, 1);
+  assert.equal(res.updatedDocentes[0].presencas['2026-12-10'], 'PRESENTE');
+  assert.equal(res.updatedDocentes[1].presencas['2026-12-10'], 'LICENÇA MÉDICA');
+
+  const prepList = [
+    { ano: '2026', tipo: 'Ordinária' as const, numero: '1' },
+    { ano: '2026', tipo: 'Ordinária' as const, numero: '2' },
+    { ano: '2026', tipo: 'Extraordinária' as const, numero: '2.1' },
+  ];
+  assert.equal(sugerirNumeroPlenaria(prepList, '2026', 'Ordinária'), '3');
+  assert.equal(sugerirNumeroPlenaria(prepList, '2026', 'Extraordinária'), '2.2');
+  assert.equal(
+    buildPlenariaDriveFolderPreview('2026', '2.2', 'Extraordinária', '2026-04-15'),
+    'PLENÁRIAS/PLENÁRIAS 2026/2.2. Abril - Plenária Extraordinária - 15.04.2026'
+  );
+});
+
+test('Ementas e Carreira Funcional: regra enviou=Não força modelo=Não, replicação, MM/AAAA e stats', () => {
+  const ementaSim = {
+    id: 'EM-X',
+    semestre: '2026.1',
+    turma: 'A1',
+    docente: 'Adriana Ramos',
+    coddisc: 'SSN00291',
+    nomedisc: 'Fundamentos I',
+    enviou: 'Sim' as const,
+    modelo: 'Sim' as const,
+  };
+  const virouNao = toggleEmentaComRegra(ementaSim, 'enviou');
+  assert.equal(virouNao.enviou, 'Não');
+  assert.equal(virouNao.modelo, 'Não');
+
+  const tentaModeloSemEnviar = toggleEmentaComRegra(virouNao, 'modelo');
+  assert.equal(tentaModeloSemEnviar.modelo, 'Não');
+
+  const rep = replicarEmentasSemestre([ementaSim], '2026.1', '2026.2');
+  assert.equal(rep.adicionadas, 1);
+  assert.equal(rep.nextEmentas[1].enviou, 'Não');
+  assert.equal(rep.nextEmentas[1].modelo, 'Não');
+
+  assert.equal(normalizarMesAno('3/27'), '03/2027');
+  assert.equal(isValidMesAno('03/2027'), true);
+  assert.equal(isValidMesAno('13/2027'), false);
+
+  const fStats = computeFuncionalStats(INITIAL_STATE.funcional);
+  assert.equal(
+    fStats.vencidas + fStats.emAndamento + fStats.teto,
+    INITIAL_STATE.funcional.length
+  );
+});
+
+test('GEDOC, Concursos (8 Fases / Barema) e registro dos 13 Apps Scripts', () => {
+  const badGedoc = avaliarConformidadeGedoc({
+    especie: 'oficio',
+    assunto: 'Documento geral',
+    vocativo: 'Prezado Chefe',
+    corpo: 'Venho por meio deste solicitar providências no aguardo.',
+    signatario: '',
+  });
+  assert.ok(badGedoc.warns.some((w) => w.includes('Prezado')));
+  assert.ok(badGedoc.warns.some((w) => w.includes('venho por meio deste')));
+  assert.ok(badGedoc.pct < 100);
+
+  const cert = createDefaultConcursoCertame();
+  assert.equal(cert.fases.length, 8);
+  assert.ok(interpolateCertameText('Edital {edital} - SEI {sei}', cert).includes('86/2026'));
+
+  const med = calcularMediaCandidato(cert.candidatos[0], cert);
+  assert.equal(med.habilitado, true);
+  assert.ok((med.media ?? 0) >= 7.0);
+
+  const baremaRuim = validarBaremaCandidato({ candidatoId: 'X', g1: 4.5, g2: 3, g3: 2, g4: 1.2 });
+  assert.equal(baremaRuim.erros.length, 3);
+
+  assert.equal(APPS_SCRIPT_REGISTRY.length, 13);
+  assert.equal(new Set(APPS_SCRIPT_REGISTRY.map((a) => a.execUrl)).size, 13);
+});
+
+import {
+  appendPautaFromCrossDraft,
+  upsertDtsFromCrossDraft,
+} from './integration';
+import { INITIAL_SISTEMAS_UFF_LINKS } from './sistemasUffData';
+
+test('applyFormularioSubmission completo em .1 sincroniza Orientação, Pesquisa, Extensão, Licença e Sugestão', () => {
+  const res = applyFormularioSubmission(INITIAL_STATE, {
+    semestre: '2027.1',
+    docenteId: 'DOC-001',
+    docenteNome: 'Adriana Ramos',
+    emailInstitucional: 'adriana.ramos@id.uff.br',
+    isSubstituto: false,
+    cargoTipo: 'Não exercendo cargo',
+    licencaProxSem: 'Não',
+    disciplinasSelecionadas: [
+      {
+        codigo: 'SSN00291',
+        nome: 'Fundamentos I',
+        turno: 'Noite',
+        diaPreferido: 'Seg',
+        horarioPreferido: '18:00–22:00',
+      },
+    ],
+    interesseOptativa: true,
+    optativaNucleo: 'Fundamentos do Serviço Social.',
+    optativaTema: 'Serviço Social Contemporâneo',
+    optativaTurno: 'Noturno',
+    orientacaoVagas: '2',
+    orientacaoAtuaisGrad: 3,
+    orientacaoAtuaisPos: 1,
+    orientacaoTemas: 'Gênero; Política Social',
+    pesquisa: {
+      modalidade: 'Grupo / Núcleo',
+      titulo: 'Núcleo de Estudos Críticos',
+      bolsistasQtd: '2',
+      bolsistasNomes: 'Maria; João',
+      naoBolsistasQtd: '1',
+      pesquisadores: ['Adriana Ramos'],
+      docentesExternos: ['Profa. UFRJ'],
+      linhasPesquisa: 'Trabalho e Políticas Sociais',
+    },
+    extensaoTitulo: 'Observatório SSN',
+    extensaoTipo: 'Projeto',
+    extensaoCoordenacao: ['Adriana Ramos'],
+    extensaoPeriodo: '2027.1',
+    extensaoBolsistasQtd: '1',
+    extensaoBolsistasNomes: 'PROEX',
+    licencaModalidade: 'Capacitação',
+    licencaAno: '2028',
+    sugestaoTexto: 'Manter sala com som na terça à noite.',
+    observacoes: 'Teste completo',
+    origem: 'formulario-publico',
+  });
+
+  assert.equal(res.mapaOrientacoes?.[0]?.docente, 'Adriana Ramos');
+  assert.equal(res.mapaOrientacoes?.[0]?.vagasProximoPeriodo, '2');
+  assert.equal(res.mapaPesquisas?.[0]?.nucleoGrupo, 'Núcleo de Estudos Críticos');
+  assert.equal(res.mapaExtensoes?.[0]?.tituloAcao, 'Observatório SSN');
+  assert.equal(res.mapaLicencas?.[0]?.modalidade, 'Capacitação');
+  assert.equal(res.mapaSugestoes?.[0]?.sugestao, 'Manter sala com som na terça à noite.');
+});
+
+test('Manuais Vivos (10 seções), Sistemas UFF e deduplicação cross-module DTS & Plenária', () => {
+  const manuais = buildLivingManualSections('2027.1', INITIAL_STATE);
+  assert.equal(manuais.length, 10);
+  assert.ok(manuais.some((m) => m.moduloDestino === 'workspace'));
+  assert.ok(manuais.some((m) => m.moduloDestino === 'concursos'));
+
+  assert.equal(INITIAL_SISTEMAS_UFF_LINKS.length >= 10, true);
+  assert.ok(INITIAL_SISTEMAS_UFF_LINKS.every((l) => l.link.startsWith('https://')));
+
+  const draftDts = {
+    id: 'CD-1',
+    sourceModule: 'gedoc' as const,
+    targetModule: 'dts' as const,
+    operation: 'gedoc-to-dts' as const,
+    summary: 'DTS Teste',
+    createdAt: '2026-12-04',
+    payload: {
+      dtsEpigrafe: 'DTS SSN Nº 99/2026, de 4 de dezembro de 2026',
+      dtsNumero: '99/2026',
+      assunto: 'Comissão de Concurso',
+      membros: 'Adriana Ramos (Presidente)',
+    },
+  };
+  const firstInsert = upsertDtsFromCrossDraft(INITIAL_STATE.dtsPublicacoes || [], draftDts);
+  assert.equal(firstInsert.created, true);
+  const dupInsert = upsertDtsFromCrossDraft(firstInsert.nextList, draftDts);
+  assert.equal(dupInsert.created, false);
+  assert.equal(dupInsert.nextList.length, firstInsert.nextList.length);
+
+  const p1 = appendPautaFromCrossDraft('1. Aprovação de ata', '2. Aquisição de Datashow Bloco E');
+  assert.equal(p1.added, true);
+  const p2 = appendPautaFromCrossDraft(p1.nextPauta, '2. Aquisição de Datashow Bloco E');
+  assert.equal(p2.added, false);
+  assert.equal(p2.nextPauta, p1.nextPauta);
+});
+
+import {
+  renamePlenariaData,
+  syncEmentasFromGrade,
+  validarEGirarFilaOptativas,
+} from './integration';
+import { PATRIMONIO_SALAS_OFICIAIS, sanitizePatrimonioBens } from './legacyModules';
+
+test('Fila de Optativas (validação Grade e giro), auto-sync de Ementas, renomear data de Plenária e Patrimônio 2 salas', () => {
+  const firstOptDoc = INITIAL_STATE.filaOptativas[0];
+  const secondOptDoc = INITIAL_STATE.filaOptativas[1];
+  assert.ok(firstOptDoc && secondOptDoc);
+
+  // Sem alocação optativa na grade, ninguém é movido
+  const noGrade = validarEGirarFilaOptativas(
+    {
+      ...INITIAL_STATE,
+      alocacoesGrade: [],
+    },
+    '2027.1',
+    firstOptDoc.id
+  );
+  assert.equal(noGrade.movidos.length, 0);
+
+  // Com alocação optativa na grade para o primeiro docente (incluindo co-docência), move apenas ele para o fim e renumera 1..N
+  const withOptGrade = validarEGirarFilaOptativas(
+    {
+      ...INITIAL_STATE,
+      alocacoesGrade: [
+        {
+          id: 'AL-OPT-TEST',
+          semestre: '2027.1',
+          salaId: 'SALA-207',
+          dia: 'Ter',
+          turno: 'Tarde',
+          horario: '14-18',
+          chSemanal: 4,
+          disciplinaCodigo: 'SSN00330',
+          disciplinaNome: 'Optativa Teste',
+          turma: 'A1',
+          periodoCodigo: 'OP',
+          docenteId: firstOptDoc.docenteId,
+          docenteNome: `${firstOptDoc.docenteNome} / Adriana Ramos`,
+          alunosPrevistos: 30,
+          isOptativa: true,
+          isEvento: false,
+        },
+      ],
+    },
+    '2027.1',
+    firstOptDoc.id
+  );
+  assert.equal(withOptGrade.movidos.length, 1);
+  assert.equal(
+    withOptGrade.nextState.filaOptativas[withOptGrade.nextState.filaOptativas.length - 1].docenteNome,
+    firstOptDoc.docenteNome
+  );
+  assert.equal(withOptGrade.nextState.filaOptativas[0].ordem, 1);
+
+  // syncEmentasFromGrade: preserva status já entregues ('Sim'), divide co-docência '/', ignora EV e Sem docente
+  const existingEmenta = {
+    id: 'EM-EXIST',
+    semestre: '2027.1',
+    turma: 'A1',
+    docente: 'Adriana Ramos',
+    coddisc: 'SSN00291',
+    nomedisc: 'Fundamentos I',
+    enviou: 'Sim' as const,
+    modelo: 'Sim' as const,
+  };
+  const synced = syncEmentasFromGrade(
+    [existingEmenta],
+    [
+      {
+        id: 'G1',
+        semestre: '2027.1',
+        salaId: 'SALA-201',
+        dia: 'Seg',
+        turno: 'Noite',
+        horario: '18-22',
+        chSemanal: 4,
+        disciplinaCodigo: 'SSN00291',
+        disciplinaNome: 'Fundamentos I',
+        turma: 'A1',
+        periodoCodigo: '1N',
+        docenteId: 'DOC-001',
+        docenteNome: 'Adriana Ramos / Tatiana Reis',
+        alunosPrevistos: 40,
+        isOptativa: false,
+        isEvento: false,
+      },
+      {
+        id: 'G2',
+        semestre: '2027.1',
+        salaId: 'SALA-201',
+        dia: 'Qua',
+        turno: 'Tarde',
+        horario: '14-18',
+        chSemanal: 4,
+        disciplinaCodigo: 'PLEN/COLEG',
+        disciplinaNome: 'Reunião Plenária',
+        turma: 'EV',
+        periodoCodigo: 'EV',
+        docenteId: 'EV',
+        docenteNome: 'Sem docente',
+        alunosPrevistos: 0,
+        isOptativa: false,
+        isEvento: true,
+      },
+    ],
+    '2027.1'
+  );
+  assert.equal(synced.adicionadas, 1); // Tatiana adicionada, Adriana Ramos preservada
+  const adrianaRow = synced.nextEmentas.find((e) => e.docente === 'Adriana Ramos');
+  assert.equal(adrianaRow?.enviou, 'Sim');
+  assert.equal(adrianaRow?.modelo, 'Sim');
+  assert.ok(synced.nextEmentas.some((e) => e.docente.includes('Tatiana') && e.docente.includes('Reis')));
+  assert.equal(synced.nextEmentas.some((e) => e.coddisc === 'PLEN/COLEG'), false);
+
+  // renamePlenariaData: migra coluna e presenças, impede duplicata
+  const plenBase = INITIAL_STATE.plenarias['2026'];
+  const oldCol = plenBase.datas[0];
+  const renamed = renamePlenariaData(plenBase, oldCol, '05/03/2026 (ORD.)');
+  assert.equal(renamed.ok, true);
+  assert.equal(renamed.nextPlenaria.datas[0], '05/03/2026 (ORD.)');
+  const dupDate = renamePlenariaData(renamed.nextPlenaria, renamed.nextPlenaria.datas[1], '05/03/2026 (ORD.)');
+  assert.equal(dupDate.ok, false);
+
+  // sanitizePatrimonioBens: restringe a Sala 516 e Sala da Chefia SSN
+  const sanitized = sanitizePatrimonioBens([
+    { id: '1', tombamento: '001', descricao: 'PC', local: 'Sala 516', estadoConservacao: 'Normal', observacao: '' },
+    { id: '2', tombamento: '002', descricao: 'Mesa', local: 'Sala 201', estadoConservacao: 'Normal', observacao: '' },
+    { id: '3', tombamento: '003', descricao: 'Armário', local: 'Sala da Chefia SSN', estadoConservacao: 'Atenção', observacao: '' },
+  ]);
+  assert.equal(sanitized.length, 2);
+  assert.ok(sanitized.every((b) => PATRIMONIO_SALAS_OFICIAIS.includes(b.local as (typeof PATRIMONIO_SALAS_OFICIAIS)[number])));
+});
+
+import {
+  CONCURSO_DOCS_MATRIX_ROWS,
+  buildPatrimonioReplicationBens,
+  buildPatrimonioReplicationCompras,
+  filterDtsRegistros,
+  formatDataOficioPtBr,
+  formatDtsArchiveFilename,
+  formatDtsEpigrafeFormal,
+} from './legacyModules';
+import {
+  escapeCsvCell,
+  escapeHtml,
+  safeJsonParse,
+  sanitizeHtmlFragment,
+  sanitizeHttpUrl,
+} from '../utils/security';
+
+test('Fase 3: filtro de graduação no formulário, orientação linha única, dossiê pesquisa e DTS Em Construção', () => {
+  assert.equal(isDisciplinaOcultaGraduacao('SSN00280'), true);
+  assert.equal(isDisciplinaOcultaGraduacao('SSN00304'), true);
+  assert.equal(isDisciplinaOcultaGraduacao('EV'), true);
+  assert.equal(isDisciplinaOcultaGraduacao('DISPENSADO'), true);
+  assert.equal(isDisciplinaOcultaGraduacao('SSN00291'), false);
+
+  const discForm = getDisciplinasGraduacaoFormulario(INITIAL_STATE.disciplinasCatalogo);
+  assert.equal(
+    discForm.some((d) => ['SSN00280', 'SSN00281', 'SSN00282', 'SSN00303', 'SSN00304', 'SSN00305'].includes(d.codigo)),
+    false
+  );
+
+  // Orientação: temas em linha única separados por '; ' e contagem com/sem vagas
+  const oriState = {
+    ...INITIAL_STATE,
+    mapaOrientacoes: [
+      {
+        id: 'O-1',
+        semestre: '2027.1',
+        docente: 'Adriana Ramos',
+        vagasProximoPeriodo: '2',
+        orientandosGraduacao: 2,
+        orientandosPos: 1,
+        temas: 'Trabalho\nPolítica Social',
+        justificativa: '',
+      },
+      {
+        id: 'O-2',
+        semestre: '2027.1',
+        docente: 'Tatiana Reis',
+        vagasProximoPeriodo: '0',
+        orientandosGraduacao: 4,
+        orientandosPos: 2,
+        temas: 'Questão Urbana',
+        justificativa: 'Afastamento pós-doutoral',
+      },
+    ],
+  };
+  const rOri = computeMapaRelatorioOrientacao(oriState, '2027.1');
+  assert.equal(
+    rOri.temasPorDocente.find((r) => r.docente === 'Adriana Ramos')?.temasLine,
+    'Trabalho; Política Social'
+  );
+  assert.equal(rOri.comV.length, 1);
+  assert.equal(rOri.indisp.length, 1);
+
+  // Pesquisa Dossiê: Grupo / Núcleo sempre acima de Projeto Isolado, em ordem alfabética
+  const dossieState = {
+    ...INITIAL_STATE,
+    mapaPesquisas: [
+      {
+        id: 'P-ISO',
+        semestre: '2027.1',
+        modalidade: 'Projeto Isolado' as const,
+        nucleoGrupo: 'Projeto Isolado sobre Ética',
+        possuiBolsistas: 'Não' as const,
+        bolsistasQtd: '0',
+        tipoBolsa: '',
+        bolsistasNomes: '',
+        naoBolsistasQtd: '0',
+        pesquisadores: ['Adriana Ramos'],
+        docentesExternos: [],
+        linhasPesquisa: 'Ética',
+      },
+      {
+        id: 'P-GRP',
+        semestre: '2027.1',
+        modalidade: 'Grupo / Núcleo' as const,
+        nucleoGrupo: 'Núcleo Interdisciplinar',
+        possuiBolsistas: 'Sim' as const,
+        bolsistasQtd: '1',
+        tipoBolsa: 'PIBIC',
+        bolsistasNomes: 'Ana Silva',
+        naoBolsistasQtd: '0',
+        pesquisadores: ['Tatiana Reis'],
+        docentesExternos: [],
+        linhasPesquisa: 'Cidade',
+      },
+    ],
+  };
+  const rDos = computeMapaRelatorioDossie(dossieState, '2027.1');
+  assert.equal(rDos.pesquisas[0].modalidade, 'Grupo / Núcleo');
+  assert.equal(rDos.pesquisas[1].modalidade, 'Projeto Isolado');
+
+  // DTS filter com EM CONSTRUÇÃO e remoção de SIAPE
+  const dtsFiltered = filterDtsRegistros(
+    [
+      {
+        id: 'D1',
+        data: '2026-12-04',
+        numero: '90/2026',
+        dts: 'DTS SSN Nº 90/2026, de 4 de dezembro de 2026',
+        assunto: 'Comissão Teste',
+        interessado: 'Departamento SSN',
+        membros: 'Luiz Antônio Valente Filho - SIAPE 1351156 (Servidor)',
+        controle: 'EM CONSTRUÇÃO',
+      },
+    ],
+    '',
+    'EM CONSTRUÇÃO'
+  );
+  assert.equal(dtsFiltered.length, 1);
+  assert.equal(stripSiapeFromText(dtsFiltered[0].membros).includes('1351156'), false);
+});
+
+test('Manual Atos Oficiais UFF e Concursos completos (55 itens / 8 explainers / 27 docs)', () => {
+  assert.equal(
+    formatDtsEpigrafeFormal('14/2026', '2026-03-01'),
+    'DETERMINAÇÃO DE SERVIÇO SSN/UFF Nº 14, DE 1º DE MARÇO DE 2026'
+  );
+  assert.equal(formatDataOficioPtBr('2026-05-01'), 'Niterói, 1º de maio de 2026.');
+
+  const gedocCheck = avaliarConformidadeGedoc({
+    especie: 'oficio',
+    assunto: 'Solicita abertura de processo',
+    corpo: 'Ao Departamento de Serviço Social em Niterói.',
+    vocativo: 'Senhor Pró-Reitor',
+    signatario: 'Prof. Dr. João Costa',
+  });
+  assert.ok(gedocCheck.warns.some((w) => w.includes('títulos acadêmicos')));
+  assert.ok(gedocCheck.warns.some((w) => w.includes('em Niterói')));
+
+  const cert = createDefaultConcursoCertame();
+  assert.equal(cert.fases.length, 8);
+  assert.equal(cert.fases.every((f) => Boolean(f.explainer?.objetivo)), true);
+  const totalTarefas = cert.fases.reduce((acc, f) => acc + f.itens.length, 0);
+  assert.equal(totalTarefas, 55);
+  assert.equal(CONCURSO_DOCS_MATRIX_ROWS.length, 27);
+});
+
+test('PoCs de Segurança: sanitização HTML/URL, neutralização de fórmula CSV e parse JSON seguro', () => {
+  const dirtyHtml =
+    '<p onclick="alert(1)">Ata válida</p><script>alert("xss")</script><img src=x onerror=alert(2)><a href="javascript:alert(3)">link</a>';
+  const cleanHtml = sanitizeHtmlFragment(dirtyHtml);
+  assert.equal(cleanHtml.includes('<script'), false);
+  assert.equal(cleanHtml.includes('onerror='), false);
+  assert.equal(cleanHtml.includes('onclick='), false);
+  assert.equal(cleanHtml.includes('javascript:'), false);
+  assert.ok(cleanHtml.includes('Ata válida'));
+
+  assert.equal(sanitizeHttpUrl('javascript:alert(1)', ''), '');
+  assert.equal(sanitizeHttpUrl('data:text/html,<script>1</script>', ''), '');
+  assert.equal(sanitizeHttpUrl('https://uff.br/ssn?a=1', ''), 'https://uff.br/ssn?a=1');
+
+  assert.equal(escapeCsvCell('=CMD|"/C calc"!A0'), '"\'=CMD|""/C calc""!A0"');
+  assert.equal(escapeCsvCell('+SUM(A1:A2)'), '"\'+SUM(A1:A2)"');
+  assert.equal(escapeHtml('<img "x">'), '&lt;img &quot;x&quot;&gt;');
+
+  const fb = { ok: true };
+  assert.deepEqual(safeJsonParse('{invalid-json', fb), fb);
+  assert.deepEqual(safeJsonParse('{"ok":false}', fb), { ok: false });
+});
+
+test('Fase 4: SEI arquivamento, Optativas interessados, Patrimônio replicação, DTS filename, E-mail duplo e Submissão tardia', () => {
+  // 1. compararCaixaSei ignora processos arquivados
+  const seiBase = INITIAL_STATE.sei[0];
+  const seiProcs = [
+    {
+      ...seiBase,
+      id: 9001,
+      numero: '23069.111111/2026-11',
+      interessado: 'Docente A',
+      assunto: 'Afastamento',
+      situacao: 'Em andamento' as const,
+      dataEntrada: '2026-03-01',
+      encaminhado: false,
+      arquivado: false,
+    },
+    {
+      ...seiBase,
+      id: 9002,
+      numero: '23069.222222/2026-22',
+      interessado: 'Docente B',
+      assunto: 'Processo Arquivado',
+      situacao: 'Em andamento' as const,
+      dataEntrada: '2026-03-01',
+      encaminhado: false,
+      arquivado: true,
+    },
+  ];
+  const comp = compararCaixaSei('23069.111111/2026-11', seiProcs);
+  assert.equal(comp.emAmbos.length, 1);
+  assert.equal(comp.apenasNoSistema.length, 0);
+
+  // 2. filterOptativasInteressados exclui 'Não tenho interesse'
+  const optInteressados = filterOptativasInteressados([
+    {
+      id: 'OP-1',
+      semestre: '2027.1',
+      docente: 'Adriana Ramos',
+      nucleo: 'Não tenho interesse em ofertar optativa',
+      disciplinaOptativa: '',
+      turno: 'Vespertino',
+      confirmado: 'Não',
+    },
+    {
+      id: 'OP-2',
+      semestre: '2027.1',
+      docente: 'Tatiana Reis',
+      nucleo: 'Núcleo II · Questão Urbana',
+      disciplinaOptativa: 'SSN00281',
+      turno: 'Noturno',
+      confirmado: 'Sim',
+    },
+  ]);
+  assert.equal(optInteressados.length, 1);
+  assert.equal(optInteressados[0].docente, 'Tatiana Reis');
+
+  // 3. Patrimônio replicação para o próximo ano sem duplicar itens já existentes
+  const repBens = buildPatrimonioReplicationBens(
+    [
+      {
+        id: 'B1',
+        tombamento: '101',
+        descricao: 'Projetor',
+        local: 'Sala 516',
+        estadoConservacao: 'Normal',
+        observacao: '[Inventário 2026] Conferido',
+      },
+      {
+        id: 'B2',
+        tombamento: '102',
+        descricao: 'Armário externo',
+        local: 'Sala 201',
+        estadoConservacao: 'Normal',
+        observacao: '',
+      },
+    ],
+    '2027'
+  );
+  assert.equal(repBens.atualizados, 1);
+  assert.ok(repBens.nextBens[0].observacao.startsWith('[Inventário 2027]'));
+
+  const repCompras = buildPatrimonioReplicationCompras(
+    [
+      {
+        id: 'C1',
+        ano: '2026',
+        item: 'Resma Papel A4',
+        unidade: 'Caixa',
+        qtdSolicitada: 5,
+        qtdRecebida: 5,
+        statusEntrega: 'Completo',
+        observacao: '',
+      },
+      {
+        id: 'C2',
+        ano: '2027',
+        item: 'Resma Papel A4',
+        unidade: 'Caixa',
+        qtdSolicitada: 2,
+        qtdRecebida: 0,
+        statusEntrega: 'Pendente',
+        observacao: '',
+      },
+    ],
+    '2026',
+    '2027'
+  );
+  assert.equal(repCompras.adicionadas, 0);
+
+  const repComprasNovos = buildPatrimonioReplicationCompras(
+    [
+      {
+        id: 'C3',
+        ano: '2026',
+        item: 'Toner Impressora',
+        unidade: 'Unidade',
+        qtdSolicitada: 3,
+        qtdRecebida: 3,
+        statusEntrega: 'Completo',
+        observacao: '',
+      },
+    ],
+    '2026',
+    '2027'
+  );
+  assert.equal(repComprasNovos.adicionadas, 1);
+  assert.equal(repComprasNovos.nextCompras[0].ano, '2027');
+  assert.equal(repComprasNovos.nextCompras[0].qtdRecebida, 0);
+
+  // 4. Nome padronizado para arquivo HTML da DTS
+  assert.equal(
+    formatDtsArchiveFilename('11/2026', '2026-04-10', 'Recompor Comissão de Estágio Probatório'),
+    'DTS_11_2026_Recompor_Comissao_de_Estagio_Probatorio.html'
+  );
+
+  // 5. Validação dupla de e-mail e submissão tardia não destrutiva na Grade
+  const emailBad = validateDualFormEmails('docente@gmail.com', 'docente@gmail.com');
+  assert.equal(emailBad.valid, false);
+  const emailOk = validateDualFormEmails('docente@id.uff.br', 'docente@gmail.com');
+  assert.equal(emailOk.valid, true);
+
+  const baseConfirmed = {
+    ...INITIAL_STATE,
+    semestreStatus: { ...(INITIAL_STATE.semestreStatus || {}), '2026.2': 'confirmado' as const },
+  };
+  const gradeCountBefore = baseConfirmed.alocacoesGrade.length;
+  const afterLateSubmit = applyFormularioSubmission(baseConfirmed, {
+    semestre: '2026.2',
+    docenteId: 'DOC-TEST',
+    docenteNome: 'Tatiana Reis',
+    emailInstitucional: 'tatiana@id.uff.br',
+    emailPessoal: 'tatiana@gmail.com',
+    isSubstituto: false,
+    disciplinasSelecionadas: [
+      {
+        codigo: 'SSN00291',
+        nome: 'Fundamentos I-A',
+        turno: 'Noite',
+        diaPreferido: 'Qui',
+        horarioPreferido: '18:00–22:00',
+      },
+    ],
+    interesseOptativa: false,
+    observacoes: 'Envio fora do prazo',
+    origem: 'formulario-publico',
+  });
+  assert.equal(afterLateSubmit.respostasFormulario[0].submissaoTardia, true);
+  assert.equal(afterLateSubmit.alocacoesGrade.length, gradeCountBefore);
+  assert.equal(afterLateSubmit.alertasConferidos.length, baseConfirmed.alertasConferidos.length);
+  assert.ok(afterLateSubmit.atividadesRecentes[0].regra.includes('formulário-tardio'));
+  assert.equal(afterLateSubmit.atividadesRecentes[0].modulo, 'planejamento');
+
+  // 6. Sugestões preditivas não destrutivas da Grade
+  const sugestoes = computeSugestoesAlocacaoGrade(afterLateSubmit, '2026.2');
+  assert.ok(
+    sugestoes.some(
+      (s) => s.disciplinaCodigo === 'SSN00291' && s.docenteNome.includes('Tatiana')
+    )
+  );
+});
+
+test('Controle de acesso SHA-256, capacidades por perfil e janela temporal da Banca Temporária', async () => {
+  const certameBase = (INITIAL_STATE.concursosCertames || [])[0];
+  const certameJanela = {
+    ...certameBase,
+    id: 'CERT-JAN',
+    dataInicio: '2026-05-06',
+    dataFim: '2026-05-08',
+  };
+
+  const keyComissao = await createAccessKeyRecord({
+    label: 'Chave Comissão Teste',
+    role: 'comissao_planejamento',
+    secret: 'ssn-plan-2026',
+  });
+  assert.equal(keyComissao.hashHex.length, 64);
+  assert.notEqual(keyComissao.hashHex, 'ssn-plan-2026');
+
+  const verifyComissao = await verifyAccessKey('ssn-plan-2026', [keyComissao], [certameJanela], '2026-05-07');
+  assert.equal(verifyComissao.ok, true);
+
+  const capComissao = evaluateRoleCapabilities('comissao_planejamento', [certameJanela], keyComissao);
+  assert.deepEqual(capComissao.allowedModules, ['planejamento', 'mapa-form']);
+  assert.equal(capComissao.canEditAfastamentos, false);
+  assert.equal(capComissao.canViewSiapeInDts, false);
+  assert.equal(capComissao.canRotateOptativas, false);
+  assert.equal(capComissao.canManageAccessKeys, false);
+  assert.equal(capComissao.canEditCadastrosMestres, false);
+  assert.equal(capComissao.canEditBaseDocentes, false);
+  assert.equal(capComissao.canAccessHubFromForm, true);
+  assert.equal(capComissao.canAccessCentralHub, true);
+
+  const capRespondente = evaluateRoleCapabilities('docente_respondente', [certameJanela]);
+  assert.deepEqual(capRespondente.allowedModules, []);
+  assert.equal(capRespondente.canAccessCentralHub, false);
+  assert.equal(capRespondente.canAccessHubFromForm, false);
+  assert.equal(capRespondente.canEditCadastrosMestres, false);
+  assert.equal(capRespondente.canEditBaseDocentes, false);
+
+  const keyBanca = await createAccessKeyRecord({
+    label: 'Banca Edital 86',
+    role: 'banca_temporaria',
+    secret: 'banca-2026-tmp',
+    certameId: 'CERT-JAN',
+  });
+
+  const insideWindow = await verifyAccessKey('banca-2026-tmp', [keyBanca], [certameJanela], '2026-05-07');
+  assert.equal(insideWindow.ok, true);
+
+  const outsideWindow = await verifyAccessKey('banca-2026-tmp', [keyBanca], [certameJanela], '2026-05-15');
+  assert.equal(outsideWindow.ok, false);
+
+  const capBancaExpired = evaluateRoleCapabilities('banca_temporaria', [certameJanela], keyBanca, '2026-05-15');
+  assert.equal(capBancaExpired.windowExpired, true);
+  assert.deepEqual(capBancaExpired.allowedModules, []);
+
+  const capBancaActive = evaluateRoleCapabilities('banca_temporaria', [certameJanela], keyBanca, '2026-05-07');
+  assert.equal(capBancaActive.windowExpired, false);
+  assert.deepEqual(capBancaActive.allowedModules, ['concursos', 'gedoc']);
+});
+
+test('parseMapaSpreadsheetTabs lê aliases legados de abas/colunas, normaliza 2026/2 e bloqueia PII', () => {
+  const selecionadas = getMapaSheetTabNamesToFetch([
+    '03_IDENTIFICACAO',
+    '04_DISCIPLINAS',
+    '05_OPTATIVAS',
+    '06_ORIENTACAO',
+    '08 - PESQUISA',
+    '09 - EXTENSAO',
+    '11_LICENCAS',
+    '10_SUGESTOES',
+    'Validações',
+    'Docentes',
+  ]);
+  assert.equal(selecionadas.includes('03_IDENTIFICACAO'), true);
+  assert.equal(selecionadas.includes('Validações'), true);
+  assert.equal(selecionadas.includes('Docentes'), true);
+
+  const parsed = parseMapaSpreadsheetTabs(
+    {
+      '03_IDENTIFICACAO': [
+        ['Timestamp', 'Período', 'Email', 'Docente', 'SIAPE', 'Cargo', 'CRESS-RJ', 'Licença Próx. Semestre'],
+        ['2026-12-01', '2026/2', 'docente@id.uff.br', 'Adriana Ramos', '3487549', 'Não exercendo cargo', '12345', 'Não'],
+      ],
+      '04_DISCIPLINAS': [
+        ['Semestre', 'Docente', 'Código', 'Disciplina', 'Turno'],
+        ['2026/2', 'Adriana Ramos', 'SSN00291', 'FHTM I-A', 'Vespertino'],
+      ],
+      '05_OPTATIVAS': [
+        ['Semestre', 'Docente', 'Núcleo de Fundamentação', 'Disciplina Proposta', 'Turno', 'Confirmado'],
+        ['2026.2', 'Adriana Ramos', 'Fundamentos', 'Estado e Questão Social', 'Noturno', 'Sim'],
+      ],
+      '06_ORIENTACAO': [
+        ['Semestre', 'Docente', 'Possibilidades de Orientação', 'Orientandos Graduação (Período Corrente)', 'Orientandos Pós-Graduação (Período Corrente)', 'Temas de Interesse', 'Justificativa'],
+        ['2026.2', 'Adriana Ramos', '2', '3', '1', 'Trabalho e Proteção Social', ''],
+      ],
+      Validações: [
+        ['Semestre', 'SIAPE', 'Docente', 'Cargo'],
+        ['2026.2', '1234567', 'Robson Roberto da Silva', 'Vice-coord. Curso'],
+      ],
+    },
+    INITIAL_STATE
+  );
+
+  assert.equal(parsed.counts.respostas, 1);
+  assert.equal(parsed.counts.disciplinas, 1);
+  assert.equal(parsed.counts.optativas, 1);
+  assert.equal(parsed.counts.orientacoes, 1);
+  assert.equal(parsed.counts.validacoes, 1);
+  assert.deepEqual(parsed.semestresDetectados, ['2026.2']);
+
+  const serialized = JSON.stringify(parsed.patch);
+  assert.equal(serialized.includes('3487549'), false);
+  assert.equal(serialized.includes('1234567'), false);
+  assert.equal(serialized.includes('docente@id.uff.br'), false);
+  assert.equal(serialized.includes('12345'), false);
+  assert.equal(parsed.patch.respostasFormulario?.[0].disciplinasSelecionadas[0].codigo, 'SSN00291');
+  assert.equal(parsed.patch.mapaEntregas?.length, 2);
+});
+
+test('Extração de IDs do Google Workspace (Sheets/Docs/Folders) e URLs corretas por tipo', () => {
+  assert.equal(
+    extractGoogleResourceId('https://docs.google.com/spreadsheets/d/1-ULd2TdpL9HvHGBjFxXqLpX24g937_KvAe_0D4q1KKE/edit#gid=0'),
+    '1-ULd2TdpL9HvHGBjFxXqLpX24g937_KvAe_0D4q1KKE'
+  );
+  assert.equal(
+    extractGoogleResourceId('https://docs.google.com/document/d/1u9WE2eJOXorIvyGOjn7sNAleFo1im7GS7T2wJVj_JDY/edit'),
+    '1u9WE2eJOXorIvyGOjn7sNAleFo1im7GS7T2wJVj_JDY'
+  );
+  assert.equal(
+    extractGoogleResourceId('https://drive.google.com/drive/folders/1HUBL85oFy42xMG6bPIOtekTgBevlgtde?usp=sharing'),
+    '1HUBL85oFy42xMG6bPIOtekTgBevlgtde'
+  );
+  assert.equal(
+    extractGoogleResourceId('https://drive.google.com/open?id=1QI5wzFxa69O_T2Lkor8FaMQcGd3gmiSB'),
+    '1QI5wzFxa69O_T2Lkor8FaMQcGd3gmiSB'
+  );
+
+  assert.equal(
+    buildGoogleResourceUrl('gedocFolderId', '1HUBL85oFy42xMG6bPIOtekTgBevlgtde'),
+    'https://drive.google.com/drive/folders/1HUBL85oFy42xMG6bPIOtekTgBevlgtde'
+  );
+  assert.equal(
+    buildGoogleResourceUrl('quadroDocId', '1u9WE2eJOXorIvyGOjn7sNAleFo1im7GS7T2wJVj_JDY'),
+    'https://docs.google.com/document/d/1u9WE2eJOXorIvyGOjn7sNAleFo1im7GS7T2wJVj_JDY/edit'
+  );
+  assert.equal(
+    buildGoogleResourceUrl('patrimonioId', '1DqvNgN4SHF_abwd2ETOemfVorjDrcRaC57nz5knPj_Q'),
+    'https://docs.google.com/spreadsheets/d/1DqvNgN4SHF_abwd2ETOemfVorjDrcRaC57nz5knPj_Q/edit'
+  );
+});
+
+test('Mapa 2027.1 real: hidrata 46 formulários entregues e aponta exatamente 6 pendentes entre 52 efetivos', () => {
+  const docentes52 = Array.from({ length: 52 }, (_, idx) => ({
+    id: `DOC-52-${idx + 1}`,
+    nome: `Docente Efetivo ${String(idx + 1).padStart(2, '0')}`,
+    vinculo: 'efetivo' as const,
+    depto: 'Serviço Social - SSN',
+    cargoGestao: 'nenhum' as const,
+    ativo: true,
+  }));
+
+  const state52 = {
+    ...INITIAL_STATE,
+    semestreAtivo: '2026.2',
+    docentes: docentes52,
+    respostasFormulario: [],
+    mapaEntregas: [],
+  };
+
+  const identRows: string[][] = [
+    ['Timestamp', 'Semestre', 'Email', 'Docente', 'SIAPE', 'Cargo'],
+    ...docentes52.slice(0, 46).map((d, idx) => [
+      '2026-12-02T14:00:00Z',
+      '2027.1',
+      `doc${idx + 1}@id.uff.br`,
+      d.nome,
+      `9900${idx}`,
+      'Não exercendo cargo',
+    ]),
+  ];
+
+  const parsed = parseMapaSpreadsheetTabs(
+    {
+      Identificacao: identRows,
+      Docentes: [
+        ['Nome', 'SIAPE', 'Tipo', 'Ativo'],
+        ...docentes52.map((d, idx) => [d.nome, `9900${idx}`, 'Efetivo', 'Sim']),
+      ],
+    },
+    state52
+  );
+
+  assert.equal(parsed.semestreRecomendado, '2027.1');
+  assert.equal(parsed.patch.semestreAtivo, '2027.1');
+  assert.equal(parsed.counts.respostas, 46);
+
+  const hydrated = { ...state52, ...parsed.patch };
+  const metricas = computeMapaMetricas(hydrated, hydrated.semestreAtivo);
+  assert.equal(metricas.efetivosAtivos, 52);
+  assert.equal(metricas.entregasTotais, 46);
+  assert.equal(metricas.pendentesLista.length, 6);
+  assert.equal(JSON.stringify(hydrated.respostasFormulario).includes('99000'), false);
+});
+
+test('Parsers e serializers bidirecionais (Patrimônio, Fila, Afastamentos, Base, SEI, DTS)', () => {
+  // 1. Patrimônio & Compras: aceita apenas Sala 516 e Sala da Chefia SSN
+  const patParsed = parsePatrimonioSheetRows([
+    ['Tipo', 'Tombamento', 'Descrição', 'Local', 'Estado de Conservação', 'Ano', 'Quantidade', 'Quantidade Recebida', 'Status Entrega', 'Observação'],
+    ['Patrimônio', '12345', 'Armário de Aço', 'Sala 516', 'Normal', '', '1', '', '', 'Conferido'],
+    ['Patrimônio', '12346', 'Mesa Chefia', 'Sala da Chefia SSN', 'Atenção', '', '1', '', '', ''],
+    ['Patrimônio', '99999', 'Cadeira Bloco E', 'Sala 201', 'Normal', '', '1', '', '', 'Fora escopo'],
+    ['Compras', '', 'Resma Papel A4', 'Sala 516', '', '2026', '10', '4', 'Parcial', 'Solicitado'],
+  ]);
+  assert.equal(patParsed.bens.length, 2);
+  assert.equal(patParsed.ignoredOtherRooms, 1);
+  assert.equal(patParsed.compras.length, 1);
+  assert.equal(patParsed.compras[0].statusEntrega, 'Parcial');
+  const patMatrix = serializePatrimonioToMatrix(patParsed.bens, patParsed.compras);
+  assert.equal(patMatrix.length, 4);
+
+  // 2. Fila de Optativas round-trip
+  const filaParsed = parseFilaOptativasMatrix(
+    [
+      ['Docente', 'Histórico / Prioridade', 'Observação'],
+      ['Adriana Ramos', 'Ofertada 2026.1', 'SSN00281 - Oficina Temática'],
+      ['Tatiana Rangel Reis', 'Na fila', 'Sem oferta recente'],
+    ],
+    INITIAL_STATE
+  );
+  assert.equal(filaParsed.length, 2);
+  assert.equal(filaParsed[0].disciplinaCodigo, 'SSN00281');
+  const filaMatrix = serializeFilaOptativasMatrix(filaParsed);
+  assert.equal(filaMatrix.length, 3);
+
+  // 3. Afastamentos
+  const afastParsed = parseAfastamentosSheetTabs({
+    Afastamentos: [
+      ['Docente', 'Tipo', 'Início', 'Término', 'Instituição', 'Status'],
+      ['Camila Carduz Rocha', 'Pós-Doutorado', '01/03/2027', '28/02/2028', 'UFRJ', 'Ativo'],
+    ],
+  });
+  assert.equal(afastParsed.length, 1);
+  assert.equal(afastParsed[0].inicio, '2027-03-01');
+  assert.equal(afastParsed[0].tipo, 'Pós-Doutorado');
+
+  // 4. Planejamento Base round-trip
+  const baseMatrix = serializePlanejamentoBaseTabs(INITIAL_STATE);
+  const baseParsed = parsePlanejamentoBaseTabs(baseMatrix, INITIAL_STATE);
+  assert.equal(baseParsed.hasAulasTab, true);
+  assert.equal(baseParsed.alocacoesGrade.length, INITIAL_STATE.alocacoesGrade.length);
+
+  // 5. SEI round-trip
+  const seiMatrix = serializeSeiToMatrix(INITIAL_STATE.sei.slice(0, 2));
+  const seiParsed = parseSeiSheetMatrix(seiMatrix);
+  assert.equal(seiParsed.length, 2);
+  assert.equal(seiParsed[0].numero, INITIAL_STATE.sei[0].numero);
+
+  // 6. DTS round-trip
+  const dtsSample = (INITIAL_STATE.dtsPublicacoes || []).slice(0, 2);
+  const dtsMatrix = serializeDtsToMatrix(dtsSample);
+  const dtsParsed = parseDtsSheetTabs({ DTS: dtsMatrix });
+  assert.equal(dtsParsed.length, dtsSample.length);
+  assert.equal(dtsParsed[0].dts, dtsSample[0].dts);
+});
+
+test('Concursos (8 fases/55 etapas e MV-06), ordenação DTS desc/asc, unificação de nomes e compras', () => {
+  // 1. Concursos: 8 fases cronológicas com 55 tarefas + Manual Vivo MV-06
+  const fases = createConcursoFasesTemplate();
+  assert.equal(fases.length, 8);
+  const totalTarefas = fases.reduce((acc, f) => acc + f.itens.length, 0);
+  assert.equal(totalTarefas, 55);
+  const defaultCertame = createDefaultConcursoCertame();
+  assert.equal(defaultCertame.fases.length, 8);
+
+  const manuais = buildLivingManualSections('2027.1', INITIAL_STATE);
+  const mv06 = manuais.find((m) => m.codigo === 'MV-06');
+  assert.ok(mv06);
+  const mv06Text = mv06!.passos.join('\n');
+  for (let i = 1; i <= 8; i++) {
+    assert.ok(mv06Text.includes(`Fase ${i}`), `MV-06 deve documentar a Fase ${i}`);
+  }
+
+  // 2. Ordenação DTS decrescente (padrão) e crescente
+  const dtsUnsorted = [
+    { id: 'D1', numero: '03/2026', dts: 'DTS 03/2026', data: '2026-02-01', assunto: 'Antiga', interessado: 'SSN', membros: '', controle: 'PUBLICADA' as const },
+    { id: 'D2', numero: '15/2026', dts: 'DTS 15/2026', data: '2026-06-10', assunto: 'Recente', interessado: 'SSN', membros: '', controle: 'EM CONSTRUÇÃO' as const },
+    { id: 'D3', numero: '10/2026', dts: 'DTS 10/2026', data: '2026-04-05', assunto: 'Meio', interessado: 'SSN', membros: '', controle: 'ENVIADA' as const },
+  ];
+  const dtsDesc = sortDtsRegistros(dtsUnsorted, 'data_numero', 'desc');
+  assert.deepEqual(
+    dtsDesc.map((d) => d.numero),
+    ['15/2026', '10/2026', '03/2026']
+  );
+  const dtsAsc = sortDtsRegistros(dtsUnsorted, 'data_numero', 'asc');
+  assert.deepEqual(
+    dtsAsc.map((d) => d.numero),
+    ['03/2026', '10/2026', '15/2026']
+  );
+
+  // 3. Detecção e aplicação de unificação de nomes de docentes com alvo editável
+  const stateDuplicado = {
+    ...INITIAL_STATE,
+    docentes: [
+      {
+        id: 'DOC-CANON',
+        nome: 'Adriana da Silva Ramos',
+        vinculo: 'efetivo' as const,
+        depto: 'SSN',
+        ativo: true,
+      },
+    ],
+    alocacoesGrade: [
+      ...INITIAL_STATE.alocacoesGrade.slice(0, 1),
+      {
+        ...INITIAL_STATE.alocacoesGrade[0],
+        id: 'AL-DUP-TEST',
+        docenteId: 'DOC-VAR-1',
+        docenteNome: 'Adriana Ramos',
+      },
+    ],
+    filaOptativas: [
+      {
+        id: 'FILA-DUP-TEST',
+        ordem: 1,
+        docenteId: 'DOC-VAR-2',
+        docenteNome: 'adriana ramos',
+        disciplinaCodigo: 'SSN00281',
+        disciplinaNome: 'Optativa Teste',
+        turnoPreferencial: 'Noite' as const,
+        semestreAlvo: '2026.2',
+        historicoPrioridade: '2025.2',
+        status: 'na_fila' as const,
+        observacao: '',
+      },
+    ],
+  };
+
+  const grupos = detectarDuplicidadesDocentes(stateDuplicado);
+  const grupoAdriana = grupos.find((g) => g.variantes.some((v) => v.nomeOriginal === 'Adriana Ramos'));
+  assert.ok(grupoAdriana, 'Deve detectar variação Adriana Ramos junto com Adriana da Silva Ramos');
+
+  const { nextState: merged, registrosAlterados } = aplicarUnificacaoNomesDocentes(stateDuplicado, [
+    {
+      aliases: ['Adriana Ramos', 'adriana ramos', 'Adriana da Silva Ramos'],
+      targetCanonical: 'Adriana S. Ramos (Unificada)',
+    },
+  ]);
+  assert.ok(registrosAlterados >= 2);
+  const alocAtualizada = merged.alocacoesGrade.find((a) => a.id === 'AL-DUP-TEST');
+  const filaAtualizada = merged.filaOptativas.find((f) => f.id === 'FILA-DUP-TEST');
+  assert.equal(alocAtualizada?.docenteNome, 'Adriana S. Ramos (Unificada)');
+  assert.equal(filaAtualizada?.docenteNome, 'Adriana S. Ramos (Unificada)');
+
+  // 4. Unidades oficiais de Patrimônio & Compras
+  assert.deepEqual([...PATRIMONIO_UNIDADES_OFICIAIS], ['Unidade', 'Pacote/Caixa']);
+});
+
+
+
+
+
+
+

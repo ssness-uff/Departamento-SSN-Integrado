@@ -1,0 +1,581 @@
+/**
+ * ============================================================================
+ * PROJETO 2 — PLANEJAMENTO ACADÊMICO SSN/ESS (BACKEND INTEGRADO v2.9.0)
+ * Quadro 2025/2 (18 Salas + Modulação Espaço Avançado) + Tolerância +8 + Ponte Mapa
+ * ============================================================================
+ */
+const CFG = {
+  // Planilhas e Documentos do Planejamento (Links Diretos Google Drive)
+  AFAST_ID: '1w8u73hRY5AENtAqACp_PnP95goT8CTQYhBE5EHKQ9aE',
+  CAD_ID: '1kCtdWZ0TG22nUibUUbbmuCD9oxcfu_fPf2k841ud2B0',
+  QUADRO_DOC_ID: '1u9WE2eJOXorIvyGOjn7sNAleFo1im7GS7T2wJVj_JDY',
+  ENS_DOC_ID: '1SMjLKIB2fyMA5LedgMjz0h2ArW_gR_ILy5jagmiKaJM',
+  FILA_ID: '1L_toe7u8uQ0WOJdlBlW0a7rjc1Z-WFXhlG0T5X3ABOo',
+  BASE_ID: '',
+  // INTEGRAÇÃO COM PROJETO 1 (Planilha oficial do Mapa de Produção Docente - BASE ÚNICA)
+  MAPA_ID: '1-ULd2TdpL9HvHGBjFxXqLpX24g937_KvAe_0D4q1KKE',
+  MAPA_DASHBOARD_URL: '', // URL .../exec?page=dashboard do Projeto 1 (HTML Base do Portal Unificado)
+  FORM_URL: ''            // URL .../exec (sem ?page) do Formulário Externo Isolado
+};
+
+const VERSAO_PLANEJAMENTO = '2.9.0';
+const CACHE_KEY_ALL = 'PLANEJAMENTO_ALL_V29';
+
+function getSemestreAtualPadrao_() {
+  const agora = new Date();
+  const y = Number(Utilities.formatDate(agora, 'America/Sao_Paulo', 'yyyy'));
+  const m = Number(Utilities.formatDate(agora, 'America/Sao_Paulo', 'M'));
+  if (m === 11 || m === 12) return (y + 1) + '.1';
+  if (m >= 1 && m <= 7) return y + '.1';
+  return y + '.2';
+}
+const SEMESTRE_PADRAO_ATIVO = getSemestreAtualPadrao_();
+const H = ['Semestre', 'Código', 'Turma', 'Sala', 'Dia', 'Horário', 'Docentes', 'Período', 'Ênfase', 'Vagas', 'ModuloSala'];
+
+// Quadro Oficial de Salas ESS — Posição 2025/2 (18 salas, inclui 310 e 313 sem AC e Pós contingencial)
+// [Sala, Bloco, Capacidade, Infraestrutura, SemArCondicionado, Ventiladores, ArCondicionado, Datashow, CaixaSom, ContingencialPos]
+const SALAS_PADRAO_INFRA = [
+  ['201', 'Bloco E — ESS', '51', 'Ventilador + Ar · Datashow s/ HDMI · Sem Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'N', 'Não'],
+  ['203', 'Bloco E — ESS', '49', 'Ventilador + Ar · Datashow s/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'S', 'Não'],
+  ['205', 'Bloco E — ESS', '49', 'Ventilador + Ar · Datashow s/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'S', 'Não'],
+  ['207', 'Bloco E — ESS', '62', 'Ventilador + Ar · Datashow s/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'S', 'Não'],
+  ['214', 'Bloco E — ESS', '45', 'Ventilador + Ar · Datashow c/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, C/HDMI', 'S', 'Não'],
+  ['216', 'Bloco E — ESS', '45', 'Ventilador + Ar · Datashow c/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, C/HDMI', 'S', 'Não'],
+  ['218', 'Bloco E — ESS', '51', 'Ventilador + Ar · Datashow s/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'S', 'Não'],
+  ['303', 'Bloco E — ESS (Pós Contingencial)', '55', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Sim'],
+  ['310', 'Bloco E — ESS', '30', 'Sem ar-condicionado · Ventilador · Sem Datashow/Som', 'Sim', 'S', 'N', 'N', 'N', 'Não'],
+  ['312', 'Bloco E — ESS', '20', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Não'],
+  ['313', 'Bloco E — ESS (Pós Contingencial)', '16', 'Sem ar-condicionado · Ventilador · Sem Datashow/Som', 'Sim', 'S', 'N', 'N', 'N', 'Sim'],
+  ['315', 'Bloco E — ESS (Pós Contingencial)', '18', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Sim'],
+  ['317', 'Bloco E — ESS (Pós Contingencial)', '15', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Sim'],
+  ['319', 'Bloco E — ESS (Pós Contingencial)', '33', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Sim'],
+  ['401', 'Bloco E — ESS', '52', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Não'],
+  ['410', 'Bloco E — ESS', '33', 'Ventilador + Ar · Sem Datashow · Sem Som', 'Não', 'S', 'S', 'N', 'N', 'Não'],
+  ['414', 'Bloco E — ESS', '55', 'Ventilador + Ar · Datashow s/ HDMI · Caixa de Som', 'Não', 'S', 'S', 'SIM, S/HDMI', 'S', 'Não'],
+  ['Espaço Avançado', 'Campus Gragoatá', '80', '20 lugares cadeiras brancas (com mesas) e 60 cadeiras pretas', 'Não', 'S', 'S', 'SIM, C/HDMI', 'S', 'Não']
+];
+
+const OPTATIVAS_CRITERIOS_PADRAO = [
+  { codigo: 'VIG-01', categoria: 'Vigente', titulo: 'Vigência do Pedido', descricao: 'Pedido via formulário gera aptidão a partir do ano seguinte.', ativo: true },
+  { codigo: 'VIG-02', categoria: 'Vigente', titulo: 'Interstício de 4 Semestres', descricao: 'Não ter ministrado optativa nos últimos 4 semestres letivos.', ativo: true },
+  { codigo: 'VIG-03', categoria: 'Vigente', titulo: 'Licenças e Afastamentos', descricao: 'Ausência de afastamento ativo; licença legal preserva prioridade no retorno.', ativo: true },
+  { codigo: 'DEP-01', categoria: 'Departamento', titulo: 'Decisão Colegiada SSN (>7 turmas)', descricao: 'O Departamento SSN e a Comissão de Planejamento (não a PROGEPE) decidem o quantitativo de optativas, com possibilidade de ampliação além das 7 turmas atuais.', ativo: true },
+  { codigo: 'GES-01', categoria: 'Gestão', titulo: 'Sincronização Fila × Grade', descricao: 'Oferta confirmada em Grade (OP) desloca o docente ao fim da fila e reinicia 4 semestres.', ativo: true },
+  { codigo: 'GES-02', categoria: 'Gestão', titulo: 'Adiamento Controlado', descricao: 'Máx. 1 adiamento voluntário; no 2º consecutivo vai ao fim da fila.', ativo: true },
+  { codigo: 'PTS-01', categoria: 'Pontuação', titulo: 'Antiguidade (10 pts/sem) + Obrigatórias (0–8 pts) + Interstício (0–6 pts) + Gestão (3 pts)', descricao: 'Não renovação sem justificativa: -10 pts.', ativo: true },
+  { codigo: 'ART-1-3', categoria: 'Minuta', titulo: 'Minuta Art. 1º a 3º', descricao: 'Regras formais de ingresso, renovação semestral, afastamento e desempate por maior CH.', ativo: true }
+];
+
+const DOCENTE_ALIASES = {
+  'LENAURADEVASCONCELOSCOSTALOBATO': 'LENAURA DE VASCONCELOS COSTA LOBATO',
+  'JACQUELINEALINEBOTELHOLIMABARBOZA': 'JACQUELINE ALINE BOTELHO LIMA',
+  'LUZIAHELENAGALAXEDELIMATAVARES': 'LUZIA HELENA GALAXE DE LIMA'
+};
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Planejamento Acadêmico SSN/ESS — UFF')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function invalidatePlanejamentoCache_() {
+  try { CacheService.getScriptCache().remove(CACHE_KEY_ALL); } catch (e) {}
+}
+
+function normChave_(s) {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+function canonicalizarNome_(nome) {
+  const clean = String(nome || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  const k = normChave_(clean);
+  return DOCENTE_ALIASES[k] || clean;
+}
+
+function toCodCurto_(cod) {
+  const c = String(cod || '').trim().toUpperCase();
+  if (!c || c === 'EV' || c === 'DISPENSADO') return c;
+  const m = c.match(/^SSN0*(\d+)$/i);
+  if (m) return m[1];
+  if (/^\d+$/.test(c)) return String(parseInt(c, 10));
+  return c;
+}
+
+function toCodCompleto_(cod) {
+  const c = String(cod || '').trim().toUpperCase();
+  if (!c || c === 'EV' || c === 'DISPENSADO' || c === 'PLEN' || c === 'ESPAV') return c;
+  if (/^\d+$/.test(c)) return 'SSN' + c.padStart(5, '0');
+  const m = c.match(/^SSN0*(\d+)$/i);
+  if (m) return 'SSN' + m[1].padStart(5, '0');
+  return c;
+}
+
+function base_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = CFG.BASE_ID || props.getProperty('BASE_ID');
+  if (id) return SpreadsheetApp.openById(id);
+  const ss = SpreadsheetApp.create('Planejamento SSN — Base Integrada');
+  const a = ss.getActiveSheet().setName('Aulas');
+  a.getRange(1, 1, 1, H.length).setNumberFormat('@').setValues([H]).setFontWeight('bold').setBackground('#1B4332').setFontColor('#fff');
+  a.setFrozenRows(1);
+  const s = ss.insertSheet('Semestres');
+  s.getRange(1, 1, 1, 2).setValues([['Semestre', 'Status']]).setFontWeight('bold');
+  const sal = ss.insertSheet('Salas');
+  const shH = ['Sala', 'Bloco', 'Capacidade', 'Infraestrutura', 'SemArCondicionado', 'Ventiladores', 'ArCondicionado', 'Datashow', 'CaixaSom', 'ContingencialPos'];
+  sal.getRange(1, 1, 1, shH.length).setValues([shH]).setFontWeight('bold');
+  sal.getRange(2, 1, SALAS_PADRAO_INFRA.length, shH.length).setNumberFormat('@').setValues(SALAS_PADRAO_INFRA);
+  props.setProperty('BASE_ID', ss.getId());
+  return ss;
+}
+
+/**
+ * Lê Docentes do Mapa + Cadastro sem expor SIAPE, E-mail ou CRESS ao navegador (Segurança PII)
+ */
+function lerDocentesSemPii_(ssCad, ssMapa, ssBase) {
+  const mapaNomes = new Set();
+  const docentes = [];
+
+  function registrar(nome, extra) {
+    const canon = canonicalizarNome_(nome);
+    const key = normChave_(canon);
+    if (!key || mapaNomes.has(key)) return;
+    mapaNomes.add(key);
+    docentes.push({
+      n: canon,
+      tipo: (extra && extra.tipo) || (key.indexOf('ETHIENEDAPURIFICACAO') === 0 ? 'Substituto' : 'Docente'),
+      cargo: (extra && extra.cargo) || '',
+      origem: (extra && extra.origem) || 'Cadastro'
+    });
+  }
+
+  if (ssMapa) {
+    try {
+      const shDoc = ssMapa.getSheetByName('Docentes');
+      if (shDoc && shDoc.getLastRow() > 1) {
+        shDoc.getDataRange().getDisplayValues().slice(1).forEach(r => {
+          if (!r[0]) return;
+          const ativo = !r[3] || !/^(não|nao|false|inativo)/i.test(String(r[3]).trim());
+          if (ativo) registrar(r[0], { tipo: r[2] || 'Docente', origem: 'Mapa SSN' });
+        });
+      }
+    } catch (e) {}
+  }
+
+  if (ssCad) {
+    try {
+      const cad = ssCad.getSheetByName('Cadastro Docentes');
+      if (cad && cad.getLastRow() > 1) {
+        cad.getDataRange().getDisplayValues().slice(1).forEach(r => {
+          const ativo = !r[2] || !/^(não|nao|false|inativo)/i.test(String(r[2]).trim());
+          if (r[0] && ativo) registrar(r[0], { origem: 'Cadastro Planejamento' });
+        });
+      }
+    } catch (e) {}
+  }
+
+  try {
+    const shOvr = (ssBase || base_()).getSheetByName('DocentesCfg');
+    if (shOvr && shOvr.getLastRow() > 1) {
+      const inatSet = new Set();
+      shOvr.getDataRange().getDisplayValues().slice(1).forEach(r => {
+        if (r[0] && /^(não|nao|false|inativo)/i.test(String(r[4] || '').trim())) {
+          inatSet.add(normChave_(canonicalizarNome_(r[0])));
+        }
+      });
+      if (inatSet.size > 0) {
+        return docentes.filter(d => !inatSet.has(normChave_(d.n))).sort((a, b) => a.n.localeCompare(b.n, 'pt-BR'));
+      }
+    }
+  } catch (e) {}
+
+  return docentes.sort((a, b) => a.n.localeCompare(b.n, 'pt-BR'));
+}
+
+function lerSinaisDoMapa_(ssMapa, filaAtual) {
+  const out = { porSemestre: {}, acessivel: false };
+  if (!ssMapa) return out;
+  out.acessivel = true;
+
+  const ensure = sem => {
+    const k = String(sem || '').trim();
+    if (!k) return null;
+    if (!out.porSemestre[k]) {
+      out.porSemestre[k] = { demandas: {}, dispensados: [], licencas: [], optativas: [], cargos: {} };
+    }
+    return out.porSemestre[k];
+  };
+
+  try {
+    const shId = ssMapa.getSheetByName('Identificacao');
+    if (shId && shId.getLastRow() > 1) {
+      shId.getDataRange().getDisplayValues().slice(1).forEach(r => {
+        const b = ensure(r[0]); if (!b || !r[3]) return;
+        const doc = canonicalizarNome_(r[3]);
+        const cargo = String(r[5] || '').trim();
+        if (cargo && !/^não exercendo/i.test(cargo)) b.cargos[doc] = cargo;
+      });
+    }
+
+    const shDisc = ssMapa.getSheetByName('Disciplinas');
+    if (shDisc && shDisc.getLastRow() > 1) {
+      shDisc.getDataRange().getDisplayValues().slice(1).forEach(r => {
+        const b = ensure(r[0]); if (!b || !r[3]) return;
+        const doc = canonicalizarNome_(r[3]);
+        const codFull = toCodCompleto_(r[4]);
+        const turno = String(r[6] || '').trim();
+        if (codFull === 'DISPENSADO') {
+          b.dispensados.push({ docente: doc, cargo: b.cargos[doc] || 'Chefia' });
+        } else if (codFull) {
+          if (!b.demandas[codFull]) b.demandas[codFull] = [];
+          b.demandas[codFull].push({ docente: doc, turno: turno || '—' });
+        }
+      });
+    }
+
+    const shOpt = ssMapa.getSheetByName('Optativas');
+    if (shOpt && shOpt.getLastRow() > 1) {
+      shOpt.getDataRange().getDisplayValues().slice(1).forEach(r => {
+        const b = ensure(r[0]); if (!b || !r[3]) return;
+        if (/^sim$/i.test(String(r[8] || '').trim())) {
+          b.optativas.push({
+            docente: canonicalizarNome_(r[3]),
+            nucleo: String(r[4] || ''),
+            disciplina: String(r[6] || ''),
+            turno: String(r[7] || '')
+          });
+        }
+      });
+    }
+
+    try {
+      const filasAtuais = filaAtual || readFila_();
+      const filaSet = new Set(filasAtuais.map(f => normChave_(canonicalizarNome_(f[0]))));
+      let alterou = false;
+      Object.keys(out.porSemestre).forEach(semKey => {
+        (out.porSemestre[semKey].optativas || []).forEach(op => {
+          const ch = normChave_(op.docente);
+          if (ch && !filaSet.has(ch)) {
+            filasAtuais.push([op.docente, 'Solicitação via Formulário (' + semKey + ')', op.disciplina || op.nucleo || 'Confirmado no Mapa']);
+            filaSet.add(ch);
+            alterou = true;
+          }
+        });
+      });
+      if (alterou) saveFila(filasAtuais, PropertiesService.getScriptProperties().getProperty('CRIT_FILA') || '');
+    } catch (e) {}
+
+    const shLic = ssMapa.getSheetByName('Licencas');
+    if (shLic && shLic.getLastRow() > 1) {
+      shLic.getDataRange().getDisplayValues().slice(1).forEach(r => {
+        const b = ensure(r[0]); if (!b || !r[3]) return;
+        const mod = String(r[4] || '').trim();
+        if (!mod || /^não tenho|^nao tenho/i.test(mod)) return;
+        b.licencas.push({
+          docente: canonicalizarNome_(r[3]),
+          modalidade: mod,
+          ano: String(r[5] || '').trim(),
+          outro: String(r[6] || '').trim()
+        });
+      });
+    }
+  } catch (e) {}
+
+  return out;
+}
+
+function writeRowsFast_(sh, head, rows) {
+  const clean = [head].concat(rows || []).map(r => {
+    const out = [];
+    for (let i = 0; i < head.length; i++) out.push(r[i] != null ? String(r[i]) : '');
+    return out;
+  });
+  sh.clearContents();
+  sh.getRange(1, 1, clean.length, head.length).setNumberFormat('@').setValues(clean);
+}
+
+function clonarBaseGradeSemestre(origemSem, destinoSem) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = base_(), sh = ss.getSheetByName('Aulas');
+    const all = sh.getDataRange().getDisplayValues().slice(1);
+    const origRows = all.filter(r => r[0] === origemSem);
+    if (!origRows.length) return { ok: false, msg: 'Semestre origem sem células: ' + origemSem };
+    const keep = all.filter(r => r[0] && r[0] !== destinoSem);
+    const cloned = origRows.map(r => [destinoSem].concat(r.slice(1)));
+    writeRowsFast_(sh, H, keep.concat(cloned));
+
+    const st = ss.getSheetByName('Semestres');
+    const curSt = st.getDataRange().getDisplayValues().slice(1).filter(r => r[0] && r[0] !== destinoSem);
+    curSt.push([destinoSem, 'rascunho']);
+    writeRowsFast_(st, ['Semestre', 'Status'], curSt);
+    invalidatePlanejamentoCache_();
+    return { ok: true, count: cloned.length };
+  } finally { lock.releaseLock(); }
+}
+
+function agregarLacunasSemestre(origemSem, destinoSem, codigosFiltro) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = base_(), sh = ss.getSheetByName('Aulas');
+    const all = sh.getDataRange().getDisplayValues().slice(1);
+    const origRows = all.filter(r => r[0] === origemSem);
+    const destRows = all.filter(r => r[0] === destinoSem);
+    const codsExistentes = new Set(destRows.map(r => toCodCurto_(r[1])));
+    const filtroSet = new Set((codigosFiltro || []).map(c => toCodCurto_(c)).filter(Boolean));
+    const adicionadas = [];
+    origRows.forEach(r => {
+      const codC = toCodCurto_(r[1]);
+      if (codsExistentes.has(codC)) return;
+      if (filtroSet.size > 0 && !filtroSet.has(codC)) return;
+      adicionadas.push([destinoSem].concat(r.slice(1)));
+      codsExistentes.add(codC);
+    });
+    if (!adicionadas.length) return { ok: true, count: 0 };
+    writeRowsFast_(sh, H, all.concat(adicionadas));
+    invalidatePlanejamentoCache_();
+    return { ok: true, count: adicionadas.length };
+  } finally { lock.releaseLock(); }
+}
+
+function getCriteriosFila() {
+  const raw = PropertiesService.getScriptProperties().getProperty('CRITERIOS_FILA_JSON');
+  if (raw) { try { return JSON.parse(raw); } catch (e) {} }
+  return OPTATIVAS_CRITERIOS_PADRAO;
+}
+
+function saveCriteriosFila(lista) {
+  PropertiesService.getScriptProperties().setProperty('CRITERIOS_FILA_JSON', JSON.stringify(lista || OPTATIVAS_CRITERIOS_PADRAO));
+  invalidatePlanejamentoCache_();
+  return true;
+}
+
+function construirManualDinamicoPlanejamento_(semAtivo, totalDocentes) {
+  return {
+    versao: VERSAO_PLANEJAMENTO,
+    semestreAtivo: semAtivo || SEMESTRE_PADRAO_ATIVO,
+    atualizadoEm: Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'),
+    resumoOperacional: [
+      'Quadro 2025/2 (18 Salas) & Tolerância +8: salas 310 e 313 sem ar-condicionado; 303/313/315/317/319 contingenciais da Pós; botão azul Atenção abre sugestões não-bloqueantes de troca.',
+      'Espaço Avançado Modulável: escolha entre Completo (80), Cadeiras Brancas c/ Mesa (20) ou Cadeiras Pretas (60) no Modal de Edição.',
+      'Licenças no Formulário (.2): nos semestres pares (.2), a pergunta sobre Programação de Licença fica oculta no formulário externo pois é debatida no 1º semestre (.1).',
+      'Projeção & Fila: limite padrão 60 (alerta 65) com sugestão de 2ª turma acima de 65; Departamento SSN & Comissão decidem optativas (>7 turmas). ' + (totalDocentes || 0) + ' docentes ativos.'
+    ]
+  };
+}
+
+function getDriveLinks_() {
+  return {
+    mapa: 'https://docs.google.com/spreadsheets/d/' + CFG.MAPA_ID + '/edit',
+    fila: 'https://docs.google.com/spreadsheets/d/' + CFG.FILA_ID + '/edit',
+    afastamentos: 'https://docs.google.com/spreadsheets/d/' + CFG.AFAST_ID + '/edit',
+    cadastro: 'https://docs.google.com/spreadsheets/d/' + CFG.CAD_ID + '/edit',
+    quadroDoc: 'https://docs.google.com/document/d/' + CFG.QUADRO_DOC_ID + '/edit',
+    ensalamentoDoc: 'https://docs.google.com/document/d/' + CFG.ENS_DOC_ID + '/edit'
+  };
+}
+
+function getAllData(forceRefresh) {
+  const cache = CacheService.getScriptCache();
+  if (!forceRefresh) {
+    try {
+      const cached = cache.get(CACHE_KEY_ALL);
+      if (cached) return JSON.parse(cached);
+    } catch (e) {}
+  }
+
+  const ss = base_(), grades = {}, status = {};
+  ss.getSheetByName('Aulas').getDataRange().getDisplayValues().slice(1).forEach(r => {
+    if (!r[0]) return;
+    (grades[r[0]] = grades[r[0]] || []).push({
+      cod: toCodCompleto_(r[1]),
+      turma: r[2],
+      sala: r[3],
+      dia: Number(r[4]),
+      hor: r[5],
+      prof: r[6],
+      per: r[7],
+      x: r[8],
+      vagas: Number(r[9]) > 0 ? Number(r[9]) : '',
+      moduloSala: r[10] || ''
+    });
+  });
+  ss.getSheetByName('Semestres').getDataRange().getDisplayValues().slice(1).forEach(r => {
+    if (r[0]) status[r[0]] = r[1];
+  });
+
+  const af = SpreadsheetApp.openById(CFG.AFAST_ID).getSheets()
+    .map(sh => ({ name: sh.getName(), values: sh.getDataRange().getDisplayValues() }));
+
+  let ssCad = null, ssMapa = null;
+  try { ssCad = SpreadsheetApp.openById(CFG.CAD_ID); } catch (e) {}
+  try { if (CFG.MAPA_ID) ssMapa = SpreadsheetApp.openById(CFG.MAPA_ID); } catch (e) {}
+
+  const fila = readFila_();
+  const docentes = lerDocentesSemPii_(ssCad, ssMapa, ss);
+  const mapaBridge = lerSinaisDoMapa_(ssMapa, fila);
+  const props = PropertiesService.getScriptProperties();
+  const semExcluidos = JSON.parse(props.getProperty('SEM_EXCLUIDOS') || '{}');
+  const semsOrdenados = Object.keys(grades).sort().reverse();
+  const semAtivo = semsOrdenados[0] || SEMESTRE_PADRAO_ATIVO;
+
+  const payload = {
+    versao: VERSAO_PLANEJAMENTO,
+    semestrePadrao: semAtivo,
+    grades,
+    status,
+    af,
+    docentes,
+    semExcluidos,
+    baseUrl: ss.getUrl(),
+    driveLinks: getDriveLinks_(),
+    mapaUrl: CFG.MAPA_DASHBOARD_URL || (ssMapa ? ssMapa.getUrl() : ''),
+    formUrl: CFG.FORM_URL || '',
+    mapaBridge,
+    cad: readCad_(ss),
+    fila,
+    critFila: props.getProperty('CRIT_FILA') || '',
+    criteriosFila: getCriteriosFila(),
+    manual: construirManualDinamicoPlanejamento_(semAtivo, docentes.length)
+  };
+
+  try {
+    const json = JSON.stringify(payload);
+    if (json.length < 95000) cache.put(CACHE_KEY_ALL, json, 180);
+  } catch (e) {}
+  return payload;
+}
+
+function saveGrade(sem, rows, status) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = base_(), sh = ss.getSheetByName('Aulas');
+    const keep = sh.getDataRange().getDisplayValues().slice(1).filter(r => r[0] && r[0] !== sem);
+    const novo = (rows || []).map(a => [sem, a.cod, a.turma, a.sala, a.dia, a.hor, a.prof, a.per, a.x, a.vagas || '', a.moduloSala || '']);
+    writeRowsFast_(sh, H, keep.concat(novo));
+    const st = ss.getSheetByName('Semestres'), cur = st.getDataRange().getDisplayValues().slice(1).filter(r => r[0] && r[0] !== sem);
+    cur.push([sem, status || 'confirmado']);
+    writeRowsFast_(st, ['Semestre', 'Status'], cur);
+    invalidatePlanejamentoCache_();
+    return true;
+  } finally { lock.releaseLock(); }
+}
+
+function deleteSemestre(sem) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = base_(), sh = ss.getSheetByName('Aulas'), st = ss.getSheetByName('Semestres');
+    const keep = sh.getDataRange().getDisplayValues().slice(1).filter(r => r[0] && r[0] !== sem);
+    writeRowsFast_(sh, H, keep);
+    const cur = st.getDataRange().getDisplayValues().slice(1).filter(r => r[0] && r[0] !== sem);
+    writeRowsFast_(st, ['Semestre', 'Status'], cur);
+    invalidatePlanejamentoCache_();
+  } finally { lock.releaseLock(); }
+}
+
+function saveAfastamentos(tabs) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.openById(CFG.AFAST_ID);
+    tabs.forEach(t => {
+      const sh = ss.getSheetByName(t.name) || ss.insertSheet(t.name);
+      const w = Math.max(...t.values.map(r => r.length), 1);
+      const v = t.values.map(r => { const c = r.slice(); while (c.length < w) c.push(''); return c; });
+      sh.clearContents();
+      sh.getRange(1, 1, v.length, w).setNumberFormat('@').setValues(v);
+    });
+    invalidatePlanejamentoCache_();
+    return true;
+  } finally { lock.releaseLock(); }
+}
+
+function mergeSalasInfra_(rows) {
+  const byKey = new Map();
+  SALAS_PADRAO_INFRA.forEach(def => byKey.set(normChave_(def[0]), def.slice()));
+  (rows || []).forEach(r => {
+    if (!r[0]) return;
+    const k = normChave_(r[0]);
+    const def = byKey.get(k) || [];
+    byKey.set(k, [
+      String(r[0]).trim(),
+      String(r[1] || def[1] || 'Bloco E — ESS'),
+      String(r[2] || def[2] || ''),
+      String(r[3] || def[3] || ''),
+      String(r[4] || def[4] || 'Não'),
+      String(r[5] || def[5] || 'S'),
+      String(r[6] || def[6] || (String(r[4] || def[4]) === 'Sim' ? 'N' : 'S')),
+      String(r[7] || def[7] || 'N'),
+      String(r[8] || def[8] || 'N'),
+      String(r[9] || def[9] || 'Não')
+    ]);
+  });
+  return Array.from(byKey.values());
+}
+
+function readCad_(ss) {
+  const s = n => (ss.getSheetByName(n) ? ss.getSheetByName(n).getDataRange().getDisplayValues().slice(1) : []);
+  const cfg = Object.fromEntries(s('Config').map(r => [r[0], r[1]]));
+  return {
+    disc: s('Disciplinas'),
+    salas: mergeSalasInfra_(s('Salas')),
+    ch: s('RegrasCH'),
+    chPadrao: cfg.chPadrao || '12',
+    docOvr: s('DocentesCfg')
+  };
+}
+
+function saveCadastros(d) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = base_();
+    const put = (name, head, rows) => {
+      const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+      writeRowsFast_(sh, head, (rows || []).filter(r => r.some(Boolean)));
+    };
+    put('Disciplinas', ['Código', 'Nome', 'Tipo'], d.disc);
+    put('Salas', ['Sala', 'Bloco', 'Capacidade', 'Infraestrutura', 'SemArCondicionado', 'Ventiladores', 'ArCondicionado', 'Datashow', 'CaixaSom', 'ContingencialPos'], d.salas);
+    put('RegrasCH', ['Cargo', 'CHMax'], d.ch);
+    put('Config', ['Chave', 'Valor'], [['chPadrao', d.chPadrao || '12']]);
+    put('DocentesCfg', ['Docente', 'Apelido', 'Cargo', 'CHMax', 'Ativo'], d.docOvr);
+    invalidatePlanejamentoCache_();
+    return true;
+  } finally { lock.releaseLock(); }
+}
+
+function saveSemExcluidos(sem, list) {
+  const p = PropertiesService.getScriptProperties();
+  const obj = JSON.parse(p.getProperty('SEM_EXCLUIDOS') || '{}');
+  obj[sem] = list;
+  p.setProperty('SEM_EXCLUIDOS', JSON.stringify(obj));
+  invalidatePlanejamentoCache_();
+  return true;
+}
+
+function readFila_() {
+  const ssFila = SpreadsheetApp.openById(CFG.FILA_ID);
+  const sh = ssFila.getSheetByName('Fila de Interesse') || ssFila.getSheets()[0];
+  const v = sh.getDataRange().getDisplayValues();
+  const i = v.findIndex(r => /docente|professor/i.test(String(r[0] || '')));
+  return v.slice(i >= 0 ? i + 1 : 0).filter(r => r.some(Boolean)).map(r => [r[0] || '', r[1] || '', r[2] || '']);
+}
+
+function saveFila(rows, crit) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ssFila = SpreadsheetApp.openById(CFG.FILA_ID);
+    const sh = ssFila.getSheetByName('Fila de Interesse') || ssFila.getSheets()[0];
+    const v = sh.getDataRange().getDisplayValues();
+    const i = v.findIndex(r => /docente|professor/i.test(String(r[0] || '')));
+    const start = (i >= 0 ? i + 1 : 2) + 1;
+    const w = Math.max(sh.getLastColumn(), 3);
+    if (sh.getLastRow() >= start) sh.getRange(start, 1, sh.getLastRow() - start + 1, w).clearContent();
+    const clean = (rows || []).filter(r => r.some(Boolean)).map(r => [r[0] || '', r[1] || '', r[2] || '']);
+    if (clean.length) sh.getRange(start, 1, clean.length, 3).setNumberFormat('@').setValues(clean);
+    PropertiesService.getScriptProperties().setProperty('CRIT_FILA', crit || '');
+    invalidatePlanejamentoCache_();
+    return true;
+  } finally { lock.releaseLock(); }
+}

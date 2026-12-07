@@ -1,0 +1,348 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *));
+
+:root {
+  --deep-moss: #0F2E12;
+  --hunter-green: #245A1F;
+  --forest-green: #3F7A2E;
+  --leaf-green: #6E9A47;
+  --tea-green: #A9C78B;
+  --gold: #D4A017;
+  --gold-soft: #F7ECC8;
+
+  --paper-0: #F3F6F1;
+  --paper-1: #FFFFFF;
+  --paper-2: #EBF0E8;
+  --ink-0: #111D13;
+  --ink-1: #2F4032;
+  --ink-2: #586A5B;
+  --hairline: rgba(15, 46, 18, 0.09);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-theme="dark"] {
+  --paper-0: #0D1510;
+  --paper-1: #142018;
+  --paper-2: #1A291F;
+  --ink-0: #EEF4EE;
+  --ink-1: #C7D7C9;
+  --ink-2: #92A896;
+  --hairline: rgba(169, 199, 139, 0.14);
+  --gold-soft: rgba(212, 160, 23, 0.18);
+}
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--paper-0);
+    color: var(--ink-0);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--paper-0);
+    color: var(--ink-0);
+    overflow-x: hidden;
+  }
+
+  h1, h2, .font-serif-editorial {
+    font-family: 'Source Serif 4', Georgia, serif;
+    text-wrap: balance;
+  }
+
+  .font-mono-code {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Botanical Dark Rail with curved active tab cutout */
+.botanical-rail {
+  background: linear-gradient(180deg, #0F2E12 0%, #194219 52%, #133516 100%);
+  color: #ECF3EC;
+}
+
+.nav-item {
+  position: relative;
+  transition: transform 180ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+
+.nav-item:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (min-width: 1024px) {
+  .nav-item.on {
+    background-color: var(--paper-0);
+    color: var(--ink-0);
+    border-top-left-radius: 9999px;
+    border-bottom-left-radius: 9999px;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    margin-right: -1px;
+  }
+
+  .nav-item.on::before,
+  .nav-item.on::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+  }
+
+  .nav-item.on::before {
+    top: -18px;
+    background: radial-gradient(circle at 0 0, transparent 18px, var(--paper-0) 18.5px);
+  }
+
+  .nav-item.on::after {
+    bottom: -18px;
+    background: radial-gradient(circle at 0 18px, transparent 18px, var(--paper-0) 18.5px);
+  }
+}
+
+/* Motion & Reduced Motion */
+@keyframes modalSettle {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes toastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-modal-settle {
+  animation: modalSettle 190ms var(--ease-out) both;
+}
+
+.animate-toast-enter {
+  animation: toastEnter 200ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Official Google Sign-In Button Styling */
+.gsi-material-button {
+  user-select: none;
+  background-color: #ffffff;
+  border: 1px solid #747775;
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: #1f1f1f;
+  cursor: pointer;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  height: 40px;
+  letter-spacing: 0.15px;
+  outline: none;
+  overflow: hidden;
+  padding: 0 14px;
+  position: relative;
+  text-align: center;
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  vertical-align: middle;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-theme="dark"] .gsi-material-button {
+  background-color: #1A291F;
+  border-color: rgba(169, 199, 139, 0.35);
+  color: #EEF4EE;
+}
+
+.gsi-material-button:hover {
+  box-shadow: 0 1px 3px rgba(15, 46, 18, 0.16);
+}
+
+.gsi-material-button .gsi-material-button-content-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gsi-material-button .gsi-material-button-icon {
+  height: 18px;
+  width: 18px;
+  flex-shrink: 0;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111d13 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* A4 Print Preview Sheet (.ssn-pp) on-screen styling */
+.ssn-pp-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  border-bottom: 2px solid #173D2B;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.ssn-pp-t {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #173D2B;
+}
+
+.ssn-pp-s {
+  font-size: 10px;
+  color: #4A5D4D;
+  margin-top: 2px;
+}
+
+.ssn-pp-m {
+  font-size: 9.5px;
+  color: #4A5D4D;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ssn-pp-sec-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #173D2B;
+  border-bottom: 1.5px solid #D4A017;
+  padding-bottom: 3px;
+  margin: 12px 0 6px;
+}
+
+.ssn-pp table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ssn-pp th,
+.ssn-pp td {
+  border: 1px solid #CFD8CC;
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.ssn-pp th {
+  background: #173D2B;
+  color: #FFFFFF;
+  font-weight: 600;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-color: #122F21;
+}
+
+.ssn-pp td.dn {
+  font-weight: 700;
+  color: #173D2B;
+  border-right: 2px solid #DFC67A;
+  background: #FAFBF9;
+}
+
+.ssn-pp td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ssn-pp tr.ssn-pp-tot td {
+  background: #F5DF95;
+  color: #111D13;
+  font-weight: 700;
+  border-top: 2px solid #D4A017;
+  border-bottom: 2px solid #D4A017;
+}
+
+.ssn-pp .rel-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ssn-pp .rel-kpi {
+  border: 1px solid #CFD8CC;
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: #F9FBF9;
+}
+
+.ssn-pp .rel-kpi-l {
+  font-size: 8.5px;
+  text-transform: uppercase;
+  color: #586A5B;
+  font-weight: 600;
+}
+
+.ssn-pp .rel-kpi-v {
+  font-size: 15px;
+  font-weight: 700;
+  color: #173D2B;
+  font-variant-numeric: tabular-nums;
+}
+
+.ssn-pp .rel-sum {
+  background: #F8FAF7;
+  border: 1px solid #CFD8CC;
+  border-left: 3px solid #D4A017;
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-size: 10px;
+}
+
+.ssn-pp-f {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 8px;
+  border-top: 2px solid #D4A017;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #4A5D4D;
+}
+

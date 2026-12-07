@@ -1,0 +1,212 @@
+/**
+ * Controle de Publicações de DTSs e Comissões — SSN/UFF
+ * Backend (Google Apps Script) vinculado à planilha de DTSs e Comissões.
+ * Lê e grava nas tabelas existentes (DTS e docentes) em QUALQUER aba, sem criar abas novas.
+ * Extras: contador de edições por ano (ScriptProperties) e rascunhos de edição (UserProperties).
+ */
+const SPREADSHEET_ID = '1yNzfSDtzsNpm_nbnROa1Fh2EGlbrzop-Pu_z78PFK0M';
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Controle de Publicações de DTSs e Comissões — SSN/UFF')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/* ---------- utilitários ---------- */
+function norm_(v) {
+  return String(v == null ? '' : v).trim().toUpperCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function localizarTabela_(matchFn, nomeParaErro) {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const abas = [];
+  for (const sh of ss.getSheets()) {
+    abas.push(sh.getName());
+    const values = sh.getDataRange().getValues();
+    for (let r = 0; r < values.length; r++) {
+      const info = matchFn(values[r].map(norm_));
+      if (info) return Object.assign({ sheet: sh, headerRow: r, values: values }, info);
+    }
+  }
+  throw new Error('Não encontrei a tabela de ' + nomeParaErro + '. Abas verificadas: ' + abas.join(', '));
+}
+
+function localizarDTS_() {
+  return localizarTabela_(function (row) {
+    const colDts = row.findIndex(function (c) { return c.indexOf('DTS') !== -1 && c.indexOf('SSN') !== -1; });
+    const colAssunto = row.indexOf('ASSUNTO');
+    if (colDts === -1 || colAssunto === -1) return null;
+    return {
+      colDts: colDts, colAssunto: colAssunto,
+      colInteressado: row.findIndex(function (c) { return c.indexOf('INTERESSADO') !== -1; }),
+      colMembros: row.findIndex(function (c) { return c.indexOf('MEMBROS') !== -1; }),
+      colControle: row.findIndex(function (c) { return c.indexOf('CONTROLE') !== -1; })
+    };
+  }, 'DTS (colunas "DTS-SSN" e "ASSUNTO")');
+}
+
+function localizarDocentes_() {
+  return localizarTabela_(function (row) {
+    const colNome = row.findIndex(function (c) {
+      return c.indexOf('NOME') !== -1 && (c.indexOf('DOCENTE') !== -1 || c.indexOf('PROFESSOR') !== -1);
+    });
+    const colSiape = row.findIndex(function (c) { return c.indexOf('SIAPE') !== -1; });
+    if (colNome === -1 || colSiape === -1) return null;
+    return { colNome: colNome, colSiape: colSiape };
+  }, 'docentes (colunas "Nome Docente" e "SIAPE")');
+}
+
+function ultimaLinhaOcupada_(values, headerRow, colChave) {
+  let last = headerRow;
+  for (let r = headerRow + 1; r < values.length; r++) {
+    if (norm_(values[r][colChave]) !== '') last = r; else break;
+  }
+  return last;
+}
+
+/* ---------- contador de edições (por ano) ---------- */
+function chaveEdicoes_() { return 'edicoes_' + new Date().getFullYear(); }
+
+function contarEdicao_() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const sp = PropertiesService.getScriptProperties();
+    sp.setProperty(chaveEdicoes_(), String((Number(sp.getProperty(chaveEdicoes_())) || 0) + 1));
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- rascunhos (por usuário) ---------- */
+function lerRascunhos_() {
+  const props = PropertiesService.getUserProperties().getProperties();
+  const out = {};
+  Object.keys(props).forEach(function (k) {
+    if (k.indexOf('rasc_') === 0) { try { out[k] = JSON.parse(props[k]); } catch (e) {} }
+  });
+  return out;
+}
+function salvarRascunho(chave, json) {
+  if (String(chave).indexOf('rasc_') !== 0) throw new Error('Chave inválida.');
+  PropertiesService.getUserProperties().setProperty(chave, JSON.stringify(json));
+  return true;
+}
+function descartarRascunho(chave) {
+  PropertiesService.getUserProperties().deleteProperty(chave);
+  return true;
+}
+
+/* ---------- membros não docentes (lista separada da de docentes) ---------- */
+function chaveExterno_(nome) { return 'ext_' + norm_(nome).replace(/[^A-Z0-9]/g, '_').slice(0, 80); }
+function lerExternos_() {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  return Object.keys(props).filter(function (k) { return k.indexOf('ext_') === 0; }).map(function (k) {
+    try { return JSON.parse(props[k]); } catch (e) { return null; }
+  }).filter(Boolean);
+}
+function salvarExterno(e) {
+  if (!e || !e.nome) throw new Error('Nome obrigatório.');
+  PropertiesService.getScriptProperties().setProperty(chaveExterno_(e.nome),
+    JSON.stringify({ nome: String(e.nome), siape: String(e.siape || ''), vinc: String(e.vinc || 'Externo') }));
+  return true;
+}
+function removerExterno(nome) {
+  PropertiesService.getScriptProperties().deleteProperty(chaveExterno_(nome));
+  return true;
+}
+
+/* ---------- leitura ---------- */
+function getDados() {
+  const t = localizarDTS_();
+  const d = localizarDocentes_();
+
+  const dts = [];
+  const lastDts = ultimaLinhaOcupada_(t.values, t.headerRow, t.colDts);
+  for (let r = t.headerRow + 1; r <= lastDts; r++) {
+    const row = t.values[r];
+    if (norm_(row[t.colDts]) === '') continue;
+    dts.push({
+      id: r + 1,
+      dts: String(row[t.colDts] || ''),
+      assunto: String(row[t.colAssunto] || ''),
+      interessado: t.colInteressado !== -1 ? String(row[t.colInteressado] || '') : '',
+      membros: t.colMembros !== -1 ? String(row[t.colMembros] || '') : '',
+      controle: t.colControle !== -1 ? String(row[t.colControle] || '') : ''
+    });
+  }
+
+  const docentes = [];
+  const lastDoc = ultimaLinhaOcupada_(d.values, d.headerRow, d.colNome);
+  for (let r = d.headerRow + 1; r <= lastDoc; r++) {
+    const row = d.values[r];
+    if (norm_(row[d.colNome]) === '') continue;
+    docentes.push({ nome: String(row[d.colNome] || ''), siape: String(row[d.colSiape] || '') });
+  }
+
+  return {
+    dts: dts,
+    docentes: docentes,
+    ano: new Date().getFullYear(),
+    edicoesAno: Number(PropertiesService.getScriptProperties().getProperty(chaveEdicoes_())) || 0,
+    rascunhos: lerRascunhos_(),
+    externos: lerExternos_()
+  };
+}
+
+/* ---------- escrita ---------- */
+// Edição de uma célula (edição inline e troca de Controle Interno)
+function salvarCampo(linha, campo, valor) {
+  const t = localizarDTS_();
+  const col = { dts: t.colDts, assunto: t.colAssunto, interessado: t.colInteressado,
+                membros: t.colMembros, controle: t.colControle }[campo];
+  if (col === undefined || col === -1) throw new Error('Campo desconhecido ou coluna inexistente: ' + campo);
+  t.sheet.getRange(linha, col + 1).setValue(valor);
+  contarEdicao_();
+  return true;
+}
+
+// Edição completa de uma DTS (botão Editar) — conta como UMA edição
+function editarDTS(linha, d) {
+  const t = localizarDTS_();
+  const set = function (col, v) { if (col !== -1) t.sheet.getRange(linha, col + 1).setValue(v || ''); };
+  set(t.colDts, d.dts);
+  set(t.colAssunto, d.assunto);
+  set(t.colInteressado, d.interessado);
+  set(t.colMembros, d.membros);
+  contarEdicao_();
+  descartarRascunho('rasc_' + linha);
+  return true;
+}
+
+// Nova DTS — insere logo após a última linha da tabela
+function criarDTS(n) {
+  const t = localizarDTS_();
+  const last = ultimaLinhaOcupada_(t.values, t.headerRow, t.colDts);
+  t.sheet.insertRowAfter(last + 1);
+  const nova = last + 2;
+  const set = function (col, v) { if (col !== -1) t.sheet.getRange(nova, col + 1).setValue(v || ''); };
+  set(t.colDts, n.dts);
+  set(t.colAssunto, n.assunto);
+  set(t.colInteressado, n.interessado);
+  set(t.colMembros, n.membros);
+  set(t.colControle, n.controle || 'ENVIADA');
+  descartarRascunho('rasc_novo');
+  return true;
+}
+
+// Excluir DTS — remove a linha definitivamente
+function excluirDTS(linha) {
+  localizarDTS_().sheet.deleteRow(linha);
+  descartarRascunho('rasc_' + linha);
+  return true;
+}
+
+// Novo docente — grava imediatamente
+function adicionarDocente(nome, siape) {
+  const d = localizarDocentes_();
+  const last = ultimaLinhaOcupada_(d.values, d.headerRow, d.colNome);
+  d.sheet.insertRowAfter(last + 1);
+  d.sheet.getRange(last + 2, d.colNome + 1).setValue(nome);
+  d.sheet.getRange(last + 2, d.colSiape + 1).setValue(siape);
+  return true;
+}

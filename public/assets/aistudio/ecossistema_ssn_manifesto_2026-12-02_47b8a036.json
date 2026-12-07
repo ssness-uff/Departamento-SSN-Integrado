@@ -1,0 +1,451 @@
+{
+  "plataforma": "Gestao Docente SSN-UFF",
+  "schemaVersion": 2,
+  "geradoEm": "2026-12-02T19:14:46.530Z",
+  "chavesCompartilhadas": [
+    "siape",
+    "numeroSei",
+    "email",
+    "semestre"
+  ],
+  "totais": {
+    "docentes": 59,
+    "scdp": 15,
+    "sei": 16,
+    "ementas": 56,
+    "funcional": 51
+  },
+  "modulosRegistrados": [
+    {
+      "id": "eco-monitoria-tcc",
+      "nome": "Monitoria, Estágio & TCC (SSN)",
+      "categoria": "academico",
+      "chavePrimaria": "siape",
+      "status": "preparado",
+      "descricao": "Módulo departamental compatível via chave SIAPE + Semestre para cruzar orientações e carga docente."
+    },
+    {
+      "id": "eco-extensao-pesquisa",
+      "nome": "Projetos de Extensão & Pesquisa",
+      "categoria": "extensao",
+      "chavePrimaria": "numeroSei",
+      "status": "preparado",
+      "descricao": "Sincronização futura por Nº SEI e SIAPE para editais, bolsas e atas departamentais."
+    }
+  ],
+  "docentesReferencia": [
+    {
+      "id": "DOC-001",
+      "nome": "ADRIANA RAMOS",
+      "siape": "3487549",
+      "email": "adriana.ramos@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-002",
+      "nome": "ADRIANA SOARES DUTRA",
+      "siape": "1020989",
+      "email": "adriana.dutra@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-003",
+      "nome": "ADRIANYCE ANGELICA SILVA DE SOUSA",
+      "siape": "1728302",
+      "email": "adrianyce.sousa@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-004",
+      "nome": "ANA CRISTINA OLIVEIRA DE OLIVEIRA",
+      "siape": "1222365",
+      "email": "ana.oliveira@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-005",
+      "nome": "ANA LIVIA ADRIANO",
+      "siape": "2052388",
+      "email": "ana.adriano@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-006",
+      "nome": "ANA PAULA ORNELLAS MAURIEL",
+      "siape": "2336133",
+      "email": "ana.mauriel@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-007",
+      "nome": "ANDRE AUGUSTO PEREIRA BRANDAO",
+      "siape": "310616",
+      "email": "andre.brandao@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-008",
+      "nome": "ANDREA ARAUJO DO VALE",
+      "siape": "2916133",
+      "email": "andrea.vale@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-009",
+      "nome": "ANGELA MAGALHAES VASCONCELOS",
+      "siape": "311521",
+      "email": "angela.vasconcelos@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-010",
+      "nome": "ANTONIO CESAR PIMENTEL CALDEIRA",
+      "siape": "6310531",
+      "email": "antonio.caldeira@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-011",
+      "nome": "AUREA CRISTINA SANTOS DIAS",
+      "siape": "2730561",
+      "email": "aurea.dias@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-012",
+      "nome": "CAMILA CARDUZ ROCHA",
+      "siape": "1908691",
+      "email": "camila.rocha@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-013",
+      "nome": "DOUGLAS RIBEIRO BARBOZA",
+      "siape": "1804117",
+      "email": "douglas.barboza@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-014",
+      "nome": "EBE CAMPINHA DOS SANTOS",
+      "siape": "3058443",
+      "email": "ebe.santos@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-015",
+      "nome": "EBLIN JOSEPH FARAGE",
+      "siape": "1566746",
+      "email": "eblin.farage@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-016",
+      "nome": "ELIANE MARTINS DE SOUZA GUIMARAES",
+      "siape": "1060987",
+      "email": "eliane.guimaraes@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-017",
+      "nome": "EMILIE FAEDO DELLA GIUSTINA",
+      "siape": "3061562",
+      "email": "emilie.giustina@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-018",
+      "nome": "FABIO DO NASCIMENTO SIMAS",
+      "siape": "2227715",
+      "email": "fabio.simas@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-019",
+      "nome": "FRANCINE HELFREICH COUTINHO DOS SANTOS",
+      "siape": "2546766",
+      "email": "francine.santos@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-020",
+      "nome": "FRANCISCO HENRIQUE DA COSTA ROZENDO",
+      "siape": "1694859",
+      "email": "francisco.rozendo@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-021",
+      "nome": "GLEYCE FIGUEIREDO DE LIMA",
+      "siape": "2581053",
+      "email": "gleyce.lima@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-022",
+      "nome": "GUSTAVO FRANCA GOMES",
+      "siape": "2058575",
+      "email": "gustavo.gomes@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-023",
+      "nome": "IVAN DUCATTI",
+      "siape": "1846952",
+      "email": "ivan.ducatti@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-024",
+      "nome": "JACQUELINE ALINE BOTELHO LIMA",
+      "siape": "1898061",
+      "email": "jacqueline.lima@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-025",
+      "nome": "JANAINA ALBUQUERQUE DE CAMARGO",
+      "siape": "1866419",
+      "email": "janaina.camargo@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-026",
+      "nome": "JAVIER BLANK",
+      "siape": "2884477",
+      "email": "javier.blank@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-027",
+      "nome": "JOAO BOSCO HORA GOIS",
+      "siape": "311151",
+      "email": "joao.gois@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-028",
+      "nome": "JULIA APARECIDA SOARES DE PAULA",
+      "siape": "2240338",
+      "email": "julia.paula@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-029",
+      "nome": "JULIANO ZANCANELO REZENDE",
+      "siape": "1170813",
+      "email": "juliano.rezende@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-030",
+      "nome": "JUSSARA FRANCISCA DE ASSIS DOS SANTOS",
+      "siape": "3149300",
+      "email": "jussara.santos@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-031",
+      "nome": "KATIA REGINA DE SOUZA LIMA",
+      "siape": "311332",
+      "email": "katia.lima@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-032",
+      "nome": "LARISSA DAHMER PEREIRA",
+      "siape": "2358597",
+      "email": "larissa.pereira@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-033",
+      "nome": "LENAURA DE VASCONCELOS COSTA LOBATO",
+      "siape": "1109970",
+      "email": "lenaura.lobato@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-034",
+      "nome": "LETICIA BATISTA DA SILVA",
+      "siape": "1533951",
+      "email": "leticia.silva@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-035",
+      "nome": "LUCI FARIA PINHEIRO",
+      "siape": "2420144",
+      "email": "luci.pinheiro@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-036",
+      "nome": "LUCIA MARIA DA SILVA SOARES",
+      "siape": "1329962",
+      "email": "lucia.soares@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-037",
+      "nome": "LUCILIA CARVALHO DA SILVA",
+      "siape": "2570491",
+      "email": "lucilia.silva@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-038",
+      "nome": "LUIZ MARCOS DE LIMA JORGE",
+      "siape": "1213723",
+      "email": "luiz.jorge@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-039",
+      "nome": "LUZIA HELENA GALAXE DE LIMA TAVARES",
+      "siape": "302920",
+      "email": "luzia.tavares@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-040",
+      "nome": "MARCO MARQUES PESTANA DE AGUIAR GUEDES",
+      "siape": "1747952",
+      "email": "marco.guedes@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-041",
+      "nome": "MARIA CRISTINA PAULO RODRIGUES",
+      "siape": "2215485",
+      "email": "maria.rodrigues@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-042",
+      "nome": "MONICA DE CASTRO MAIA SENNA",
+      "siape": "988956",
+      "email": "monica.senna@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-043",
+      "nome": "PAULA DOS SANTOS KROPF",
+      "siape": "1394700",
+      "email": "paula.kropf@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-044",
+      "nome": "PRISCILA KEIKO COSSUAL SAKURADA",
+      "siape": "1135161",
+      "email": "priscila.sakurada@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-045",
+      "nome": "ROBSON ROBERTO DA SILVA",
+      "siape": "1212729",
+      "email": "robson.silva@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-046",
+      "nome": "RODRIGO SILVA LIMA",
+      "siape": "3534321",
+      "email": "rodrigo.lima@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-047",
+      "nome": "SANDRA REGINA VAZ DA SILVA",
+      "siape": "2251217",
+      "email": "sandra.silva@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-048",
+      "nome": "SULAMITA BEZERRA DE LIMA",
+      "siape": "311423",
+      "email": "sulamita.lima@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-049",
+      "nome": "TATHIANA MEYRE DA SILVA GOMES",
+      "siape": "2447440",
+      "email": "tathiana.gomes@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-050",
+      "nome": "TATIANA DAHMER PEREIRA",
+      "siape": "1168050",
+      "email": "tatiana.pereira@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-051",
+      "nome": "TATIANA RANGEL REIS",
+      "siape": "2052575",
+      "email": "tatiana.reis@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "DOC-052",
+      "nome": "VALERIA ROSA BICUDO",
+      "siape": "1341878",
+      "email": "valeria.bicudo@id.uff.br",
+      "vinculo": "efetivo"
+    },
+    {
+      "id": "SUB-001",
+      "nome": "ANA CAROLINA BRANDAO VAZQUEZ",
+      "siape": "1209675",
+      "email": "ana.vazquez@id.uff.br",
+      "vinculo": "substituto"
+    },
+    {
+      "id": "SUB-002",
+      "nome": "MARIANA FERNANDES ALCOFORADO BELTRAO",
+      "siape": "1335313",
+      "email": "mariana.beltrao@id.uff.br",
+      "vinculo": "substituto"
+    },
+    {
+      "id": "SUB-003",
+      "nome": "ARIANA KELLY DOS SANTOS",
+      "siape": "1213036",
+      "email": "ariana.santos@id.uff.br",
+      "vinculo": "substituto"
+    },
+    {
+      "id": "SUB-004",
+      "nome": "ERIKA SCHREIDER",
+      "siape": "1862368",
+      "email": "erika.schreider@id.uff.br",
+      "vinculo": "substituto"
+    },
+    {
+      "id": "SUB-005",
+      "nome": "ETHIENE DA PURIFICACAO DOS ANJOS SANTOS",
+      "siape": "3549339",
+      "email": "ethiene.santos@id.uff.br",
+      "vinculo": "substituto"
+    },
+    {
+      "id": "SUB-006",
+      "nome": "CAROLINA GILABERTE BARBOSA DE OLIVEIRA",
+      "siape": "3472865",
+      "email": "carolina.oliveira@id.uff.br",
+      "vinculo": "substituto"
+    },
+    {
+      "id": "SUB-007",
+      "nome": "LUANA REIS ANDRADE",
+      "siape": "3474209",
+      "email": "luana.andrade@id.uff.br",
+      "vinculo": "substituto"
+    }
+  ]
+}

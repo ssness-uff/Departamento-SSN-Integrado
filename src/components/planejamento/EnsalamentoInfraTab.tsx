@@ -1,0 +1,289 @@
+import React, { useMemo, useState } from 'react';
+import { Info, Plus } from 'lucide-react';
+import { AlocacaoGrade, UnifiedOperationsState } from '../../domain/types';
+import { chaveNormalizada } from '../../domain/normalization';
+
+interface EnsalamentoInfraTabProps {
+  state: UnifiedOperationsState;
+  semestre: string;
+  alocacoesSemestre: AlocacaoGrade[];
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  onUpdateEspacoAvancado: (modulacao: 20 | 60 | 80) => void;
+  onEditAlocacao: (alocacao: AlocacaoGrade) => void;
+  onNewAlocacao: (preset?: { salaId?: string }) => void;
+}
+
+const DIA_NUM_LABEL: Record<string, string> = {
+  Seg: '2ª',
+  Ter: '3ª',
+  Qua: '4ª',
+  Qui: '5ª',
+  Sex: '6ª',
+  Sáb: 'Sáb',
+};
+
+const DIA_ORDER: Record<string, number> = {
+  Seg: 1,
+  Ter: 2,
+  Qua: 3,
+  Qui: 4,
+  Sex: 5,
+  Sáb: 6,
+};
+
+export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
+  state,
+  semestre,
+  alocacoesSemestre,
+  searchQuery,
+  onSearchChange,
+  onUpdateEspacoAvancado,
+  onEditAlocacao,
+  onNewAlocacao,
+}) => {
+  const [selectedSalaId, setSelectedSalaId] = useState<string>('ALL');
+  const [expandedInfoSala, setExpandedInfoSala] = useState<string | null>(null);
+
+  const espacoAvancado = state.salas.find((s) => s.codigo === 'AV');
+
+  const visibleSalas = useMemo(() => {
+    const q = chaveNormalizada(searchQuery);
+    return [...state.salas]
+      .filter((s) => {
+        if (selectedSalaId !== 'ALL' && s.id !== selectedSalaId) return false;
+        if (q) {
+          const alocs = alocacoesSemestre.filter((a) => a.salaId === s.id);
+          const hay = chaveNormalizada(
+            `${s.codigo} ${s.nome} ${s.bloco} ${s.infraResumo || ''} ${alocs
+              .map((a) => `${a.disciplinaCodigo} ${a.disciplinaNome} ${a.docenteNome}`)
+              .join(' ')}`
+          );
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
+  }, [state.salas, selectedSalaId, searchQuery, alocacoesSemestre]);
+
+  return (
+    <div className="space-y-4">
+      {/* Modulação Espaço Avançado */}
+      {espacoAvancado && (
+        <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-semibold text-[var(--ink-0)]">
+              Modulação do Espaço Avançado (Anexo ESS · Código AV)
+            </div>
+            <div className="text-xs text-[var(--ink-2)]">
+              Alternância não-bloqueante: 20 cadeiras brancas com mesa · 60 cadeiras pretas · 80 completo.
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {([20, 60, 80] as const).map((mod) => (
+              <button
+                key={mod}
+                type="button"
+                onClick={() => onUpdateEspacoAvancado(mod)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer tabular-nums ${
+                  (espacoAvancado.modulacaoEspacoAvancado ?? 60) === mod
+                    ? 'bg-[#245A1F] text-white border-[#245A1F]'
+                    : 'bg-[var(--paper-0)] text-[var(--ink-1)] border-[var(--hairline)] hover:bg-[var(--paper-2)]'
+                }`}
+              >
+                {mod} lugares
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">
+        <div className="p-4 sm:px-5 border-b border-[var(--hairline)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-serif-editorial text-lg font-semibold text-[var(--ink-0)]">
+              Ensalamento & Infraestrutura {semestre}
+            </h3>
+            <p className="text-xs text-[var(--ink-2)]">
+              {state.salas.length} salas oficiais (inclui 312 Pós contingencial, 313 Sem AC, Sala 303 preservada e Espaço Avançado modulável)
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Selecionar sala no ensalamento"
+              value={selectedSalaId}
+              onChange={(e) => setSelectedSalaId(e.target.value)}
+              className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 text-xs font-semibold text-[var(--ink-0)]"
+            >
+              <option value="ALL">Todas as salas ({state.salas.length})</option>
+              {state.salas.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.codigo} — {s.nome} ({s.modulacaoEspacoAvancado ?? s.capacidade} lug.)
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="search"
+              aria-label="Filtrar ensalamento por disciplina, sala ou docente"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Filtrar disciplina, sala ou docente..."
+              className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 text-xs text-[var(--ink-0)] w-52 sm:w-64"
+            />
+
+            <button
+              type="button"
+              onClick={() => onNewAlocacao()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Nova Alocação</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="max-h-[68vh] overflow-auto">
+          <table className="w-full border-collapse text-left text-xs tabular-nums min-w-[880px]">
+            <thead className="sticky top-0 z-20">
+              <tr className="bg-[#245A1F] text-white">
+                <th className="py-3 px-3 font-semibold uppercase text-[11px] w-36 border-r border-white/15">
+                  Sala / Local
+                </th>
+                <th className="py-3 px-3 font-semibold uppercase text-[11px] w-28 border-r border-white/15">
+                  Cap. & Atenção
+                </th>
+                <th className="py-3 px-3 font-semibold uppercase text-[11px] w-60 border-r border-white/15">
+                  Infraestrutura {semestre}
+                </th>
+                <th className="py-3 px-3 font-semibold uppercase text-[11px] w-24 border-r border-white/15">
+                  Ocupação
+                </th>
+                <th className="py-3 px-3 font-semibold uppercase text-[11px]">
+                  Disciplinas na Sala (Clique para Editar)
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--hairline)]">
+              {visibleSalas.map((sala) => {
+                const capEfetiva = sala.modulacaoEspacoAvancado ?? sala.capacidade;
+                const roomAlocs = alocacoesSemestre
+                  .filter((a) => a.salaId === sala.id)
+                  .sort(
+                    (a, b) =>
+                      (DIA_ORDER[a.dia] ?? 9) - (DIA_ORDER[b.dia] ?? 9) ||
+                      a.horario.localeCompare(b.horario)
+                  );
+
+                const infraLabel =
+                  sala.infraResumo ||
+                  [
+                    sala.ventilador ? 'Ventilador' : null,
+                    sala.arCondicionado ? 'Ar' : 'Sem AC',
+                    sala.datashowSemHdmi
+                      ? 'Datashow s/ HDMI'
+                      : sala.datashowSom
+                      ? 'Datashow'
+                      : 'Sem Datashow',
+                    sala.caixaSom ? 'Caixa de Som' : 'Sem Som',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+
+                const isOpen = expandedInfoSala === sala.id;
+
+                return (
+                  <tr key={sala.id} className="align-top hover:bg-[var(--paper-0)]/60">
+                    <td className="p-3 border-r border-[var(--hairline)]">
+                      <div className="font-bold text-sm text-[var(--ink-0)]">{sala.codigo}</div>
+                      <div className="text-[11px] text-[var(--ink-2)]">{sala.bloco}</div>
+                    </td>
+
+                    <td className="p-3 border-r border-[var(--hairline)]">
+                      <div className="font-bold text-[var(--ink-0)]">{capEfetiva} lug.</div>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedInfoSala(isOpen ? null : sala.id)}
+                        className="mt-1 inline-flex items-center gap-1 rounded border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950/60 dark:text-blue-200 px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
+                      >
+                        <Info className="w-3 h-3" />
+                        <span>Atenção</span>
+                      </button>
+                      {isOpen && (
+                        <div className="mt-1 text-[10px] text-[var(--ink-2)]">
+                          Máx. com tolerância +8: {capEfetiva + 8} lugares.
+                        </div>
+                      )}
+                    </td>
+
+                    <td className="p-3 border-r border-[var(--hairline)] text-[var(--ink-1)]">
+                      <div>{infraLabel}</div>
+                      {sala.observacao && (
+                        <div className="mt-1 text-[11px] text-[var(--ink-2)]">{sala.observacao}</div>
+                      )}
+                    </td>
+
+                    <td className="p-3 border-r border-[var(--hairline)] font-semibold text-[var(--ink-0)] whitespace-nowrap">
+                      {roomAlocs.length} de 10
+                    </td>
+
+                    <td className="p-3">
+                      {roomAlocs.length === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => onNewAlocacao({ salaId: sala.id })}
+                          className="text-xs text-[var(--ink-2)] hover:text-[#245A1F] underline cursor-pointer"
+                        >
+                          Sala livre · + Alocar atividade
+                        </button>
+                      ) : (
+                        <div className="space-y-1">
+                          {roomAlocs.map((a) => (
+                            <button
+                              key={a.id}
+                              type="button"
+                              onClick={() => onEditAlocacao(a)}
+                              className="block w-full text-left rounded px-2 py-0.5 hover:bg-[var(--paper-2)] text-xs text-[var(--ink-0)] cursor-pointer transition-colors"
+                            >
+                              <span className="text-[var(--ink-2)]">
+                                {DIA_NUM_LABEL[a.dia] || a.dia} {a.horario}h
+                              </span>{' '}
+                              · <strong>{a.disciplinaCodigo}</strong>{' '}
+                              <span className="text-[var(--ink-2)]">
+                                ({a.periodoCodigo || (a.isOptativa ? 'OP' : a.turma || '—')})
+                              </span>{' '}
+                              · {a.docenteNome || a.enfase || a.disciplinaNome}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="bg-[#F7ECC8] text-[#111D13] font-semibold border-t-2 border-[#D4A017]">
+                <td colSpan={3} className="py-2.5 px-3 text-xs">
+                  Totais do Ensalamento ({semestre})
+                </td>
+                <td className="py-2.5 px-3 text-xs">
+                  {alocacoesSemestre.length} aloc.
+                </td>
+                <td className="py-2.5 px-3 text-xs">
+                  {visibleSalas.length} sala(s) exibida(s) · capacidade total modulada:{' '}
+                  {visibleSalas.reduce(
+                    (s, r) => s + (r.modulacaoEspacoAvancado ?? r.capacidade),
+                    0
+                  )}{' '}
+                  lugares
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};

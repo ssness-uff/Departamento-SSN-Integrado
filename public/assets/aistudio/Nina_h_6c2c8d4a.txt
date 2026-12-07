@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controle de Publicações de DTSs e Comissões — SSN/UFF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1c2430;--soft:#3a4352;--paper:#f8f6ef;--card:#fff;--alt:#f1ecdd;--line:#e0d8c3;--forest:#2f5c3f;--forest-d:#1e3d29;--gold:#b08d3e;--ok-bg:#e9f1e4;--ok:#3f6c46;--warn-bg:#f7edd2;--warn:#8a6a26;--muted:#766d5c;--danger:#9c3b3b;--sh:0 1px 2px rgba(28,36,48,.06),0 8px 24px rgba(28,36,48,.07);--r:12px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#ece6d8;--soft:#cfc7b4;--paper:#16130e;--card:#211b14;--alt:#2a2318;--line:#3c3222;--forest:#8fcf9e;--forest-d:#b3e6c0;--gold:#d3ab6c;--ok-bg:#1d2a1e;--ok:#9fce9f;--warn-bg:#352c16;--warn:#e0c27d;--muted:#a89d88;--danger:#e08787}}
+:root[data-theme="dark"]{--ink:#ece6d8;--soft:#cfc7b4;--paper:#16130e;--card:#211b14;--alt:#2a2318;--line:#3c3222;--forest:#8fcf9e;--forest-d:#b3e6c0;--gold:#d3ab6c;--ok-bg:#1d2a1e;--ok:#9fce9f;--warn-bg:#352c16;--warn:#e0c27d;--muted:#a89d88;--danger:#e08787}
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;background:var(--paper)}
+body{color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,.serif{font-family:'Source Serif 4',Georgia,serif}
+.wrap{max-width:1320px;margin:0 auto;padding:0 28px 70px}
+header.top{background:linear-gradient(135deg,#2f5c3f,#1e3d29);color:#f7f1e3;border-bottom:4px solid var(--gold);padding:28px 0 24px}
+header.top .wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding-bottom:0}
+.crest{width:58px;height:58px;border-radius:50%;border:2px solid rgba(247,241,227,.6);display:grid;place-items:center;font:600 18px 'Source Serif 4',serif;background:rgba(0,0,0,.1)}
+.titles{flex:1;min-width:260px}
+.titles h1{margin:0;font-size:25px;font-weight:600}
+.titles p{margin:2px 0 0;font-size:13.5px;color:rgba(247,241,227,.8)}
+.pill-top{font-size:12px;padding:4px 11px;border-radius:99px;border:1px solid rgba(247,241,227,.5)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:26px 0 20px}
+.stat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:var(--r);padding:16px 20px;box-shadow:var(--sh)}
+.stat .n{font:600 32px 'Source Serif 4',serif;color:var(--forest);line-height:1.1}
+.stat .l{font-size:12.5px;color:var(--muted);margin-top:4px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+input[type=search],input[type=text],input[type=date],select,textarea{font-family:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:0}
+.toolbar input[type=search]{flex:1;min-width:220px}
+button{font-family:inherit;cursor:pointer}
+.btn{padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--gold)}
+.btn-primary{background:var(--forest);color:#fff;border-color:var(--forest)}
+:root[data-theme="dark"] .btn-primary{color:#10140f}
+.btn-primary:hover{background:var(--forest-d);border-color:var(--forest-d)}
+.btn-danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+.btn-ghost{background:transparent}.btn-sm{padding:6px 11px;font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh)}
+.scroll{overflow:auto;max-height:72vh}
+table{border-collapse:collapse;width:100%;min-width:1080px;table-layout:fixed}
+thead th{position:sticky;top:0;z-index:2;text-align:left;font-size:11px;letter-spacing:.6px;text-transform:uppercase;font-weight:600;color:var(--muted);background:var(--alt);padding:11px 14px;box-shadow:0 1px 0 var(--line)}
+tbody td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13.5px;overflow-wrap:break-word}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--alt) 35%,transparent)}
+tbody tr:hover{background:var(--alt)}
+tbody tr:last-child td{border-bottom:none}
+.dts-num{font:600 14px/1.35 'Source Serif 4',serif;color:var(--forest-d)}
+td[contenteditable=true]{outline:none}
+td[contenteditable=true]:focus{background:var(--ok-bg);box-shadow:inset 0 0 0 2px var(--gold)}
+.m-row{display:flex;align-items:baseline;gap:10px;padding:3px 0;border-bottom:1px solid var(--alt)}
+.m-row:last-child{border-bottom:none}
+.m-nome{flex:1;font-weight:500}.m-siape{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.papel{font-size:10.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--alt);color:var(--muted);white-space:nowrap}
+.p-pres{background:var(--warn-bg);color:var(--warn)}.p-tit{background:var(--ok-bg);color:var(--ok)}
+.status{width:100%;padding:6px 8px;font-size:12px;font-weight:600;border-radius:99px}
+.st-pub{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.st-env{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.acts{display:flex;gap:6px;justify-content:center}
+.ic{width:31px;height:31px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--forest);display:grid;place-items:center}
+.ic.del{color:var(--danger)}.ic:hover{background:var(--alt);border-color:var(--gold)}.ic.del:hover{background:var(--danger);color:#fff;border-color:var(--danger)}
+.ic svg{width:15px;height:15px}
+.tag-rasc{display:inline-block;margin-top:4px;font:600 10.5px Inter;padding:2px 8px;border-radius:99px;background:var(--warn-bg);color:var(--warn)}
+.empty{padding:56px 20px;text-align:center;color:var(--muted)}
+.overlay{position:fixed;inset:0;background:rgba(20,15,8,.55);display:none;align-items:flex-start;justify-content:center;padding:36px 16px;overflow-y:auto;z-index:50}
+.overlay.open{display:flex}
+.modal{background:var(--card);border-radius:14px;max-width:720px;width:100%;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.mh{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.mh h2{margin:0;font-size:19px}
+.mb{padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+.mf{padding:14px 24px 20px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;align-items:center}
+.mf .saved{margin-right:auto;font-size:12px;color:var(--muted)}
+.x{background:none;border:none;font-size:20px;color:var(--muted)}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%}
+.field textarea{resize:vertical;min-height:64px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.helper{display:grid;grid-template-columns:1fr 150px auto;gap:8px;margin-bottom:8px}
+.banner{display:flex;gap:10px;align-items:center;background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:9px 14px;font-size:13px}
+.banner button{margin-left:auto;background:none;border:none;color:inherit;font-weight:600;text-decoration:underline}
+.nd{border:1px dashed var(--gold);border-radius:10px;padding:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:10px;background:var(--alt)}.nd p{margin:0;font-size:12px;color:var(--muted)}.subtle{background:none;border:none;color:var(--forest-d);font-weight:600;font-size:12.5px;padding:2px 0 8px;text-align:left}.seg{display:flex;gap:16px;margin-bottom:6px;font-size:13.5px}.seg label{display:flex;gap:6px;align-items:center;font-size:13.5px;font-weight:500;color:var(--ink);margin:0}.vinc{background:var(--warn-bg);color:var(--warn)}
+.ord{display:flex;flex-direction:column;gap:6px;margin-top:8px}.ord-row{display:flex;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--paper)}.ord-body{flex:1}.ord-row button{width:26px;height:26px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--muted);font-size:11px}.ord-row button:hover{border-color:var(--gold)}.ord-empty{font-size:12.5px;color:var(--muted)}
+.opt{display:flex;gap:8px;align-items:center;font-size:14px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--forest-d);color:#fff;padding:10px 18px;border-radius:99px;font-size:13.5px;opacity:0;transition:.25s;z-index:99;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%)}
+footer.note{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+#printArea{display:none}
+@media print{#app,.overlay,#toast{display:none!important}#printArea{display:block!important;color:#000;background:#fff;font-family:Inter,sans-serif}
+#printArea h1{font:600 18px 'Source Serif 4',serif;margin:0}#printArea .meta{font-size:11px;color:#444;margin:2px 0 12px;border-bottom:2px solid #2f5c3f;padding-bottom:6px}
+#printArea table{min-width:0;width:100%;table-layout:auto}#printArea th{position:static;background:#eee;color:#000;font-size:10px;padding:5px 6px;border:1px solid #999}
+#printArea td{font-size:10px;padding:5px 6px;border:1px solid #999;vertical-align:top}#printArea tr{page-break-inside:avoid}@page{margin:14mm}}
+@media(max-width:720px){.row2,.helper{grid-template-columns:1fr}.titles h1{font-size:20px}}
+</style>
+
+<style>
+:root,:root:not([data-theme="light"]),:root[data-theme="dark"],:root[data-theme=dark]{
+  color-scheme:light;
+  --paper-0:#F5F8F3;--paper-1:#FFFFFF;--paper-2:#ECF2E8;--paper-3:#D9E4D2;
+  --ink-0:#0C1A10;--ink-1:#1B2A1E;--ink-2:#46584A;--ink-3:#7B8A7E;
+  --line-1:#D9E3D3;--line-2:#B9C7B2;
+  --brand:#2F6B4F;--brand-2:#1B4332;--brand-3:#173A2A;--brand-soft:#DCEFE2;--brand-text:#173A2A;--brand-glow:rgba(47,107,79,.28);
+  --gold:#D4A017;--gold-2:#B3860F;--gold-soft:#FBEFC9;
+  --ok:#2F6B4F;--ok-bg:#DCEFE2;--warn:#8A6508;--warn-bg:#FBEFC9;--danger:#B03A3A;--danger-bg:#F7E0E0;--info:#2F6B4F;--info-bg:#ECF2E8;
+  --paper:#F5F8F3;--card:#FFFFFF;--alt:#ECF2E8;--line:#D9E3D3;--forest:#2F6B4F;--forest-d:#1B4332;--soft:#46584A;--muted:#7B8A7E;
+  --p0:#F5F8F3;--p1:#FFFFFF;--p2:#ECF2E8;--p3:#D9E4D2;--i0:#0C1A10;--i1:#1B2A1E;--i2:#46584A;--i3:#7B8A7E;--l1:#D9E3D3;--l2:#B9C7B2;--br:#2F6B4F;--br2:#1B4332;--bs:#DCEFE2;--go:#D4A017;--gs:#FBEFC9;--okb:#DCEFE2;--wa:#8A6508;--wab:#FBEFC9;--da:#B03A3A;--dab:#F7E0E0;
+}
+html,body{background:var(--paper-0,#F5F8F3);color:var(--ink-1,#1B2A1E);font-family:Inter,system-ui,sans-serif}
+h1,h2,h3,h4{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.01em;color:var(--ink-0,#0C1A10)}
+::selection{background:#FBEFC9;color:#0C1A10}
+:focus-visible{outline:2px solid #D4A017!important;outline-offset:2px!important}
+::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-thumb{background:#B9C7B2;border-radius:999px}
+button,input,select,textarea{font-family:Inter,system-ui,sans-serif}
+.card,.panel,.kpi,.modal,.modal-content,.dialog,.table-wrap,.table-container,.sidebar,.filter-card,.stat-card,.metric-card,.section-card,.content-card,.surface,.sheet,.drawer{background-color:#FFFFFF;border-color:#D9E3D3}
+.app-header,.header,.topbar,.hero,.page-header{background-color:#1B4332;color:#F3F8F1}
+.app-header h1,.header h1,.topbar h1,.hero h1,.page-header h1{color:#F3F8F1}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<header class="top"><div class="wrap">
+  <div class="crest">SSN</div>
+  <div class="titles"><h1>Controle de Publicações de DTSs e Comissões</h1><p>Departamento de Serviço Social — SSN/UFF</p></div>
+  <span class="pill-top" id="conexao">Conectado à planilha</span>
+</div></header>
+
+<div class="wrap">
+  <div class="stats" id="stats"></div>
+  <div class="toolbar">
+    <input type="search" id="busca" placeholder="Buscar por número, assunto, docente ou SIAPE…">
+    <select id="filtro"><option value="">Todas as DTSs</option><option value="ENVIADA">Enviadas</option><option value="PUBLICADA">Publicadas</option></select>
+    <button class="btn btn-ghost btn-sm" id="btnAtualizar">↻ Atualizar</button>
+    <button class="btn" id="btnImprimir">🖨 Imprimir lista</button>
+    <button class="btn" id="btnNovoDoc">+ Novo docente</button>
+    <button class="btn btn-primary" id="btnNova">+ Nova DTS</button>
+  </div>
+  <div class="card">
+    <div class="scroll"><table>
+      <colgroup><col style="width:13%"><col style="width:15%"><col style="width:13%"><col style="width:42%"><col style="width:10%"><col style="width:7%"></colgroup>
+      <thead><tr><th>DTS-SSN</th><th>Assunto</th><th>Interessado / Motivo</th><th>Membros da Comissão</th><th>Controle Interno</th><th style="text-align:center">Ações</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <div class="empty" id="vazio" style="display:none">Nenhuma DTS encontrada.</div>
+  </div>
+  <footer class="note">As alterações são gravadas diretamente na planilha. Edições em andamento no botão ✎ são guardadas automaticamente como rascunho. Use "Atualizar" para ver mudanças feitas por outras pessoas.</footer>
+</div>
+</div>
+
+<!-- Modal DTS (nova / editar) -->
+<div class="overlay" id="mDTS"><div class="modal">
+  <div class="mh"><h2 class="serif" id="mTitulo">Nova DTS</h2><button class="x" data-close="mDTS">✕</button></div>
+  <div class="mb">
+    <div class="banner" id="bannerRasc" style="display:none"><span>Rascunho recuperado — suas alterações anteriores foram mantidas.</span><button id="btnDescartar" type="button">Descartar rascunho</button></div>
+    <div class="row2">
+      <div class="field"><label>Número</label><input type="text" id="fNum" placeholder="Ex.: 31"></div>
+      <div class="field"><label>Data</label><input type="date" id="fData"></div>
+    </div>
+    <div class="field"><label>DTS-SSN (texto gerado — editável)</label><input type="text" id="fDts" placeholder="DTS SSN Nº 31, de 05 de março de 2026"></div>
+    <div class="field"><label>Assunto</label><textarea id="fAssunto"></textarea></div>
+    <div class="field"><label id="lblInter">Interessado</label>
+      <div class="seg"><label><input type="radio" name="modo" id="modoInt" checked> Interessado (lista de docentes)</label><label><input type="radio" name="modo" id="modoMot"> Motivo (digitar)</label></div>
+      <input type="text" id="fInter" list="dl" placeholder="Buscar docente pelo nome…"></div>
+    <div class="field"><label>Membros da Comissão (um por linha)</label>
+      <div class="helper">
+        <select id="hDoc"></select>
+        <select id="hPapel"><option value="">Membro</option><option>Presidente</option><option>Suplente</option></select>
+        <button class="btn btn-sm" type="button" id="btnAddMembro">+ Inserir</button>
+      </div>
+      <button class="subtle" type="button" id="btnNd">+ Adicionar membro não docente</button>
+      <div class="nd" id="ndBox" style="display:none">
+        <div class="field"><label>Reaproveitar pessoa já cadastrada</label><div style="display:flex;gap:8px"><select id="ndReuse"></select><button class="btn btn-sm btn-ghost" type="button" id="ndRem">Remover da lista</button></div></div>
+        <div class="row2"><div class="field"><label>Nome por extenso</label><input type="text" id="ndNome"></div><div class="field"><label>SIAPE (se houver)</label><input type="text" id="ndSiape"></div></div>
+        <div class="row2"><div class="field"><label>Vínculo</label><select id="ndVinc"><option>Servidor</option><option>Aluno</option><option>Externo</option></select></div><div class="field"><label>Papel</label><select id="ndPapel"><option value="">Membro</option><option>Presidente</option><option>Suplente</option></select></div></div>
+        <div><button class="btn btn-sm btn-primary" type="button" id="btnNdAdd">Inserir na comissão</button></div>
+        <label class="opt"><input type="checkbox" id="ndGuardar" checked> Guardar para reutilizar em outras comissões</label>
+        <p>Esta pessoa nunca entra na lista de docentes; fica numa lista separada de membros não docentes.</p>
+      </div>
+      <textarea id="fMembros" rows="6" placeholder="NOME DO DOCENTE (SIAPE 1234567) – Presidente"></textarea>
+      <div class="ord" id="ordem"></div>
+      <div class="banner" id="avisoMem" style="display:none;margin-top:8px"></div>
+      <div style="margin-top:8px"><button class="btn btn-sm" type="button" id="btnPresTopo">Presidente no topo</button></div>
+    </div>
+  </div>
+  <div class="mf"><span class="saved" id="salvoEm"></span><button class="btn btn-ghost" data-close="mDTS">Fechar</button><button class="btn btn-primary" id="btnSalvar">Salvar na planilha</button></div>
+</div></div>
+
+<!-- Modal docente -->
+<div class="overlay" id="mDoc"><div class="modal" style="max-width:480px">
+  <div class="mh"><h2 class="serif">Novo docente</h2><button class="x" data-close="mDoc">✕</button></div>
+  <div class="mb"><div class="field"><label>Nome</label><input type="text" id="dNome"></div><div class="field"><label>SIAPE</label><input type="text" id="dSiape"></div></div>
+  <div class="mf"><button class="btn btn-ghost" data-close="mDoc">Cancelar</button><button class="btn btn-primary" id="btnSalvarDoc">Salvar docente</button></div>
+</div></div>
+
+<!-- Modal excluir -->
+<div class="overlay" id="mDel"><div class="modal" style="max-width:440px">
+  <div class="mh"><h2 class="serif">Excluir DTS</h2><button class="x" data-close="mDel">✕</button></div>
+  <div class="mb"><p style="margin:0;font-size:14px" id="delTxt"></p><p style="margin:0;font-size:12.5px;color:var(--muted)">A linha será removida definitivamente da planilha.</p></div>
+  <div class="mf"><button class="btn btn-ghost" data-close="mDel">Voltar</button><button class="btn btn-danger" id="btnConfDel">Apagar definitivamente</button></div>
+</div></div>
+
+<!-- Modal imprimir -->
+<div class="overlay" id="mPrint"><div class="modal" style="max-width:460px">
+  <div class="mh"><h2 class="serif">Imprimir lista de DTSs</h2><button class="x" data-close="mPrint">✕</button></div>
+  <div class="mb">
+    <label class="opt"><input type="radio" name="pt" value="todas" checked> Lista completa</label>
+    <label class="opt"><input type="radio" name="pt" value="ano"> Lista por ano</label>
+    <div class="field"><select id="pAno"></select></div>
+    <label class="opt"><input type="radio" name="pt" value="docente"> Lista por docente</label>
+    <div class="field"><select id="pDoc"></select></div>
+  </div>
+  <div class="mf"><button class="btn btn-ghost" data-close="mPrint">Cancelar</button><button class="btn btn-primary" id="btnPrintGo">Imprimir</button></div>
+</div></div>
+
+<datalist id="dl"></datalist><datalist id="dlMot"></datalist>
+<div id="toast"></div>
+<div id="printArea"></div>
+
+<script>
+/* ===== Camada de protótipo: só ativa fora do Apps Script ===== */
+if (typeof google === 'undefined') {
+  const hoje = new Date().getFullYear();
+  const M = {
+    ed: 3, rasc: {}, ext:[{nome:'MARIA DA SILVA SANTOS',siape:'',vinc:'Aluno'},{nome:'JOÃO PEREIRA DE SOUZA',siape:'',vinc:'Externo'}],
+    docs: [['ANA LÚCIA PEREIRA','1234567'],['BEATRIZ MORAES','2345678'],['CARLOS EDUARDO LIMA','3456789'],['DENISE SOARES','4567890'],['EDUARDO NUNES','5678901'],['FERNANDA ALVES','6789012']].map(a=>({nome:a[0],siape:a[1]})),
+    dts: [
+      {id:2,dts:'DTS SSN Nº 3, de 12 de março de '+(hoje-1),assunto:'Comissão de estágio',interessado:'ANA LÚCIA PEREIRA (SIAPE 1234567)',membros:'ANA LÚCIA PEREIRA (SIAPE 1234567) – Presidente\nBEATRIZ MORAES (SIAPE 2345678)\nEDUARDO NUNES (SIAPE 5678901) – Suplente',controle:'PUBLICADA'},
+      {id:3,dts:'DTS SSN Nº 14, de 02 de setembro de '+(hoje-1),assunto:'Banca de progressão funcional',interessado:'CARLOS EDUARDO LIMA (SIAPE 3456789)',membros:'DENISE SOARES (SIAPE 4567890) – Presidente\nFERNANDA ALVES (SIAPE 6789012)\nBEATRIZ MORAES (SIAPE 2345678)',controle:'PUBLICADA'},
+      {id:4,dts:'DTS SSN Nº 5, de 18 de fevereiro de '+hoje,assunto:'Comissão de planejamento',interessado:'BEATRIZ MORAES (SIAPE 2345678)',membros:'BEATRIZ MORAES (SIAPE 2345678) – Presidente\nCARLOS EDUARDO LIMA (SIAPE 3456789)\nANA LÚCIA PEREIRA (SIAPE 1234567) – Suplente',controle:'PUBLICADA'},
+      {id:5,dts:'DTS SSN Nº 9, de 25 de abril de '+hoje,assunto:'Comissão de TCC',interessado:'EDUARDO NUNES (SIAPE 5678901)',membros:'EDUARDO NUNES (SIAPE 5678901) – Presidente\nDENISE SOARES (SIAPE 4567890)\nMARIA DA SILVA SANTOS (Aluno) – Suplente\nJOÃO PEREIRA DE SOUZA (Externo)',controle:'ENVIADA'}
+    ],
+    getDados(){return {dts:this.dts.map(x=>({...x})),docentes:this.docs,ano:hoje,edicoesAno:this.ed,rascunhos:this.rasc,externos:this.ext}},
+    salvarCampo(l,c,v){const r=this.dts.find(x=>x.id===l);if(r)r[c]=v;this.ed++;return true},
+    editarDTS(l,d){Object.assign(this.dts.find(x=>x.id===l),d);this.ed++;delete this.rasc['rasc_'+l];return true},
+    criarDTS(n){this.dts.push({...n,id:this.dts.length+2});delete this.rasc.rasc_novo;return true},
+    excluirDTS(l){this.dts=this.dts.filter(x=>x.id!==l);this.dts.forEach((x,i)=>x.id=i+2);return true},
+    adicionarDocente(n,s){this.docs.push({nome:n,siape:s});return true},
+    salvarExterno(e){this.ext=this.ext.filter(x=>x.nome!==e.nome).concat(e);return true},
+    removerExterno(n){this.ext=this.ext.filter(x=>x.nome!==n);return true},
+    salvarRascunho(k,j){this.rasc[k]=j;return true},
+    descartarRascunho(k){delete this.rasc[k];return true}
+  };
+  const mk=(ok,fail)=>new Proxy({},{get:(t,p)=>p==='withSuccessHandler'?f=>mk(f,fail):p==='withFailureHandler'?f=>mk(ok,f):(...a)=>setTimeout(()=>{try{const r=M[p](...a);ok&&ok(r)}catch(e){fail&&fail(e)}},120)});
+  window.google={script:{get run(){return mk()}}};
+  window.__proto=true;
+}
+
+/* ===== Estado ===== */
+let EXT=[],DTS=[],DOC=[],ANO=new Date().getFullYear(),EDIC=0,RASC={},editId=null,delId=null,timer=null;
+const $=id=>document.getElementById(id);
+const run=(fn,ok)=>google.script.run.withSuccessHandler(ok||function(){}).withFailureHandler(onErro)[fn];
+function onErro(e){console.error(e);toast('Erro: '+(e&&e.message?e.message:e))}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)}
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const extenso=iso=>{if(!iso)return '—';const [y,m,d]=iso.split('-').map(Number);return String(d).padStart(2,'0')+' de '+MES[m-1]+' de '+y};
+const status=r=>norm(r.controle).includes('PUBLICADA')?'PUBLICADA':'ENVIADA';
+const anoDe=r=>{const m=String(r.dts).match(/(?:19|20)\d{2}/g);return m?Number(m[m.length-1]):null};
+const titulo=s=>s.toLowerCase().split(' ').map((w,i)=>i&&['de','da','do','das','dos','e'].includes(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+
+function carregar(cb){
+  $('tbody').innerHTML='<tr><td colspan="6" class="empty">Carregando dados da planilha…</td></tr>';
+  run('getDados',p=>{DTS=p.dts;DOC=p.docentes;ANO=p.ano;EDIC=p.edicoesAno;RASC=p.rascunhos||{};EXT=p.externos||[];
+    $('dl').innerHTML=DOC.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(d=>`<option value="${esc(d.nome)} (SIAPE ${esc(d.siape)})">`).join('');
+    montarMotivos();render();stats();cb&&cb()})();
+}
+function stats(){
+  const l=[[DTS.length,'DTSs cadastradas'],[DOC.length,'Docentes na lista']];
+  $('stats').innerHTML=l.map(s=>`<div class="stat"><div class="n">${s[0]}</div><div class="l">${s[1]}</div></div>`).join('');
+}
+
+/* ===== Membros ===== */
+function papelNorm(t){if(!t)return null;t=t.toUpperCase();const o=t.match(/(\d+)\s*[ªº]/);const ord=o?o[1]+'ª ':'';
+  if(t.includes('PRESIDENTE'))return 'Presidente';if(t.includes('SUPLENTE'))return ord+'Suplente';if(t.includes('TITULAR'))return 'Titular';if(t.includes('MEMBRO'))return 'Membro';return null}
+const NDRE=/^\s*([^()]+?)\s*\((Aluno|Servidor|Externo)\)\s*(?:\(SIAPE[.:\s-]*([0-9][0-9-]*)\))?\s*(?:[-–—]\s*(.+?))?\s*$/i;
+function parseMembros(raw){
+  if(!raw||!raw.trim())return [];
+  const nd=[];
+  raw=raw.split('\n').filter(l=>{const m=l.match(NDRE);if(!m)return true;nd.push({nome:m[1].trim(),siape:(m[3]||'').trim(),vinc:m[2][0].toUpperCase()+m[2].slice(1).toLowerCase(),papel:papelNorm(m[4])||'Membro'});return false}).join('\n');
+  const secRe=/(TITULARES|SUPLENTES)\s*:/gi,mk=[];let s;
+  while((s=secRe.exec(raw)))mk.push({i:s.index,l:s[1].toUpperCase(),e:secRe.lastIndex});
+  let seg=[];
+  if(mk.length){if(mk[0].i>0)seg.push({l:null,t:raw.slice(0,mk[0].i)});mk.forEach((m,k)=>seg.push({l:m.l==='TITULARES'?'Titular':'Suplente',t:raw.slice(m.e,k+1<mk.length?mk[k+1].i:raw.length)}))}else seg=[{l:null,t:raw}];
+  const re=/(?:(PRESIDENTE|MEMBROS?|SUPLENTES?(?:\s+EXTERNOS?)?|TITULARES?)\s*:\s*)?([^()]{2,90}?)(?:\s*\(([^()]{3,24})\))?\s*\(SIAPE[.:\s-]*([0-9][0-9\-]*)\)\s*(?:[-–—]?\s*(\d*\s*[ªº]?\s*(?:PRESIDENTE|SUPLENTES?(?:\s+EXTERNOS?)?|MEMBROS?|TITULARES?))(?!\s*:)\.?)?/gi;
+  const out=[];
+  seg.forEach(g=>{re.lastIndex=0;let m;while((m=re.exec(g.t))){
+    const nome=m[2].replace(/^[\d]+[.)]\s*/,'').replace(/^[,;:]\s*/,'').replace(/^\b[eE]\b\s+/,'').replace(/[,;]\s*$/,'').trim();
+    if(nome.length<3)continue;
+    out.push({nome:titulo(nome),siape:m[4].trim(),papel:papelNorm(m[1])||papelNorm(m[3])||papelNorm(m[5])||g.l||'Membro'})}});
+  return out.concat(nd);
+}
+const pClass=p=>{p=p.toLowerCase();return p.includes('presidente')?'p-pres':p.includes('titular')?'p-tit':''};
+function renderMembros(raw){
+  const it=parseMembros(raw);
+  if(!it.length)return `<div style="white-space:pre-wrap;color:var(--soft)">${esc(raw)}</div>`;
+  return it.map(m=>`<div class="m-row"><span class="m-nome">${esc(m.nome)}</span><span class="m-siape">${m.siape?'SIAPE '+esc(m.siape):''}</span>${m.vinc?`<span class="papel vinc">${m.vinc}</span>`:''}<span class="papel ${pClass(m.papel)}">${esc(m.papel)}</span></div>`).join('');
+}
+const membrosTxt=raw=>{const it=parseMembros(raw);return it.length?it.map(m=>`${esc(m.nome)}${m.vinc?' ('+m.vinc+')':''}${m.siape?' (SIAPE '+esc(m.siape)+')':''} – ${esc(m.papel)}`).join('<br>'):esc(raw)};
+
+/* ===== Tabela ===== */
+function render(){
+  const q=norm($('busca').value.trim()),f=$('filtro').value;
+  const rows=DTS.slice().reverse().filter(r=>(!q||[r.dts,r.assunto,r.interessado,r.membros].some(v=>norm(v).includes(q)))&&(!f||status(r)===f));
+  $('vazio').style.display=rows.length?'none':'block';
+  $('tbody').innerHTML=rows.map(r=>{const s=status(r);return `<tr data-id="${r.id}">
+    <td><div class="dts-num" contenteditable="true" data-f="dts">${esc(r.dts)}</div>${RASC['rasc_'+r.id]?'<span class="tag-rasc">rascunho em edição</span>':''}</td>
+    <td contenteditable="true" data-f="assunto">${esc(r.assunto)}</td>
+    <td contenteditable="true" data-f="interessado">${esc(r.interessado)}</td>
+    <td>${renderMembros(r.membros)}</td>
+    <td><select class="status ${s==='PUBLICADA'?'st-pub':'st-env'}" data-f="controle"><option value="ENVIADA"${s==='ENVIADA'?' selected':''}>Enviada</option><option value="PUBLICADA"${s==='PUBLICADA'?' selected':''}>Publicada</option></select></td>
+    <td><div class="acts">
+      <button class="ic" data-a="edit" title="Editar DTS" aria-label="Editar DTS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+      <button class="ic del" data-a="del" title="Excluir DTS" aria-label="Excluir DTS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+    </div></td></tr>`}).join('');
+}
+$('tbody').addEventListener('focusout',e=>{const t=e.target;if(t.tagName==='TD'||t.classList.contains('dts-num'))inline(t)});
+$('tbody').addEventListener('change',e=>{if(e.target.tagName==='SELECT')inline(e.target)});
+$('tbody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=Number(b.closest('tr').dataset.id);b.dataset.a==='edit'?abrirDTS(id):abrirDel(id)});
+function inline(el){
+  const id=Number(el.closest('tr').dataset.id),f=el.dataset.f;if(!f)return;
+  const v=el.tagName==='SELECT'?el.value:el.textContent.trim();
+  const rec=DTS.find(r=>r.id===id);if(!rec||rec[f]===v)return;
+  rec[f]=v;EDIC++;stats();
+  if(f==='controle')el.className='status '+(v==='PUBLICADA'?'st-pub':'st-env');
+  run('salvarCampo',()=>toast('Alteração salva'))(id,f,v);
+}
+$('busca').addEventListener('input',render);$('filtro').addEventListener('change',render);
+$('btnAtualizar').addEventListener('click',()=>carregar(()=>toast('Dados atualizados')));
+
+/* ===== Modal DTS: nova / editar + autosave ===== */
+const key=()=>editId?'rasc_'+editId:'rasc_novo';
+function preencherHelper(){$('hDoc').innerHTML='<option value="">Selecione um docente…</option>'+DOC.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(d=>`<option value="${esc(d.nome)} (SIAPE ${esc(d.siape)})">${esc(d.nome)} (SIAPE ${esc(d.siape)})</option>`).join('')}
+function inferirModo(t){t=(t||'').trim();if(!t||/\(SIAPE/i.test(t))return 'interessado';return DOC.some(x=>norm(x.nome)===norm(t))?'interessado':'motivo'}
+function aplicarModo(){const m=$('modoMot').checked;$('lblInter').textContent=m?'Motivo':'Interessado';
+  if(m){$('fInter').setAttribute('list','dlMot');$('fInter').placeholder='Adicionar motivo por extenso'}else{$('fInter').setAttribute('list','dl');$('fInter').placeholder='Buscar docente pelo nome…'}}
+function setCampos(d){const md=d.modo||inferirModo(d.interessado);$('modoMot').checked=md==='motivo';$('modoInt').checked=md!=='motivo';aplicarModo();$('fNum').value=d.num||'';$('fData').value=d.data||'';$('fDts').value=d.dts||'';$('fAssunto').value=d.assunto||'';$('fInter').value=d.interessado||'';$('fMembros').value=d.membros||'';atualizarPainel()}
+function getCampos(){return {modo:$('modoMot').checked?'motivo':'interessado',num:$('fNum').value,data:$('fData').value,dts:$('fDts').value,assunto:$('fAssunto').value,interessado:$('fInter').value,membros:$('fMembros').value}}
+function deRegistro(r){
+  const d={dts:r.dts,assunto:r.assunto,interessado:r.interessado,membros:r.membros};
+  const m=String(r.dts).match(/N[º°o]\s*([^,]+),?\s*de\s*(\d{1,2})\s+de\s+([^\s]+)\s+de\s+(\d{4})/i);
+  if(m){const i=MES.indexOf(m[3].toLowerCase());d.num=m[1].trim();if(i>-1)d.data=m[4]+'-'+String(i+1).padStart(2,'0')+'-'+m[2].padStart(2,'0')}
+  return d;
+}
+function abrirDTS(id){
+  editId=id||null;preencherHelper();preencherExt();
+  $('mTitulo').textContent=id?'Editar DTS':'Nova DTS';
+  const rec=id?DTS.find(r=>r.id===id):null,rasc=RASC[key()];
+  setCampos(rasc||(rec?deRegistro(rec):{}));
+  $('bannerRasc').style.display=rasc?'flex':'none';
+  $('salvoEm').textContent=rasc?'Rascunho guardado':'';
+  $('mDTS').classList.add('open');
+}
+function gerarTexto(){const n=$('fNum').value.trim(),d=$('fData').value;if(n&&d)$('fDts').value=`DTS SSN Nº ${n}, de ${extenso(d)}`}
+function agendar(){atualizarPainel();clearTimeout(timer);$('salvoEm').textContent='Salvando rascunho…';timer=setTimeout(guardarRasc,700)}
+function guardarRasc(){
+  clearTimeout(timer);timer=null;
+  const d=getCampos(),k=key();RASC[k]=d;
+  run('salvarRascunho',()=>{$('salvoEm').textContent='Rascunho salvo às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});render()})(k,d);
+}
+['fNum','fData'].forEach(i=>$(i).addEventListener('input',()=>{gerarTexto();agendar()}));
+['modoInt','modoMot'].forEach(i=>$(i).addEventListener('change',()=>{aplicarModo();agendar()}));
+['fDts','fAssunto','fInter','fMembros'].forEach(i=>$(i).addEventListener('input',agendar));
+$('btnAddMembro').addEventListener('click',()=>{
+  const d=$('hDoc').value;if(!d)return;const p=$('hPapel').value;
+  const t=$('fMembros');t.value=(t.value.trim()?t.value.replace(/\s*$/,'\n'):'')+d+(p?' – '+p:'');
+  $('hDoc').value='';$('hPapel').value='';agendar();
+});
+function montarMotivos(){
+  const fixos=['Banca de progressão funcional','Banca de estágio probatório','Banca de concurso público','Comissão de estágio','Comissão de TCC','Comissão de planejamento','Comissão de avaliação de projeto','Comissão de afastamento'];
+  const usados=DTS.map(r=>(r.interessado||'').trim()).filter(t=>t&&inferirModo(t)==='motivo');
+  $('dlMot').innerHTML=[...new Set(fixos.concat(usados))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(m=>`<option value="${esc(m)}">`).join('');
+}
+function preencherExt(){
+  $('ndReuse').innerHTML='<option value="">— nova pessoa —</option>'+EXT.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(x=>`<option value="${esc(x.nome)}">${esc(x.nome)} — ${esc(x.vinc)}${x.siape?' · SIAPE '+esc(x.siape):''}</option>`).join('');
+}
+$('ndReuse').addEventListener('change',()=>{const x=EXT.find(e=>e.nome===$('ndReuse').value);if(!x)return;$('ndNome').value=x.nome;$('ndSiape').value=x.siape||'';$('ndVinc').value=x.vinc});
+$('ndRem').addEventListener('click',()=>{const n=$('ndReuse').value;if(!n||!confirm('Remover "'+n+'" da lista de membros não docentes?'))return;EXT=EXT.filter(x=>x.nome!==n);run('removerExterno')(n);preencherExt()});
+function avisos(txt){
+  const it=parseMembros(txt),a=[],cont={};
+  it.forEach(m=>{const k=norm(m.nome);cont[k]=(cont[k]||0)+1});
+  Object.keys(cont).filter(k=>cont[k]>1).forEach(k=>a.push('⚠ Nome repetido na comissão: '+titulo(k)));
+  const p=it.filter(m=>m.papel==='Presidente').length;if(p>1)a.push('⚠ Há '+p+' presidentes na comissão.');
+  return a;
+}
+function renderOrdem(){
+  const ls=$('fMembros').value.split('\n').filter(l=>l.trim());
+  $('ordem').innerHTML=ls.length?ls.map((l,i)=>`<div class="ord-row" data-i="${i}"><div class="ord-body">${renderMembros(l)}</div><button type="button" data-o="up" title="Subir">▲</button><button type="button" data-o="dn" title="Descer">▼</button><button type="button" data-o="rm" title="Remover">✕</button></div>`).join(''):'<div class="ord-empty">A prévia da comissão aparece aqui.</div>';
+}
+function atualizarPainel(){
+  renderOrdem();const a=avisos($('fMembros').value),b=$('avisoMem');
+  b.style.display=a.length?'block':'none';b.innerHTML=a.map(esc).join('<br>');
+}
+$('ordem').addEventListener('click',e=>{
+  const b=e.target.closest('[data-o]');if(!b)return;
+  const ls=$('fMembros').value.split('\n').filter(l=>l.trim()),i=Number(b.closest('.ord-row').dataset.i),o=b.dataset.o;
+  if(o==='up'&&i>0)[ls[i-1],ls[i]]=[ls[i],ls[i-1]];
+  if(o==='dn'&&i<ls.length-1)[ls[i+1],ls[i]]=[ls[i],ls[i+1]];
+  if(o==='rm')ls.splice(i,1);
+  $('fMembros').value=ls.join('\n');agendar();
+});
+$('btnPresTopo').addEventListener('click',()=>{
+  const ls=$('fMembros').value.split('\n').filter(l=>l.trim()),pres=l=>{const m=parseMembros(l)[0];return m&&m.papel==='Presidente'?0:1};
+  $('fMembros').value=ls.map((l,i)=>({l,i})).sort((a,b)=>pres(a.l)-pres(b.l)||a.i-b.i).map(x=>x.l).join('\n');agendar();
+});
+$('btnNd').addEventListener('click',()=>{const b=$('ndBox');b.style.display=b.style.display==='none'?'flex':'none'});
+$('btnNdAdd').addEventListener('click',()=>{
+  const n=$('ndNome').value.trim().replace(/[()]/g,'');if(!n){alert('Informe o nome por extenso.');return}
+  const sp=$('ndSiape').value.trim().replace(/[^\d-]/g,''),p=$('ndPapel').value;
+  const l=n+' ('+$('ndVinc').value+')'+(sp?' (SIAPE '+sp+')':'')+(p?' – '+p:'');
+  const t=$('fMembros');t.value=(t.value.trim()?t.value.replace(/\s*$/,'\n'):'')+l;
+  if($('ndGuardar').checked){const o={nome:n,siape:sp,vinc:$('ndVinc').value};EXT=EXT.filter(x=>norm(x.nome)!==norm(n)).concat(o);run('salvarExterno')(o);preencherExt()}
+  $('ndNome').value='';$('ndSiape').value='';$('ndPapel').value='';$('ndReuse').value='';$('ndBox').style.display='none';agendar();
+});
+$('btnDescartar').addEventListener('click',()=>{
+  const k=key();delete RASC[k];run('descartarRascunho')(k);
+  const rec=editId?DTS.find(r=>r.id===editId):null;setCampos(rec?deRegistro(rec):{});
+  $('bannerRasc').style.display='none';$('salvoEm').textContent='Rascunho descartado';render();
+});
+$('btnSalvar').addEventListener('click',()=>{
+  const c=getCampos();
+  if(!c.dts.trim()){alert('Informe número e data (ou o texto da DTS).');return}
+  const av=avisos(c.membros);if(av.length&&!confirm(av.join('\n')+'\n\nSalvar mesmo assim?'))return;
+  clearTimeout(timer);const k=key();delete RASC[k];
+  const dados={dts:c.dts.trim(),assunto:c.assunto.trim(),interessado:c.interessado.trim(),membros:c.membros.trim()};
+  $('mDTS').classList.remove('open');
+  if(editId)run('editarDTS',()=>{toast('DTS atualizada');carregar()})(editId,dados);
+  else run('criarDTS',()=>{toast('DTS criada');carregar()})({...dados,controle:'ENVIADA'});
+});
+$('btnNova').addEventListener('click',()=>abrirDTS(null));
+
+/* ===== Excluir (sem opção de cancelar) ===== */
+function abrirDel(id){delId=id;const r=DTS.find(x=>x.id===id);$('delTxt').textContent='Excluir "'+(r?r.dts:'')+'"?';$('mDel').classList.add('open')}
+$('btnConfDel').addEventListener('click',()=>{const id=delId;$('mDel').classList.remove('open');run('excluirDTS',()=>{toast('DTS excluída');carregar()})(id)});
+
+/* ===== Docente ===== */
+$('btnNovoDoc').addEventListener('click',()=>{$('dNome').value='';$('dSiape').value='';$('mDoc').classList.add('open')});
+$('btnSalvarDoc').addEventListener('click',()=>{
+  const n=$('dNome').value.trim(),s=$('dSiape').value.trim();if(!n||!s){alert('Informe nome e SIAPE.');return}
+  $('mDoc').classList.remove('open');run('adicionarDocente',()=>{toast('Docente cadastrado');carregar()})(n.toUpperCase(),s);
+});
+
+/* ===== Impressão ===== */
+$('btnImprimir').addEventListener('click',()=>{
+  const anos=[...new Set(DTS.map(anoDe).filter(Boolean))].sort((a,b)=>b-a);
+  $('pAno').innerHTML=anos.map(a=>`<option>${a}</option>`).join('');
+  const nomes=[...new Set(DOC.map(d=>d.nome))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  $('pDoc').innerHTML=nomes.map(n=>`<option>${esc(n)}</option>`).join('');
+  $('mPrint').classList.add('open');
+});
+$('btnPrintGo').addEventListener('click',()=>{
+  const t=document.querySelector('input[name=pt]:checked').value;let lista=DTS,esc_='Lista completa';
+  if(t==='ano'){const a=Number($('pAno').value);lista=DTS.filter(r=>anoDe(r)===a);esc_='Ano '+a}
+  if(t==='docente'){const n=$('pDoc').value,nn=norm(n);lista=DTS.filter(r=>norm(r.interessado+' '+r.membros).includes(nn));esc_='Docente: '+titulo(n)}
+  $('mPrint').classList.remove('open');
+  $('printArea').innerHTML=`<h1>Controle de Publicações de DTSs e Comissões — SSN/UFF</h1><div class="meta">${esc(esc_)} · ${lista.length} DTS(s) · emitido em ${new Date().toLocaleDateString('pt-BR')}</div>
+  <table><thead><tr><th>DTS-SSN</th><th>Assunto</th><th>Interessado / Motivo</th><th>Membros da Comissão</th><th>Controle</th></tr></thead><tbody>`+
+  lista.map(r=>`<tr><td>${esc(r.dts)}</td><td>${esc(r.assunto)}</td><td>${esc(r.interessado)}</td><td>${membrosTxt(r.membros)}</td><td>${status(r)==='PUBLICADA'?'Publicada':'Enviada'}</td></tr>`).join('')+'</tbody></table>';
+  setTimeout(()=>window.print(),150);
+});
+
+/* ===== Diversos ===== */
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.close;if(id==='mDTS'&&timer)guardarRasc();$(id).classList.remove('open')}));
+document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o){if(o.id==='mDTS'&&timer)guardarRasc();o.classList.remove('open')}}));
+if(window.__proto)$('conexao').textContent='Protótipo · dados fictícios';
+carregar();
+</script>
+</body>
+</html>

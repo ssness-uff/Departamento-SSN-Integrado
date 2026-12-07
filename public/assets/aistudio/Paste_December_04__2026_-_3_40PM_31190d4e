@@ -1,0 +1,2535 @@
+/**
+ * Code.gs — Backend unificado SSN/UFF (v15 — Revisado)
+ * Compatível com Index.html e Dashboard.html atualizados:
+ *  - Removidas SSN00280, SSN00281 e SSN00282 da oferta ativa; incluído código DISPENSADO
+ *  - Suporte a dispensa de disciplinas obrigatórias por cargo de chefia (disciplinasDispensado)
+ *  - Orientação: removidos Núcleo de Fundamentação e Área de Ensino; incluído Orientandos Pós-Graduação (Período Corrente)
+ *  - v15: "Temas de Interesse para orientação" deixou de ser obrigatório
+ *  - Atividade de Administração / Chefia: incluído "Na Reitoria (Eleito ou Indicado para...)" e "Outro Cargo UFF limitante de hora em Sala de Aula" (até 40 caracteres)
+ */
+
+const SPREADSHEET_ID = '1-ULd2TdpL9HvHGBjFxXqLpX24g937_KvAe_0D4q1KKE';
+
+/* Domínios aceitos no formulário */
+const DOMINIOS_EMAIL = ['uff.br', 'id.uff.br'];
+/* true = reenviar o formulário substitui o envio anterior do mesmo docente/semestre */
+const SUBSTITUIR_ENVIO_ANTERIOR = true;
+
+const FUSO = Session.getScriptTimeZone() || 'America/Sao_Paulo';
+const TURNOS = ['Vespertino', 'Noturno', 'Ambas'];
+const ABAS_DADOS = ['Identificacao','Disciplinas','Optativas','Orientacao','Pesquisa','Extensao','Licencas','Sugestoes'];
+const DATA_FMT = 'dd/MM/yyyy HH:mm:ss';
+const CARGOS_SEM_CHEFIA = ['', 'Não exercendo cargo'];
+const CARGOS_COM_ESPECIFICACAO = ['Na Reitoria (Eleito ou Indicado para...)', 'Outro Cargo UFF limitante de hora em Sala de Aula'];
+const EMAIL_DEPARTAMENTO_SSN = 'ssn.ess@id.uff.br';
+const ASSUNTO_CONFIRMACAO_SSN = 'Confirmação de recebimento – Formulário de Planejamento (Próximo Semestre)';
+const CORPO_CONFIRMACAO_SSN = [
+  'Prezada(o) docente,',
+  '',
+  'Confirmamos o recebimento do seu Formulário de Planejamento referente ao próximo semestre letivo, devidamente registrado pela Secretaria do Departamento de Serviço Social de Niterói (SSN).',
+  '',
+  'Segue em anexo o comprovante com o resumo das respostas enviadas em formato PDF, para sua conferência e arquivo.',
+  '',
+  'Agradecemos pela colaboração e pelo envio das informações dentro do prazo. Permanecemos à disposição para eventuais dúvidas ou necessidades de ajuste.',
+  '',
+  'Atenciosamente,',
+  'Departamento de Serviço Social de Niterói (SSN)'
+].join('\n');
+
+/* ═══════════════ MAPEAMENTOS ═══════════════ */
+const MAPA_ABAS = {
+  'Identificacao' : ['Identificacao', '03_IDENTIFICACAO', 'Identificação'],
+  'Disciplinas'   : ['Disciplinas', '04_DISCIPLINAS', 'Disciplinas_Graduacao'],
+  'Optativas'     : ['Optativas', '05_OPTATIVAS', 'Interesse_Optativas'],
+  'Orientacao'    : ['Orientacao', '06_ORIENTACAO', 'Orientação'],
+  'Pesquisa'      : ['Pesquisa', '08_PESQUISA', '08 - PESQUISA', 'Projetos_Pesquisa'],
+  'Extensao'      : ['Extensao', '09_EXTENSAO', '09 - EXTENSAO', 'Acoes_Extensao'],
+  'Licencas'      : ['Licencas', '11_LICENCAS', 'Programacao_Licenca'],
+  'Sugestoes'     : ['Sugestoes', '10_SUGESTOES', '10 - SUGESTOES'],
+  'Validações'    : ['Validações', '13_VALIDACOES', 'Validacoes'],
+  'Docentes'      : ['Docentes', '01_CADASTRO_DOCENTES'],
+  'DisciplinasCatalogo': ['DisciplinasCatalogo', 'Catalogo_Disciplinas'],
+  'Semestres'     : ['Semestres', '00_CONFIG'],
+  'Audit'         : ['_AUDIT', 'Auditoria', '14_AUDITORIA'],
+  'AlertasConferidos': ['AlertasConferidos']
+};
+
+const MAPA_COLUNAS = {
+  'Nome':'Docente','Docentes':'Docente','Nome do Docente':'Docente',
+  'Nome Completo':'Docente','Professor':'Docente','Professor(a)':'Docente',
+  'Período':'Semestre','Periodo':'Semestre','Semestre Letivo':'Semestre',
+  'Semestre Referência':'Semestre','Semestre Referencia':'Semestre',
+  'Período Letivo':'Semestre','Periodo Letivo':'Semestre',
+  'Sem.':'Semestre','Semestre':'Semestre',
+  'Código':'Cod Disciplina','Codigo':'Cod Disciplina',
+  'Cód':'Cod Disciplina','Cod':'Cod Disciplina','Cod Disciplina':'Cod Disciplina',
+  'Núcleo':'Nucleo','Núcleo de Fundamentação':'Nucleo',
+  'Núcleo/Grupo':'Nucleo/Grupo','Núcleo / Grupo':'Nucleo/Grupo',
+  'Nucleo / Grupo':'Nucleo/Grupo','Núcleo de Pesquisa':'Nucleo/Grupo',
+  'Grupo de Pesquisa':'Nucleo/Grupo',
+  'Coordenação':'Coordenacao','Coordenação / Equipe':'Coordenacao',
+  'Coordenadores':'Coordenacao','Coordenador':'Coordenacao','Equipe':'Coordenacao',
+  'Título':'Titulo da Acao','Título da Ação':'Titulo da Acao',
+  'Título da ação':'Titulo da Acao','Ação':'Titulo da Acao',
+  'Ação de Extensão':'Titulo da Acao','Título da Ação de Extensão':'Titulo da Acao',
+  'Período da Ação':'Periodo da Acao','Periodo da Acao':'Periodo da Acao',
+  'Resposta':'Modalidade','Modalidade da Licença':'Modalidade',
+  'Início':'Inicio','Início Previsto':'Inicio',
+  'Término':'Fim','Término Previsto':'Fim',
+  'Possibilidades de Orientação':'Vagas Proximo Periodo',
+  'Vagas no próximo período':'Vagas Proximo Periodo',
+  'Vagas Próximo Período':'Vagas Proximo Periodo',
+  'Vagas no Próximo Período':'Vagas Proximo Periodo',
+  'Orientandos':'Orientandos Atuais',
+  'Orientandos (Período Corrente)':'Orientandos Atuais',
+  'Orientandos no período corrente':'Orientandos Atuais',
+  'Orientandos Graduação (Período Corrente)':'Orientandos Atuais',
+  'Orientandos Pós-Graduação (Período Corrente)':'Orientandos Pos-Graduacao',
+  'Orientandos Pós-Graduação':'Orientandos Pos-Graduacao',
+  'Orientandos Pos-Graduacao':'Orientandos Pos-Graduacao',
+  'Quantidade de Orientandos de Pós-Graduação no período corrente':'Orientandos Pos-Graduacao',
+  'Temas de Interesse':'Temas','Temas de interesse':'Temas',
+  'Temas de pesquisa disponíveis para orientação de alunos':'Temas',
+  'Disciplina Proposta':'Disciplina Optativa',
+  'Sugestão':'Sugestao','Sugestões':'Sugestao',
+  'Pesquisadoras/es':'Pesquisadores','Pesquisadoras':'Pesquisadores',
+  'Pesquisadores/as':'Pesquisadores',
+  'Linha de Pesquisa':'Linhas de Pesquisa','Linhas':'Linhas de Pesquisa',
+  'DocentesExternos':'Docentes Externos','Externos':'Docentes Externos',
+  'Entrará em Licença no próximo semestre?':'Licença Próx. Semestre',
+  'Entrara em Licenca no proximo semestre?':'Licença Próx. Semestre',
+  'Licença próximo semestre':'Licença Próx. Semestre',
+  'Licenca Proximo Semestre':'Licença Próx. Semestre',
+  'Licença Próx. Semestre':'Licença Próx. Semestre'
+};
+
+const SHEETS = {
+  IDENTIFICACAO: { name: 'Identificacao',
+    headers: ['Timestamp','Semestre','Email','Docente','SIAPE','Nível','Substituto - Nome','Substituto - SIAPE','CRESS-RJ','Cargo','Cargo (Outro)','Cargo/Função','Licença Próx. Semestre'] },
+  DISCIPLINAS: { name: 'Disciplinas',
+    headers: ['Timestamp','Semestre','Email','Docente','Código','Disciplina','Turno'] },
+  OPTATIVAS: { name: 'Optativas',
+    headers: ['Timestamp','Semestre','Email','Docente','Núcleo','Outro (especificação)','Disciplina Proposta','Turno','Confirmado'] },
+  ORIENTACAO: { name: 'Orientacao',
+    headers: ['Timestamp','Semestre','Email','Docente','Possibilidades de Orientação','Justificativa','Orientandos (Período Corrente)','Temas de Interesse','Orientandos Pós-Graduação (Período Corrente)'] },
+  PESQUISA: { name: 'Pesquisa',
+    headers: ['Timestamp','Semestre','Email','Docente','Núcleo/Grupo','Pesquisadoras/es','Docentes Externos','Linhas de Pesquisa','Possui Bolsistas','Tipo de Bolsa'] },
+  EXTENSAO: { name: 'Extensao',
+    headers: ['Timestamp','Semestre','Email','Docente','Tipo','Título','Coordenação','Período da Ação','Docentes Externos','Possui Bolsistas','Tipo de Bolsa'] },
+  LICENCA: { name: 'Licencas',
+    headers: ['Timestamp','Semestre','Email','Docente','Resposta','Ano','Especificação (Outro)'] },
+  SUGESTOES: { name: 'Sugestoes',
+    headers: ['Timestamp','Semestre','Email','Docente','Sugestão'] },
+  AUDIT: { name: '_AUDIT', semId: true,
+    headers: ['Timestamp','Usuário','Aba','Linha','Campo','Valor Antigo','Valor Novo','Operação'] },
+  VALIDACOES: { name: 'Validações', semId: true,
+    headers: ['Semestre','SIAPE','Docente','DataValidação','Cargo','Cargo (Outro)','Cargo/Função'] },
+  DOCENTES: { name: 'Docentes', semId: true, headers: ['Docente','SIAPE','Tipo','Confirmado','Ativo','Email'] },
+  DISCIPLINAS_CAT: { name: 'DisciplinasCatalogo', semId: true, headers: ['Codigo','Nome','Tipo','Enfase','AdicionadoPor','DataInclusao'] },
+  ALERTASV: { name: 'AlertasConferidos', semId: true, headers: ['Semestre','Chave','Acao','DataValidação','Usuario'] },
+  SEMESTRES: { name: 'Semestres', semId: true, headers: ['Semestre','DataCriacao'] }
+};
+
+/* Colunas que NUNCA vão para o navegador */
+const CAMPOS_PROIBIDOS = ['SIAPE','Email','E-mail','DataValidação','Substituto - SIAPE','CRESS-RJ'];
+
+/* Disciplinas ativas para novas submissões (removidas SSN00280, SSN00281, SSN00282; incluído DISPENSADO) */
+const DISCIPLINAS_VALIDAS = {
+  'DISPENSADO':'Dispensado por cargo de chefia',
+  'SSN00284':'ACUMULAÇÃO CAPITALISTA E QUESTÃO SOCIAL-A',
+  'SSN00143':'CIDADANIA, DIREITOS SOCIAIS E ESPAÇOS SÓCIO-POLÍTICOS',
+  'SSN00285':'DIREITOS HUMANOS E LEGISLAÇÃO SOCIAL',
+  'SSN00289':'FAMÍLIAS, POLÍTICAS SOCIAIS E SERVIÇO SOCIAL NO BRASIL',
+  'SSN00290':'FORMAÇÃO SOCIAL BRASILEIRA',
+  'SSN00291':'FUNDAMENTOS HISTÓRICOS E TEÓRICO-METODOLÓGICOS DO SERVIÇO SOCIAL I-A',
+  'SSN00292':'FUNDAMENTOS HISTÓRICOS E TEÓRICO-METODOLÓGICOS DO SERVIÇO SOCIAL II-A',
+  'SSN00293':'FUNDAMENTOS HISTÓRICOS E TEÓRICO-METODOLÓGICOS DO SERVIÇO SOCIAL III-A',
+  'SSN00294':'FUNDAMENTOS HISTÓRICOS TEÓRICOS E METODOLÓGICOS DO SERVIÇO SOCIAL - IV',
+  'SSN00295':'FUNDAMENTOS ONTOLÓGICOS DA ÉTICA E ÉTICA PROFISSIONAL',
+  'SSN00296':'INTRODUÇÃO À CRÍTICA DA ECONOMIA POLÍTICA',
+  'SSN00298':'INTRODUÇÃO AO SERVIÇO SOCIAL-A',
+  'SSN00299':'INTRODUÇÃO AOS ESTUDOS FILOSÓFICOS - A',
+  'SSN00300':'MOVIMENTOS SOCIAIS E SERVIÇO SOCIAL',
+  'SSN00322':'OFICINA DE SUPERVISÃO DE ESTÁGIO EM SERVIÇO SOCIAL',
+  'SSN00323':'OFICINA DE SUPERVISÃO DE ESTÁGIO II',
+  'SSN00301':'OFICINA TEÓRICO-PRÁTICA DO SERVIÇO SOCIAL I-A',
+  'SSN00302':'OFICINA TEÓRICO-PRÁTICA DO SERVIÇO SOCIAL II-A',
+  'SSN00303':'ORIENTAÇÃO DE PROJETO DE TRABALHO DE CONCLUSÃO DE CURSO',
+  'SSN00304':'ORIENTAÇÃO DE TRABALHO DE CONCLUSÃO DE CURSO I - A',
+  'SSN00305':'ORIENTAÇÃO DE TRABALHO DE CONCLUSÃO DE CURSO II-A',
+  'SSN00306':'PENSAMENTO SOCIAL I-A',
+  'SSN00311':'PENSAMENTO SOCIAL II - A',
+  'SSN00307':'PESQUISA SOCIAL E SERVIÇO SOCIAL',
+  'SSN00308':'PLANEJAMENTO SOCIAL E SERVIÇO SOCIAL',
+  'SSN00309':'POLÍTICA SOCIAL I - A',
+  'SSN00310':'POLÍTICA SOCIAL II - A',
+  'SSN00313':'QUESTÃO ÉTNICO-RACIAL NO BRASIL E SERVIÇO SOCIAL',
+  'SSN00314':'QUESTÃO URBANA, AGRÁRIA E AMBIENTAL',
+  'SSN00315':'RELAÇÕES SOCIAIS DE GÊNERO, QUESTÃO SOCIAL E SERVIÇO SOCIAL',
+  'SSN00316':'SERVIÇO SOCIAL E OS ESPAÇOS SÓCIO-OCUPACIONAIS',
+  'SSN00317':'SUPERVISÃO ACADÊMICA DE ESTÁGIO I-A',
+  'SSN00318':'SUPERVISÃO ACADÊMICA DE ESTÁGIO II - A',
+  'SSN00319':'SUPERVISÃO ACADÊMICA DE ESTÁGIO III - A',
+  'SSN00320':'TEORIA POLÍTICA',
+  'SSN00321':'UNIVERSIDADE E PRODUÇÃO DO CONHECIMENTO'
+};
+
+/* Códigos de tópicos variáveis mantidos apenas para histórico de semestres anteriores */
+const DISCIPLINAS_LEGADO = {
+  'SSN00280':'TÓPICOS VARIÁVEIS DA VIDA SOCIAL E DA FORMAÇÃO SOCIAL BRASILEIRA',
+  'SSN00281':'TÓPICOS VARIÁVEIS EM FUNDAMENTOS DO SERVIÇO SOCIAL',
+  'SSN00282':'TÓPICOS VARIÁVEIS EM POLÍTICAS SOCIAIS E SERVIÇO SOCIAL'
+};
+
+const DOCENTES_LISTA = [
+  ["ADRIANA RAMOS","3487549"],["ADRIANA SOARES DUTRA","1020989"],["ADRIANYCE ANGELICA SILVA DE SOUSA","1728302"],
+  ["ANA CAROLINA BRANDAO VAZQUEZ","1209675"],["ANA CRISTINA OLIVEIRA DE OLIVEIRA","1222365"],["ANA LIVIA ADRIANO","2052388"],
+  ["ANA PAULA ORNELLAS MAURIEL","2336133"],["ANDRE AUGUSTO PEREIRA BRANDAO","310616"],["ANDREA ARAUJO DO VALE","2916133"],
+  ["ANGELA MAGALHAES VASCONCELOS","311521"],["ANTONIO CESAR PIMENTEL CALDEIRA","6310531"],["AUREA CRISTINA SANTOS DIAS","2730561"],
+  ["CAMILA CARDUZ ROCHA","2908691"],["DOUGLAS RIBEIRO BARBOZA","1804117"],["EBE CAMPINHA DOS SANTOS","3058443"],
+  ["EBLIN JOSEPH FARAGE","1566746"],["ELIANE MARTINS DE SOUZA GUIMARAES","1060987"],["EMILIE FAEDO DELLA GIUSTINA","3061562"],
+  ["ETHIENE DA PURIFICAÇÃO DOS ANJOS SANTOS",""],
+  ["FABIO DO NASCIMENTO SIMAS","2227715"],["FRANCINE HELFREICH COUTINHO DOS SANTOS","2546766"],["FRANCISCO HENRIQUE DA COSTA ROZENDO","1694859"],
+  ["GLEYCE FIGUEIREDO DE LIMA","2581053"],["GUSTAVO FRANCA GOMES","2058575"],["IVAN DUCATTI","1846952"],
+  ["JACQUELINE ALINE BOTELHO LIMA","1898061"],["JANAINA ALBUQUERQUE DE CAMARGO","1866419"],["JAVIER BLANK","2884477"],
+  ["JOAO BOSCO HORA GOIS","311151"],["JULIA APARECIDA SOARES DE PAULA","2240338"],["JULIANO ZANCANELO REZENDE","1170813"],
+  ["JUSSARA FRANCISCA DE ASSIS DOS SANTOS","3149300"],["KATIA REGINA DE SOUZA LIMA","311332"],["LARISSA DAHMER PEREIRA","2358597"],
+  ["LENAUA DE VASCONCELOS COSTA LOBATO","1109970"],["LETICIA BATISTA DA SILVA","1533951"],["LUCI FARIA PINHEIRO","2420144"],
+  ["LUCIA MARIA DA SILVA SOARES","1329962"],["LUIZ MARCOS DE LIMA JORGE","1213723"],["LUZIA HELENA GALAXE DE LIMA","302920"],
+  ["MARCO MARQUES PESTANA DE AGUIAR GUEDES","1747952"],["MARIA CRISTINA PAULO RODRIGUES","2215485"],["MONICA DE CASTRO MAIA SENNA","988956"],
+  ["PAULA DOS SANTOS KROPF","1394700"],["PRISCILA KEIKO COSSUAL SAKURADA","1135161"],["ROBSON ROBERTO DA SILVA","1212729"],
+  ["RODRIGO SILVA LIMA","3534321"],["SANDRA REGINA VAZ DA SILVA","2251217"],["SULAMITA BEZERRA DE LIMA","311423"],
+  ["TATHIANA MEYRE DA SILVA GOMES","2447440"],["TATIANA DAHMER PEREIRA","1168050"],["TATIANA RANGEL REIS","2052575"],
+  ["VALERIA ROSA BICUDO","1341878"]
+];
+
+/* ═══════════════ ROTEAMENTO ═══════════════ */
+function doGet(e) {
+  const page = (e && e.parameter && e.parameter.page) || '';
+  if (page === 'dashboard') {
+    return HtmlService.createHtmlOutputFromFile('Dashboard')
+      .setTitle('Mapa de Produção Docente · SSN/UFF')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  }
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Formulário de Planejamento Docente · SSN/UFF')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/* ═══════════════ INFRA: erros amigáveis, lock, cache de execução e CacheService ═══════════════ */
+let _lockHeld = false, _ss = null, _docCache = null, _sheetsByKey = null, _versaoExec = null, _userExec = null;
+const _sheetCache = {}, _hdrCache = {}, _abaRowsCache = {}, _alignedCache = {};
+const CACHE_TTL_SEC = 300;
+
+function getVersaoProp_() {
+  if (_versaoExec !== null) return _versaoExec;
+  try { _versaoExec = PropertiesService.getScriptProperties().getProperty('versao') || '0'; } catch (e) { _versaoExec = '0'; }
+  return _versaoExec;
+}
+function getScriptCacheSafe_() {
+  try { return (typeof CacheService !== 'undefined' && CacheService && typeof CacheService.getScriptCache === 'function') ? CacheService.getScriptCache() : null; }
+  catch (e) { return null; }
+}
+function cacheGetJson_(key) {
+  try {
+    const c = getScriptCacheSafe_(); if (!c) return null;
+    const raw = c.get(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function cachePutJson_(key, obj, ttl) {
+  try {
+    const c = getScriptCacheSafe_(); if (!c) return;
+    const raw = JSON.stringify(obj);
+    if (raw && raw.length < 95000) c.put(key, raw, ttl || CACHE_TTL_SEC);
+  } catch (e) {}
+}
+function limparCacheAba_(canon) {
+  Object.keys(_abaRowsCache).forEach(k => { if (k.indexOf(canon + '|') === 0) delete _abaRowsCache[k]; });
+}
+function erro_(codigo, mensagem) {
+  const e = new Error(mensagem); e.codigo = codigo; e.amigavel = true; return e;
+}
+function msgErro_(e, nome) {
+  if (e && e.amigavel) return e.message;
+  const ref = Utilities.formatDate(new Date(), FUSO, 'HHmmss');
+  Logger.log('[' + nome + '#' + ref + '] ' + (e && e.stack ? e.stack : e));
+  return 'Não foi possível concluir a operação. Tente novamente; se continuar, avise a coordenação informando o código ' + ref + '.';
+}
+function falha_(e, nome) {
+  const m = msgErro_(e, nome);
+  return { ok: false, success: false, codigo: (e && e.codigo) || 'ERRO_INTERNO', error: m, mensagem: m };
+}
+function exec_(opts, fn) {
+  const lock = LockService.getScriptLock();
+  let obtido = false;
+  try {
+    if (!lock.tryLock(opts.espera || 20000)) throw erro_('OCUPADO', 'O sistema está gravando outra alteração. Aguarde alguns segundos e tente de novo.');
+    obtido = true; _lockHeld = true;
+    const r = fn() || {};
+    if (!opts.semFlush) SpreadsheetApp.flush();
+    const ver = String(Date.now());
+    _versaoExec = ver;
+    PropertiesService.getScriptProperties().setProperty('versao', ver);
+    return Object.assign({ ok: true, success: true, versao: ver }, r);
+  } catch (e) {
+    return falha_(e, opts.nome || '?');
+  } finally {
+    _lockHeld = false;
+    if (obtido) { try { lock.releaseLock(); } catch (x) {} }
+  }
+}
+function ler_(nome, fn) {
+  try {
+    return Object.assign({ ok: true, success: true }, fn() || {});
+  } catch (e) { return falha_(e, nome); }
+}
+
+/* ═══════════════ HELPERS ═══════════════ */
+function getSS_() {
+  if (!_ss) _ss = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  return _ss;
+}
+function chave(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+function soDigitos(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+function novoId_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 12); }
+function limpar_(s, max) {
+  return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max || 500);
+}
+function paraTexto_(v) {
+  if (v instanceof Date) return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, FUSO, DATA_FMT);
+  return v === null || v === undefined ? '' : String(v);
+}
+function formatDataHora_(v) {
+  if (v instanceof Date) return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, FUSO, DATA_FMT);
+  return String(v == null ? '' : v).trim();
+}
+function sanitizar(v) {
+  if (v instanceof Date) return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, FUSO, 'dd/MM/yyyy HH:mm');
+  return v === null || v === undefined ? '' : v;
+}
+function semestreAtual() {
+  const d = new Date(), m = d.getMonth() + 1, y = d.getFullYear();
+  return (m >= 11) ? (y + 1) + '.1' : (m <= 4) ? y + '.1' : y + '.2';
+}
+function normSem(v) {
+  if (v === null || v === undefined || v instanceof Date) return '';
+  const s = String(v).trim().replace(',', '.');
+  let m = s.match(/^(\d{4})\s*[\.\-\/]\s*([12])/); if (m) return m[1] + '.' + m[2];
+  m = s.match(/^([12])\s*[\.\-\/]\s*(\d{4})/); if (m) return m[2] + '.' + m[1];
+  m = s.match(/(\d{4})\s*[\.\-\/]?\s*([12])\s*[ºo°]?\s*semestre/i); if (m) return m[1] + '.' + m[2];
+  m = s.match(/^(\d{4})\s*([12])$/); if (m) return m[1] + '.' + m[2];
+  return '';
+}
+function emailValido_(e) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return false;
+  const dom = e.split('@')[1].toLowerCase();
+  return DOMINIOS_EMAIL.some(d => dom === d || dom.slice(-(d.length + 1)) === '.' + d);
+}
+function normalizarColuna(h) {
+  const original = String(h == null ? '' : h).trim();
+  if (!original) return '';
+  if (MAPA_COLUNAS[original]) return MAPA_COLUNAS[original];
+  const kOrig = chave(original);
+  for (const k in MAPA_COLUNAS) { if (chave(k) === kOrig) return MAPA_COLUNAS[k]; }
+  return original;
+}
+function normalizarTipo_(t) {
+  const k = chave(t);
+  if (k.indexOf('curso') === 0) return 'Curso';
+  if (k.indexOf('programa') === 0) return 'Programa';
+  return 'Projeto';
+}
+
+/* ═══════════════ ABAS ═══════════════ */
+function canonAba_(nome) {
+  const k = chave(nome);
+  for (const c in MAPA_ABAS) { if (chave(c) === k) return c; }
+  for (const c in MAPA_ABAS) { if (MAPA_ABAS[c].some(a => chave(a) === k)) return c; }
+  throw erro_('ABA_INVALIDA', 'Aba "' + nome + '" não reconhecida.');
+}
+function defPorAba_(canon) {
+  for (const k in SHEETS) { if (SHEETS[k].name === canon) return SHEETS[k]; }
+  return null;
+}
+function getSheet(ss, canon) {
+  if (_sheetCache[canon] !== undefined) return _sheetCache[canon];
+  if (!_sheetsByKey) {
+    _sheetsByKey = {};
+    ss.getSheets().forEach(s => { const k = chave(s.getName()); if (!_sheetsByKey[k]) _sheetsByKey[k] = s; });
+  }
+  let achada = null;
+  const aliases = MAPA_ABAS[canon] || [canon];
+  for (let i = 0; i < aliases.length && !achada; i++) achada = _sheetsByKey[chave(aliases[i])] || null;
+  _sheetCache[canon] = achada;
+  return achada;
+}
+function ensureSheet_(ss, def) {
+  let sh = getSheet(ss, def.name);
+  if (!sh) {
+    sh = ss.insertSheet(def.name);
+    _sheetCache[def.name] = sh;
+    if (_sheetsByKey) _sheetsByKey[chave(def.name)] = sh;
+  }
+  if (sh.getLastRow() === 0) {
+    const hs = def.semId ? def.headers : def.headers.concat(['ID']);
+    sh.getRange(1, 1, 1, hs.length).setValues([hs]).setFontWeight('bold').setBackground('#DCEFE2');
+    sh.setFrozenRows(1);
+    delete _hdrCache[sh.getSheetId()];
+  }
+  return sh;
+}
+function obterAba_(ss, canon) {
+  const def = defPorAba_(canon);
+  const sh = getSheet(ss, canon) || (def ? ensureSheet_(ss, def) : null);
+  if (!sh) throw erro_('ABA_NAO_ENCONTRADA', 'A aba "' + canon + '" não foi encontrada na planilha.');
+  if (def) alinharEstrutura_(sh, def);
+  return sh;
+}
+function cabecalhosDeLinha_(sheet, row0) {
+  const sid = sheet.getSheetId();
+  if (_hdrCache[sid]) return _hdrCache[sid];
+  const raw = (row0 || []).map(h => String(h == null ? '' : h).trim());
+  const info = { raw: raw, canon: raw.map(normalizarColuna) };
+  if (raw.length) _hdrCache[sid] = info;
+  return info;
+}
+function cabecalhos_(sheet) {
+  const sid = sheet.getSheetId();
+  if (_hdrCache[sid]) return _hdrCache[sid];
+  const lc = Math.max(sheet.getLastColumn(), 1);
+  const raw = sheet.getRange(1, 1, 1, lc).getValues()[0].map(h => String(h == null ? '' : h).trim());
+  const info = { raw: raw, canon: raw.map(normalizarColuna) };
+  if (sheet.getLastRow() > 0) _hdrCache[sid] = info;
+  return info;
+}
+function alinharEstrutura_(sheet, def) {
+  const sid = sheet.getSheetId();
+  if (_alignedCache[sid]) return;
+  if (sheet.getLastRow() === 0) return;
+  const info = cabecalhos_(sheet);
+  const desejadas = def.semId ? def.headers : def.headers.concat(['ID']);
+  const faltam = [];
+  desejadas.forEach(h => {
+    const c = normalizarColuna(h);
+    if (info.canon.indexOf(c) === -1 && faltam.map(normalizarColuna).indexOf(c) === -1) faltam.push(h);
+  });
+  _alignedCache[sid] = true;
+  if (!faltam.length) return;
+  const ini = info.raw.length + 1;
+  if (ini + faltam.length - 1 > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), ini + faltam.length - 1 - sheet.getMaxColumns());
+  sheet.getRange(1, ini, 1, faltam.length).setValues([faltam]).setFontWeight('bold').setBackground('#DCEFE2');
+  delete _hdrCache[sid];
+}
+function acharIndiceSemestre_(keys, values) {
+  const idx = keys.indexOf('Semestre');
+  if (idx !== -1) return idx;
+  const votos = new Array(keys.length).fill(0), limite = Math.min(values.length, 100);
+  for (let c = 0; c < keys.length; c++) for (let r = 1; r < limite; r++) if (normSem(values[r][c])) votos[c]++;
+  let melhor = -1, max = 0;
+  for (let c = 0; c < keys.length; c++) if (votos[c] > max) { max = votos[c]; melhor = c; }
+  return (max >= Math.max(1, Math.floor(limite * 0.5))) ? melhor : -1;
+}
+function garantirIds_(sheet, values, keys) {
+  let idx = keys.indexOf('ID');
+  const temDado = r => r.some((c, j) => j !== idx && c !== '' && c !== null);
+  let precisa = idx === -1;
+  if (!precisa) {
+    for (let i = 1; i < values.length; i++) {
+      if (temDado(values[i]) && String(values[i][idx] || '').trim() === '') { precisa = true; break; }
+    }
+  }
+  if (!precisa) return idx;
+  const lock = LockService.getScriptLock();
+  let obtido = false;
+  if (!_lockHeld) { obtido = lock.tryLock(3000); if (!obtido) return idx; }
+  try {
+    if (idx === -1) {
+      idx = values[0].length;
+      if (idx + 1 > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), 1);
+      sheet.getRange(1, idx + 1).setValue('ID').setFontWeight('bold').setBackground('#DCEFE2');
+      values[0].push('ID'); keys.push('ID');
+      for (let i = 1; i < values.length; i++) values[i].push('');
+      delete _hdrCache[sheet.getSheetId()];
+    }
+    const col = [];
+    for (let i = 1; i < values.length; i++) {
+      let id = String(values[i][idx] || '').trim();
+      if (!id && temDado(values[i])) { id = novoId_(); values[i][idx] = id; }
+      col.push([id]);
+    }
+    if (col.length) { const rng = sheet.getRange(2, idx + 1, col.length, 1); rng.setNumberFormat('@'); rng.setValues(col); }
+  } finally { if (obtido) lock.releaseLock(); }
+  return idx;
+}
+function montarRegistro_(keys, row, linha, idxId) {
+  const o = { _linha: linha, _id: idxId > -1 ? String(row[idxId] || '').trim() : '' };
+  keys.forEach((k, c) => {
+    if (!k || k === 'ID') return;
+    const v = sanitizar(row[c]);
+    if (o[k] !== undefined && o[k] !== '' && v === '') return;
+    o[k] = v;
+  });
+  return o;
+}
+function publico_(reg) {
+  const proib = CAMPOS_PROIBIDOS.map(chave), out = {};
+  Object.keys(reg).forEach(k => { if (proib.indexOf(chave(k)) === -1) out[k] = reg[k]; });
+  return out;
+}
+function lerAba_(ss, canon, alvoSem) {
+  const cacheKey = canon + '|' + (alvoSem || '');
+  if (_abaRowsCache[cacheKey]) return _abaRowsCache[cacheKey];
+  const sheet = getSheet(ss, canon), out = [];
+  if (!sheet) { _abaRowsCache[cacheKey] = out; return out; }
+  const values = sheet.getDataRange().getValues();
+  if (!values || values.length < 2 || !values[0] || !values[0].length) {
+    if (values && values[0] && values[0].some(c => String(c || '').trim())) cabecalhosDeLinha_(sheet, values[0]);
+    _abaRowsCache[cacheKey] = out;
+    return out;
+  }
+  const info = cabecalhosDeLinha_(sheet, values[0]);
+  const keys = info.canon.slice();
+  const idxId = garantirIds_(sheet, values, keys);
+  const idxSem = acharIndiceSemestre_(keys, values);
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    if (!row.some((c, j) => j !== idxId && c !== '' && c !== null)) continue;
+    if (alvoSem && idxSem > -1) { const rs = normSem(row[idxSem]); if (rs && rs !== alvoSem) continue; }
+    out.push(montarRegistro_(keys, row, i + 1, idxId));
+  }
+  _abaRowsCache[cacheKey] = out;
+  return out;
+}
+function registrosDeLinhas_(sheet, ini, n) {
+  const info = cabecalhos_(sheet), idxId = info.canon.indexOf('ID');
+  const rows = sheet.getRange(ini, 1, n, info.raw.length).getValues();
+  return rows.map((r, i) => publico_(montarRegistro_(info.canon, r, ini + i, idxId)));
+}
+function registroDaLinha_(sheet, linha) { return registrosDeLinhas_(sheet, linha, 1)[0]; }
+function localizarLinha_(sheet, ref) {
+  const lr = sheet.getLastRow(), s = String(ref == null ? '' : ref).trim();
+  const msg = 'Este registro não foi encontrado — pode ter sido removido ou alterado por outra pessoa. Atualize a página.';
+  if (!s || lr < 2) throw erro_('LINHA_NAO_ENCONTRADA', msg);
+  const idIdx = cabecalhos_(sheet).canon.indexOf('ID');
+  if (idIdx > -1 && !/^\d+$/.test(s)) {
+    const col = sheet.getRange(2, idIdx + 1, lr - 1, 1).getValues();
+    for (let i = 0; i < col.length; i++) if (String(col[i][0]).trim() === s) return i + 2;
+    throw erro_('LINHA_NAO_ENCONTRADA', msg);
+  }
+  const n = Number(s);
+  if (n >= 2 && n <= lr) return n;
+  throw erro_('LINHA_NAO_ENCONTRADA', msg);
+}
+function inserirLinhas_(sheet, objs, canon) {
+  if (!objs.length) return [];
+  const def = defPorAba_(canon);
+  if (def) alinharEstrutura_(sheet, def);
+  const info = cabecalhos_(sheet), idIdx = info.canon.indexOf('ID'), ids = [];
+  const rows = objs.map(o => {
+    const n = {};
+    Object.keys(o).forEach(k => { n[normalizarColuna(k)] = o[k]; });
+    const id = idIdx > -1 ? novoId_() : '';
+    ids.push(id);
+    return info.canon.map((c, i) => i === idIdx ? id : ((c && n[c] !== undefined) ? paraTexto_(n[c]) : ''));
+  });
+  const ini = sheet.getLastRow() + 1, fim = ini + rows.length - 1;
+  if (fim > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), fim - sheet.getMaxRows());
+  const rng = sheet.getRange(ini, 1, rows.length, info.raw.length);
+  rng.setNumberFormat('@'); rng.setValues(rows);
+  if (canon) limparCacheAba_(canon);
+  return rows.map((r, i) => ({
+    id: ids[i],
+    linha: ini + i,
+    reg: publico_(montarRegistro_(info.canon, r, ini + i, idIdx))
+  }));
+}
+function excluirLinhas_(sheet, linhas) {
+  if (!linhas || !linhas.length) return;
+  const unicas = Array.from(new Set(linhas.map(Number).filter(n => n >= 2))).sort((a, b) => b - a);
+  if (!unicas.length) return;
+  const frozen = sheet.getFrozenRows();
+  const maxRows = sheet.getMaxRows();
+  if (maxRows - unicas.length <= frozen) {
+    sheet.insertRowsAfter(maxRows, (frozen + unicas.length + 1) - maxRows);
+  }
+  let idx = 0;
+  while (idx < unicas.length) {
+    let fim = unicas[idx], count = 1;
+    while (idx + count < unicas.length && unicas[idx + count] === fim - count) count++;
+    sheet.deleteRows(fim - count + 1, count);
+    idx += count;
+  }
+}
+
+/* ═══════════════ DOCENTES: lista, nomes, equipes ═══════════════ */
+function garantirDocentesInicializados_(ss, sh) {
+  if (!sh || sh.getLastRow() > 1) return false;
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('docentes_seeded') === '1') return false;
+  const info = cabecalhos_(sh);
+  const iN = info.canon.indexOf('Docente'), iS = info.canon.indexOf('SIAPE'), iT = info.canon.indexOf('Tipo'),
+    iC = info.canon.indexOf('Confirmado'), iA = info.canon.indexOf('Ativo');
+  if (iN < 0) return false;
+  const rows = DOCENTES_LISTA.map(d => {
+    const row = new Array(info.raw.length).fill('');
+    row[iN] = d[0];
+    if (iS > -1) row[iS] = d[1] || '';
+    if (iT > -1) row[iT] = 'Docente';
+    if (iC > -1) row[iC] = 'Sim';
+    if (iA > -1) row[iA] = 'Sim';
+    return row;
+  });
+  if (rows.length) {
+    const rng = sh.getRange(2, 1, rows.length, info.raw.length);
+    rng.setNumberFormat('@');
+    rng.setValues(rows);
+    props.setProperty('docentes_seeded', '1');
+    return true;
+  }
+  return false;
+}
+function isDocenteAtivoRaw_(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return true;
+  return !/^(n[aã]o|inativ[oa]|0|false)$/i.test(s);
+}
+function isDocenteObrigatorio_(d) {
+  return !!d && d.ativo !== false && !/substitut/i.test(String(d.tipo || ''));
+}
+function docentePayload_(d) {
+  return {
+    nome: d.nome,
+    tipo: d.tipo || 'Docente',
+    confirmado: d.confirmado,
+    ativo: d.ativo !== false,
+    temEmail: !!d.email
+  };
+}
+function carregarDocentesEsperados(ss) {
+  if (_docCache) return _docCache;
+  const ver = getVersaoProp_(), cKey = 'ssn_docs_v1_' + ver;
+  if (!_lockHeld) {
+    const cached = cacheGetJson_(cKey);
+    if (Array.isArray(cached) && cached.length) { _docCache = cached; return _docCache; }
+  }
+  let lista = [];
+  const sheet = getSheet(ss, 'Docentes');
+  const seeded = PropertiesService.getScriptProperties().getProperty('docentes_seeded') === '1';
+  const data = sheet ? sheet.getDataRange().getValues() : null;
+  if (data && data.length > 1 && data[0] && data[0].length) {
+    const info = cabecalhosDeLinha_(sheet, data[0]);
+    const keys = info.canon;
+    const iN = keys.indexOf('Docente'), iS = keys.indexOf('SIAPE'), iT = keys.indexOf('Tipo'),
+      iC = keys.indexOf('Confirmado'), iA = keys.indexOf('Ativo'), iE = keys.indexOf('Email');
+    if (iN > -1) {
+      const vistos = {};
+      for (let i = 1; i < data.length; i++) {
+        const nome = String(data[i][iN] || '').trim(), k = chave(nome);
+        if (nome && !vistos[k]) {
+          vistos[k] = 1;
+          const confRaw = iC > -1 ? String(data[i][iC] || '').trim() : 'Sim';
+          const emailRaw = iE > -1 ? limpar_(data[i][iE], 120).toLowerCase() : '';
+          lista.push({
+            nome: nome,
+            siape: iS > -1 ? soDigitos(data[i][iS]) : '',
+            tipo: iT > -1 ? String(data[i][iT] || 'Docente').trim() || 'Docente' : 'Docente',
+            confirmado: !/^pendente$/i.test(confRaw),
+            ativo: iA > -1 ? isDocenteAtivoRaw_(data[i][iA]) : true,
+            email: emailRaw && emailRaw.indexOf('@') > -1 ? emailRaw : ''
+          });
+        }
+      }
+      if (lista.length && !seeded) PropertiesService.getScriptProperties().setProperty('docentes_seeded', '1');
+    }
+  } else if (!seeded) {
+    lista = DOCENTES_LISTA.map(d => ({ nome: d[0], siape: d[1], tipo: 'Docente', confirmado: true, ativo: true, email: '' }));
+  }
+  _docCache = lista;
+  if (lista.length) cachePutJson_(cKey, lista);
+  return lista;
+}
+function mapaDocentes_(lista) {
+  const m = {};
+  (lista || []).forEach(d => { const k = chave(d.nome); if (k && !m[k]) m[k] = d; });
+  return m;
+}
+function nomeTokens_(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z\s]/g, ' ')
+    .split(/\s+/).filter(w => w.length >= 2 && ['da','de','do','das','dos','e'].indexOf(w) === -1);
+}
+function similaridadeNomes_(a, b) {
+  const ta = new Set(nomeTokens_(a)), tb = new Set(nomeTokens_(b));
+  const m = Math.max(ta.size, tb.size);
+  if (!m) return 0;
+  let c = 0; ta.forEach(t => { if (tb.has(t)) c++; });
+  return c / m;
+}
+function encontrarDocente_(nomeBusca, lista, mapa) {
+  if (!nomeBusca) return null;
+  const alvo = String(nomeBusca).trim(), k = chave(alvo);
+  if (!k) return null;
+  if (mapa && mapa[k]) return { nome: mapa[k].nome, siape: mapa[k].siape, score: 1 };
+  for (let i = 0; i < lista.length; i++) if (chave(lista[i].nome) === k) return { nome: lista[i].nome, siape: lista[i].siape, score: 1 };
+  let melhor = null, m1 = 0, m2 = 0;
+  lista.forEach(d => {
+    const s = similaridadeNomes_(alvo, d.nome);
+    if (s > m1) { m2 = m1; m1 = s; melhor = d; } else if (s > m2) m2 = s;
+  });
+  return (melhor && m1 >= 0.6 && (m1 - m2) >= 0.1) ? { nome: melhor.nome, siape: melhor.siape, score: m1 } : null;
+}
+function resolverNomeDocente_(nome, lista, mapa) {
+  const m = encontrarDocente_(nome, lista, mapa);
+  return m ? { nome: m.nome, siape: m.siape || '', matched: true, score: m.score }
+           : { nome: String(nome || '').trim(), siape: '', matched: false, score: 0 };
+}
+function dividirLista_(txt) {
+  return String(txt == null ? '' : txt).split(/\s*(?:;|\n|\||·)\s*/).map(s => s.trim()).filter(Boolean);
+}
+function unicos_(arr) {
+  const seen = {}, out = [];
+  arr.forEach(x => { const k = chave(x); if (k && !seen[k]) { seen[k] = 1; out.push(x); } });
+  return out;
+}
+function separarEquipe_(txt, docs) {
+  const internos = [], externos = [];
+  dividirLista_(txt).forEach(n => { const m = encontrarDocente_(n, docs); if (m) internos.push(m.nome); else externos.push(n); });
+  return { internos: internos, externos: externos };
+}
+function aplicarEquipe_(o, aba, docs) {
+  const campo = aba === 'Extensao' ? 'Coordenacao' : 'Pesquisadores';
+  if (aba === 'Pesquisa' && o.Coordenacao && !o.Pesquisadores) { o.Pesquisadores = o.Coordenacao; delete o.Coordenacao; }
+  const sep = separarEquipe_(o[campo], docs);
+  let internos = sep.internos.slice();
+  if (o.Docente) internos.unshift(o.Docente);
+  internos = unicos_(internos);
+  if (!o.Docente && internos.length) o.Docente = internos[0];
+  o[campo] = internos.join('; ');
+  o['Docentes Externos'] = unicos_(sep.externos.concat(dividirLista_(o['Docentes Externos']))).join('; ');
+}
+
+/* ═══════════════ AUDITORIA ═══════════════ */
+function garantirAbaAudit_(ss) {
+  return getSheet(ss, 'Audit') || ensureSheet_(ss, SHEETS.AUDIT);
+}
+function usuarioAtual_() {
+  if (_userExec !== null) return _userExec;
+  try { _userExec = Session.getActiveUser().getEmail() || Session.getEffectiveUser().getEmail() || 'desconhecido'; } catch (e) { _userExec = 'desconhecido'; }
+  return _userExec;
+}
+function registrarAuditoria_(registros) {
+  if (!registros || !registros.length) return;
+  try {
+    const sh = garantirAbaAudit_(getSS_()), u = usuarioAtual_(), ts = Utilities.formatDate(new Date(), FUSO, DATA_FMT);
+    const linhas = registros.map(r => [ts, u, r.aba || '', String(r.linha || ''), r.campo || '',
+      String(r.antigo == null ? '' : r.antigo).slice(0, 500), String(r.novo == null ? '' : r.novo).slice(0, 500), r.operacao || 'update']);
+    const ini = sh.getLastRow() + 1, rng = sh.getRange(ini, 1, linhas.length, linhas[0].length);
+    rng.setNumberFormat('@'); rng.setValues(linhas);
+  } catch (e) { Logger.log('Erro auditoria: ' + e.message); }
+}
+function getAuditoria(abaFiltro, limite) {
+  try {
+    const sh = getSheet(getSS_(), 'Audit');
+    if (!sh || sh.getLastRow() <= 1 || sh.getLastColumn() < 1) return [];
+    const max = Math.min(Number(limite) || 50, 500), lr = sh.getLastRow(), lc = sh.getLastColumn();
+    const headers = sh.getRange(1, 1, 1, lc).getValues()[0].map(h => String(h).trim());
+    const startRow = Math.max(2, lr - (abaFiltro ? Math.min(lr - 1, 1500) : max) + 1);
+    const data = sh.getRange(startRow, 1, lr - startRow + 1, lc).getValues();
+    const iA = headers.indexOf('Aba'), out = [];
+    for (let i = data.length - 1; i >= 0 && out.length < max; i--) {
+      if (abaFiltro && iA >= 0 && String(data[i][iA]).trim() !== abaFiltro) continue;
+      const o = {}; headers.forEach((h, c) => { o[h] = sanitizar(data[i][c]); }); out.push(o);
+    }
+    return out;
+  } catch (e) { return { ok: false, error: msgErro_(e, 'getAuditoria'), mensagem: msgErro_(e, 'getAuditoria') }; }
+}
+
+/* ═══════════════ VALIDAÇÃO, CATÁLOGO E CONSISTÊNCIA ═══════════════ */
+let _discCatCache = null;
+function carregarDisciplinasCatalogo_(ss) {
+  if (_discCatCache) return _discCatCache;
+  const ver = getVersaoProp_(), cKey = 'ssn_cat_v1_' + ver;
+  if (!_lockHeld) {
+    const cached = cacheGetJson_(cKey);
+    if (cached && cached.mapa && Array.isArray(cached.itens)) { _discCatCache = cached; return _discCatCache; }
+  }
+  const mapa = {}, itens = [];
+  Object.keys(DISCIPLINAS_VALIDAS).forEach(cod => {
+    const it = { codigo: cod, nome: DISCIPLINAS_VALIDAS[cod], tipo: 'Obrigatoria', enfase: '', fixa: true };
+    mapa[cod] = it;
+    itens.push(it);
+  });
+  const sh = ss ? getSheet(ss, 'DisciplinasCatalogo') : null;
+  const vals = sh ? sh.getDataRange().getValues() : null;
+  if (vals && vals.length > 1 && vals[0] && vals[0].length) {
+    const keys = vals[0].map(h => String(h || '').trim());
+    const iC = keys.indexOf('Codigo'), iN = keys.indexOf('Nome'), iT = keys.indexOf('Tipo'), iE = keys.indexOf('Enfase');
+    for (let i = 1; i < vals.length; i++) {
+      const cod = iC > -1 ? String(vals[i][iC] || '').trim().toUpperCase() : '';
+      const nome = iN > -1 ? String(vals[i][iN] || '').trim() : '';
+      if (!cod || !nome) continue;
+      const tipo = iT > -1 && /optativa/i.test(String(vals[i][iT] || '')) ? 'Optativa' : 'Obrigatoria';
+      const enfase = iE > -1 ? String(vals[i][iE] || '').trim() : '';
+      const it = { codigo: cod, nome: nome, tipo: tipo, enfase: enfase, fixa: false };
+      mapa[cod] = it;
+      const idx = itens.findIndex(x => x.codigo === cod);
+      if (idx > -1) itens[idx] = it; else itens.push(it);
+    }
+  }
+  _discCatCache = { mapa: mapa, itens: itens };
+  cachePutJson_(cKey, _discCatCache);
+  return _discCatCache;
+}
+function validarDisciplina(codigo, incluirLegado) {
+  const c = String(codigo || '').trim().toUpperCase();
+  if (!c) return { valido: false, nome: '', motivo: 'Código vazio' };
+  const cat = carregarDisciplinasCatalogo_(getSS_()).mapa;
+  if (cat[c]) return { valido: true, nome: cat[c].nome, tipo: cat[c].tipo, enfase: cat[c].enfase || '', motivo: '' };
+  if (incluirLegado && DISCIPLINAS_LEGADO[c]) return { valido: true, nome: DISCIPLINAS_LEGADO[c], tipo: 'Legado', enfase: '', motivo: '' };
+  return { valido: false, nome: '', motivo: 'Código não corresponde a nenhuma disciplina ativa do SSN/UFF' };
+}
+function chaveAlerta_(a) { return [a.tipo,a.aba,a.codigo||a.valor||a.docente,a.detalhe].map(chave).join('|'); }
+function lerAlertasConferidos_(ss, sem) {
+  const sh = getSheet(ss, 'AlertasConferidos'), out = {};
+  if (!sh) return out;
+  const v = sh.getDataRange().getValues();
+  if (!v || v.length < 2 || !v[0] || v[0].length < 2) return out;
+  for (let i = 1; i < v.length; i++) {
+    if (normSem(v[i][0]) === sem) out[String(v[i][1])] = String(v[i][2] || 'validado');
+  }
+  return out;
+}
+function registrarResolucaoAlerta_(ss, sem, chaves, acao, audExtra) {
+  const sh = obterAba_(ss, 'AlertasConferidos'), existentes = lerAlertasConferidos_(ss, sem), novos = [], aud = (audExtra || []).slice();
+  const tipoAcao = acao === 'excluido' ? 'excluido' : 'validado';
+  const opAudit = tipoAcao === 'excluido' ? 'delete_alert' : 'validate_alert';
+  const rotAudit = tipoAcao === 'excluido' ? 'Alerta excluído' : 'Alerta validado';
+  const u = usuarioAtual_(), agora = new Date();
+  (chaves || []).forEach(k => {
+    const x = String(k || '').trim();
+    if (x && !existentes[x]) {
+      novos.push({ Semestre: sem, Chave: x, Acao: tipoAcao, DataValidação: agora, Usuario: u });
+      existentes[x] = tipoAcao;
+      aud.push({ aba: 'Alertas', linha: sem, campo: rotAudit, antigo: 'Ativo', novo: x.slice(0, 120), operacao: opAudit });
+    }
+  });
+  if (novos.length) inserirLinhas_(sh, novos, 'AlertasConferidos');
+  registrarAuditoria_(aud);
+  return novos.length;
+}
+function validarAlertas(semestre, chaves, acao) {
+  return exec_({ nome: 'validarAlertas', semFlush: true }, function () {
+    const ss = getSS_(), sem = normSem(semestre);
+    if (!sem) throw erro_('SEMESTRE_INVALIDO', 'Semestre inválido.');
+    const n = registrarResolucaoAlerta_(ss, sem, chaves, acao);
+    return { conferidos: n, acao: acao === 'excluido' ? 'excluido' : 'validado' };
+  });
+}
+function incluirDisciplinaCatalogo(codigo, nome, tipo, enfase, chaveAlerta, semestre) {
+  return exec_({ nome: 'incluirDisciplinaCatalogo' }, function () {
+    const ss = getSS_(), cod = limpar_(codigo, 20).toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    const nm = limpar_(nome, 240);
+    const tp = /optativa/i.test(String(tipo || '')) ? 'Optativa' : 'Obrigatoria';
+    const enf = tp === 'Optativa' ? limpar_(enfase, 200) : '';
+    if (!cod || cod.length < 2) throw erro_('CODIGO_INVALIDO', 'Informe um código válido para a disciplina (ex.: SSN00401).');
+    if (!nm) throw erro_('NOME_INVALIDO', 'Informe o nome da disciplina.');
+    if (tp === 'Optativa' && !enf) throw erro_('ENFASE_OBRIGATORIA', 'Informe a ênfase / área de especialização da disciplina optativa.');
+    const sh = obterAba_(ss, 'DisciplinasCatalogo'), info = cabecalhos_(sh);
+    const lr = sh.getLastRow(), lc = Math.max(sh.getLastColumn(), info.raw.length);
+    const vals = lr > 0 ? sh.getRange(1, 1, lr, lc).getValues() : [info.raw];
+    const keys = vals[0].map(h => String(h || '').trim());
+    const iC = keys.indexOf('Codigo'), iN = keys.indexOf('Nome'), iT = keys.indexOf('Tipo'), iE = keys.indexOf('Enfase'), iA = keys.indexOf('AdicionadoPor'), iD = keys.indexOf('DataInclusao');
+    const u = usuarioAtual_(), agora = paraTexto_(new Date());
+    let linha = -1;
+    for (let i = 1; i < vals.length; i++) if (String(vals[i][iC] || '').trim().toUpperCase() === cod) { linha = i + 1; break; }
+    const aud = [];
+    if (linha > -1) {
+      const rowArr = vals[linha - 1].slice();
+      if (iN > -1) rowArr[iN] = nm;
+      if (iT > -1) rowArr[iT] = tp;
+      if (iE > -1) rowArr[iE] = enf;
+      if (iA > -1) rowArr[iA] = u;
+      if (iD > -1) rowArr[iD] = agora;
+      sh.getRange(linha, 1, 1, rowArr.length).setNumberFormat('@').setValues([rowArr.map(v => v == null ? '' : String(v))]);
+      aud.push({ aba: 'DisciplinasCatalogo', linha: linha, campo: cod, antigo: 'Atualização', novo: nm + ' (' + tp + (enf ? ' · ' + enf : '') + ')', operacao: 'update' });
+    } else {
+      const ins = inserirLinhas_(sh, [{ Codigo: cod, Nome: nm, Tipo: tp, Enfase: enf, AdicionadoPor: u, DataInclusao: agora }], 'DisciplinasCatalogo');
+      aud.push({ aba: 'DisciplinasCatalogo', linha: ins[0].linha, campo: cod, antigo: '', novo: nm + ' (' + tp + (enf ? ' · ' + enf : '') + ')', operacao: 'insert' });
+    }
+    _discCatCache = null;
+    const sem = normSem(semestre);
+    if (chaveAlerta && sem) registrarResolucaoAlerta_(ss, sem, [chaveAlerta], 'validado', aud);
+    else registrarAuditoria_(aud);
+    return { item: { codigo: cod, nome: nm, tipo: tp, enfase: enf }, catalogo: carregarDisciplinasCatalogo_(ss).itens };
+  });
+}
+function confirmarDocenteCadastro(nomeAlvo, acao, novoNome, novoTipo, chaveAlerta, semestre, siapeOpt, emailOpt) {
+  return exec_({ nome: 'confirmarDocenteCadastro' }, function () {
+    const ss = getSS_(), sh = obterAba_(ss, 'Docentes');
+    garantirDocentesInicializados_(ss, sh);
+    alinharEstrutura_(sh, SHEETS.DOCENTES);
+    const info = cabecalhos_(sh), lr = sh.getLastRow(), lc = Math.max(sh.getLastColumn(), info.raw.length);
+    const dados = lr > 0 ? sh.getRange(1, 1, lr, lc).getValues() : [info.raw];
+    const iN = info.canon.indexOf('Docente'), iS = info.canon.indexOf('SIAPE'), iT = info.canon.indexOf('Tipo'),
+      iC = info.canon.indexOf('Confirmado'), iA = info.canon.indexOf('Ativo'), iE = info.canon.indexOf('Email');
+    if (iN < 0) throw erro_('CADASTRO_DOCENTE', 'A aba Docentes precisa ter a coluna Docente.');
+    const limparSub = s => String(s || '').replace(/\s*\(substituto\/a\)\s*$/i, '').trim();
+    const alvoClean = limpar_(limparSub(nomeAlvo), 120);
+    const kAlvo = chave(alvoClean), kOrig = chave(nomeAlvo);
+    const linhasMatch = [];
+    for (let i = 1; i < dados.length; i++) {
+      const kd = chave(dados[i][iN]);
+      const kdClean = chave(limparSub(dados[i][iN]));
+      if (kd && (kd === kAlvo || kd === kOrig || kdClean === kAlvo)) linhasMatch.push(i + 1);
+    }
+    const nomeFinal = limpar_(limparSub(novoNome) || alvoClean, 120).toUpperCase();
+    const tipoFinal = /substitut/i.test(String(novoTipo || '')) ? 'Substituto' : 'Docente';
+    const semRef = normSem(semestre);
+    const aud = [];
+
+    if (acao === 'remover') {
+      if (linhasMatch.length) {
+        const ants = linhasMatch.map(l => String(dados[l - 1][iN] || '')).filter(Boolean).join(', ');
+        excluirLinhas_(sh, linhasMatch);
+        aud.push({ aba: 'Docentes', linha: linhasMatch[0], campo: 'Docente', antigo: ants, novo: '', operacao: 'delete' });
+      } else {
+        aud.push({ aba: 'Docentes', linha: '-', campo: 'Docente', antigo: alvoClean || String(nomeAlvo || ''), novo: 'Descartado dos alertas', operacao: 'delete' });
+      }
+      PropertiesService.getScriptProperties().setProperty('docentes_seeded', '1');
+      _docCache = null;
+      if (chaveAlerta && semRef) registrarResolucaoAlerta_(ss, semRef, [chaveAlerta], 'excluido', aud);
+      else registrarAuditoria_(aud);
+      const docsRes = carregarDocentesEsperados(ss);
+      const outR = { removido: true, removidos: linhasMatch.length, docentes: docsRes.map(docentePayload_) };
+      if (semRef) outR.pendentes = calcularPendentes_(ss, semRef, docsRes).map(d => ({ nome: d.nome }));
+      return outR;
+    }
+
+    if (!nomeFinal) throw erro_('NOME_INVALIDO', 'Informe o nome completo do docente.');
+
+    if (acao === 'inativar' || acao === 'reativar') {
+      const novoAtivo = acao === 'reativar';
+      const valAtivo = novoAtivo ? 'Sim' : 'Não';
+      if (linhasMatch.length) {
+        const linha = linhasMatch[0];
+        const rowArr = dados[linha - 1].slice();
+        while (rowArr.length < info.raw.length) rowArr.push('');
+        const antAtivo = (iA > -1 && !isDocenteAtivoRaw_(rowArr[iA])) ? 'Não' : 'Sim';
+        if (iA > -1) rowArr[iA] = valAtivo;
+        if (iC > -1 && !String(rowArr[iC] || '').trim()) rowArr[iC] = 'Sim';
+        sh.getRange(linha, 1, 1, rowArr.length).setNumberFormat('@').setValues([rowArr.map(v => v == null ? '' : String(v))]);
+        aud.push({ aba: 'Docentes', linha: linha, campo: 'Ativo', antigo: antAtivo, novo: valAtivo + ' (' + String(rowArr[iN] || nomeFinal) + ')', operacao: 'update' });
+      } else {
+        const ins = inserirLinhas_(sh, [{ Docente: nomeFinal, SIAPE: soDigitos(siapeOpt || ''), Tipo: tipoFinal, Confirmado: 'Sim', Ativo: valAtivo, Email: '' }], 'Docentes');
+        PropertiesService.getScriptProperties().setProperty('docentes_seeded', '1');
+        aud.push({ aba: 'Docentes', linha: ins[0].linha, campo: 'Ativo', antigo: '', novo: valAtivo + ' (' + nomeFinal + ')', operacao: 'insert' });
+      }
+      _docCache = null;
+      if (chaveAlerta && semRef) registrarResolucaoAlerta_(ss, semRef, [chaveAlerta], 'validado', aud);
+      else registrarAuditoria_(aud);
+      const docsAt = carregarDocentesEsperados(ss);
+      const outA = { atualizado: true, nome: nomeFinal, ativo: novoAtivo, docentes: docsAt.map(docentePayload_) };
+      if (semRef) outA.pendentes = calcularPendentes_(ss, semRef, docsAt).map(d => ({ nome: d.nome }));
+      return outA;
+    }
+
+    if (acao === 'email') {
+      const em = limpar_(emailOpt, 120).toLowerCase();
+      if (em && !emailValido_(em)) throw erro_('EMAIL_INVALIDO', 'Informe um e-mail institucional válido (@uff.br ou @id.uff.br) ou deixe em branco para limpar.');
+      if (linhasMatch.length) {
+        const linha = linhasMatch[0];
+        const rowArr = dados[linha - 1].slice();
+        while (rowArr.length < info.raw.length) rowArr.push('');
+        if (iE > -1) rowArr[iE] = em;
+        sh.getRange(linha, 1, 1, rowArr.length).setNumberFormat('@').setValues([rowArr.map(v => v == null ? '' : String(v))]);
+        aud.push({ aba: 'Docentes', linha: linha, campo: 'Email', antigo: String(rowArr[iN] || nomeFinal), novo: em ? 'E-mail cadastrado' : 'E-mail removido', operacao: 'update' });
+      } else {
+        const ins = inserirLinhas_(sh, [{ Docente: nomeFinal, SIAPE: soDigitos(siapeOpt || ''), Tipo: tipoFinal, Confirmado: 'Sim', Ativo: 'Sim', Email: em }], 'Docentes');
+        PropertiesService.getScriptProperties().setProperty('docentes_seeded', '1');
+        aud.push({ aba: 'Docentes', linha: ins[0].linha, campo: 'Email', antigo: '', novo: em ? 'E-mail cadastrado' : '', operacao: 'insert' });
+      }
+      registrarAuditoria_(aud);
+      _docCache = null;
+      const docsEm = carregarDocentesEsperados(ss);
+      return { atualizado: true, nome: nomeFinal, temEmail: !!em, docentes: docsEm.map(docentePayload_) };
+    }
+
+    const emailIn = emailOpt !== undefined && emailOpt !== null ? limpar_(emailOpt, 120).toLowerCase() : null;
+    if (emailIn && !emailValido_(emailIn)) throw erro_('EMAIL_INVALIDO', 'Informe um e-mail institucional válido (@uff.br ou @id.uff.br).');
+    const siapeLimpo = soDigitos(siapeOpt || '');
+    let ativoFinal = true;
+    if (linhasMatch.length) {
+      const linha = linhasMatch[0];
+      const antNome = String(dados[linha - 1][iN] || '');
+      const rowArr = dados[linha - 1].slice();
+      while (rowArr.length < info.raw.length) rowArr.push('');
+      rowArr[iN] = nomeFinal;
+      if (iS > -1 && siapeLimpo) rowArr[iS] = siapeLimpo;
+      if (iT > -1) rowArr[iT] = tipoFinal;
+      if (iC > -1) rowArr[iC] = 'Sim';
+      if (iA > -1) {
+        if (!String(rowArr[iA] || '').trim()) rowArr[iA] = 'Sim';
+        ativoFinal = isDocenteAtivoRaw_(rowArr[iA]);
+      }
+      if (iE > -1 && emailIn !== null && emailIn !== '') rowArr[iE] = emailIn;
+      sh.getRange(linha, 1, 1, rowArr.length).setNumberFormat('@').setValues([rowArr.map(v => v == null ? '' : String(v))]);
+      if (linhasMatch.length > 1) excluirLinhas_(sh, linhasMatch.slice(1));
+      aud.push({ aba: 'Docentes', linha: linha, campo: 'Confirmado', antigo: antNome, novo: nomeFinal + ' (' + tipoFinal + ' · Confirmado)', operacao: 'confirm_docente' });
+    } else {
+      const ins = inserirLinhas_(sh, [{ Docente: nomeFinal, SIAPE: siapeLimpo, Tipo: tipoFinal, Confirmado: 'Sim', Ativo: 'Sim', Email: emailIn || '' }], 'Docentes');
+      PropertiesService.getScriptProperties().setProperty('docentes_seeded', '1');
+      aud.push({ aba: 'Docentes', linha: ins[0].linha, campo: 'Docente', antigo: '', novo: nomeFinal + ' (' + tipoFinal + ')', operacao: 'insert' });
+    }
+    _docCache = null;
+    if (chaveAlerta && semRef) registrarResolucaoAlerta_(ss, semRef, [chaveAlerta], 'validado', aud);
+    else registrarAuditoria_(aud);
+    const docsConf = carregarDocentesEsperados(ss);
+    const outC = { confirmado: true, nome: nomeFinal, tipo: tipoFinal, ativo: ativoFinal, docentes: docsConf.map(docentePayload_) };
+    if (semRef) outC.pendentes = calcularPendentes_(ss, semRef, docsConf).map(d => ({ nome: d.nome }));
+    return outC;
+  });
+}
+function registrarGrupoProjeto_(grupos, aba, titulo, campo, row, equipeCampo) {
+  const k = chave(titulo);
+  if (!k) return;
+  if (!grupos[k]) grupos[k] = { titulo: titulo, aba: aba, campo: campo, rows: [], docs: [], docsKeys: {} };
+  const g = grupos[k];
+  const ref = row._id || String(row._linha);
+  g.rows.push({ ref: ref, linha: row._linha, docente: row.Docente || '', equipe: row[equipeCampo] || '', externos: row['Docentes Externos'] || '', valor: titulo, tipo: row.Tipo || '' });
+  const candidatos = [];
+  if (row.Docente) candidatos.push(row.Docente);
+  dividirLista_(row[equipeCampo]).forEach(n => candidatos.push(n));
+  candidatos.forEach(n => {
+    const dk = chave(n);
+    if (dk && !g.docsKeys[dk]) { g.docsKeys[dk] = 1; g.docs.push(n); }
+  });
+}
+const NUC_STOP_WORDS_ = {
+  de:1, da:1, do:1, das:1, dos:1, e:1, em:1, no:1, na:1, nos:1, nas:1, para:1, por:1, com:1,
+  o:1, a:1, os:1, as:1, sobre:1, grupo:1, nucleo:1, estudos:1, estudo:1, pesquisa:1, pesquisas:1, laboratorio:1, observatorio:1
+};
+function limpoNuc_(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function tokensNuc_(s) {
+  const todos = limpoNuc_(s).split(' ').filter(w => w.length >= 2);
+  const sig = todos.filter(w => !NUC_STOP_WORDS_[w]);
+  return sig.length ? sig : todos;
+}
+function siglaNuc_(s) {
+  return limpoNuc_(s).split(' ').filter(w => w.length >= 3 && !{ de:1, da:1, do:1, das:1, dos:1, em:1, no:1, na:1, com:1, para:1, por:1 }[w])
+    .map(w => w[0]).join('');
+}
+function nucleosParecidos_(t1, t2) {
+  const a = limpoNuc_(t1), b = limpoNuc_(t2);
+  if (!a || !b || a === b) return false;
+  const minLen = Math.min(a.length, b.length);
+  if (minLen >= 5 && (a.indexOf(b) > -1 || b.indexOf(a) > -1)) return true;
+  const wa = a.split(' ').filter(Boolean), wb = b.split(' ').filter(Boolean);
+  if (wa.length === 1 && wa[0].length >= 2 && wa[0].length <= 10) {
+    const sgB = siglaNuc_(t2);
+    if (sgB && (sgB === wa[0] || sgB.indexOf(wa[0]) === 0)) return true;
+  }
+  if (wb.length === 1 && wb[0].length >= 2 && wb[0].length <= 10) {
+    const sgA = siglaNuc_(t1);
+    if (sgA && (sgA === wb[0] || sgA.indexOf(wb[0]) === 0)) return true;
+  }
+  const ta = tokensNuc_(t1), tb = tokensNuc_(t2);
+  if (!ta.length || !tb.length) return false;
+  let inter = 0;
+  ta.forEach(x => {
+    if (tb.some(y => x === y || (x.length >= 5 && y.length >= 5 && (x.indexOf(y) === 0 || y.indexOf(x) === 0)))) inter++;
+  });
+  const menor = Math.min(ta.length, tb.length);
+  if (menor === 1 && inter === 1 && ta[0].length >= 5 && tb[0].length >= 5) return true;
+  return inter >= 2 && (inter / menor) >= 0.5;
+}
+function computarConsistencia_(ss, sem, docs, cat, dadosPorAba) {
+  const docsMapa = mapaDocentes_(docs);
+  const alertas = [], visto = {}, projPesquisa = {}, projExtensao = {};
+  docs.forEach(d => {
+    if (!d.confirmado && d.ativo !== false) {
+      alertas.push({
+        tipo: 'novo_docente_confirmacao',
+        severidade: 'info',
+        aba: 'Docentes',
+        docente: d.nome,
+        tipoDocente: d.tipo || 'Docente',
+        detalhe: 'Novo docente (' + (d.tipo || 'Docente') + ') incluído automaticamente na planilha: "' + d.nome + '". Confirme ou edite o cadastro para oficializar.'
+      });
+    }
+  });
+  ABAS_DADOS.forEach(canon => {
+    const cont = {}, nomes = {};
+    const rows = (dadosPorAba && dadosPorAba[canon]) || lerAba_(ss, canon, sem);
+    rows.forEach(r => {
+      if (canon === 'Disciplinas') {
+        const cod = String(r['Cod Disciplina'] || '').trim().toUpperCase();
+        if (cod && !cat[cod]) alertas.push({
+          tipo: 'codigo_invalido', severidade: 'erro', aba: canon, linha: r._linha, id: r._id, ref: r._id || String(r._linha),
+          docente: r.Docente || '', codigo: cod, nomeDisciplina: r.Disciplina || '', turno: r.Turno || '',
+          detalhe: 'Código "' + cod + '" (' + (r.Disciplina || 'sem nome') + ') informado por ' + (r.Docente || 'docente') + ' não existe na listagem. Confira o item e inclua como nova obrigatória ou optativa (com ênfase).'
+        });
+      }
+      if (canon === 'Pesquisa') {
+        const ng = String(r['Nucleo/Grupo'] || '').trim();
+        if (ng) registrarGrupoProjeto_(projPesquisa, 'Pesquisa', ng, 'Nucleo/Grupo', r, 'Pesquisadores');
+      }
+      if (canon === 'Extensao') {
+        const ta = String(r['Titulo da Acao'] || '').trim();
+        if (ta) registrarGrupoProjeto_(projExtensao, 'Extensao', ta, 'Titulo da Acao', r, 'Coordenacao');
+      }
+      const nome = String(r.Docente || '').trim();
+      if (!nome) return;
+      const k = canon + '|' + chave(nome);
+      if (!visto[k]) {
+        visto[k] = 1;
+        const nomeLimpo = nome.replace(/\s*\(substituto\/a\)\s*$/i, '');
+        const m = encontrarDocente_(nomeLimpo, docs, docsMapa);
+        if (/substitut/i.test(nome) && (!m || !docs.some(x => chave(x.nome) === chave(m.nome) && x.confirmado))) {
+          if (!docs.some(x => !x.confirmado && chave(x.nome) === chave(nomeLimpo))) {
+            alertas.push({ tipo: 'substituto', severidade: 'info', aba: canon, linha: r._linha, id: r._id, docente: nome, tipoDocente: 'Substituto', detalhe: 'Docente substituto(a) "' + nome + '" — confirme a inclusão na base.' });
+          }
+        } else if (!m) {
+          alertas.push({ tipo: 'nome_nao_casado', severidade: 'aviso', aba: canon, linha: r._linha, id: r._id, docente: nome, tipoDocente: 'Docente', detalhe: 'Nome "' + nome + '" não consta na lista oficial. Você pode confirmar a inclusão na base.' });
+        } else if (m.score < 1) {
+          alertas.push({ tipo: 'nome_aproximado', severidade: 'info', aba: canon, linha: r._linha, id: r._id, docente: nome, detalhe: 'Grafia diferente da oficial: "' + m.nome + '".' });
+        }
+      }
+      if (['Identificacao','Optativas','Orientacao','Licencas','Sugestoes'].indexOf(canon) > -1) {
+        const kk = chave(nome); cont[kk] = (cont[kk] || 0) + 1; nomes[kk] = nome;
+      }
+    });
+    Object.keys(cont).forEach(k => {
+      if (cont[k] > 1) alertas.push({ tipo: 'duplicado', severidade: 'aviso', aba: canon, docente: nomes[k], detalhe: nomes[k] + ' tem ' + cont[k] + ' registros em ' + canon + '.' });
+    });
+  });
+
+  Object.keys(projPesquisa).forEach(k => {
+    const g = projPesquisa[k];
+    if (g.rows.length > 1 || g.docs.length >= 2) {
+      const dup = g.rows.length > 1;
+      alertas.push({
+        tipo: dup ? 'nucleo_duplicado_compartilhado' : 'nucleo_compartilhado',
+        severidade: dup ? 'aviso' : 'info',
+        aba: 'Pesquisa',
+        campo: 'Nucleo/Grupo',
+        valor: g.titulo,
+        docente: g.docs.join('; '),
+        refs: g.rows.map(x => x.ref),
+        registros: g.rows,
+        detalhe: dup
+          ? g.rows.length + ' preenchimentos no Núcleo/Grupo "' + g.titulo + '" com ' + g.docs.length + ' docente(s) envolvido(s): ' + g.docs.join('; ') + '. Edite o Núcleo/Grupo se necessário; na impressão será exibido apenas 1 projeto com toda a equipe.'
+          : g.docs.length + ' docentes participam do Núcleo/Grupo "' + g.titulo + '": ' + g.docs.join('; ') + '. Você pode editar o Núcleo/Grupo abaixo se necessário.'
+      });
+    }
+  });
+
+  const pKeys = Object.keys(projPesquisa);
+  const pVis = {};
+  for (let i = 0; i < pKeys.length; i++) {
+    if (pVis[pKeys[i]]) continue;
+    const comp = [pKeys[i]];
+    pVis[pKeys[i]] = 1;
+    for (let q = 0; q < comp.length; q++) {
+      const cur = projPesquisa[comp[q]];
+      for (let j = 0; j < pKeys.length; j++) {
+        if (pVis[pKeys[j]]) continue;
+        if (nucleosParecidos_(cur.titulo, projPesquisa[pKeys[j]].titulo)) {
+          pVis[pKeys[j]] = 1;
+          comp.push(pKeys[j]);
+        }
+      }
+    }
+    if (comp.length >= 2) {
+      const titulosC = [], docsC = [], seenDC = {}, rowsC = [];
+      let maisLongo = '';
+      comp.forEach(pk => {
+        const g = projPesquisa[pk];
+        if (g.titulo && titulosC.indexOf(g.titulo) === -1) titulosC.push(g.titulo);
+        if (String(g.titulo || '').length > maisLongo.length) maisLongo = g.titulo;
+        g.docs.forEach(d => { const dk = chave(d); if (dk && !seenDC[dk]) { seenDC[dk] = 1; docsC.push(d); } });
+        g.rows.forEach(rw => rowsC.push(rw));
+      });
+      alertas.push({
+        tipo: 'nucleo_parecido',
+        severidade: 'aviso',
+        aba: 'Pesquisa',
+        campo: 'Nucleo/Grupo',
+        valor: maisLongo || titulosC[0] || '',
+        titulos: titulosC,
+        docente: docsC.join('; '),
+        refs: rowsC.map(x => x.ref),
+        registros: rowsC,
+        detalhe: 'Respostas curtas, incompletas ou parecidas em Núcleo/Grupo: ' + titulosC.map(t => '"' + t + '"').join(' e ') + ' (' + docsC.join('; ') + '). Deseja agrupar essas respostas em uma única linha na visualização do painel e na impressão?'
+      });
+    }
+  }
+
+  Object.keys(projExtensao).forEach(k => {
+    const g = projExtensao[k];
+    if (g.rows.length > 1 || g.docs.length >= 2) {
+      const dup = g.rows.length > 1;
+      alertas.push({
+        tipo: dup ? 'acao_duplicada_compartilhada' : 'acao_compartilhada',
+        severidade: dup ? 'aviso' : 'info',
+        aba: 'Extensao',
+        campo: 'Titulo da Acao',
+        valor: g.titulo,
+        docente: g.docs.join('; '),
+        refs: g.rows.map(x => x.ref),
+        registros: g.rows,
+        detalhe: dup
+          ? g.rows.length + ' preenchimentos para a Ação de Extensão "' + g.titulo + '" com ' + g.docs.length + ' docente(s) envolvido(s): ' + g.docs.join('; ') + '. Edite o título da ação se necessário; na impressão será exibida apenas 1 ação com toda a coordenação.'
+          : g.docs.length + ' docentes participam da Ação de Extensão "' + g.titulo + '": ' + g.docs.join('; ') + '. Você pode editar a ação abaixo se necessário.'
+      });
+    }
+  });
+
+  const validos = lerAlertasConferidos_(ss, sem);
+  const visiveis = [];
+  alertas.forEach(a => {
+    a.chave = chaveAlerta_(a);
+    a.validado = !!validos[a.chave];
+    if (!a.validado) visiveis.push(a);
+  });
+  return {
+    semestre: sem,
+    alertas: visiveis,
+    resumo: {
+      total: visiveis.length,
+      erros: visiveis.filter(a => a.severidade === 'erro').length,
+      avisos: visiveis.filter(a => a.severidade === 'aviso').length,
+      infos: visiveis.filter(a => a.severidade === 'info').length
+    }
+  };
+}
+function verificarConsistencia(semestreAlvo) {
+  return ler_('verificarConsistencia', function () {
+    const sem = normSem(semestreAlvo) || semestreAtual();
+    const ver = getVersaoProp_(), cKey = 'ssn_alert_v1_' + ver + '_' + sem;
+    const cached = cacheGetJson_(cKey);
+    if (cached && Array.isArray(cached.alertas)) return cached;
+    const ss = getSS_(), docs = carregarDocentesEsperados(ss), cat = carregarDisciplinasCatalogo_(ss).mapa;
+    const res = computarConsistencia_(ss, sem, docs, cat, null);
+    cachePutJson_(cKey, res);
+    return res;
+  });
+}
+
+/* ═══════════════ LEITURA (Dashboard) ═══════════════ */
+function listarSemestresExistentes(ss) {
+  const set = {}, ano = new Date().getFullYear();
+  for (let y = 2022; y <= ano + 1; y++) { set[y + '.1'] = 1; set[y + '.2'] = 1; }
+  set[semestreAtual()] = 1;
+  const sh = getSheet(ss, 'Semestres');
+  const vals = sh ? sh.getDataRange().getValues() : null;
+  if (vals && vals.length > 1 && vals[0]) {
+    const idx = cabecalhosDeLinha_(sh, vals[0]).canon.indexOf('Semestre');
+    if (idx > -1) for (let i = 1; i < vals.length; i++) { const s = normSem(vals[i][idx]); if (s) set[s] = 1; }
+  }
+  return Object.keys(set).sort().reverse();
+}
+function carregarValidacoesSemestre_(ss, semestre) {
+  const sh = getSheet(ss, 'Validações');
+  const vals = sh ? sh.getDataRange().getValues() : null;
+  if (!vals || vals.length < 2 || !vals[0] || vals[0].length < 2) return { lista: [], detalhes: [] };
+  const alvo = normSem(semestre), info = cabecalhosDeLinha_(sh, vals[0]);
+  const lista = [], detalhes = [], porChave = {};
+  const iS = info.canon.indexOf('Semestre'), iN = info.canon.indexOf('Docente'), iP = info.canon.indexOf('SIAPE'),
+    iD = info.canon.indexOf('DataValidação'), iC = info.canon.indexOf('Cargo'),
+    iCO = info.canon.indexOf('Cargo (Outro)'), iCF = info.canon.indexOf('Cargo/Função');
+  if (iS === -1 || iN === -1) return { lista: lista, detalhes: detalhes };
+  for (let i = 1; i < vals.length; i++) {
+    const r = vals[i];
+    if (normSem(r[iS]) !== alvo) continue;
+    const nm = String(r[iN] || '').trim();
+    if (!nm) continue;
+    lista.push(nm);
+    if (iP > -1 && r[iP]) lista.push(soDigitos(r[iP]));
+    const kn = chave(nm);
+    const det = {
+      nome: nm,
+      dataValidacao: iD > -1 ? formatDataHora_(r[iD]) : '',
+      cargo: iC > -1 ? limpar_(r[iC], 120) : '',
+      cargoOutro: iCO > -1 ? limpar_(r[iCO], 40) : '',
+      cargoFuncao: iCF > -1 ? limpar_(r[iCF], 80) : ''
+    };
+    if (porChave[kn] === undefined) {
+      porChave[kn] = detalhes.length;
+      detalhes.push(det);
+    } else {
+      detalhes[porChave[kn]] = det;
+    }
+  }
+  return { lista: lista, detalhes: detalhes };
+}
+function carregarDocentesValidados(ss, semestre) {
+  return carregarValidacoesSemestre_(ss, semestre).lista;
+}
+function carregarDadosTodasAbas(ss, semestre) {
+  const alvo = normSem(semestre), res = {};
+  ABAS_DADOS.forEach(c => { res[c] = lerAba_(ss, c, alvo).map(publico_); });
+  return res;
+}
+function calcularPendentes_(ss, sem, docs, identRowsOpt, validadosOpt) {
+  const docsMapa = mapaDocentes_(docs);
+  const identRows = identRowsOpt || lerAba_(ss, 'Identificacao', sem);
+  const validados = validadosOpt || carregarDocentesValidados(ss, sem);
+  const valSet = {};
+  validados.forEach(v => {
+    const raw = String(v || '').trim();
+    if (!raw) return;
+    valSet[chave(raw)] = 1;
+    valSet[chave(raw.replace(/\s*\(substituto\/a\)\s*$/i, ''))] = 1;
+  });
+  const respSiape = {}, respNome = {};
+  identRows.forEach(r => {
+    const s = soDigitos(r.SIAPE); if (s) respSiape[s] = 1;
+    const m = encontrarDocente_(String(r.Docente || '').replace(/\s*\(substituto\/a\)\s*$/i, ''), docs, docsMapa);
+    if (m) respNome[chave(m.nome)] = 1;
+  });
+  return docs.filter(isDocenteObrigatorio_).filter(d =>
+    !respSiape[soDigitos(d.siape)] && !respNome[chave(d.nome)] && !valSet[chave(d.nome)] && !valSet[soDigitos(d.siape)]
+  );
+}
+function getDashboardData(semestreAlvo) {
+  return ler_('getDashboardData', function () {
+    const sem = normSem(semestreAlvo) || semestreAtual();
+    const ver = getVersaoProp_(), cKey = 'ssn_dash_v2_' + ver + '_' + sem;
+    const cached = cacheGetJson_(cKey);
+    if (cached && cached.abas && Array.isArray(cached.validadosDetalhes)) return cached;
+    const ss = getSS_(), semestres = listarSemestresExistentes(ss);
+    const docs = carregarDocentesEsperados(ss), catObj = carregarDisciplinasCatalogo_(ss);
+    const completo = {};
+    ABAS_DADOS.forEach(c => { completo[c] = lerAba_(ss, c, sem); });
+    const valObj = carregarValidacoesSemestre_(ss, sem);
+    const pendentes = calcularPendentes_(ss, sem, docs, completo.Identificacao, valObj.lista).map(d => ({ nome: d.nome }));
+    const abas = {};
+    ABAS_DADOS.forEach(c => { abas[c] = completo[c].map(publico_); });
+    const alertas = computarConsistencia_(ss, sem, docs, catObj.mapa, completo);
+    const res = {
+      semestre: sem, semestres: semestres, esperados: docs.map(docentePayload_),
+      disciplinasCatalogo: catObj.itens, validados: valObj.lista, validadosDetalhes: valObj.detalhes,
+      pendentes: pendentes, abas: abas, alertas: alertas, versao: ver
+    };
+    cachePutJson_(cKey, res);
+    cachePutJson_('ssn_alert_v1_' + ver + '_' + sem, alertas);
+    return res;
+  });
+}
+function getEmailsPendentes(semestreAlvo) {
+  return ler_('getEmailsPendentes', function () {
+    const ss = getSS_();
+    const sem = normSem(semestreAlvo) || semestreAtual();
+    const docs = carregarDocentesEsperados(ss);
+    const pendentes = calcularPendentes_(ss, sem, docs);
+    const emailHistPorDoc = {}, emailHistPorSiape = {};
+    const shId = getSheet(ss, 'Identificacao');
+    if (shId && shId.getLastRow() > 1 && shId.getLastColumn() > 0) {
+      const vals = shId.getRange(1, 1, shId.getLastRow(), shId.getLastColumn()).getValues();
+      const keys = vals[0].map(normalizarColuna);
+      const iE = keys.indexOf('Email'), iD = keys.indexOf('Docente'), iS = keys.indexOf('SIAPE');
+      if (iE > -1 && (iD > -1 || iS > -1)) {
+        for (let i = vals.length - 1; i >= 1; i--) {
+          const em = limpar_(vals[i][iE], 120).toLowerCase();
+          if (!em || em.indexOf('@') < 0) continue;
+          if (iS > -1) {
+            const sp = soDigitos(vals[i][iS]);
+            if (sp && !emailHistPorSiape[sp]) emailHistPorSiape[sp] = em;
+          }
+          if (iD > -1) {
+            const nmRaw = String(vals[i][iD] || '').replace(/\s*\(substituto\/a\)\s*$/i, '').trim();
+            const kn = chave(nmRaw);
+            if (kn && !emailHistPorDoc[kn]) emailHistPorDoc[kn] = em;
+          }
+        }
+      }
+    }
+    const emails = [], seenEmail = {}, encontrados = [], semEmail = [];
+    pendentes.forEach(d => {
+      const sp = soDigitos(d.siape), kn = chave(d.nome);
+      const emCad = limpar_(d.email || '', 120).toLowerCase();
+      const em = (emCad && emCad.indexOf('@') > -1) ? emCad : ((sp && emailHistPorSiape[sp]) || emailHistPorDoc[kn] || '');
+      if (em) {
+        if (!seenEmail[em]) { seenEmail[em] = 1; emails.push(em); }
+        encontrados.push({ nome: d.nome, email: em });
+      } else {
+        semEmail.push(d.nome);
+      }
+    });
+    return {
+      semestre: sem,
+      totalPendentes: pendentes.length,
+      emails: emails,
+      encontrados: encontrados,
+      semEmail: semEmail,
+      texto: emails.join(', ')
+    };
+  });
+}
+function getSemestreData(semestreAlvo) {
+  return ler_('getSemestreData', function () {
+    const s = normSem(semestreAlvo);
+    if (!s) throw erro_('SEMESTRE_INVALIDO', 'Semestre inválido. Use AAAA.1 ou AAAA.2.');
+    const cKey = 'ssn_sem_v2_' + getVersaoProp_() + '_' + s;
+    const cached = cacheGetJson_(cKey);
+    if (cached && cached.abas && Array.isArray(cached.validados)) return cached;
+    const ss = getSS_();
+    const res = { semestre: s, abas: carregarDadosTodasAbas(ss, s), validados: carregarDocentesValidados(ss, s) };
+    cachePutJson_(cKey, res);
+    return res;
+  });
+}
+function getVersao() {
+  return ler_('getVersao', function () {
+    return { versao: getVersaoProp_() };
+  });
+}
+
+/* ═══════════════ ESCRITA (Dashboard) ═══════════════ */
+function validarEntregaDocente(siape, nome, semestre) {
+  return exec_({ nome: 'validarEntregaDocente', semFlush: true }, function () {
+    const ss = getSS_(), sem = normSem(semestre);
+    if (!sem) throw erro_('SEMESTRE_INVALIDO', 'Semestre inválido.');
+    const docs = carregarDocentesEsperados(ss);
+    const r = resolverNomeDocente_(nome, docs);
+    const valObj = carregarValidacoesSemestre_(ss, sem);
+    const validados = valObj.lista, detalhes = valObj.detalhes;
+    if (validados.map(chave).indexOf(chave(r.nome)) > -1) {
+      return {
+        jaValidado: true,
+        validados: validados,
+        validadosDetalhes: detalhes,
+        pendentes: calcularPendentes_(ss, sem, docs, null, validados).map(d => ({ nome: d.nome }))
+      };
+    }
+    const sh = obterAba_(ss, 'Validações'), agora = new Date();
+    inserirLinhas_(sh, [{ Semestre: sem, SIAPE: r.siape, Docente: r.nome, 'DataValidação': agora, Cargo: '', 'Cargo (Outro)': '', 'Cargo/Função': '' }], 'Validações');
+    validados.push(r.nome);
+    if (r.siape) validados.push(soDigitos(r.siape));
+    detalhes.push({ nome: r.nome, dataValidacao: paraTexto_(agora), cargo: '', cargoOutro: '', cargoFuncao: '' });
+    registrarAuditoria_([{ aba: 'Validações', campo: 'Docente', novo: r.nome, operacao: 'insert' }]);
+    return {
+      mensagem: 'Entrega de ' + r.nome + ' validada.',
+      validados: validados,
+      validadosDetalhes: detalhes,
+      pendentes: calcularPendentes_(ss, sem, docs, null, validados).map(d => ({ nome: d.nome }))
+    };
+  });
+}
+function removerValidacao(nome, semestre) {
+  return exec_({ nome: 'removerValidacao', semFlush: true }, function () {
+    const ss = getSS_(), sh = getSheet(ss, 'Validações'), sem = normSem(semestre);
+    if (!sh) return { removidas: 0, validados: [], validadosDetalhes: [], pendentes: calcularPendentes_(ss, sem, carregarDocentesEsperados(ss), null, []).map(d => ({ nome: d.nome })) };
+    const vals = sh.getDataRange().getValues();
+    if (!vals || vals.length < 2) {
+      return { removidas: 0, validados: [], validadosDetalhes: [], pendentes: calcularPendentes_(ss, sem, carregarDocentesEsperados(ss), null, []).map(d => ({ nome: d.nome })) };
+    }
+    const info = cabecalhosDeLinha_(sh, vals[0]);
+    const iS = info.canon.indexOf('Semestre'), iN = info.canon.indexOf('Docente'), iP = info.canon.indexOf('SIAPE'),
+      iD = info.canon.indexOf('DataValidação'), iC = info.canon.indexOf('Cargo'),
+      iCO = info.canon.indexOf('Cargo (Outro)'), iCF = info.canon.indexOf('Cargo/Função');
+    const linhas = [], restValidados = [], restDetalhes = [], porChave = {};
+    for (let i = 1; i < vals.length; i++) {
+      if (iS > -1 && iN > -1 && normSem(vals[i][iS]) === sem && chave(vals[i][iN]) === chave(nome)) {
+        linhas.push(i + 1);
+      } else if (iS > -1 && iN > -1 && normSem(vals[i][iS]) === sem) {
+        const nm = String(vals[i][iN] || '').trim();
+        if (!nm) continue;
+        restValidados.push(nm);
+        if (iP > -1 && vals[i][iP]) restValidados.push(soDigitos(vals[i][iP]));
+        const kn = chave(nm);
+        const det = {
+          nome: nm,
+          dataValidacao: iD > -1 ? formatDataHora_(vals[i][iD]) : '',
+          cargo: iC > -1 ? limpar_(vals[i][iC], 120) : '',
+          cargoOutro: iCO > -1 ? limpar_(vals[i][iCO], 40) : '',
+          cargoFuncao: iCF > -1 ? limpar_(vals[i][iCF], 80) : ''
+        };
+        if (porChave[kn] === undefined) { porChave[kn] = restDetalhes.length; restDetalhes.push(det); }
+        else restDetalhes[porChave[kn]] = det;
+      }
+    }
+    excluirLinhas_(sh, linhas);
+    if (linhas.length) {
+      registrarAuditoria_([{ aba: 'Validações', linha: linhas[0], campo: 'Docente', antigo: limpar_(nome, 140), novo: 'Validação removida (' + sem + ')', operacao: 'delete' }]);
+    }
+    const docs = carregarDocentesEsperados(ss);
+    return {
+      removidas: linhas.length,
+      validados: restValidados,
+      validadosDetalhes: restDetalhes,
+      pendentes: calcularPendentes_(ss, sem, docs, null, restValidados).map(d => ({ nome: d.nome }))
+    };
+  });
+}
+function atualizarCargoValidacao(nome, semestre, cargo, cargoOutro, cargoFuncao) {
+  return exec_({ nome: 'atualizarCargoValidacao', semFlush: true }, function () {
+    const ss = getSS_(), sem = normSem(semestre);
+    if (!sem) throw erro_('SEMESTRE_INVALIDO', 'Semestre inválido.');
+    const alvoNome = limpar_(nome, 140);
+    if (!alvoNome) throw erro_('NOME_OBRIGATORIO', 'Docente não informado.');
+    const sh = obterAba_(ss, 'Validações');
+    const info = cabecalhos_(sh);
+    const iS = info.canon.indexOf('Semestre'), iN = info.canon.indexOf('Docente'), iD = info.canon.indexOf('DataValidação'),
+      iC = info.canon.indexOf('Cargo'), iCO = info.canon.indexOf('Cargo (Outro)'), iCF = info.canon.indexOf('Cargo/Função');
+    const cLimpo = limpar_(cargo, 120);
+    const outroLimpo = CARGOS_COM_ESPECIFICACAO.indexOf(cLimpo) > -1 ? limpar_(cargoOutro, 40) : '';
+    const funcLimpo = limpar_(cargoFuncao, 80);
+    const vals = sh.getDataRange().getValues();
+    let linhaAlvo = -1, rowData = null, dataValExistente = '';
+    for (let i = vals.length - 1; i >= 1; i--) {
+      if (iS > -1 && iN > -1 && normSem(vals[i][iS]) === sem && chave(vals[i][iN]) === chave(alvoNome)) {
+        linhaAlvo = i + 1;
+        rowData = vals[i].map(v => paraTexto_(v));
+        dataValExistente = iD > -1 ? formatDataHora_(vals[i][iD]) : '';
+        break;
+      }
+    }
+    if (linhaAlvo === -1) throw erro_('VALIDACAO_NAO_ENCONTRADA', 'Validação manual de "' + alvoNome + '" não encontrada em ' + sem + '.');
+    while (rowData.length < info.raw.length) rowData.push('');
+    const antigo = iC > -1 ? String(rowData[iC] || '').trim() : '';
+    const dataFinal = dataValExistente || paraTexto_(new Date());
+    if (iD > -1) rowData[iD] = dataFinal;
+    if (iC > -1) rowData[iC] = cLimpo;
+    if (iCO > -1) rowData[iCO] = outroLimpo;
+    if (iCF > -1) rowData[iCF] = funcLimpo;
+    const rng = sh.getRange(linhaAlvo, 1, 1, info.raw.length);
+    rng.setNumberFormat('@');
+    rng.setValues([rowData]);
+    const resumoNovo = [cLimpo, funcLimpo, outroLimpo].filter(Boolean).join(' — ');
+    registrarAuditoria_([{ aba: 'Validações', linha: linhaAlvo, campo: 'Cargo (' + alvoNome + ')', antigo: antigo, novo: resumoNovo, operacao: 'update' }]);
+    const docs = carregarDocentesEsperados(ss);
+    const valObj = carregarValidacoesSemestre_(ss, sem);
+    return {
+      atualizado: true,
+      nome: alvoNome,
+      cargo: cLimpo,
+      cargoOutro: outroLimpo,
+      cargoFuncao: funcLimpo,
+      dataValidacao: dataFinal,
+      validados: valObj.lista,
+      validadosDetalhes: valObj.detalhes,
+      pendentes: calcularPendentes_(ss, sem, docs, null, valObj.lista).map(d => ({ nome: d.nome }))
+    };
+  });
+}
+function addRecord(aba, semestre, docente, siape, camposExtra) {
+  return exec_({ nome: 'addRecord', semFlush: true }, function () {
+    const ss = getSS_(), canon = canonAba_(aba), sheet = obterAba_(ss, canon), sem = normSem(semestre);
+    if (!sem) throw erro_('SEMESTRE_INVALIDO', 'Semestre inválido. Use AAAA.1 ou AAAA.2.');
+    const obj = {};
+    Object.keys(camposExtra || {}).forEach(k => { obj[normalizarColuna(k)] = camposExtra[k]; });
+    obj.Semestre = sem; obj.Timestamp = new Date();
+    const precisaDocs = (docente && docente !== 'Geral') || canon === 'Extensao' || canon === 'Pesquisa';
+    const docs = precisaDocs ? carregarDocentesEsperados(ss) : null;
+    if (docente && docente !== 'Geral') { const r = resolverNomeDocente_(docente, docs); obj.Docente = r.nome; if (r.siape) obj.SIAPE = r.siape; }
+    if (canon === 'Extensao') obj.Tipo = normalizarTipo_(obj.Tipo);
+    if (canon === 'Extensao' || canon === 'Pesquisa') aplicarEquipe_(obj, canon, docs);
+    const ins = inserirLinhas_(sheet, [obj], canon);
+    registrarAuditoria_([{ aba: canon, linha: ins[0].linha, campo: '*', novo: obj.Docente || '', operacao: 'insert' }]);
+    return { linha: ins[0].linha, id: ins[0].id, aba: canon, registro: ins[0].reg };
+  });
+}
+function processarLinhas_(canon, sem, brutas, docenteFixo) {
+  const ss = getSS_(), sheet = obterAba_(ss, canon), docs = carregarDocentesEsperados(ss);
+  const objs = [], alertas = [];
+  brutas.slice(0, 500).forEach((raw, i) => {
+    const o = {};
+    Object.keys(raw || {}).forEach(k => {
+      const v = raw[k];
+      if (v !== undefined && v !== null && String(v).trim() !== '') o[normalizarColuna(k)] = limpar_(v, 2000);
+    });
+    if (!Object.keys(o).length) return;
+    if (docenteFixo && !o.Docente) o.Docente = docenteFixo;
+    if (o.Docente) {
+      const r = resolverNomeDocente_(o.Docente, docs);
+      if (!r.matched) alertas.push({ linha: i + 1, tipo: 'nome_nao_casado', detalhe: 'Linha ' + (i + 1) + ': "' + o.Docente + '" não consta na lista oficial.' });
+      o.Docente = r.nome; if (r.siape) o.SIAPE = r.siape;
+    }
+    if (canon === 'Disciplinas' && o['Cod Disciplina']) {
+      o['Cod Disciplina'] = o['Cod Disciplina'].toUpperCase();
+      const v = validarDisciplina(o['Cod Disciplina'], false);
+      if (v.valido && !o.Disciplina) o.Disciplina = v.nome;
+      if (!v.valido) alertas.push({ linha: i + 1, tipo: 'codigo_invalido', detalhe: 'Linha ' + (i + 1) + ': código "' + o['Cod Disciplina'] + '" não existe na oferta ativa da ementa.' });
+    }
+    if (canon === 'Extensao') o.Tipo = normalizarTipo_(o.Tipo);
+    if (canon === 'Extensao' || canon === 'Pesquisa') aplicarEquipe_(o, canon, docs);
+    o.Semestre = sem; o.Timestamp = new Date();
+    objs.push(o);
+  });
+  if (!objs.length) throw erro_('SEM_DADOS', 'Nenhuma linha com conteúdo para adicionar.');
+  const ins = inserirLinhas_(sheet, objs, canon);
+  registrarAuditoria_([{ aba: canon, linha: ins[0].linha, campo: '*', novo: ins.length + ' linhas', operacao: 'insert_lote' }]);
+  return { inseridos: ins.length, registros: ins.map(x => x.reg), alertas: alertas,
+           primeiraLinha: ins[0].linha, abaFisica: sheet.getName(), aba: canon };
+}
+function colarLinhas(payload) {
+  return exec_({ nome: 'colarLinhas' }, function () {
+    const p = payload || {}, sem = normSem(p.semestre) || semestreAtual();
+    return processarLinhas_(canonAba_(p.aba), sem, p.linhas || [], p.docente || '');
+  });
+}
+function distribuirLinhasNaAba(payload) {
+  return exec_({ nome: 'distribuirLinhasNaAba' }, function () {
+    const p = payload || {};
+    if (!p.aba || !p.linhas) throw erro_('PAYLOAD_INVALIDO', 'Nada para importar.');
+    const mapa = p.mapa || {}, brutas = p.linhas.map(raw => {
+      const o = {};
+      Object.keys(mapa).forEach(campo => { const i = mapa[campo]; if (i >= 0 && i < raw.length) o[campo] = raw[i]; });
+      return o;
+    });
+    return processarLinhas_(canonAba_(p.aba), normSem(p.semestre) || semestreAtual(), brutas, '');
+  });
+}
+function addAllDocentes(aba, semestre) {
+  return exec_({ nome: 'addAllDocentes' }, function () {
+    const ss = getSS_(), canon = canonAba_(aba), sheet = obterAba_(ss, canon), sem = normSem(semestre);
+    if (!sem) throw erro_('SEMESTRE_INVALIDO', 'Semestre inválido.');
+    const existentes = {};
+    lerAba_(ss, canon, sem).forEach(r => { existentes[chave(r.Docente)] = 1; });
+    const novos = carregarDocentesEsperados(ss).filter(d => isDocenteObrigatorio_(d) && !existentes[chave(d.nome)])
+      .map(d => ({ Semestre: sem, Docente: d.nome, SIAPE: d.siape, Timestamp: new Date() }));
+    if (!novos.length) return { adicionados: 0, registros: [], ignorados: Object.keys(existentes).length };
+    const ins = inserirLinhas_(sheet, novos, canon);
+    registrarAuditoria_([{ aba: canon, linha: ins[0].linha, campo: '*', novo: ins.length + ' docentes', operacao: 'insert_lote' }]);
+    return { adicionados: ins.length, registros: ins.map(x => x.reg), ignorados: Object.keys(existentes).length };
+  });
+}
+function salvarAlteracoes(aba, alteracoes) {
+  return exec_({ nome: 'salvarAlteracoes', semFlush: true }, function () {
+    const list = alteracoes || [];
+    if (!list.length) return { atualizados: 0, conflitos: [], registros: [], mensagem: '' };
+    const ss = getSS_(), canon = canonAba_(aba), sheet = obterAba_(ss, canon);
+    const values = sheet.getDataRange().getValues();
+    if (!values || values.length < 2 || !values[0] || !values[0].length) {
+      throw erro_('LINHA_NAO_ENCONTRADA', 'Este registro não foi encontrado — pode ter sido removido ou alterado por outra pessoa. Atualize a página.');
+    }
+    const info = cabecalhosDeLinha_(sheet, values[0]), idIdx = info.canon.indexOf('ID');
+    const idMap = {};
+    if (idIdx > -1) {
+      for (let i = 1; i < values.length; i++) {
+        const k = String(values[i][idIdx] || '').trim();
+        if (k && idMap[k] === undefined) idMap[k] = i;
+      }
+    }
+    const cfg = canon === 'Extensao' ? 'Coordenacao' : (canon === 'Pesquisa' ? 'Pesquisadores' : '');
+    let docs = null;
+    const conflitos = [], aud = [], registrosOk = [];
+    const msgNaoEnc = 'Este registro não foi encontrado — pode ter sido removido ou alterado por outra pessoa. Atualize a página.';
+    let n = 0, algumDirty = false;
+    list.forEach(alt => {
+      if (!alt || !alt.ref) return;
+      const s = String(alt.ref).trim();
+      let rowIdx = -1;
+      if (idIdx > -1 && !/^\d+$/.test(s)) {
+        rowIdx = idMap[s] !== undefined ? idMap[s] : -1;
+      } else {
+        const num = Number(s);
+        if (num >= 2 && num <= values.length) rowIdx = num - 1;
+      }
+      if (rowIdx < 1) throw erro_('LINHA_NAO_ENCONTRADA', msgNaoEnc);
+      const linha = rowIdx + 1;
+      const atual = values[rowIdx];
+      const campos = {}, antigos = {};
+      Object.keys(alt.campos || {}).forEach(k => { campos[normalizarColuna(k)] = alt.campos[k]; });
+      Object.keys(alt.antigos || {}).forEach(k => { antigos[normalizarColuna(k)] = alt.antigos[k]; });
+      if (campos['Cod Disciplina']) {
+        campos['Cod Disciplina'] = String(campos['Cod Disciplina']).trim().toUpperCase();
+        const v = validarDisciplina(campos['Cod Disciplina'], false);
+        if (v.valido && campos.Disciplina === undefined) campos.Disciplina = v.nome;
+      }
+      if (cfg && campos[cfg] !== undefined) {
+        if (!docs) docs = carregarDocentesEsperados(ss);
+        const sep = separarEquipe_(campos[cfg], docs), iExt = info.canon.indexOf('Docentes Externos');
+        const baseExt = campos['Docentes Externos'] !== undefined ? campos['Docentes Externos'] : (iExt > -1 ? atual[iExt] : '');
+        campos[cfg] = sep.internos.join('; ');
+        campos['Docentes Externos'] = unicos_(dividirLista_(baseExt).concat(sep.externos)).join('; ');
+      }
+      if (canon === 'Extensao' && campos.Tipo !== undefined) campos.Tipo = normalizarTipo_(campos.Tipo);
+      const rowCopy = atual.slice();
+      while (rowCopy.length < info.raw.length) rowCopy.push('');
+      let rowDirty = false;
+      Object.keys(campos).forEach(c => {
+        const col = info.canon.indexOf(c);
+        if (col < 0) throw erro_('COLUNA_INEXISTENTE', 'A coluna "' + c + '" não existe na aba ' + canon + '.');
+        const velho = String(sanitizar(atual[col])).trim();
+        const esperado = antigos[c] !== undefined ? antigos[c] : (alt.antigos ? alt.antigos[c] : undefined);
+        if (esperado !== undefined && String(esperado).trim() !== velho) { conflitos.push({ ref: alt.ref, campo: c, atual: velho }); return; }
+        const novo = limpar_(campos[c], 2000);
+        if (novo === velho) return;
+        rowCopy[col] = novo;
+        rowDirty = true;
+        aud.push({ aba: canon, linha: linha, campo: c, antigo: velho, novo: novo, operacao: 'update' });
+        n++;
+      });
+      if (rowDirty) {
+        values[rowIdx] = rowCopy;
+        const outRow = rowCopy.map(v => v == null ? '' : (v instanceof Date ? paraTexto_(v) : String(v)));
+        sheet.getRange(linha, 1, 1, outRow.length).setNumberFormat('@').setValues([outRow]);
+        algumDirty = true;
+      }
+      registrosOk.push(publico_(montarRegistro_(info.canon, rowCopy, linha, idIdx)));
+    });
+    if (algumDirty) limparCacheAba_(canon);
+    registrarAuditoria_(aud);
+    return {
+      atualizados: n, conflitos: conflitos, registros: registrosOk,
+      mensagem: conflitos.length ? 'Algumas células foram alteradas por outra pessoa e não foram sobrescritas.' : ''
+    };
+  });
+}
+function updateRowBatch(aba, ref, campos) { return salvarAlteracoes(aba, [{ ref: ref, campos: campos }]); }
+function updateRecord(aba, ref, campo, valor) { const c = {}; c[campo] = valor; return salvarAlteracoes(aba, [{ ref: ref, campos: c }]); }
+
+function excluirRegistros(aba, refs) {
+  return exec_({ nome: 'excluirRegistros', semFlush: true }, function () {
+    const ss = getSS_(), canon = canonAba_(aba), sheet = getSheet(ss, canon);
+    if (!sheet) throw erro_('ABA_NAO_ENCONTRADA', 'A aba "' + canon + '" não foi encontrada.');
+    const values = sheet.getDataRange().getValues();
+    if (!values || values.length < 2 || !values[0] || !values[0].length) {
+      throw erro_('LINHA_NAO_ENCONTRADA', 'O registro não foi encontrado — pode já ter sido removido. Atualize a página.');
+    }
+    const info = cabecalhosDeLinha_(sheet, values[0]), idIdx = info.canon.indexOf('ID');
+    const idMap = {};
+    if (idIdx > -1) {
+      for (let i = 1; i < values.length; i++) {
+        const k = String(values[i][idIdx] || '').trim();
+        if (k && idMap[k] === undefined) idMap[k] = i;
+      }
+    }
+    const linhas = [], aud = [];
+    let ignoradas = 0;
+    (Array.isArray(refs) ? refs : [refs]).forEach(ref => {
+      const s = String(ref == null ? '' : ref).trim();
+      let rowIdx = -1;
+      if (s && idIdx > -1 && !/^\d+$/.test(s)) rowIdx = idMap[s] !== undefined ? idMap[s] : -1;
+      else if (s) { const num = Number(s); if (num >= 2 && num <= values.length) rowIdx = num - 1; }
+      if (rowIdx < 1) { ignoradas++; return; }
+      const l = rowIdx + 1;
+      if (linhas.indexOf(l) === -1) {
+        linhas.push(l);
+        const r = publico_(montarRegistro_(info.canon, values[rowIdx], l, idIdx));
+        delete r._linha; delete r._id;
+        aud.push({ aba: canon, linha: l, campo: '*', antigo: JSON.stringify(r), novo: '', operacao: 'delete' });
+      }
+    });
+    if (!linhas.length) throw erro_('LINHA_NAO_ENCONTRADA', 'O registro não foi encontrado — pode já ter sido removido. Atualize a página.');
+    excluirLinhas_(sheet, linhas);
+    limparCacheAba_(canon);
+    registrarAuditoria_(aud);
+    return { removidas: linhas.length, ignoradas: ignoradas };
+  });
+}
+function deleteRecord(aba, ref) { return excluirRegistros(aba, [ref]); }
+function deleteRecordBatch(aba, refs) { return excluirRegistros(aba, refs); }
+
+function duplicarRegistro(aba, ref, semestreDestino) {
+  return exec_({ nome: 'duplicarRegistro', semFlush: true }, function () {
+    const ss = getSS_(), canon = canonAba_(aba), sheet = obterAba_(ss, canon);
+    const linha = localizarLinha_(sheet, ref), info = cabecalhos_(sheet);
+    const row = sheet.getRange(linha, 1, 1, info.raw.length).getValues()[0], o = {};
+    info.canon.forEach((c, i) => { if (c && c !== 'ID') o[c] = paraTexto_(row[i]); });
+    o.Timestamp = new Date();
+    const sd = normSem(semestreDestino); if (sd) o.Semestre = sd;
+    if (canon === 'Extensao' && o['Titulo da Acao']) o['Titulo da Acao'] += ' (cópia)';
+    if (canon === 'Pesquisa' && o['Nucleo/Grupo']) o['Nucleo/Grupo'] += ' (cópia)';
+    const ins = inserirLinhas_(sheet, [o], canon);
+    registrarAuditoria_([{ aba: canon, linha: ins[0].linha, campo: '*', novo: 'cópia de ' + linha, operacao: 'insert' }]);
+    return { linha: ins[0].linha, id: ins[0].id, registro: ins[0].reg };
+  });
+}
+function copiarDoSemestre(aba, semestreOrigem, semestreDestino, refs) {
+  return exec_({ nome: 'copiarDoSemestre' }, function () {
+    const ss = getSS_(), canon = canonAba_(aba), sheet = obterAba_(ss, canon);
+    const so = normSem(semestreOrigem), sd = normSem(semestreDestino);
+    if (!so || !sd || so === sd) throw erro_('SEMESTRE_INVALIDO', 'Escolha dois semestres diferentes (AAAA.1 ou AAAA.2).');
+    const campoChave = { Disciplinas: 'Cod Disciplina', Optativas: 'Disciplina Optativa', Pesquisa: 'Nucleo/Grupo', Extensao: 'Titulo da Acao' }[canon] || '';
+    const kk = r => chave(r.Docente) + '|' + (campoChave ? chave(r[campoChave]) : '');
+    const jaTem = {}; lerAba_(ss, canon, sd).forEach(r => { jaTem[kk(r)] = 1; });
+    const filtro = Array.isArray(refs) && refs.length ? refs.map(String) : null;
+    const novos = []; let ignorados = 0;
+    lerAba_(ss, canon, so).forEach(r => {
+      if (filtro && filtro.indexOf(r._id) === -1 && filtro.indexOf(String(r._linha)) === -1) return;
+      if (jaTem[kk(r)]) { ignorados++; return; }
+      const o = {}; Object.keys(r).forEach(k => { if (k.charAt(0) !== '_') o[k] = r[k]; });
+      o.Semestre = sd; o.Timestamp = new Date(); delete o.Email;
+      if (canon === 'Extensao') o['Periodo da Acao'] = sd;
+      novos.push(o); jaTem[kk(r)] = 1;
+    });
+    if (!novos.length) return { copiados: 0, ignorados: ignorados, registros: [], mensagem: 'Nada novo para copiar de ' + so + '.' };
+    const ins = inserirLinhas_(sheet, novos, canon);
+    registrarAuditoria_([{ aba: canon, linha: ins[0].linha, campo: '*', novo: ins.length + ' registros de ' + so, operacao: 'insert_lote' }]);
+    return { copiados: ins.length, ignorados: ignorados, registros: ins.map(x => x.reg) };
+  });
+}
+function criarSemestre(semestre) {
+  return exec_({ nome: 'criarSemestre' }, function () {
+    const s = normSem(semestre);
+    if (!s) throw erro_('SEMESTRE_INVALIDO', 'Formato inválido. Use AAAA.1 ou AAAA.2.');
+    const ss = getSS_(), sh = obterAba_(ss, 'Semestres');
+    if (sh.getLastRow() > 1) {
+      const idx = cabecalhos_(sh).canon.indexOf('Semestre');
+      if (sh.getRange(2, idx + 1, sh.getLastRow() - 1, 1).getValues().some(r => normSem(r[0]) === s)) return { semestre: s };
+    }
+    inserirLinhas_(sh, [{ Semestre: s, DataCriacao: new Date() }], 'Semestres');
+    return { semestre: s };
+  });
+}
+
+/* ═══════════════ FORMULÁRIO: SAVE + PRAZO ═══════════════ */
+function linhasDoDocente_(sheet, semestre, nome) {
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const vals = sheet.getRange(1, 1, sheet.getLastRow(), sheet.getLastColumn()).getValues();
+  const keys = vals[0].map(h => normalizarColuna(String(h).trim()));
+  const iS = keys.indexOf('Semestre'), iD = keys.indexOf('Docente');
+  if (iS < 0 || iD < 0) return [];
+  const out = [];
+  for (let i = 1; i < vals.length; i++) if (normSem(vals[i][iS]) === semestre && chave(vals[i][iD]) === chave(nome)) out.push(i + 1);
+  return out;
+}
+function listarDocentesFormulario() {
+  return ler_('listarDocentesFormulario', function () {
+    const ss = getSS_(); return { docentes: carregarDocentesEsperados(ss).filter(d => d.ativo !== false).map(docentePayload_) };
+  });
+}
+function listarConfiguracaoFormulario() {
+  return ler_('listarConfiguracaoFormulario', function () {
+    const ss = getSS_();
+    const docs = carregarDocentesEsperados(ss).filter(d => d.ativo !== false).map(docentePayload_);
+    const cat = carregarDisciplinasCatalogo_(ss).itens;
+    const obrigatorias = cat.filter(x => x.codigo !== 'DISPENSADO' && x.tipo !== 'Optativa')
+      .map(x => [x.nome, x.codigo])
+      .sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
+    const optativas = cat.filter(x => x.tipo === 'Optativa').map(x => ({ codigo: x.codigo, nome: x.nome, enfase: x.enfase || '' }));
+    return { docentes: docs, disciplinas: obrigatorias, optativas: optativas };
+  });
+}
+function registrarDocenteFormulario_(ss, nome, siape, tipo, emailOpt) {
+  const sh = obterAba_(ss, 'Docentes');
+  garantirDocentesInicializados_(ss, sh);
+  alinharEstrutura_(sh, SHEETS.DOCENTES);
+  const info = cabecalhos_(sh), lr = sh.getLastRow(), lc = Math.max(sh.getLastColumn(), info.raw.length);
+  const dados = lr > 0 ? sh.getRange(1, 1, lr, lc).getValues() : [info.raw];
+  const iN = info.canon.indexOf('Docente'), iS = info.canon.indexOf('SIAPE'), iE = info.canon.indexOf('Email');
+  if (iN < 0) throw erro_('CADASTRO_DOCENTE', 'A aba Docentes precisa ter a coluna Docente.');
+  const nomeCanon = limpar_(nome, 120).toUpperCase(), kNome = chave(nomeCanon);
+  const emLimpo = limpar_(emailOpt, 120).toLowerCase();
+  for (let i = 1; i < dados.length; i++) {
+    const existNome = String(dados[i][iN] || '').trim(), existSiape = iS > -1 ? soDigitos(dados[i][iS]) : '';
+    if (chave(existNome) === kNome || (siape && existSiape && existSiape === siape)) {
+      if (chave(existNome) !== kNome && siape && existSiape === siape) {
+        throw erro_('SIAPE_DUPLICADO', 'Este SIAPE já está cadastrado para "' + existNome + '". Selecione seu nome na lista oficial.');
+      }
+      if (iE > -1 && emLimpo && !String(dados[i][iE] || '').trim()) {
+        sh.getRange(i + 1, iE + 1).setNumberFormat('@').setValue(emLimpo);
+      }
+      _docCache = null;
+      return existNome;
+    }
+  }
+  const ins = inserirLinhas_(sh, [{ Docente: nomeCanon, SIAPE: siape, Tipo: tipo, Confirmado: 'Pendente', Ativo: 'Sim', Email: emLimpo }], 'Docentes');
+  PropertiesService.getScriptProperties().setProperty('docentes_seeded', '1');
+  registrarAuditoria_([{ aba: 'Docentes', linha: ins[0].linha, campo: 'Cadastro pendente', antigo: '', novo: nomeCanon + ' (' + tipo + ')', operacao: 'insert' }]);
+  _docCache = null;
+  return nomeCanon;
+}
+
+function statusPrazoFormulario_(){
+  const hoje = Utilities.formatDate(new Date(), FUSO, 'yyyy-MM-dd');
+  const p = hoje.split('-').map(Number), ano=p[0], mes=p[1];
+  let semestre, aberto, limite;
+  if (mes === 11 || mes === 12) { semestre=(ano+1)+'.1'; aberto=true; limite=(ano+1)+'-03-31'; }
+  else if (mes >= 1 && mes <= 3) { semestre=ano+'.1'; aberto=true; limite=ano+'-03-31'; }
+  else if (mes >= 4 && mes <= 7) { semestre=ano+'.1'; aberto=false; limite=ano+'-03-31'; }
+  else if (mes === 8 || mes === 9) { semestre=ano+'.2'; aberto=true; limite=ano+'-09-30'; }
+  else { semestre=ano+'.2'; aberto=false; limite=ano+'-09-30'; }
+  const partes=limite.split('-');
+  return {semestre:semestre,aberto:aberto,limite:partes[2]+'/'+partes[1]+'/'+partes[0]};
+}
+function mensagemPrazoEncerrado_(st){
+  return 'Prazo encerrado para o preenchimento do semestre '+st.semestre+'. O prazo foi até '+st.limite+'.';
+}
+
+function saveResponse(payload) {
+  return exec_({ nome: 'saveResponse' }, function () {
+    const ss = getSS_(), docs = carregarDocentesEsperados(ss), cat = carregarDisciplinasCatalogo_(ss).mapa, p = payload || {}, ident = p.identificacao || {};
+    const email = limpar_(ident.email, 120).toLowerCase();
+    if (!emailValido_(email)) throw erro_('EMAIL_INVALIDO', 'Informe um e-mail institucional válido (@uff.br ou @id.uff.br).');
+    const statusPrazo = statusPrazoFormulario_();
+    if (!statusPrazo.aberto) throw erro_('PRAZO_ENCERRADO', mensagemPrazoEncerrado_(statusPrazo));
+    const semestre = normSem(p.semestre);
+    if (semestre !== statusPrazo.semestre) throw erro_('SEMESTRE_FORA_DO_PRAZO', 'O formulário está aberto para '+statusPrazo.semestre+'. Atualize a página antes de enviar.');
+    const isSubst = ident.nome === 'Substituto';
+    const isNovo = ident.nome === 'Novo docente';
+    let nome, siape = '';
+    if (isSubst || isNovo) {
+      const sn = limpar_(ident.substNome, 120);
+      if (!sn) throw erro_('SUBST_SEM_NOME', 'Informe o nome completo.');
+      siape = soDigitos(ident.substSiape);
+      if (!/^\d{6,10}$/.test(siape)) throw erro_('SIAPE_INVALIDO', 'Informe um SIAPE válido (6 a 10 dígitos).');
+      const cadastrado = registrarDocenteFormulario_(ss, sn, siape, isSubst ? 'Substituto' : 'Docente', email);
+      nome = isSubst ? cadastrado + ' (substituto/a)' : cadastrado;
+    } else {
+      const d = encontrarDocente_(ident.nome, docs);
+      if (!d) throw erro_('DOCENTE_INVALIDO', 'Docente não encontrado na lista oficial. Atualize a página e selecione o nome novamente.');
+      nome = d.nome; siape = d.siape;
+    }
+    const cargoInformado = limpar_(ident.cargo, 80);
+    const cargoOutroLimpo = limpar_(ident.cargoOutro, 40);
+    if (CARGOS_COM_ESPECIFICACAO.indexOf(cargoInformado) > -1 && !cargoOutroLimpo) {
+      throw erro_('CARGO_OUTRO_OBRIGATORIO', 'Especifique o cargo selecionado (até 40 caracteres).');
+    }
+    const temCargoChefia = !!cargoInformado && CARGOS_SEM_CHEFIA.indexOf(cargoInformado) === -1;
+    const licencaProxSem = limpar_(ident.licencaProxSem, 20);
+    const temLicencaProxSem = licencaProxSem === 'Sim';
+
+    const ts = new Date(), base = { Timestamp: ts, Semestre: semestre, Email: email, Docente: nome };
+    const lotes = {};
+    lotes.Identificacao = [Object.assign({}, base, {
+      SIAPE: siape, 'Nível': limpar_(ident.nivel, 40),
+      'Substituto - Nome': isSubst ? limpar_(ident.substNome, 120) : '', 'Substituto - SIAPE': isSubst ? siape : '',
+      'CRESS-RJ': limpar_(ident.cress, 40), 'Cargo': cargoInformado, 'Cargo (Outro)': cargoOutroLimpo, 'Cargo/Função': limpar_(ident.cargoFuncao, 80),
+      'Licença Próx. Semestre': licencaProxSem })];
+
+    if (p.disciplinasDispensado) {
+      const motivoDisp = limpar_(p.disciplinasDispensaMotivo, 20).toLowerCase();
+      if (!temCargoChefia && !temLicencaProxSem) {
+        throw erro_('DISPENSA_INVALIDA', 'A dispensa só está disponível para docentes que exercem cargo de administração/chefia ou entrarão em licença no próximo semestre.');
+      }
+      if (motivoDisp === 'chefia' && !temCargoChefia) {
+        throw erro_('DISPENSA_INVALIDA', 'A dispensa por cargo de chefia só está disponível para docentes que exercem cargo de administração/chefia.');
+      }
+      if (motivoDisp === 'licenca' && !temLicencaProxSem) {
+        throw erro_('DISPENSA_INVALIDA', 'A dispensa por licença só está disponível para docentes que entrarão em licença no próximo semestre.');
+      }
+      const dispPorLicenca = motivoDisp === 'licenca' || (!motivoDisp && !temCargoChefia && temLicencaProxSem);
+      lotes.Disciplinas = [Object.assign({}, base, {
+        'Cod Disciplina': 'DISPENSADO',
+        Disciplina: dispPorLicenca
+          ? 'Dispensado por licença (próximo semestre)'
+          : 'Dispensado por cargo de chefia (' + limpar_(cargoInformado, 60) + ')',
+        Turno: '—'
+      })];
+    } else {
+      const vistos = {};
+      lotes.Disciplinas = (p.disciplinasGraduacao || []).slice(0, 60).filter(d => {
+        const c = String(d.codigo || '').toUpperCase();
+        if (!c || c === 'DISPENSADO' || !cat[c] || vistos[c]) return false;
+        vistos[c] = 1;
+        return true;
+      }).map(d => {
+        const c = String(d.codigo).toUpperCase();
+        return Object.assign({}, base, { 'Cod Disciplina': c, Disciplina: cat[c].nome, Turno: TURNOS.indexOf(d.turno) > -1 ? d.turno : '' });
+      });
+    }
+
+    const o = p.optativas || {};
+    lotes.Optativas = o.nucleo ? [Object.assign({}, base, { Nucleo: limpar_(o.nucleo, 200), 'Outro (especificação)': limpar_(o.outro, 300),
+      'Disciplina Optativa': limpar_(o.disciplina, 300), Turno: limpar_(o.turno, 80), Confirmado: o.confirmado ? 'Sim' : 'Não' })] : [];
+
+    /* v15: "Temas de Interesse" é opcional — não há mais validação de obrigatoriedade aqui. */
+    const ori = p.orientacao || {};
+    const oriVagaLimpa = limpar_(ori.possibilidades, 40);
+    const oriTemasRaw = Array.isArray(ori.temasInteresse)
+      ? ori.temasInteresse
+      : String(ori.temasInteresse || '').split(/\s*[;\r\n|]+\s*/);
+    const oriTemas = oriTemasRaw.slice(0, 30).map(t => limpar_(t, 120)).filter(Boolean);
+    lotes.Orientacao = [Object.assign({}, base, {
+      'Vagas Proximo Periodo': oriVagaLimpa,
+      Justificativa: limpar_(ori.justificativa, 2000),
+      'Orientandos Atuais': limpar_(ori.orientandosAtual, 40),
+      Temas: oriTemas.join(' | '),
+      'Orientandos Pos-Graduacao': limpar_(ori.orientandosPosAtual, 40)
+    })];
+
+    lotes.Pesquisa = (p.pesquisa || []).slice(0, 30).map(x => {
+      const r = Object.assign({}, base, { 'Nucleo/Grupo': limpar_(x.nucleo, 400), Pesquisadores: limpar_(x.pesquisadores, 1500),
+        'Docentes Externos': limpar_(x.docentesExternos || x.pesquisadoresExternos, 1500), 'Linhas de Pesquisa': limpar_(x.linhas, 1500),
+        'Possui Bolsistas': limpar_(x.possuiBolsistas, 10), 'Tipo de Bolsa': limpar_(x.tipoBolsa, 60) });
+      return (r['Nucleo/Grupo'] || r.Pesquisadores || r['Linhas de Pesquisa']) ? r : null;
+    }).filter(Boolean).map(r => { aplicarEquipe_(r, 'Pesquisa', docs); return r; });
+
+    lotes.Extensao = (p.extensao || []).slice(0, 30).map(a => {
+      const titulo = limpar_(a.titulo, 600); if (!titulo) return null;
+      const r = Object.assign({}, base, { Tipo: normalizarTipo_(a.tipo), 'Titulo da Acao': titulo,
+        Coordenacao: (a.coordenacao || []).map(s => limpar_(s, 120)).filter(Boolean).join('; '),
+        'Periodo da Acao': limpar_(a.periodo, 40) || semestre, 'Docentes Externos': limpar_(a.docentesExternos, 1500),
+        'Possui Bolsistas': limpar_(a.possuiBolsistas, 10), 'Tipo de Bolsa': limpar_(a.tipoBolsa, 60) });
+      aplicarEquipe_(r, 'Extensao', docs); return r;
+    }).filter(Boolean);
+
+    const lic = p.licenca || {};
+    lotes.Licencas = lic.resposta ? [Object.assign({}, base, { Modalidade: limpar_(lic.resposta, 200), Ano: limpar_(lic.ano, 10), 'Especificação (Outro)': limpar_(lic.outro, 40) })] : [];
+    const sug = limpar_(p.sugestoes, 3000);
+    lotes.Sugestoes = sug ? [Object.assign({}, base, { Sugestao: sug })] : [];
+
+    let substituidos = 0; const aud = [];
+    ABAS_DADOS.forEach(canon => {
+      const sh = obterAba_(ss, canon);
+      const antigas = SUBSTITUIR_ENVIO_ANTERIOR ? linhasDoDocente_(sh, semestre, nome) : [];
+      const ins = inserirLinhas_(sh, lotes[canon] || [], canon);
+      if (antigas.length) { excluirLinhas_(sh, antigas); substituidos += antigas.length; }
+      if (ins.length || antigas.length) aud.push({ aba: canon, linha: ins.length ? ins[0].linha : '', campo: '*', antigo: antigas.length + ' removidas', novo: ins.length + ' gravadas', operacao: antigas.length ? 'replace' : 'insert' });
+    });
+    registrarAuditoria_(aud);
+
+    const htmlResumo = gerarHtmlComprovantePdf_(p, nome, siape, semestre, cat, ts);
+    const mailRes = enviarEmailConfirmacao_(email, semestre, htmlResumo);
+    return {
+      mensagem: 'O formulário foi finalizado e enviado para o Departamento SSN.',
+      detalheEnvio: substituidos ? 'Envio anterior deste semestre substituído na planilha.' : 'Respostas registradas na planilha.',
+      substituidos: substituidos,
+      emailEnviado: !!mailRes.enviado,
+      emailDestino: email,
+      emailErro: mailRes.erro || ''
+    };
+  });
+}
+
+function escHtml_(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function gerarHtmlComprovantePdf_(p, nomeDoc, siape, semestre, cat, ts) {
+  const ident = p.identificacao || {};
+  const row = (k, v) => '<div class="review-row"><div class="k">' + escHtml_(k) + '</div><div class="v">' + (v ? v : '—') + '</div></div>';
+  const chips = arr => arr && arr.length ? '<div class="review-chips">' + arr.map(x => '<span class="review-chip">' + escHtml_(x) + '</span>').join('') + '</div>' : '—';
+  const bols = it => !it.possuiBolsistas ? '—' : (it.possuiBolsistas === 'Sim' ? 'Sim' + (it.tipoBolsa ? ' — ' + it.tipoBolsa : '') : 'Não');
+  const nomeExib = (ident.nome === 'Substituto' || ident.nome === 'Novo docente')
+    ? escHtml_(ident.substNome || nomeDoc) + ' (' + (ident.nome === 'Substituto' ? 'substituto/a' : 'novo docente') + ', SIAPE ' + escHtml_(siape || ident.substSiape || '—') + ')'
+    : escHtml_(nomeDoc);
+  const cargoTxt = escHtml_(ident.cargo || '') + (ident.cargoFuncao ? ' — ' + escHtml_(ident.cargoFuncao) : '') + (ident.cargoOutro ? ' — ' + escHtml_(ident.cargoOutro) : '');
+
+  let body = '<div class="review-section"><h4>Identificação</h4>' +
+    row('Nome', nomeExib) + row('E-mail', escHtml_(ident.email || '')) + row('Nível', escHtml_(ident.nivel || '')) +
+    row('CRESS-RJ', escHtml_(ident.cress || '')) + row('Licença no próximo semestre', escHtml_(ident.licencaProxSem || '')) +
+    row('Cargo/Chefia', cargoTxt) + '</div>';
+
+  const discs = (p.disciplinasGraduacao || []).filter(d => d && d.codigo && String(d.codigo).toUpperCase() !== 'DISPENSADO');
+  body += '<div class="review-section"><h4>Disciplinas da Graduação (' + (p.disciplinasDispensado ? 'Dispensado' : discs.length) + ')</h4>';
+  if (p.disciplinasDispensado) {
+    const porLicPdf = p.disciplinasDispensaMotivo === 'licenca' || (!p.disciplinasDispensaMotivo && ident.licencaProxSem === 'Sim');
+    body += row('Situação', '<strong style="color:#173A2A">' + (porLicPdf ? 'Dispensado por licença (próximo semestre)' : 'Dispensado por cargo de chefia (' + escHtml_(ident.cargo || '') + ')') + '</strong>');
+  } else if (discs.length) {
+    body += '<table class="review-table"><thead><tr><th style="width:110px">Código</th><th>Disciplina</th><th style="width:110px">Turno</th></tr></thead><tbody>' +
+      discs.map(d => {
+        const c = String(d.codigo || '').toUpperCase();
+        const nm = (cat && cat[c] && cat[c].nome) || d.nome || c;
+        return '<tr><td>' + escHtml_(c) + '</td><td>' + escHtml_(nm) + '</td><td>' + escHtml_(d.turno || '—') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  } else {
+    body += '<div class="review-empty">Nenhuma disciplina selecionada.</div>';
+  }
+  body += '</div>';
+
+  const opt = p.optativas || {};
+  body += '<div class="review-section"><h4>Interesse em Optativas</h4>' + row('Núcleo', escHtml_(opt.nucleo || ''));
+  if (opt.outro) body += row('Especificação', escHtml_(opt.outro));
+  if (opt.disciplina) body += row('Disciplina', escHtml_(opt.disciplina));
+  if (opt.turno) body += row('Turno', escHtml_(opt.turno));
+  if (opt.nucleo && opt.nucleo !== 'Não tenho interesse.') {
+    body += row('Ciência da fila', opt.confirmado ? '<strong style="color:#173A2A">Confirmado</strong>' : '<strong style="color:#B03A3A">Não confirmado</strong>');
+  }
+  body += '</div>';
+
+  const ori = p.orientacao || {};
+  const oriTemasPdf = Array.isArray(ori.temasInteresse)
+    ? ori.temasInteresse
+    : String(ori.temasInteresse || '').split(/\s*[;\r\n|]+\s*/).filter(Boolean);
+  body += '<div class="review-section"><h4>Orientação</h4>' + row('Possibilidades', escHtml_(ori.possibilidades || ''));
+  if (ori.justificativa) body += row('Justificativa', escHtml_(ori.justificativa));
+  body += row('Orientandos Graduação', escHtml_(ori.orientandosAtual || '')) +
+    row('Temas de interesse', chips(oriTemasPdf)) +
+    row('Orientandos Pós-Grad.', escHtml_(ori.orientandosPosAtual || '')) + '</div>';
+
+  const pesq = (p.pesquisa || []).filter(r => r && (r.nucleo || r.pesquisadores || r.linhas || r.docentesExternos));
+  body += '<div class="review-section"><h4>Projetos de Pesquisa (' + pesq.length + ')</h4>';
+  body += pesq.length
+    ? '<table class="review-table"><thead><tr><th>Núcleo/Grupo</th><th>Pesquisadoras/es (SSN)</th><th>Externos</th><th>Bolsistas</th></tr></thead><tbody>' +
+      pesq.map(x => '<tr><td>' + escHtml_(x.nucleo || '—') + '</td><td>' + escHtml_(x.pesquisadores || 'só você') + '</td><td>' + escHtml_(x.docentesExternos || '—') + '</td><td>' + escHtml_(bols(x)) + '</td></tr>').join('') +
+      '</tbody></table>'
+    : '<div class="review-empty">Nenhum projeto informado.</div>';
+  body += '</div>';
+
+  const ext = (p.extensao || []).filter(a => a && a.titulo);
+  body += '<div class="review-section"><h4>Ações de Extensão (' + ext.length + ')</h4>';
+  body += ext.length
+    ? '<table class="review-table"><thead><tr><th style="width:70px">Tipo</th><th>Título</th><th>Coordenação</th><th>Externos</th><th style="width:70px">Período</th><th style="width:90px">Bolsistas</th></tr></thead><tbody>' +
+      ext.map(a => '<tr><td>' + escHtml_(a.tipo || '—') + '</td><td>' + escHtml_(a.titulo || '') + '</td><td>' + escHtml_((a.coordenacao || []).filter(Boolean).join(' · ') || 'só você') + '</td><td>' + escHtml_(a.docentesExternos || '—') + '</td><td>' + escHtml_(a.periodo || '—') + '</td><td>' + escHtml_(bols(a)) + '</td></tr>').join('') +
+      '</tbody></table>'
+    : '<div class="review-empty">Nenhuma ação informada.</div>';
+  body += '</div>';
+
+  const lic = p.licenca || {};
+  body += '<div class="review-section"><h4>Programação de Licença — ' + escHtml_(lic.ano || '') + '</h4>' +
+    row('Resposta', escHtml_(lic.resposta || '')) + (lic.outro ? row('Especificação', escHtml_(lic.outro)) : '') + '</div>';
+  body += '<div class="review-section"><h4>Sugestões</h4><div class="v" style="white-space:pre-wrap;font-size:12px">' + (escHtml_(p.sugestoes || '') || '—') + '</div></div>';
+
+  const emitidoEm = Utilities.formatDate(ts || new Date(), FUSO, 'dd/MM/yyyy HH:mm');
+  const css = 'body{font-family:Arial,Helvetica,sans-serif;color:#1B2A1E;font-size:12.5px;line-height:1.45;margin:24px}' +
+    'h2{color:#1B4332;margin:0 0 4px;font-size:18px}.sub{color:#5A685C;font-size:11.5px;margin:0 0 16px}' +
+    '.review-section{margin-bottom:12px;padding:12px 14px;background:#F6F7F4;border-radius:6px;border:1px solid #D3DDD0;page-break-inside:avoid}' +
+    '.review-section h4{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#173A2A;margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid #DCE4D8}' +
+    '.review-row{display:table;width:100%;font-size:12px;padding:4px 0;border-bottom:1px dashed #CBD6C7}' +
+    '.review-row:last-child{border-bottom:none}' +
+    '.review-row .k{display:table-cell;width:170px;color:#5A685C;font-weight:700;font-size:10px;text-transform:uppercase;vertical-align:top;padding-right:8px}' +
+    '.review-row .v{display:table-cell;color:#1B2A1E;white-space:pre-wrap}' +
+    '.review-empty{color:#5A685C;font-style:italic;font-size:11.5px}' +
+    '.review-chips{display:flex;flex-wrap:wrap;gap:4px}.review-chip{display:inline-block;background:#E5EFE8;color:#173A2A;border:1px solid #C2D6C8;border-radius:4px;padding:2px 8px;font-size:10.5px;font-weight:600;margin:2px 4px 2px 0}' +
+    '.review-table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:4px;background:#fff}' +
+    '.review-table th{text-align:left;background:#fff;padding:6px 8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#5A685C;border-bottom:1px solid #D3DDD0}' +
+    '.review-table td{padding:6px 8px;border-bottom:1px solid #D3DDD0;vertical-align:top}';
+
+  return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><style>' + css + '</style></head><body>' +
+    '<h2>Respostas do Planejamento Docente — SSN/UFF · ' + escHtml_(semestre) + '</h2>' +
+    '<p class="sub">Comprovante emitido em ' + escHtml_(emitidoEm) + ' · Secretaria do Departamento de Serviço Social de Niterói (SSN)</p>' +
+    body + '</body></html>';
+}
+function enviarEmailConfirmacao_(emailDestino, semestre, htmlResumo) {
+  if (!emailDestino) return { enviado: false, erro: 'E-mail de destino ausente.' };
+  try {
+    const pdfBlob = converterHtmlParaPdfBlob_(htmlResumo, 'Comprovante_Planejamento_SSN_' + String(semestre || '').replace(/[^0-9]/g, '_') + '.pdf', 'Comprovante de Envio — Planejamento SSN');
+    let enviadoPorGmail = false;
+    if (typeof GmailApp !== 'undefined' && GmailApp && typeof GmailApp.getAliases === 'function') {
+      try {
+        const aliases = GmailApp.getAliases() || [];
+        if (aliases.some(a => String(a || '').toLowerCase() === EMAIL_DEPARTAMENTO_SSN)) {
+          GmailApp.sendEmail(emailDestino, ASSUNTO_CONFIRMACAO_SSN, CORPO_CONFIRMACAO_SSN, {
+            from: EMAIL_DEPARTAMENTO_SSN,
+            replyTo: EMAIL_DEPARTAMENTO_SSN,
+            name: 'Departamento de Serviço Social de Niterói (SSN)',
+            attachments: [pdfBlob]
+          });
+          enviadoPorGmail = true;
+        }
+      } catch (eAlias) {}
+    }
+    if (!enviadoPorGmail) {
+      MailApp.sendEmail({
+        to: emailDestino,
+        replyTo: EMAIL_DEPARTAMENTO_SSN,
+        name: 'Departamento de Serviço Social de Niterói (SSN)',
+        subject: ASSUNTO_CONFIRMACAO_SSN,
+        body: CORPO_CONFIRMACAO_SSN,
+        attachments: [pdfBlob]
+      });
+    }
+    return { enviado: true };
+  } catch (e) {
+    Logger.log('[enviarEmailConfirmacao] ' + (e && e.message ? e.message : String(e)));
+    return { enviado: false, erro: e && e.message ? String(e.message) : 'Falha ao enviar e-mail automático.' };
+  }
+}
+
+function getRespostaAnterior() { return { encontrado: false }; }
+
+/* ═══════════════ IMPORTAÇÃO DE ARQUIVOS ═══════════════ */
+function exigirDrive_() {
+  if (typeof Drive === 'undefined') throw erro_('DRIVE_API', 'Para ler PDF/Word/Excel, ative o serviço "Drive API" no Apps Script (menu Serviços → Drive API).');
+}
+function processarArquivoImportacao(payload) {
+  return ler_('processarArquivoImportacao', function () {
+    if (!payload || !payload.tipo) throw erro_('PAYLOAD_INVALIDO', 'Nada para processar.');
+    let r;
+    if (payload.tipo === 'colar') r = parsearTexto_(payload.texto || '');
+    else if (payload.tipo === 'arquivo') r = processarArquivoBase64_(payload.base64, payload.nome, payload.mime);
+    else if (payload.tipo === 'drive') r = processarDriveUrl_(payload.url);
+    else throw erro_('TIPO_DESCONHECIDO', 'Tipo de importação desconhecido.');
+    if (!r.ok) throw erro_('IMPORTACAO', r.error || 'Não foi possível ler o conteúdo.');
+    return r;
+  });
+}
+function parsearTexto_(texto) {
+  if (!texto || !texto.trim()) return { ok: false, error: 'O texto está vazio.' };
+  const linhasBrutas = texto.split(/\r?\n/).filter(l => l.trim().length);
+  const p = linhasBrutas[0] || '';
+  const sep = p.indexOf('\t') !== -1 ? '\t' : (p.split(';').length > p.split(',').length ? ';' : ',');
+  const linhas = linhasBrutas.map(l => l.split(sep).map(c => c.replace(/^"|"$/g, '').trim()));
+  return linhas.length ? { ok: true, linhas: linhas, headers: linhas[0], origem: 'colado' } : { ok: false, error: 'Nenhuma linha encontrada.' };
+}
+function processarArquivoBase64_(base64, nome, mime) {
+  if (!base64) return { ok: false, error: 'Nenhum arquivo recebido.' };
+  if (String(base64).length > 14 * 1024 * 1024) return { ok: false, error: 'Arquivo excede o limite de 10 MB.' };
+  exigirDrive_();
+  const nomeSeguro = limpar_(nome, 120).replace(/[^a-zA-Z0-9._-]/g, '_') || 'arquivo';
+  const blob = Utilities.newBlob(Utilities.base64Decode(base64), mime || 'application/octet-stream', nomeSeguro);
+  const ext = nomeSeguro.toLowerCase().split('.').pop();
+  if (['csv','tsv','xlsx','xls','ods'].indexOf(ext) !== -1) {
+    const f = Drive.Files.insert({ title: '_import_' + Date.now(), mimeType: 'application/vnd.google-apps.spreadsheet' }, blob, { convert: true });
+    try {
+      const data = SpreadsheetApp.openById(f.id).getSheets()[0].getDataRange().getValues();
+      return { ok: true, linhas: data.map(r => r.map(c => String(c || ''))), headers: (data[0] || []).map(c => String(c || '')), origem: 'arquivo: ' + nome };
+    } finally { DriveApp.getFileById(f.id).setTrashed(true); }
+  }
+  const f = Drive.Files.insert({ title: '_import_' + Date.now(), mimeType: 'application/vnd.google-apps.document' }, blob, { convert: true, ocr: true, ocrLanguage: 'pt' });
+  try {
+    const texto = DocumentApp.openById(f.id).getBody().getText(), r = parsearTexto_(texto);
+    if (r.ok && r.linhas.length > 1) { r.origem = 'arquivo: ' + nome + ' (OCR)'; return r; }
+    return { ok: true, linhas: [[texto]], headers: ['Texto'], origem: 'arquivo: ' + nome };
+  } finally { DriveApp.getFileById(f.id).setTrashed(true); }
+}
+function processarDriveUrl_(url) {
+  if (!url) return { ok: false, error: 'Cole o link do arquivo.' };
+  const m = url.match(/\/(?:spreadsheets|document|file)\/d\/([a-zA-Z0-9-_]+)/);
+  if (!m) return { ok: false, error: 'Não encontrei o identificador do arquivo no link.' };
+  const id = m[1];
+  try {
+    const ss = SpreadsheetApp.openById(id), data = ss.getSheets()[0].getDataRange().getValues();
+    return { ok: true, linhas: data.map(r => r.map(c => String(c || ''))), headers: (data[0] || []).map(c => String(c || '')), origem: 'Google Sheets: ' + ss.getName() };
+  } catch (e) {}
+  try {
+    const doc = DocumentApp.openById(id), texto = doc.getBody().getText(), r = parsearTexto_(texto);
+    if (r.ok && r.linhas.length > 1) { r.origem = 'Google Docs: ' + doc.getName(); return r; }
+    return { ok: true, linhas: [[texto]], headers: ['Texto'], origem: 'Google Docs: ' + doc.getName() };
+  } catch (e) {}
+  return { ok: false, error: 'Sem acesso ao arquivo. Verifique se ele está compartilhado com a sua conta.' };
+}
+
+/* ═══════════════ EXPORTAÇÃO PDF ═══════════════ */
+function exportarPDF(payload) {
+  return ler_('exportarPDF', function () {
+    if (!payload || !payload.secoes || !payload.secoes.length) throw erro_('SEM_DADOS', 'Nenhuma seção para exportar.');
+    const nomeBase = 'MapaProducao_' + String(payload.semestre || 'sem').replace(/[^0-9]/g, '') + '_' + (payload.tipo || 'geral') + '_' + Utilities.formatDate(new Date(), FUSO, 'yyyyMMdd_HHmmss');
+    const doc = DocumentApp.create(nomeBase), body = doc.getBody();
+    body.setMarginTop(36).setMarginBottom(36).setMarginLeft(36).setMarginRight(36);
+    body.appendParagraph('UNIVERSIDADE FEDERAL FLUMINENSE · ESCOLA DE SERVIÇO SOCIAL · SSN').setAttributes({ BOLD: true, FONT_SIZE: 9, FOREGROUND_COLOR: '#2c5a3e' });
+    body.appendParagraph(payload.titulo || 'Mapa de Produção Docente').setAttributes({ BOLD: true, FONT_SIZE: 16 });
+    if (payload.subtitulo) body.appendParagraph(payload.subtitulo).setAttributes({ BOLD: true, FONT_SIZE: 12 });
+    body.appendParagraph('Semestre: ' + (payload.semestre || '—') + ' · Emissão: ' + Utilities.formatDate(new Date(), FUSO, 'dd/MM/yyyy HH:mm')).setAttributes({ FONT_SIZE: 9, ITALIC: true });
+    body.appendHorizontalRule();
+    payload.secoes.forEach(sec => {
+      if (!sec.linhas || !sec.linhas.length) return;
+      body.appendParagraph(sec.titulo || 'Seção').setAttributes({ BOLD: true, FONT_SIZE: 13, FOREGROUND_COLOR: '#2c5a3e' });
+      body.appendTable(sec.linhas);
+      body.appendParagraph('');
+    });
+    doc.saveAndClose();
+    const file = DriveApp.getFileById(doc.getId()), pdf = file.getAs(MimeType.PDF);
+    file.setTrashed(true);
+    return { nomeArquivo: nomeBase + '.pdf', mimeType: 'application/pdf', base64: Utilities.base64Encode(pdf.getBytes()) };
+  });
+}
+function normalizarXhtmlParaPdf_(htmlCompleto) {
+  let s = String(htmlCompleto || '');
+  s = s.replace(/^\s*<!doctype[^>]*>/i, '');
+  s = s.replace(/<meta\b[^>]*>/gi, '');
+  s = s.replace(/<link\b[^>]*>/gi, '');
+  const entMapa = {
+    nbsp: '&#160;', ndash: '&#8211;', mdash: '&#8212;', lsquo: '&#8216;', rsquo: '&#8217;',
+    ldquo: '&#8220;', rdquo: '&#8221;', bull: '&#8226;', middot: '&#183;', hellip: '&#8230;',
+    times: '&#215;', check: '&#10003;', le: '&#8804;', ge: '&#8805;', copy: '&#169;', deg: '&#176;'
+  };
+  s = s.replace(/&([a-zA-Z]+);/g, function (m, nome) {
+    if (['amp', 'lt', 'gt', 'quot', 'apos'].indexOf(nome) > -1) return m;
+    return entMapa[nome] || ' ';
+  });
+  s = s.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
+  s = s.replace(/<(br|hr)\b([^>]*?)(?:\s*\/)?>/gi, '<$1$2 />');
+  s = s.replace(/<(img|input)\b([^>]*?)(?:\s*\/)?>/gi, function (m, tag, attrs) {
+    return /\/\s*>$/.test(m) ? m : '<' + tag + attrs + ' />';
+  });
+  return s;
+}
+function decodeHtmlTexto_(s) {
+  return String(s || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&#160;|&nbsp;/g, ' ').replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(parseInt(n, 10)); })
+    .replace(/[ \t]+/g, ' ').replace(/\n /g, '\n').trim();
+}
+function converterHtmlViaDocumentApp_(htmlCorpo, nomePdf, tituloDoc) {
+  const mimePdf = (typeof MimeType !== 'undefined' && MimeType.PDF) ? MimeType.PDF : 'application/pdf';
+  const nomeBase = String(nomePdf || 'Manual_SSN.pdf').replace(/\.pdf$/i, '') + '_' + Utilities.formatDate(new Date(), FUSO, 'yyyyMMdd_HHmmss');
+  const doc = DocumentApp.create(nomeBase);
+  const body = doc.getBody();
+  body.setMarginTop(36).setMarginBottom(36).setMarginLeft(40).setMarginRight(40);
+  body.appendParagraph('UNIVERSIDADE FEDERAL FLUMINENSE · ESCOLA DE SERVIÇO SOCIAL · SSN')
+    .setAttributes({ BOLD: true, FONT_SIZE: 9, FOREGROUND_COLOR: '#2F6B4F' });
+  body.appendParagraph(tituloDoc || 'Documento SSN/UFF')
+    .setAttributes({ BOLD: true, FONT_SIZE: 16, FOREGROUND_COLOR: '#1B4332' });
+  body.appendHorizontalRule();
+
+  const src = String(htmlCorpo || '');
+  const tokens = src.match(/<table[\s\S]*?<\/table>|<div[^>]*class="[^"]*(?:mf-step|man-sec-hdr|mf-box|man-box)[^"]*"[^>]*>[\s\S]*?<\/div>|<h[1-4][^>]*>[\s\S]*?<\/h[1-4]>|<li[^>]*>[\s\S]*?<\/li>|<p[^>]*>[\s\S]*?<\/p>/gi) || [];
+  if (!tokens.length) {
+    const txt = decodeHtmlTexto_(src);
+    if (txt) body.appendParagraph(txt).setAttributes({ FONT_SIZE: 10 });
+  } else {
+    tokens.forEach(function (bl) {
+      if (/^<table/i.test(bl)) {
+        const rowsHtml = bl.match(/<tr[\s\S]*?<\/tr>/gi) || [];
+        const matriz = [];
+        rowsHtml.forEach(function (tr) {
+          const cells = tr.match(/<t[hd][^>]*>[\s\S]*?<\/t[hd]>/gi) || [];
+          if (cells.length) matriz.push(cells.map(function (c) { return decodeHtmlTexto_(c) || '—'; }));
+        });
+        if (matriz.length) {
+          const cols = Math.max.apply(null, matriz.map(function (r) { return r.length; }));
+          const normM = matriz.map(function (r) {
+            const out = r.slice();
+            while (out.length < cols) out.push('');
+            return out;
+          });
+          body.appendTable(normM);
+          body.appendParagraph('');
+        }
+      } else if (/^<li/i.test(bl)) {
+        body.appendListItem(decodeHtmlTexto_(bl)).setAttributes({ FONT_SIZE: 10, FOREGROUND_COLOR: '#1B2A1E' });
+      } else if (/mf-step|man-sec-hdr|^<h[1-4]/i.test(bl)) {
+        body.appendParagraph(decodeHtmlTexto_(bl)).setAttributes({ BOLD: true, FONT_SIZE: 12, FOREGROUND_COLOR: '#1B4332' });
+      } else {
+        const txt = decodeHtmlTexto_(bl);
+        if (txt) body.appendParagraph(txt).setAttributes({ FONT_SIZE: 10, FOREGROUND_COLOR: '#1B2A1E' });
+      }
+    });
+  }
+  doc.saveAndClose();
+  const file = DriveApp.getFileById(doc.getId());
+  try {
+    return file.getAs(mimePdf).setName(nomePdf || (nomeBase + '.pdf'));
+  } finally {
+    try { file.setTrashed(true); } catch (eDel) {}
+  }
+}
+function converterHtmlParaPdfBlob_(htmlCompletoOuCorpo, nomePdf, tituloFallback) {
+  const mimePdf = (typeof MimeType !== 'undefined' && MimeType.PDF) ? MimeType.PDF : 'application/pdf';
+  const nomeHtml = String(nomePdf || 'documento.pdf').replace(/\.pdf$/i, '') + '.html';
+  const xhtml = normalizarXhtmlParaPdf_(htmlCompletoOuCorpo);
+  try {
+    return Utilities.newBlob(xhtml, 'text/html', nomeHtml).getAs(mimePdf).setName(nomePdf || 'documento.pdf');
+  } catch (e1) {
+    Logger.log('[PDF HTML direto falhou, tentando XHTML simplificado] ' + (e1 && e1.message ? e1.message : e1));
+  }
+  const semPage = xhtml.replace(/@page\s*\{[^}]*\}/gi, '');
+  try {
+    return Utilities.newBlob(semPage, 'text/html', nomeHtml).getAs(mimePdf).setName(nomePdf || 'documento.pdf');
+  } catch (e2) {
+    Logger.log('[PDF XHTML simplificado falhou, usando DocumentApp] ' + (e2 && e2.message ? e2.message : e2));
+  }
+  return converterHtmlViaDocumentApp_(htmlCompletoOuCorpo, nomePdf, tituloFallback);
+}
+function htmlManualFormularioPadrao_() {
+  return '<div class="mf-hd"><small>Universidade Federal Fluminense · Escola de Serviço Social · SSN</small>' +
+    '<h1>Manual de Instruções — Formulário de Planejamento Docente</h1>' +
+    '<div>Guia passo a passo das 8 etapas para preenchimento</div></div>' +
+    '<div class="mf-box green"><strong>Antes de começar:</strong> Tenha em mãos seu e-mail institucional (@uff.br ou @id.uff.br), número SIAPE (se for substituto/a ou novo docente), ao menos 4 disciplinas obrigatórias (salvo dispensa por cargo ou licença) e dados de pesquisa/extensão.</div>' +
+    '<div class="mf-step">1. Identificação</div>' +
+    '<ul class="mf-list"><li>Informe e-mail @uff.br ou @id.uff.br para receber o comprovante em PDF.</li>' +
+    '<li>Selecione seu nome ou use Substituto(a) / Novo docente com SIAPE de 6 a 10 dígitos.</li>' +
+    '<li>Em Entrará em Licença no próximo semestre?, selecione Sim ou Não.</li>' +
+    '<li>Em Administração / Chefia: Pró-Reitorias solicitam Cargo/Função; Reitoria e Outro Cargo solicitam especificação em até 40 caracteres.</li></ul>' +
+    '<div class="mf-step">2. Disciplinas da Graduação</div>' +
+    '<ul class="mf-list"><li>Marque ao menos 4 disciplinas diferentes (ordem alfabética) e escolha o turno (Vespertino, Noturno ou Ambas), salvo quando ativar Dispensa por cargo de chefia ou Dispensa por Licença (Dispensado por licença).</li></ul>' +
+    '<div class="mf-step">3. Optativas e 4. Orientação</div>' +
+    '<ul class="mf-list"><li>Em Optativas, escolha o núcleo ou "Não tenho interesse."; se houver interesse, informe disciplina, turno e clique em Confirmar.</li>' +
+    '<li>Em Orientação, informe vagas futuras (justificando se Nenhum), orientandos de Graduação e Pós-Graduação atuais e eventuais Temas de pesquisa disponíveis para orientação de alunos (opcional; ex.: Gênero, raça e classe).</li></ul>' +
+    '<div class="mf-step">5. Pesquisa, 6. Extensão, 7. Licença e 8. Sugestões</div>' +
+    '<ul class="mf-list"><li>Pesquisa e Extensão incluem você automaticamente; informe apenas colegas SSN e externos separados por ponto e vírgula (;).</li>' +
+    '<li>Programação de Licença e Sugestões finalizam o formulário; clique em Revisar e enviar para conferir e concluir.</li></ul>';
+}
+function gerarManualPDF(html) {
+  return ler_('gerarManualPDF', function () {
+    const htmlStr = String(html || '').trim() || '<div class="ph"><small>UFF · ESS · SSN</small><h1>Manual de Operações da Dashboard</h1></div><p>Consulte a pré-visualização completa no painel.</p>';
+    const css = 'body{font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;color:#1b2a1e;margin:12px;line-height:1.45}' +
+      'h1,h2,h3,h4{color:#1b4332;margin:8px 0 4px}table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:8.6pt}' +
+      'th{background:#1b4332;color:#ffffff;text-align:left;padding:5px 7px}td{border-bottom:1px solid #d7e1d1;padding:5px 7px;vertical-align:top}' +
+      'tr:nth-child(even) td{background:#f7faf5}.ph{background:#1b4332;color:#ffffff;padding:12px 15px;border-bottom:3px solid #d4a017;margin-bottom:12px}' +
+      '.ph small{color:#f0c44d;font-weight:bold;text-transform:uppercase}.ph h1{color:#ffffff;margin:4px 0 2px;font-size:16pt}' +
+      '.man-box{background:#fbf5df;border:1px solid #dfc56d;padding:7px 10px;margin:7px 0;font-size:8.8pt}' +
+      '.man-box.danger{background:#fcecec;border-color:#d89c9c}.man-sec-hdr{margin-top:12px;padding:5px 8px;background:#f0f3ed;border:1px solid #cfd9ca;border-bottom:2px solid #1b4332;font-weight:bold;color:#1b4332}' +
+      'ul.man-list{margin:4px 0 8px 18px;padding:0}ul.man-list li{margin:2px 0}';
+    const full = '<html><head><style>' + css + '</style></head><body>' + htmlStr + '</body></html>';
+    const pdfBlob = converterHtmlParaPdfBlob_(full, 'Manual_de_Operacoes_Mapa_SSN.pdf', 'Manual de Operações — Mapa de Produção Docente SSN');
+    return {
+      nomeArquivo: 'Manual_de_Operacoes_Mapa_SSN.pdf',
+      mimeType: 'application/pdf',
+      base64: Utilities.base64Encode(pdfBlob.getBytes())
+    };
+  });
+}
+function gerarManualFormularioPDF(html) {
+  return ler_('gerarManualFormularioPDF', function () {
+    const htmlStr = String(html || '').trim() || htmlManualFormularioPadrao_();
+    const css = 'body{font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;color:#1b2a1e;margin:12px;line-height:1.45}' +
+      'h1,h2,h3,h4{color:#1b4332;margin:8px 0 4px}table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:8.6pt}' +
+      'th{background:#2f6b4f;color:#ffffff;text-align:left;padding:5px 7px}td{border-bottom:1px solid #d9e3d3;padding:5px 7px;vertical-align:top}' +
+      'tr:nth-child(even) td{background:#f5f8f3}.mf-hd{background:#1b4332;color:#ffffff;padding:13px 16px;border-bottom:3px solid #d4a017;margin-bottom:12px}' +
+      '.mf-hd small{color:#f0c44d;font-weight:bold;text-transform:uppercase}.mf-hd h1{color:#ffffff;margin:4px 0 2px;font-size:16pt}' +
+      '.mf-box{background:#fbf5df;border:1px solid #dfc56d;padding:7px 10px;margin:7px 0;font-size:8.8pt}' +
+      '.mf-box.green{background:#e5efe8;border-color:#bfd4c6}.mf-step{margin-top:11px;padding:5px 9px;background:#f0f3ed;border:1px solid #cfd9ca;border-bottom:2px solid #2f6b4f;font-weight:bold;color:#0c1a10}' +
+      'ul.mf-list{margin:4px 0 8px 18px;padding:0}ul.mf-list li{margin:2px 0}';
+    const full = '<html><head><style>' + css + '</style></head><body>' + htmlStr + '</body></html>';
+    const pdfBlob = converterHtmlParaPdfBlob_(full, 'Manual_de_Instrucoes_Formulario_SSN.pdf', 'Manual de Instruções — Formulário SSN');
+    return {
+      nomeArquivo: 'Manual_de_Instrucoes_Formulario_SSN.pdf',
+      mimeType: 'application/pdf',
+      base64: Utilities.base64Encode(pdfBlob.getBytes())
+    };
+  });
+}
+
+/* ═══════════════ MANUTENÇÃO (execute pelo editor) ═══════════════ */
+function setupSpreadsheet() {
+  const ss = getSS_();
+  Object.keys(SHEETS).forEach(k => ensureSheet_(ss, SHEETS[k]));
+  const docSh = obterAba_(ss, 'Docentes');
+  garantirDocentesInicializados_(ss, docSh);
+  const semSh = getSheet(ss, 'Semestres');
+  if (semSh.getLastRow() <= 1) { semSh.getRange(2, 1, 1, 2).setNumberFormat('@').setValues([[semestreAtual(), Utilities.formatDate(new Date(), FUSO, DATA_FMT)]]); }
+  migrarEstrutura();
+  return { ok: true };
+}
+function migrarEstrutura() {
+  const ss = getSS_();
+  ABAS_DADOS.forEach(canon => {
+    const sh = getSheet(ss, canon); if (!sh) return;
+    alinharEstrutura_(sh, defPorAba_(canon));
+    if (sh.getLastRow() > 1) {
+      const values = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues();
+      garantirIds_(sh, values, values[0].map(h => normalizarColuna(String(h).trim())));
+    }
+    Logger.log('✅ ' + canon + ' alinhada (' + sh.getName() + ')');
+  });
+  SpreadsheetApp.flush();
+}
+function diagnostico() {
+  const ss = getSS_();
+  Logger.log('Abas: ' + ss.getSheets().map(s => '"' + s.getName() + '"(' + s.getLastRow() + ')').join(' | '));
+  const todos = Object.keys(MAPA_ABAS);
+  todos.forEach(canon => {
+    const achadas = ss.getSheets().filter(s => MAPA_ABAS[canon].some(a => chave(a) === chave(s.getName())));
+    const usada = getSheet(ss, canon);
+    if (!usada) Logger.log('❌ ' + canon + ': não encontrada');
+    else Logger.log('✅ ' + canon + ' → "' + usada.getName() + '"' + (achadas.length > 1 ? '  ⚠️ HÁ ' + achadas.length + ' ABAS CANDIDATAS: ' + achadas.map(s => s.getName()).join(', ') : ''));
+  });
+  const d = getDashboardData(semestreAtual());
+  if (!d.ok) { Logger.log('Erro: ' + d.mensagem); return; }
+  Logger.log('Linhas ' + d.semestre + ': ' + ABAS_DADOS.map(k => k + '=' + d.abas[k].length).join(', ') + ' | pendentes=' + d.pendentes.length);
+}
+
+/**
+ * ============================================================================
+ * PROJETO 1 — ADITIVO UNIFICADO PARA O Code.gs DO MAPA DE PRODUÇÃO DOCENTE (v2.9.0)
+ * Transforma o Mapa de Produção (Projeto 1) na BASE UNIFICADA (?page=dashboard)
+ * mantendo o Formulário Externo (Index.html em /exec) 100% isolado dos docentes.
+ * Cole este bloco no final do Code.gs do Projeto 1.
+ * ============================================================================
+ */
+const PLANEJAMENTO_BRIDGE_CFG = {
+  VERSAO_BASE: '2.9.0',
+  PLANEJAMENTO_WEBAPP_URL: '', // URL .../exec publicada do Projeto 2 (Grade & Ensalamento)
+  PLANEJAMENTO_BASE_ID: '',    // Opcional: BASE_ID da planilha do Projeto 2 para leitura cruzada direta
+  CAD_PLANEJAMENTO_ID: '1kCtdWZ0TG22nUibUUbbmuCD9oxcfu_fPf2k841ud2B0',
+  FILA_OPTATIVAS_ID: '1L_toe7u8uQ0WOJdlBlW0a7rjc1Z-WFXhlG0T5X3ABOo',
+  CHAVES_PII_SENSIVEIS: /^(siape|substitutosiape|email|e-mail|cress|cressrj|datavalidacao)$/i
+};
+
+const PT_BR_SIGLAS = new Set(['UFF','SSN','ESS','PROGRAD','PROEX','PROAES','PROGEPE','PROPLAN','PROPPI','PROAD','PIBIC','PIBID','PIBITI','CAPES','CNPQ','FAPERJ','TCC','SAE','OTP','NETESS','UFFESPA','HDMI','AC','EV','OP','PDF','LGPD','CRESS','SIAPE','UERJ','UFRJ','FIOCRUZ','SUAS','SUS','INSS','ONU','CNJ']);
+const PT_BR_PREP = new Set(['de','da','do','das','dos','e','em','na','no','nas','nos','a','o','as','os','com','por','para','ao','aos','à','às','ou','sob','entre','sem']);
+
+function formatarTextoPadraoPt_(input, isTitle) {
+  const s = String(input == null ? '' : input).trim().replace(/\s+/g, ' ');
+  if (!s) return '';
+  const letters = s.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '');
+  if (letters.length < 3) return s;
+  let up = 0;
+  for (let i = 0; i < letters.length; i++) if (letters[i] === letters[i].toUpperCase() && letters[i] !== letters[i].toLowerCase()) up++;
+  if ((up / letters.length) < 0.72) return s;
+  if (!isTitle) {
+    return s.toLowerCase().replace(/(^|[.!?\n]\s*)([a-zà-öø-ÿ])/g, (_, p, c) => p + c.toUpperCase())
+      .replace(/\b([a-z]{2,8})\b/gi, m => PT_BR_SIGLAS.has(m.toUpperCase()) ? m.toUpperCase() : m);
+  }
+  const words = s.split(' ');
+  return words.map((w, idx) => {
+    const clean = w.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ0-9-]/g, '').toUpperCase();
+    if (PT_BR_SIGLAS.has(clean)) return w.toUpperCase();
+    const low = w.toLowerCase();
+    if (idx > 0 && idx < words.length - 1 && PT_BR_PREP.has(low)) return low;
+    return low.charAt(0).toUpperCase() + low.slice(1);
+  }).join(' ');
+}
+
+function sanitizarCelulaCsvSegura_(v) {
+  const s = String(v == null ? '' : v).replace(/\r?\n/g, ' ');
+  const protegido = /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+  return '"' + protegido.replace(/"/g, '""') + '"';
+}
+
+function removerPiiObjeto_(obj) {
+  if (Array.isArray(obj)) return obj.map(removerPiiObjeto_);
+  if (obj && typeof obj === 'object') {
+    const out = {};
+    Object.keys(obj).forEach(k => {
+      const kn = String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '');
+      if (!PLANEJAMENTO_BRIDGE_CFG.CHAVES_PII_SENSIVEIS.test(kn)) {
+        out[k] = removerPiiObjeto_(obj[k]);
+      }
+    });
+    return out;
+  }
+  return obj;
+}
+
+function construirManualDinamico_(semestreAlvo) {
+  const webAppUrl = (function () {
+    try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; }
+  })();
+  const sem = semestreAlvo || '2027.1';
+  const dados = (typeof getDashboardData === 'function') ? getDashboardData(sem) : {};
+  const totalDocs = (dados.docentes || []).length;
+  const totalResp = (dados.identificacao || []).length;
+
+  return {
+    versao: PLANEJAMENTO_BRIDGE_CFG.VERSAO_BASE,
+    semestreAtivo: sem,
+    atualizadoEm: Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'),
+    linkFormularioIsolado: webAppUrl ? webAppUrl : '(Implante como Web App para gerar .../exec)',
+    linkPortalUnificado: webAppUrl ? webAppUrl + '?page=dashboard' : '(Implante Web App .../exec?page=dashboard)',
+    metricasVivas: {
+      docentesAtivos: totalDocs,
+      respostasRecebidas: totalResp,
+      disciplinasRegistradas: (dados.disciplinas || []).length
+    },
+    secoes: [
+      {
+        titulo: 'Isolamento do Formulário vs Portal Base',
+        itens: [
+          'Link sem parâmetro (/exec): abre APENAS Index.html (Formulário Alimentador) — oculta Programação de Licença automaticamente nos semestres pares (.2) e exclui substitutos da lista fixa.',
+          'Link com ?page=dashboard: abre Dashboard.html (Base Unificada para incorporar no seu portal).'
+        ]
+      },
+      {
+        titulo: 'Ciclo Perene (Base 2026.2 → 2027.1+) & Pesquisa / Bolsistas',
+        itens: [
+          'As entregas de ' + sem + ' normalizam caixa alta PT-BR e alimentam a Grade, Projeção 60/65 e Histórico/Dossiê Anual.',
+          'SIAPE, E-mail e CRESS são removidos automaticamente na ponte JSON/impressão; nomes de bolsistas creditados (até 100 car.) ficam restritos ao uso acadêmico.'
+        ]
+      }
+    ]
+  };
+}
+
+function exportarPacoteIntegracaoSemPii(semestreAlvo) {
+  const dados = getDashboardData(semestreAlvo || '');
+  return removerPiiObjeto_({
+    ok: true,
+    versao: PLANEJAMENTO_BRIDGE_CFG.VERSAO_BASE,
+    semestre: dados.semestreAtivo || semestreAlvo || '2027.1',
+    docentes: dados.docentes || [],
+    identificacao: dados.identificacao || [],
+    disciplinas: dados.disciplinas || [],
+    optativas: dados.optativas || [],
+    licencas: dados.licencas || [],
+    planejamentoUrl: PLANEJAMENTO_BRIDGE_CFG.PLANEJAMENTO_WEBAPP_URL,
+    manual: construirManualDinamico_(dados.semestreAtivo || semestreAlvo)
+  });
+}
