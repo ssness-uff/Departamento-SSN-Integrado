@@ -1,12 +1,10 @@
-import { initializeApp, getApps } from 'firebase/app';
 import {
-  getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
   User,
 } from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { auth } from '../firebase';
 
 export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets',
@@ -18,9 +16,6 @@ export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/userinfo.email',
   'https://www.googleapis.com/auth/userinfo.profile',
 ];
-
-const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
-const auth = getAuth(app);
 
 const provider = new GoogleAuthProvider();
 for (const scope of WORKSPACE_SCOPES) {
@@ -97,4 +92,10 @@ export function isAuthorizedManagerEmail(
     [...DEFAULT_MANAGER_EMAILS, ...extraManagers].map((e) => e.trim().toLowerCase())
   );
   return allowed.has(normalized) || normalized.endsWith('@id.uff.br');
+}
+
+export function isBootstrappedDeptAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return DEFAULT_MANAGER_EMAILS.includes(normalized);
 }

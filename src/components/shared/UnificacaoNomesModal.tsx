@@ -126,7 +126,8 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
               <div className="font-bold">Confirmação necessária antes da alteração</div>
               <p>
                 Ao confirmar, os nomes selecionados serão unificados simultaneamente em{' '}
-                <strong>Cadastro Mestre, Grade Horária, Fila de Optativas, Formulário, Mapa, Ementas e Funcional</strong>.
+                <strong>Cadastro Mestre, Grade Horária, Fila de Optativas, Formulário, Mapa, Plenárias, Ementas e Funcional</strong>{' '}
+                e gravados no dicionário permanente do sistema para que não retornem após recarregamento ou sincronização com o Google Sheets.
                 Clique em qualquer variante ou edite livremente o campo <em>Nome Canônico Final</em> antes de aplicar.
               </p>
             </div>

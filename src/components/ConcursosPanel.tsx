@@ -39,6 +39,7 @@ import {
   calcularMediaCandidato,
   createDefaultConcursoCertame,
   interpolateCertameText,
+  parseCandidatosEmLista,
   validarBaremaCandidato,
 } from '../domain/legacyModules';
 import { executeElementPrint } from '../utils/printSheet';
@@ -115,6 +116,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
 
   const [novoCandNome, setNovoCandNome] = useState('');
   const [novoCandInsc, setNovoCandInsc] = useState('');
+  const [batchCandOpen, setBatchCandOpen] = useState(false);
+  const [batchCandText, setBatchCandText] = useState('');
   const [novaOcorrenciaDesc, setNovaOcorrenciaDesc] = useState('');
   const [novaOcorrenciaFase, setNovaOcorrenciaFase] = useState('Prova Escrita');
   const [novaOcorrenciaResp, setNovaOcorrenciaResp] = useState('Secretaria / Banca SSN');
@@ -216,6 +219,11 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
       }))
       .sort((a, b) => (b.media ?? -1) - (a.media ?? -1));
   }, [certame]);
+
+  const batchCandParsed = useMemo(
+    () => parseCandidatosEmLista(batchCandText, certame?.candidatos.length || 0),
+    [batchCandText, certame?.candidatos.length]
+  );
 
   const phaseIcons: Record<string, React.ReactNode> = {
     precertame: <FolderOpen className="w-3.5 h-3.5 shrink-0" />,
@@ -1542,52 +1550,161 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <input
-                    type="text"
-                    value={novoCandNome}
-                    onChange={(e) => setNovoCandNome(e.target.value)}
-                    placeholder="Nome do(a) candidato(a)..."
-                    className="flex-1 min-w-[200px] rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5"
-                  />
-                  <input
-                    type="text"
-                    value={novoCandInsc}
-                    onChange={(e) => setNovoCandInsc(e.target.value)}
-                    placeholder="Inscrição (ex.: 86-004)"
-                    className="w-40 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5 font-mono-code"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!novoCandNome.trim()) return;
-                      const candId = `CAND-${Date.now()}`;
-                      updateCertame(
-                        (c) => ({
-                          ...c,
-                          candidatos: [
-                            ...c.candidatos,
-                            {
-                              id: candId,
-                              nome: novoCandNome.trim(),
-                              inscricao: novoCandInsc.trim() || `INSC-${c.candidatos.length + 1}`,
-                              situacao: 'Inscrito',
-                            },
-                          ],
-                          barema: [
-                            ...c.barema,
-                            { candidatoId: candId, g1: 0, g2: 0, g3: 0, g4: 0 },
-                          ],
-                        }),
-                        'Candidato adicionado.'
-                      );
-                      setNovoCandNome('');
-                      setNovoCandInsc('');
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold cursor-pointer"
-                  >
-                    + Adicionar Candidato
-                  </button>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <input
+                      type="text"
+                      value={novoCandNome}
+                      onChange={(e) => setNovoCandNome(e.target.value)}
+                      placeholder="Nome do(a) candidato(a)..."
+                      className="flex-1 min-w-[200px] rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5"
+                    />
+                    <input
+                      type="text"
+                      value={novoCandInsc}
+                      onChange={(e) => setNovoCandInsc(e.target.value)}
+                      placeholder="Inscrição (ex.: 86-004)"
+                      className="w-40 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5 font-mono-code"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!novoCandNome.trim()) return;
+                        const candId = `CAND-${Date.now()}`;
+                        updateCertame(
+                          (c) => ({
+                            ...c,
+                            candidatos: [
+                              ...c.candidatos,
+                              {
+                                id: candId,
+                                nome: novoCandNome.trim(),
+                                inscricao: novoCandInsc.trim() || `INSC-${c.candidatos.length + 1}`,
+                                situacao: 'Inscrito',
+                              },
+                            ],
+                            barema: [
+                              ...c.barema,
+                              { candidatoId: candId, g1: 0, g2: 0, g3: 0, g4: 0 },
+                            ],
+                          }),
+                          'Candidato adicionado.'
+                        );
+                        setNovoCandNome('');
+                        setNovoCandInsc('');
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold cursor-pointer"
+                    >
+                      + Adicionar Candidato
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBatchCandOpen((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+                        batchCandOpen
+                          ? 'bg-[#EBF0E8] border-[#245A1F] text-[#245A1F] dark:bg-[#193B16]/50 dark:text-[#A9C78B]'
+                          : 'border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)]'
+                      }`}
+                    >
+                      <ListChecks className="w-3.5 h-3.5" />
+                      <span>Adicionar candidato em lista</span>
+                    </button>
+                  </div>
+
+                  {batchCandOpen && (
+                    <div className="rounded-xl border border-[#3F7A2E]/40 bg-[var(--paper-0)] p-4 space-y-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="font-semibold text-[var(--ink-0)]">
+                            Importar Listagem de Candidatos em Lote
+                          </div>
+                          <div className="text-[11px] text-[var(--ink-2)]">
+                            Cole 1 candidato por linha: apenas o nome, ou &ldquo;Inscrição ; Nome&rdquo;, &ldquo;Nome ; Inscrição&rdquo; ou colunas copiadas da planilha/PASUFF (TAB).
+                          </div>
+                        </div>
+                        <span className="font-mono-code text-[11px] font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                          {batchCandParsed.length} identificado(s)
+                        </span>
+                      </div>
+                      <textarea
+                        rows={5}
+                        aria-label="Listagem de candidatos em lote"
+                        value={batchCandText}
+                        onChange={(e) => setBatchCandText(e.target.value)}
+                        placeholder={
+                          '86-004 ; Ana Paula Souza\n86-005 ; Carlos Henrique Lima\nMariana Costa Ferreira'
+                        }
+                        className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] p-2.5 font-mono-code text-xs"
+                      />
+                      {batchCandParsed.length > 0 && (
+                        <div className="max-h-28 overflow-y-auto rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-2 space-y-1 text-[11px]">
+                          {batchCandParsed.slice(0, 8).map((item, i) => (
+                            <div key={`${item.inscricao}-${i}`} className="flex items-center gap-2">
+                              <span className="font-mono-code font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                                {item.inscricao}
+                              </span>
+                              <span className="text-[var(--ink-0)] truncate">{item.nome}</span>
+                            </div>
+                          ))}
+                          {batchCandParsed.length > 8 && (
+                            <div className="text-[var(--ink-2)]">
+                              + {batchCandParsed.length - 8} candidato(s) adicional(is)...
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBatchCandOpen(false);
+                            setBatchCandText('');
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] font-semibold cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={batchCandParsed.length === 0}
+                          onClick={() => {
+                            if (batchCandParsed.length === 0) return;
+                            const baseTs = Date.now();
+                            updateCertame(
+                              (c) => {
+                                const novosCands: ConcursoCandidato[] = batchCandParsed.map(
+                                  (item, idx) => ({
+                                    id: `CAND-${baseTs}-${idx}`,
+                                    nome: item.nome,
+                                    inscricao: item.inscricao,
+                                    situacao: 'Inscrito',
+                                  })
+                                );
+                                const novosBarema = novosCands.map((nc) => ({
+                                  candidatoId: nc.id,
+                                  g1: 0,
+                                  g2: 0,
+                                  g3: 0,
+                                  g4: 0,
+                                }));
+                                return {
+                                  ...c,
+                                  candidatos: [...c.candidatos, ...novosCands],
+                                  barema: [...c.barema, ...novosBarema],
+                                };
+                              },
+                              `${batchCandParsed.length} candidato(s) adicionado(s) em lista.`
+                            );
+                            setBatchCandText('');
+                            setBatchCandOpen(false);
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold hover:bg-[#0F2E12] disabled:opacity-50 cursor-pointer"
+                        >
+                          Importar Lista ({batchCandParsed.length})
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="overflow-x-auto">
@@ -1595,7 +1712,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                     <thead>
                       <tr className="border-b border-[var(--hairline)] text-[var(--ink-2)]">
                         <th className="py-2 pr-3 font-semibold">Class.</th>
-                        <th className="py-2 pr-3 font-semibold">Candidato(a)</th>
+                        <th className="py-2 pr-3 font-semibold">Candidato(a) &amp; Inscrição</th>
                         <th className="py-2 pr-3 font-semibold">Situação</th>
                         <th className="py-2 pr-3 font-semibold">PE ({certame.pesoPe})</th>
                         <th className="py-2 pr-3 font-semibold">DI ({certame.pesoDi})</th>
@@ -1611,8 +1728,26 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                           <td className="py-2 pr-3 font-semibold">{idx + 1}º</td>
                           <td className="py-2 pr-3">
                             <div className="font-semibold text-[var(--ink-0)]">{cand.nome}</div>
-                            <div className="text-[11px] font-mono-code text-[var(--ink-2)]">
-                              {cand.inscricao}
+                            <div className="mt-1 flex items-center gap-1.5">
+                              <span className="text-[10px] font-semibold text-[var(--ink-2)]">
+                                Inscr.:
+                              </span>
+                              <input
+                                type="text"
+                                aria-label={`Número de inscrição de ${cand.nome}`}
+                                value={cand.inscricao}
+                                onChange={(e) => {
+                                  const nextInsc = e.target.value;
+                                  updateCertame((c) => ({
+                                    ...c,
+                                    candidatos: c.candidatos.map((x) =>
+                                      x.id === cand.id ? { ...x, inscricao: nextInsc } : x
+                                    ),
+                                  }));
+                                }}
+                                placeholder="Nº inscrição"
+                                className="w-32 rounded border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-0.5 text-[11px] font-mono-code text-[var(--ink-0)]"
+                              />
                             </div>
                           </td>
                           <td className="py-2 pr-3">

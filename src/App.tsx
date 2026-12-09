@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   Award,
   BookOpen,
@@ -59,7 +60,8 @@ import {
 } from './domain/integration';
 import { sanitizePatrimonioBens } from './domain/legacyModules';
 import { parseMapaSpreadsheetTabs } from './domain/mapaSheetsParser';
-import { unifyCadastrosFromWorkspace } from './domain/unification';
+import { chaveNormalizada } from './domain/normalization';
+import { canonicalizarNomeCadastro, unifyCadastrosFromWorkspace } from './domain/unification';
 import {
   extractGoogleResourceId,
   parseAfastamentosSheetTabs,
@@ -82,6 +84,28 @@ import {
   isAuthorizedManagerEmail,
   logout,
 } from './services/googleAuth';
+import {
+  FIRESTORE_DOMAIN_IDS,
+  sanitizeFirestoreId,
+  SsnFirestoreDomainId,
+} from './services/firestoreSchemaConstants';
+import {
+  computePayloadFingerprint,
+  ensureUserAccountRecords,
+  fetchAllAllowedDomainsOnce,
+  FirestoreUserRole,
+  getAllowedReadDomainsForRole,
+  getAllowedWriteDomainsForRole,
+  loadPublicFormCatalog,
+  markMapaSubmissionIntegrated,
+  mergeDomainSnapshotsIntoState,
+  splitStateToDomainPayloads,
+  submitMapaSubmissionToCloud,
+  subscribeDomainSnapshots,
+  subscribePendingMapaSubmissions,
+  syncPublicFormCatalog,
+  writeSingleDomainSnapshot,
+} from './services/firestoreSync';
 import {
   LinkedSheetSyncReportItem,
   appendToGoogleDocument,
@@ -171,10 +195,46 @@ function loadPersistedState(): UnifiedOperationsState {
         ? INITIAL_STATE.patrimonioBens || []
         : cleanBens;
 
+    const aliasMap =
+      parsed.docenteAliasMap && typeof parsed.docenteAliasMap === 'object'
+        ? parsed.docenteAliasMap
+        : INITIAL_STATE.docenteAliasMap || {};
+    const excludedDocs = Array.isArray(parsed.docentesExcluidos) ? parsed.docentesExcluidos : [];
+    const excludedDocSet = new Set(excludedDocs.map((x) => chaveNormalizada(x)).filter(Boolean));
+    const excludedSalas = Array.isArray(parsed.salasExcluidas) ? parsed.salasExcluidas : [];
+    const excludedDiscs = Array.isArray(parsed.disciplinasExcluidas) ? parsed.disciplinasExcluidas : [];
+
+    // Deduplica docentes já gravados em localStorage respeitando aliases salvos e preservando inativos (ex.: Ivan Ducatti)
+    const rawDocentes = Array.isArray(parsed.docentes) ? parsed.docentes : INITIAL_STATE.docentes;
+    const dedupDocMap = new Map<string, (typeof rawDocentes)[number]>();
+    for (const d of rawDocentes) {
+      const canon = canonicalizarNomeCadastro(d.nome, aliasMap);
+      const key = chaveNormalizada(canon);
+      if (!key || excludedDocSet.has(key) || excludedDocSet.has(chaveNormalizada(d.nome))) continue;
+      const prevDoc = dedupDocMap.get(key);
+      if (!prevDoc) {
+        dedupDocMap.set(key, { ...d, nome: canon });
+      } else {
+        const keepInactive = prevDoc.ativo === false || d.ativo === false;
+        dedupDocMap.set(key, {
+          ...prevDoc,
+          nome: canon,
+          ativo: keepInactive ? false : prevDoc.ativo && d.ativo,
+          inativoEm: prevDoc.inativoEm || d.inativoEm,
+          motivoInativacao: prevDoc.motivoInativacao || d.motivoInativacao,
+          cargoDescricao: prevDoc.cargoDescricao || d.cargoDescricao,
+          cargoGestao: prevDoc.cargoGestao !== 'nenhum' ? prevDoc.cargoGestao : d.cargoGestao,
+        });
+      }
+    }
+    const cleanDocentes = Array.from(dedupDocMap.values()).sort((a, b) =>
+      a.nome.localeCompare(b.nome, 'pt-BR')
+    );
+
     const baseSemestre = parsed.semestreAtivo || INITIAL_STATE.semestreAtivo;
     const baseAlocacoes = parsed.alocacoesGrade || INITIAL_STATE.alocacoesGrade;
     const baseEmentas = parsed.ementas || INITIAL_STATE.ementas;
-    const syncedEmentas = syncEmentasFromGrade(baseEmentas, baseAlocacoes, baseSemestre);
+    const syncedEmentas = syncEmentasFromGrade(baseEmentas, baseAlocacoes, baseSemestre, aliasMap);
 
     const mergedSheetIds: SheetIdsConfig = { ...INITIAL_STATE.sheetIds };
     if (parsed.sheetIds && typeof parsed.sheetIds === 'object') {
@@ -189,6 +249,11 @@ function loadPersistedState(): UnifiedOperationsState {
     return {
       ...INITIAL_STATE,
       ...parsed,
+      docentes: cleanDocentes,
+      docenteAliasMap: aliasMap,
+      docentesExcluidos: excludedDocs,
+      salasExcluidas: excludedSalas,
+      disciplinasExcluidas: excludedDiscs,
       ementas: syncedEmentas.nextEmentas,
       sheetIds: mergedSheetIds,
       semestreStatus: { ...(INITIAL_STATE.semestreStatus || {}), ...(parsed.semestreStatus || {}) },
@@ -280,6 +345,25 @@ export default function App() {
   const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
   const [activeDocPreview, setActiveDocPreview] = useState<GoogleDocPreview | null>(null);
   const [isDocLoading, setIsDocLoading] = useState(false);
+
+  // Firebase Cloud Firestore Auth & Multi-user Sync states
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [cloudUserRole, setCloudUserRole] = useState<FirestoreUserRole>('docente');
+  const [cloudAuthReady, setCloudAuthReady] = useState(false);
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+  const [fatalCloudError, setFatalCloudError] = useState<Error | null>(null);
+  const stateRef = useRef<UnifiedOperationsState>(state);
+  stateRef.current = state;
+  const domainVersionsRef = useRef<Partial<Record<SsnFirestoreDomainId, number>>>({});
+  const domainHashesRef = useRef<Partial<Record<SsnFirestoreDomainId, string>>>({});
+  const baselineLocalHashesRef = useRef<Partial<Record<SsnFirestoreDomainId, string>>>({});
+  const cloudExistingDomainsRef = useRef<Set<SsnFirestoreDomainId>>(new Set());
+  const handledSubmissionsRef = useRef<Set<string>>(new Set());
+  const locallyAppliedSubmissionsRef = useRef<Set<string>>(new Set());
+
+  if (fatalCloudError) {
+    throw fatalCloudError;
+  }
 
   // Confirm dialog for Google Workspace writes
   const [confirmState, setConfirmState] = useState<{
@@ -403,23 +487,231 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Firebase Google Auth listener
+  // Firebase Google Auth listener + Cloud Firestore RBAC bootstrap
   useEffect(() => {
+    let active = true;
     const unsub = initAuth(
       (user, token) => {
         setAuthUserEmail(user.email);
         setAuthUserName(user.displayName);
         setHasToken(Boolean(token));
+
+        if (!user.emailVerified) {
+          setCloudUser(null);
+          setCloudAuthReady(false);
+          pushToast(
+            'Conta Google sem e-mail verificado. A sincronização com a nuvem Firestore permanece bloqueada.'
+          );
+          return;
+        }
+
+        setCloudUser(user);
+        const currentPayloads = splitStateToDomainPayloads(stateRef.current);
+        const baseline: Partial<Record<SsnFirestoreDomainId, string>> = {};
+        for (const domainId of FIRESTORE_DOMAIN_IDS) {
+          baseline[domainId] = computePayloadFingerprint(currentPayloads[domainId]);
+        }
+        baselineLocalHashesRef.current = baseline;
+
+        void ensureUserAccountRecords(user)
+          .then((role) => {
+            if (!active) return;
+            setCloudUserRole(role);
+            setCloudAuthReady(true);
+          })
+          .catch((err) => {
+            if (!active) return;
+            const msg = err instanceof Error ? err.message : String(err);
+            if (msg.includes('Quota exceeded')) {
+              setFatalCloudError(err instanceof Error ? err : new Error(msg));
+            } else {
+              pushToast('Falha ao validar perfil na nuvem Firestore.');
+            }
+          });
       },
       () => {
         setAuthUserEmail(null);
         setAuthUserName(null);
         setHasToken(false);
         setDriveFiles([]);
+        setCloudUser(null);
+        setCloudUserRole('docente');
+        setCloudAuthReady(false);
+        domainVersionsRef.current = {};
+        domainHashesRef.current = {};
+        baselineLocalHashesRef.current = {};
+        cloudExistingDomainsRef.current = new Set();
+        handledSubmissionsRef.current = new Set();
+        locallyAppliedSubmissionsRef.current = new Set();
       }
     );
-    return () => unsub();
-  }, []);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [pushToast]);
+
+  // Real-time Cloud Firestore subscriptions (domains + public catalog + submission queue)
+  useEffect(() => {
+    if (!cloudAuthReady || !cloudUser) return;
+    let cancelled = false;
+
+    if (cloudUserRole === 'docente' || routeMode === 'form') {
+      void loadPublicFormCatalog()
+        .then((catalog) => {
+          if (cancelled || !catalog) return;
+          setState((prev) => {
+            const existingByNorm = new Map(
+              prev.docentes.map((d) => [chaveNormalizada(d.nome), d])
+            );
+            const nextDocentes = [...prev.docentes];
+            (catalog.docentesAtivosNomes || []).forEach((nome, idx) => {
+              const key = chaveNormalizada(nome);
+              if (!key || existingByNorm.has(key)) return;
+              nextDocentes.push({
+                id: `DOC-PUB-${idx + 1}`,
+                nome,
+                vinculo: 'efetivo',
+                depto: 'SSN',
+                ativo: true,
+                cargoGestao: 'nenhum',
+              });
+            });
+            const nextDisciplinas =
+              catalog.disciplinasCatalogo && catalog.disciplinasCatalogo.length > 0
+                ? catalog.disciplinasCatalogo
+                : prev.disciplinasCatalogo;
+
+            const next: UnifiedOperationsState = {
+              ...prev,
+              semestreAtivo: catalog.semestreAtivo || prev.semestreAtivo,
+              docentes: nextDocentes,
+              disciplinasCatalogo: nextDisciplinas,
+            };
+            const payloads = splitStateToDomainPayloads(next);
+            const nextBase = { ...baselineLocalHashesRef.current };
+            for (const domainId of FIRESTORE_DOMAIN_IDS) {
+              nextBase[domainId] = computePayloadFingerprint(payloads[domainId]);
+            }
+            baselineLocalHashesRef.current = nextBase;
+            return next;
+          });
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes('Quota exceeded')) {
+            setFatalCloudError(err instanceof Error ? err : new Error(msg));
+          }
+        });
+    }
+
+    const readDomains = getAllowedReadDomainsForRole(cloudUserRole);
+    const unsubDomains =
+      readDomains.length > 0
+        ? subscribeDomainSnapshots(readDomains, (domainId, payload, version) => {
+            if (cancelled) return;
+            if (!payload) {
+              delete domainVersionsRef.current[domainId];
+              cloudExistingDomainsRef.current.delete(domainId);
+              return;
+            }
+            domainVersionsRef.current[domainId] = version;
+            cloudExistingDomainsRef.current.add(domainId);
+
+            const incomingFp = computePayloadFingerprint(payload);
+            if (domainHashesRef.current[domainId] === incomingFp) return;
+
+            setState((prev) => {
+              const next = mergeDomainSnapshotsIntoState(prev, { [domainId]: payload });
+              const normalizedFp = computePayloadFingerprint(
+                splitStateToDomainPayloads(next)[domainId]
+              );
+              domainHashesRef.current[domainId] = normalizedFp;
+              baselineLocalHashesRef.current[domainId] = normalizedFp;
+              return next;
+            });
+          })
+        : () => {};
+
+    const unsubSubmissions =
+      cloudUserRole === 'admin' || cloudUserRole === 'departamento'
+        ? subscribePendingMapaSubmissions((items) => {
+            if (cancelled) return;
+            for (const sub of items) {
+              if (handledSubmissionsRef.current.has(sub.submissionId)) continue;
+              handledSubmissionsRef.current.add(sub.submissionId);
+              if (!locallyAppliedSubmissionsRef.current.has(sub.submissionId)) {
+                commitState(
+                  (prev) => applyFormularioSubmission(prev, sub.resposta),
+                  `Nova resposta recebida na nuvem: ${sub.docenteNome} (${sub.semestre}).`
+                );
+              }
+              void markMapaSubmissionIntegrated(sub.submissionId).catch(() => {});
+            }
+          })
+        : () => {};
+
+    return () => {
+      cancelled = true;
+      unsubDomains();
+      unsubSubmissions();
+    };
+  }, [cloudAuthReady, cloudUser, cloudUserRole, routeMode, commitState]);
+
+  // Debounced incremental domain persistence (only changed writable domains; zero auto-seeding)
+  useEffect(() => {
+    if (!cloudAuthReady || !cloudUser || !cloudUser.emailVerified) return;
+    const writeDomains = getAllowedWriteDomainsForRole(cloudUserRole);
+    if (writeDomains.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      const payloads = splitStateToDomainPayloads(stateRef.current);
+      const dirtyDomains = writeDomains.filter((domainId) => {
+        const currentFp = computePayloadFingerprint(payloads[domainId]);
+        const remoteHash = domainHashesRef.current[domainId];
+        if (typeof remoteHash === 'string') {
+          return currentFp !== remoteHash;
+        }
+        const baselineHash = baselineLocalHashesRef.current[domainId];
+        return typeof baselineHash === 'string' && currentFp !== baselineHash;
+      });
+
+      if (dirtyDomains.length === 0) return;
+
+      void (async () => {
+        for (const domainId of dirtyDomains) {
+          const fp = computePayloadFingerprint(payloads[domainId]);
+          const nextVer = await writeSingleDomainSnapshot({
+            domainId,
+            payload: payloads[domainId],
+            currentVersion: domainVersionsRef.current[domainId] || 0,
+            user: cloudUser,
+          });
+          domainVersionsRef.current[domainId] = nextVer;
+          domainHashesRef.current[domainId] = fp;
+          baselineLocalHashesRef.current[domainId] = fp;
+          cloudExistingDomainsRef.current.add(domainId);
+
+          if (
+            domainId === 'config_cadastros' &&
+            (cloudUserRole === 'admin' || cloudUserRole === 'departamento')
+          ) {
+            await syncPublicFormCatalog(cloudUser, stateRef.current);
+          }
+        }
+      })().catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('Quota exceeded')) {
+          setFatalCloudError(err instanceof Error ? err : new Error(msg));
+        } else {
+          pushToast('Alteração salva localmente; sincronização Firestore pendente.');
+        }
+      });
+    }, 1400);
+
+    return () => window.clearTimeout(timer);
+  }, [state, cloudAuthReady, cloudUser, cloudUserRole, pushToast]);
 
   // Global keyboard shortcuts (Ctrl+K, Ctrl+Z, Escape)
   useEffect(() => {
@@ -508,8 +800,12 @@ export default function App() {
         setAuthUserEmail(res.user.email);
         setAuthUserName(res.user.displayName);
         setHasToken(true);
-        pushToast(`Conectado ao Google Workspace como ${res.user.email}. Sincronizando planilhas...`);
-        await handleSyncSheets(res.accessToken);
+        if (routeMode === 'form' || isRespondentUrl) {
+          pushToast(`Conectado como ${res.user.email}. Pronto para envio em nuvem.`);
+        } else {
+          pushToast(`Conectado ao Google Workspace como ${res.user.email}. Sincronizando planilhas...`);
+          await handleSyncSheets(res.accessToken);
+        }
       }
     } catch (err) {
       pushToast(
@@ -517,6 +813,91 @@ export default function App() {
       );
     } finally {
       setIsAuthLoading(false);
+    }
+  };
+
+  const handlePushAllToFirestore = async () => {
+    if (!cloudUser || !cloudUser.emailVerified) {
+      pushToast('Entre com sua conta Google verificada antes de publicar no Firestore.');
+      return;
+    }
+    const writeDomains = getAllowedWriteDomainsForRole(cloudUserRole);
+    if (writeDomains.length === 0) {
+      pushToast('Seu perfil atual não possui permissão de escrita em domínios compartilhados.');
+      return;
+    }
+    setIsCloudSyncing(true);
+    try {
+      const payloads = splitStateToDomainPayloads(stateRef.current);
+      let written = 0;
+      for (const domainId of writeDomains) {
+        const fp = computePayloadFingerprint(payloads[domainId]);
+        const nextVer = await writeSingleDomainSnapshot({
+          domainId,
+          payload: payloads[domainId],
+          currentVersion: domainVersionsRef.current[domainId] || 0,
+          user: cloudUser,
+        });
+        domainVersionsRef.current[domainId] = nextVer;
+        domainHashesRef.current[domainId] = fp;
+        baselineLocalHashesRef.current[domainId] = fp;
+        cloudExistingDomainsRef.current.add(domainId);
+        written += 1;
+      }
+      if (cloudUserRole === 'admin' || cloudUserRole === 'departamento') {
+        await syncPublicFormCatalog(cloudUser, stateRef.current);
+      }
+      pushToast(`Base publicada no Firestore (${written} domínios sincronizados).`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('Quota exceeded')) {
+        setFatalCloudError(err instanceof Error ? err : new Error(msg));
+      } else {
+        pushToast(msg || 'Erro ao publicar dados no Firestore.');
+      }
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  };
+
+  const handlePullFromFirestore = async () => {
+    if (!cloudUser || !cloudUser.emailVerified) {
+      pushToast('Entre com sua conta Google verificada antes de carregar do Firestore.');
+      return;
+    }
+    setIsCloudSyncing(true);
+    try {
+      const res = await fetchAllAllowedDomainsOnce(cloudUserRole);
+      if (res.count === 0) {
+        pushToast('Nenhum domínio encontrado ainda no Firestore para este perfil.');
+        return;
+      }
+      Object.entries(res.versions).forEach(([d, ver]) => {
+        if (typeof ver === 'number') {
+          domainVersionsRef.current[d as SsnFirestoreDomainId] = ver;
+          cloudExistingDomainsRef.current.add(d as SsnFirestoreDomainId);
+        }
+      });
+      setState((prev) => {
+        const merged = mergeDomainSnapshotsIntoState(prev, res.snapshots);
+        const normalizedPayloads = splitStateToDomainPayloads(merged);
+        for (const domainId of Object.keys(res.snapshots) as SsnFirestoreDomainId[]) {
+          const normFp = computePayloadFingerprint(normalizedPayloads[domainId]);
+          domainHashesRef.current[domainId] = normFp;
+          baselineLocalHashesRef.current[domainId] = normFp;
+        }
+        return merged;
+      });
+      pushToast(`Estado atualizado a partir do Firestore (${res.count} domínios).`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('Quota exceeded')) {
+        setFatalCloudError(err instanceof Error ? err : new Error(msg));
+      } else {
+        pushToast(msg || 'Erro ao baixar dados do Firestore.');
+      }
+    } finally {
+      setIsCloudSyncing(false);
     }
   };
 
@@ -608,7 +989,7 @@ export default function App() {
         const cadRaw = res.rawByKey.cadId;
         if (cadRaw) {
           const firstRows = Object.values(cadRaw)[0] || [];
-          const docsCad = parseCadastroDocentesRows(firstRows);
+          const docsCad = parseCadastroDocentesRows(firstRows, next.docenteAliasMap);
           if (docsCad.length > 0) {
             const unified = unifyCadastrosFromWorkspace(next, {
               origem: 'Google Sheets',
@@ -650,7 +1031,7 @@ export default function App() {
         // 5. Afastamentos
         const afastRaw = res.rawByKey.afastId;
         if (afastRaw && Object.keys(afastRaw).length > 0) {
-          const parsedAfast = parseAfastamentosSheetTabs(afastRaw);
+          const parsedAfast = parseAfastamentosSheetTabs(afastRaw, next.docenteAliasMap);
           if (parsedAfast.length > 0) {
             next = { ...next, afastamentos: parsedAfast };
             importedSummaries.push(`Afastamentos (${parsedAfast.length})`);
@@ -686,7 +1067,7 @@ export default function App() {
         }
         const scdpRaw = res.rawByKey.scdpId;
         if (scdpRaw && Object.keys(scdpRaw).length > 0) {
-          const parsedScdp = parseScdpSheetTabs(scdpRaw);
+          const parsedScdp = parseScdpSheetTabs(scdpRaw, next.docenteAliasMap);
           if (parsedScdp.length > 0) {
             next = { ...next, scdp: parsedScdp };
             importedSummaries.push(`SCDP (${parsedScdp.length})`);
@@ -703,14 +1084,40 @@ export default function App() {
           }
         }
 
-        // 9. Plenárias
+        // 9. Plenárias (preserva metadados locais de desligamento/inativação)
         const plenRaw = res.rawByKey.plenariasId;
         if (plenRaw && Object.keys(plenRaw).length > 0) {
-          const parsedPlen = parsePlenariasSheetTabs(plenRaw);
+          const parsedPlen = parsePlenariasSheetTabs(plenRaw, next.docenteAliasMap);
           if (Object.keys(parsedPlen).length > 0) {
+            const mergedPlen = { ...next.plenarias };
+            for (const [yrKey, incomingPlen] of Object.entries(parsedPlen)) {
+              const prevYear = next.plenarias[yrKey];
+              if (!prevYear) {
+                mergedPlen[yrKey] = incomingPlen;
+              } else {
+                const prevByDoc = new Map(
+                  prevYear.docentes.map((pd) => [chaveNormalizada(pd.nome), pd])
+                );
+                mergedPlen[yrKey] = {
+                  ...incomingPlen,
+                  docentes: incomingPlen.docentes.map((pd) => {
+                    const prevDoc = prevByDoc.get(chaveNormalizada(pd.nome));
+                    return prevDoc
+                      ? {
+                          ...pd,
+                          inativoEm: prevDoc.inativoEm,
+                          inativoDesdeData: prevDoc.inativoDesdeData,
+                          motivoInativacao: prevDoc.motivoInativacao,
+                          presencas: { ...pd.presencas, ...prevDoc.presencas },
+                        }
+                      : pd;
+                  }),
+                };
+              }
+            }
             next = {
               ...next,
-              plenarias: { ...next.plenarias, ...parsedPlen },
+              plenarias: mergedPlen,
             };
             importedSummaries.push(`Plenárias (${Object.keys(parsedPlen).length} anos)`);
           }
@@ -719,13 +1126,18 @@ export default function App() {
         // 10. Ementas & Funcional
         const emRaw = res.rawByKey.ementasId;
         if (emRaw && Object.keys(emRaw).length > 0) {
-          const parsedEm = parseEmentasSheetTabs(emRaw, next.ementas);
+          const parsedEm = parseEmentasSheetTabs(emRaw, next.ementas, next.docenteAliasMap);
           if (parsedEm.length > 0) {
             next = { ...next, ementas: parsedEm };
             importedSummaries.push(`Ementas (${parsedEm.length})`);
           }
         }
-        const syncedEm = syncEmentasFromGrade(next.ementas, next.alocacoesGrade, next.semestreAtivo);
+        const syncedEm = syncEmentasFromGrade(
+          next.ementas,
+          next.alocacoesGrade,
+          next.semestreAtivo,
+          next.docenteAliasMap
+        );
         if (syncedEm.adicionadas > 0) {
           next = { ...next, ementas: syncedEm.nextEmentas };
         }
@@ -733,7 +1145,7 @@ export default function App() {
         const funcRaw = res.rawByKey.funcionalId;
         if (funcRaw) {
           const firstRows = Object.values(funcRaw)[0] || [];
-          const parsedFunc = parseFuncionalSheetMatrix(firstRows);
+          const parsedFunc = parseFuncionalSheetMatrix(firstRows, next.docenteAliasMap);
           if (parsedFunc.length > 0) {
             next = { ...next, funcional: parsedFunc };
             importedSummaries.push(`Funcional (${parsedFunc.length})`);
@@ -1150,10 +1562,33 @@ export default function App() {
   };
 
   const handleSubmitForm = (payload: Omit<FormRespostaMapa, 'id' | 'enviadoEm'>) => {
+    const cloudSubId =
+      cloudUser && cloudUser.emailVerified
+        ? sanitizeFirestoreId(`SUB_${Date.now()}_${sanitizeFirestoreId(cloudUser.uid).slice(0, 8)}`)
+        : undefined;
+    if (cloudSubId) {
+      locallyAppliedSubmissionsRef.current.add(cloudSubId);
+    }
+
     commitState(
       (prev) => applyFormularioSubmission(prev, payload),
       `Planejamento de ${payload.docenteNome} sincronizado com a Grade.`
     );
+
+    if (cloudUser && cloudUser.emailVerified && cloudSubId) {
+      void submitMapaSubmissionToCloud(cloudUser, payload, cloudSubId)
+        .then(() => {
+          pushToast(`Submissão de ${payload.docenteNome} enviada para a nuvem Firestore.`);
+        })
+        .catch((err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes('Quota exceeded')) {
+            setFatalCloudError(err instanceof Error ? err : new Error(msg));
+          } else {
+            pushToast('Resposta salva localmente; falha ao enviar para o Firestore.');
+          }
+        });
+    }
   };
 
   const handleCopyShareLink = async (mode: RouteMode, label: string) => {
@@ -1230,6 +1665,9 @@ export default function App() {
           onBackToHub={switchRouteMode}
           canReturnToHub={roleCapabilities.canAccessHubFromForm}
           activeRoleLabel={ACCESS_ROLE_LABELS[roleCapabilities.role]}
+          cloudUserEmail={cloudUser?.emailVerified ? cloudUser.email : null}
+          isAuthLoading={isAuthLoading}
+          onGoogleSignIn={handleGoogleSignIn}
         />
         <ToastStack toasts={toasts} onUndo={handleUndo} />
       </>
@@ -1937,6 +2375,10 @@ export default function App() {
               }}
               activeSubTab={workspaceSubTab}
               onSubTabChange={setWorkspaceSubTab}
+              onPushAllToFirestore={handlePushAllToFirestore}
+              onPullFromFirestore={handlePullFromFirestore}
+              isCloudSyncing={isCloudSyncing}
+              hasCloudAuth={Boolean(cloudAuthReady && cloudUser?.emailVerified)}
               onNotify={(msg) => pushToast(msg)}
             />
           )}

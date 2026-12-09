@@ -4,17 +4,21 @@ import {
   ConcursoCandidato,
   ConcursoCertame,
   ConcursoFaseData,
+  DocenteRegistro,
   DtsPublicacaoRegistro,
   EmentaRegistro,
   FuncionalRegistro,
   GedocEspecieId,
   PatrimonioBem,
   PatrimonioCompra,
+  PlenariaAno,
   PlenariaDocentePresenca,
   ScdpRegistro,
   SeiProcesso,
+  UnifiedOperationsState,
 } from './types';
 import { chaveNormalizada } from './normalization';
+import { canonicalizarNomeCadastro } from './unification';
 
 export const PATRIMONIO_SALAS_OFICIAIS = ['Sala 516', 'Sala da Chefia SSN'] as const;
 
@@ -391,8 +395,266 @@ export const PLENARIA_STATUS_OPCOES = [
   'AFASTAMENTO PÓS-DOUTORADO',
   'LICENÇA PRÊMIO',
   'FIM DE CONTRATO',
+  'APOSENTADORIA',
+  'REMOÇÃO',
   '',
 ] as const;
+
+export const PLENARIA_MOTIVOS_DESATIVACAO = [
+  'Remoção',
+  'Aposentadoria',
+  'Fim de Contrato',
+] as const;
+
+export type PlenariaMotivoDesativacao = (typeof PLENARIA_MOTIVOS_DESATIVACAO)[number];
+
+export function motivoToPlenariaStatus(motivo: PlenariaMotivoDesativacao): string {
+  if (motivo === 'Aposentadoria') return 'APOSENTADORIA';
+  if (motivo === 'Remoção') return 'REMOÇÃO';
+  return 'FIM DE CONTRATO';
+}
+
+export function isDocenteInativoPlenaria(
+  doc: PlenariaDocentePresenca,
+  docentesCadastro?: DocenteRegistro[],
+  aliasMap?: Record<string, string>
+): boolean {
+  if (doc.inativoEm || doc.inativoDesdeData || doc.motivoInativacao) return true;
+  const vals = Object.values(doc.presencas || {});
+  if (
+    vals.some(
+      (v) => v === 'FIM DE CONTRATO' || v === 'APOSENTADORIA' || v === 'REMOÇÃO'
+    )
+  ) {
+    return true;
+  }
+  if (docentesCadastro && docentesCadastro.length > 0) {
+    const key = chaveNormalizada(canonicalizarNomeCadastro(nomeVisivelDocente(doc.nome), aliasMap));
+    const cad = docentesCadastro.find(
+      (c) => chaveNormalizada(canonicalizarNomeCadastro(c.nome, aliasMap)) === key
+    );
+    if (cad && cad.ativo === false) return true;
+  }
+  return false;
+}
+
+export function desativarDocentePlenaria(
+  state: UnifiedOperationsState,
+  ano: string,
+  docenteNome: string,
+  motivo: PlenariaMotivoDesativacao,
+  aPartirDeData?: string
+): UnifiedOperationsState {
+  const plen = state.plenarias[ano];
+  if (!plen) return state;
+
+  const aliases = state.docenteAliasMap;
+  const targetKey = chaveNormalizada(canonicalizarNomeCadastro(nomeVisivelDocente(docenteNome), aliases));
+  const statusCodigo = motivoToPlenariaStatus(motivo);
+  const hojeBr = new Date().toLocaleDateString('pt-BR');
+  const startIdx = aPartirDeData ? plen.datas.indexOf(aPartirDeData) : -1;
+
+  const nextPlenDocentes = plen.docentes.map((d) => {
+    const k = chaveNormalizada(canonicalizarNomeCadastro(nomeVisivelDocente(d.nome), aliases));
+    if (k !== targetKey) return d;
+    const nextPresencas = { ...d.presencas };
+    if (startIdx >= 0) {
+      for (let i = startIdx; i < plen.datas.length; i++) {
+        nextPresencas[plen.datas[i]] = statusCodigo;
+      }
+    }
+    return {
+      ...d,
+      inativoEm: hojeBr,
+      inativoDesdeData: aPartirDeData || plen.datas[0] || hojeBr,
+      motivoInativacao: motivo,
+      presencas: nextPresencas,
+    };
+  });
+
+  const nextCadastroDocentes = state.docentes.map((c) => {
+    const k = chaveNormalizada(canonicalizarNomeCadastro(c.nome, aliases));
+    if (k !== targetKey) return c;
+    return {
+      ...c,
+      ativo: false,
+      inativoEm: c.inativoEm || hojeBr,
+      motivoInativacao: motivo,
+    };
+  });
+
+  return {
+    ...state,
+    docentes: nextCadastroDocentes,
+    plenarias: {
+      ...state.plenarias,
+      [ano]: {
+        ...plen,
+        docentes: nextPlenDocentes,
+      },
+    },
+    atividadesRecentes: [
+      {
+        id: `ACT-PL-DESAT-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        regra: `Plenárias · ${motivo}`,
+        detalhe: `${nomeVisivelDocente(docenteNome)} desativado(a) a partir de ${aPartirDeData || ano} (${motivo}); excluído(a) de futuras replicações anuais.`,
+        ator: 'Secretaria SSN',
+        modulo: 'plenarias' as const,
+      },
+      ...(state.atividadesRecentes || []),
+    ].slice(0, 30),
+  };
+}
+
+export function reativarDocentePlenaria(
+  state: UnifiedOperationsState,
+  ano: string,
+  docenteNome: string
+): UnifiedOperationsState {
+  const plen = state.plenarias[ano];
+  if (!plen) return state;
+
+  const aliases = state.docenteAliasMap;
+  const targetKey = chaveNormalizada(canonicalizarNomeCadastro(nomeVisivelDocente(docenteNome), aliases));
+
+  const nextPlenDocentes = plen.docentes.map((d) => {
+    const k = chaveNormalizada(canonicalizarNomeCadastro(nomeVisivelDocente(d.nome), aliases));
+    if (k !== targetKey) return d;
+    const nextPresencas = { ...d.presencas };
+    const startIdx = d.inativoDesdeData ? plen.datas.indexOf(d.inativoDesdeData) : -1;
+    for (let i = startIdx >= 0 ? startIdx : 0; i < plen.datas.length; i++) {
+      const dt = plen.datas[i];
+      if (['REMOÇÃO', 'APOSENTADORIA', 'FIM DE CONTRATO'].includes(nextPresencas[dt] || '')) {
+        delete nextPresencas[dt];
+      }
+    }
+    return {
+      ...d,
+      inativoEm: undefined,
+      inativoDesdeData: undefined,
+      motivoInativacao: undefined,
+      presencas: nextPresencas,
+    };
+  });
+
+  const nextCadastroDocentes = state.docentes.map((c) => {
+    const k = chaveNormalizada(canonicalizarNomeCadastro(c.nome, aliases));
+    if (k !== targetKey) return c;
+    return {
+      ...c,
+      ativo: true,
+      inativoEm: undefined,
+      motivoInativacao: undefined,
+    };
+  });
+
+  return {
+    ...state,
+    docentes: nextCadastroDocentes,
+    plenarias: {
+      ...state.plenarias,
+      [ano]: {
+        ...plen,
+        docentes: nextPlenDocentes,
+      },
+    },
+  };
+}
+
+export function replicarPlenariaProximoAno(
+  plenarias: Record<string, PlenariaAno>,
+  sourceAno: string,
+  targetAno: string,
+  docentesCadastro?: DocenteRegistro[],
+  aliasMap?: Record<string, string>
+): {
+  nextPlenarias: Record<string, PlenariaAno>;
+  incluidos: number;
+  excluidosInativos: string[];
+} {
+  const source = plenarias[sourceAno];
+  if (!source) {
+    return { nextPlenarias: plenarias, incluidos: 0, excluidosInativos: [] };
+  }
+
+  const excluidosInativos: string[] = [];
+  const activeFromSource: PlenariaDocentePresenca[] = [];
+
+  for (const d of source.docentes) {
+    if (isDocenteInativoPlenaria(d, docentesCadastro, aliasMap)) {
+      excluidosInativos.push(nomeVisivelDocente(d.nome));
+      continue;
+    }
+    activeFromSource.push({
+      nome: d.nome,
+      substituto: d.substituto,
+      presencas: {},
+    });
+  }
+
+  const existingTarget = plenarias[targetAno];
+  if (existingTarget) {
+    const existingByKey = new Map(
+      existingTarget.docentes.map((d) => [
+        chaveNormalizada(canonicalizarNomeCadastro(nomeVisivelDocente(d.nome), aliasMap)),
+        d,
+      ])
+    );
+    const mergedDocentes: PlenariaDocentePresenca[] = [];
+    const seenKeys = new Set<string>();
+
+    for (const d of activeFromSource) {
+      const k = chaveNormalizada(canonicalizarNomeCadastro(nomeVisivelDocente(d.nome), aliasMap));
+      seenKeys.add(k);
+      const prevRow = existingByKey.get(k);
+      if (prevRow && isDocenteInativoPlenaria(prevRow, docentesCadastro, aliasMap)) {
+        continue;
+      }
+      mergedDocentes.push(
+        prevRow ? { nome: prevRow.nome, substituto: prevRow.substituto, presencas: prevRow.presencas } : d
+      );
+    }
+
+    for (const prevRow of existingTarget.docentes) {
+      const k = chaveNormalizada(canonicalizarNomeCadastro(nomeVisivelDocente(prevRow.nome), aliasMap));
+      if (seenKeys.has(k)) continue;
+      if (isDocenteInativoPlenaria(prevRow, docentesCadastro, aliasMap)) {
+        if (!excluidosInativos.includes(nomeVisivelDocente(prevRow.nome))) {
+          excluidosInativos.push(nomeVisivelDocente(prevRow.nome));
+        }
+        continue;
+      }
+      seenKeys.add(k);
+      mergedDocentes.push(prevRow);
+    }
+
+    return {
+      nextPlenarias: {
+        ...plenarias,
+        [targetAno]: {
+          ...existingTarget,
+          docentes: mergedDocentes,
+        },
+      },
+      incluidos: mergedDocentes.length,
+      excluidosInativos,
+    };
+  }
+
+  return {
+    nextPlenarias: {
+      ...plenarias,
+      [targetAno]: {
+        ano: targetAno,
+        datas: [`MARÇO - 10.03.${targetAno}`],
+        docentes: activeFromSource,
+      },
+    },
+    incluidos: activeFromSource.length,
+    excluidosInativos,
+  };
+}
 
 export function nomeVisivelDocente(nomeRaw: string): string {
   return stripSiapeFromText(nomeRaw);
@@ -404,6 +666,8 @@ export function detectJustifiedStatus(motivoRaw: string): string {
   if (k.includes('capacit')) return 'LICENÇA CAPACITAÇÃO';
   if (k.includes('pos-doc') || k.includes('posdoc') || k.includes('doutor')) return 'AFASTAMENTO PÓS-DOUTORADO';
   if (k.includes('premio')) return 'LICENÇA PRÊMIO';
+  if (k.includes('aposent')) return 'APOSENTADORIA';
+  if (k.includes('remo')) return 'REMOÇÃO';
   if (k.includes('contrato')) return 'FIM DE CONTRATO';
   return 'FALTA JUSTIFICADA POR EMAIL';
 }
@@ -457,7 +721,8 @@ export function aplicarChamadaRapidaPlenaria(
   dataColuna: string,
   presentesText: string,
   justificadosText: string,
-  marcarRestantesAusente: boolean
+  marcarRestantesAusente: boolean,
+  datasOrdem?: string[]
 ): ChamadaRapidaResultado {
   const next = docentes.map((d) => ({ ...d, presencas: { ...d.presencas } }));
   const findDocenteIdx = (query: string) => {
@@ -499,11 +764,23 @@ export function aplicarChamadaRapidaPlenaria(
 
   let marcadosAusentes = 0;
   if (marcarRestantesAusente) {
+    const colIdx = datasOrdem ? datasOrdem.indexOf(dataColuna) : -1;
     next.forEach((doc, idx) => {
-      if (!touched.has(idx) && !doc.presencas[dataColuna]) {
-        doc.presencas[dataColuna] = 'AUSENTE';
-        marcadosAusentes += 1;
+      if (touched.has(idx) || doc.presencas[dataColuna]) return;
+      const inatIdx =
+        datasOrdem && doc.inativoDesdeData ? datasOrdem.indexOf(doc.inativoDesdeData) : -1;
+      const isDesativadoNestaOuAntes =
+        isDocenteInativoPlenaria(doc) && (colIdx === -1 || inatIdx === -1 || colIdx >= inatIdx);
+      if (isDesativadoNestaOuAntes) {
+        if (doc.motivoInativacao) {
+          doc.presencas[dataColuna] = motivoToPlenariaStatus(
+            (doc.motivoInativacao as PlenariaMotivoDesativacao) || 'Fim de Contrato'
+          );
+        }
+        return;
       }
+      doc.presencas[dataColuna] = 'AUSENTE';
+      marcadosAusentes += 1;
     });
   }
 
@@ -1397,7 +1674,7 @@ export function buildPatrimonioReplicationCompras(
 
 export function sortDtsRegistros(
   lista: DtsPublicacaoRegistro[],
-  sortBy: 'data_numero' | 'data' | 'numero' = 'data_numero',
+  sortBy: 'planilha' | 'data_numero' | 'data' | 'numero' = 'planilha',
   sortDir: 'desc' | 'asc' = 'desc'
 ): DtsPublicacaoRegistro[] {
   const mult = sortDir === 'asc' ? 1 : -1;
@@ -1416,34 +1693,151 @@ export function sortDtsRegistros(
     if (br) return Number(`${br[3]}${br[2]}${br[1]}`);
     return 0;
   };
-
-  return [...(lista || [])].sort((a, b) => {
-    if (sortBy === 'numero') {
-      const [ya, na] = parseNumeroTuple(a.numero, a.dts);
-      const [yb, nb] = parseNumeroTuple(b.numero, b.dts);
-      if (ya !== yb) return (ya - yb) * mult;
-      if (na !== nb) return (na - nb) * mult;
-      return (parseDataScore(a.data) - parseDataScore(b.data)) * mult;
+  const getOrdemPlanilha = (item: DtsPublicacaoRegistro, idx: number): number => {
+    if (typeof item.ordemRegistro === 'number' && Number.isFinite(item.ordemRegistro)) {
+      return item.ordemRegistro;
     }
-    if (sortBy === 'data') {
+    const wsMatch = String(item.id || '').match(/^DTS-WS-(\d+)$/);
+    if (wsMatch) return Number(wsMatch[1]);
+    return idx + 1;
+  };
+
+  const indexed = (lista || []).map((item, idx) => ({
+    item,
+    ordem: getOrdemPlanilha(item, idx),
+  }));
+
+  if (sortBy === 'planilha') {
+    return indexed
+      .sort((a, b) => (a.ordem - b.ordem) * mult)
+      .map((entry) => entry.item);
+  }
+
+  return indexed
+    .sort((ea, eb) => {
+      const a = ea.item;
+      const b = eb.item;
+      if (sortBy === 'numero') {
+        const [ya, na] = parseNumeroTuple(a.numero, a.dts);
+        const [yb, nb] = parseNumeroTuple(b.numero, b.dts);
+        if (ya !== yb) return (ya - yb) * mult;
+        if (na !== nb) return (na - nb) * mult;
+        return (parseDataScore(a.data) - parseDataScore(b.data)) * mult;
+      }
+      if (sortBy === 'data') {
+        const da = parseDataScore(a.data);
+        const db = parseDataScore(b.data);
+        if (da !== db) return (da - db) * mult;
+        const [ya, na] = parseNumeroTuple(a.numero, a.dts);
+        const [yb, nb] = parseNumeroTuple(b.numero, b.dts);
+        if (ya !== yb) return (ya - yb) * mult;
+        return (na - nb) * mult;
+      }
+      // data_numero
       const da = parseDataScore(a.data);
       const db = parseDataScore(b.data);
       if (da !== db) return (da - db) * mult;
       const [ya, na] = parseNumeroTuple(a.numero, a.dts);
       const [yb, nb] = parseNumeroTuple(b.numero, b.dts);
       if (ya !== yb) return (ya - yb) * mult;
-      return (na - nb) * mult;
+      if (na !== nb) return (na - nb) * mult;
+      return (ea.ordem - eb.ordem) * mult;
+    })
+    .map((entry) => entry.item);
+}
+
+export interface CandidatoListaParsedItem {
+  nome: string;
+  inscricao: string;
+}
+
+/**
+ * Faz o parse de uma listagem colada de candidatos (1 por linha).
+ * Suporta:
+ * - "86-004\tMaria Silva", "86-004 ; Maria Silva", "86-004 - Maria Silva", "86-004 | Maria Silva"
+ * - "Maria Silva ; 86-004", "Maria Silva\t86-004", "Maria Silva, 86-004"
+ * - Apenas nomes ("1. Maria Silva" ou "Maria Silva"), gerando inscrição sequencial automática.
+ */
+export function parseCandidatosEmLista(
+  rawText: string,
+  existingCount = 0
+): CandidatoListaParsedItem[] {
+  const lines = String(rawText || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const looksLikeInscricao = (val: string): boolean => {
+    const t = val.trim();
+    if (!t || /\s/.test(t)) return false;
+    return /\d/.test(t) && /^[A-Za-z0-9./_-]+$/.test(t);
+  };
+
+  let seq = existingCount;
+  const nextAutoInsc = () => {
+    seq += 1;
+    return `INSC-${seq}`;
+  };
+
+  const out: CandidatoListaParsedItem[] = [];
+  for (const rawLine of lines) {
+    // Ignora possível linha de cabeçalho copiada de planilha
+    const normHead = chaveNormalizada(rawLine);
+    if (
+      (normHead.includes('candidato') || normHead.includes('nome')) &&
+      normHead.includes('inscricao') &&
+      lines.length > 1
+    ) {
+      continue;
     }
-    // data_numero (padrão: data mais recente e maior número DTS no topo)
-    const da = parseDataScore(a.data);
-    const db = parseDataScore(b.data);
-    if (da !== db) return (da - db) * mult;
-    const [ya, na] = parseNumeroTuple(a.numero, a.dts);
-    const [yb, nb] = parseNumeroTuple(b.numero, b.dts);
-    if (ya !== yb) return (ya - yb) * mult;
-    if (na !== nb) return (na - nb) * mult;
-    return String(a.id).localeCompare(String(b.id), 'pt-BR') * mult;
-  });
+
+    // Remove numeração inicial tipo "1. Nome" ou "02) Nome"
+    const cleaned = rawLine.replace(/^\s*\d{1,3}\s*[.)]\s+/, '').trim();
+    if (!cleaned) continue;
+
+    // Tenta separadores explícitos: TAB, ponto-e-vírgula, pipe, hífen espaçado, ou vírgula (se houver dígitos)
+    const explicitMatch =
+      cleaned.split(/\t+/) ||
+      [];
+    let parts = explicitMatch.length >= 2 ? explicitMatch : cleaned.split(/\s*[;|]\s*/);
+    if (parts.length < 2) {
+      const dashParts = cleaned.split(/\s+[-–—]\s+/);
+      if (dashParts.length >= 2) parts = dashParts;
+    }
+    if (parts.length < 2 && cleaned.includes(',')) {
+      const commaParts = cleaned.split(/\s*,\s*/);
+      if (
+        commaParts.length === 2 &&
+        (looksLikeInscricao(commaParts[0]) || looksLikeInscricao(commaParts[1]))
+      ) {
+        parts = commaParts;
+      }
+    }
+
+    if (parts.length >= 2) {
+      const p0 = parts[0].trim();
+      const p1 = parts.slice(1).join(' - ').trim();
+      if (looksLikeInscricao(p0) && p1) {
+        out.push({ nome: p1, inscricao: p0 });
+        continue;
+      }
+      if (looksLikeInscricao(p1) && p0) {
+        out.push({ nome: p0, inscricao: p1 });
+        continue;
+      }
+    }
+
+    // Caso 2 tokens onde o primeiro ou o último é inscrição separada por espaço (ex.: "2026004 Maria Silva")
+    const spaceMatch = cleaned.match(/^([A-Za-z0-9./_-]*\d[A-Za-z0-9./_-]*)\s+(.+)$/);
+    if (spaceMatch && looksLikeInscricao(spaceMatch[1]) && /[A-Za-zÀ-ÿ]/.test(spaceMatch[2])) {
+      out.push({ nome: spaceMatch[2].trim(), inscricao: spaceMatch[1].trim() });
+      continue;
+    }
+
+    out.push({ nome: cleaned, inscricao: nextAutoInsc() });
+  }
+
+  return out;
 }
 
 export const PATRIMONIO_UNIDADES_OFICIAIS = ['Unidade', 'Pacote/Caixa'] as const;

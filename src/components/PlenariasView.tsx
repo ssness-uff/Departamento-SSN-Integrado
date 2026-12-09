@@ -3,6 +3,7 @@ import {
   ArrowRightLeft,
   Check,
   Copy,
+  CopyPlus,
   Download,
   FilePlus2,
   FileText,
@@ -10,8 +11,10 @@ import {
   Pencil,
   PlusCircle,
   Printer,
+  RotateCcw,
   Trash2,
   Upload,
+  UserMinus,
   UserPlus,
   Users,
   X,
@@ -23,12 +26,18 @@ import {
   UnifiedOperationsState,
 } from '../domain/types';
 import {
+  PLENARIA_MOTIVOS_DESATIVACAO,
   PLENARIA_STATUS_OPCOES,
+  PlenariaMotivoDesativacao,
   aplicarChamadaRapidaPlenaria,
   buildPlenariaDriveFolderPreview,
   computePlenariaDocenteStats,
+  desativarDocentePlenaria,
   gerarTextoComunicacaoPlenaria,
+  isDocenteInativoPlenaria,
   nomeVisivelDocente,
+  reativarDocentePlenaria,
+  replicarPlenariaProximoAno,
   sugerirNumeroPlenaria,
 } from '../domain/legacyModules';
 import { appendPautaFromCrossDraft, renamePlenariaData } from '../domain/integration';
@@ -98,6 +107,14 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
   const [extraChamadaTipo, setExtraChamadaTipo] = useState<
     '1a_chamada' | '2a_chamada' | 'pauta_final'
   >('1a_chamada');
+
+  // Replicação anual & Desativação (Remoção / Aposentadoria / Fim de Contrato)
+  const [replicarModalOpen, setReplicarModalOpen] = useState(false);
+  const [replicarTargetAno, setReplicarTargetAno] = useState<string>('');
+  const [desativarModalOpen, setDesativarModalOpen] = useState(false);
+  const [desativarDocenteNome, setDesativarDocenteNome] = useState<string>('');
+  const [desativarMotivo, setDesativarMotivo] = useState<PlenariaMotivoDesativacao>('Aposentadoria');
+  const [desativarDesdeData, setDesativarDesdeData] = useState<string>('');
 
   // 2. Preparação de Plenárias
   const [prepTipo, setPrepTipo] = useState<'Ordinária' | 'Extraordinária'>('Ordinária');
@@ -315,7 +332,8 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
       targetCol,
       chamadaPresentes,
       chamadaJustificadas,
-      chamadaMarcarAusente
+      chamadaMarcarAusente,
+      plenariaAtual.datas
     );
     setChamadaNaoEncontrados(res.naoEncontrados);
     onCommitState(
@@ -331,6 +349,78 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
       }),
       `Chamada Rápida (${targetCol}): ${res.aplicadosPresentes} presentes, ${res.aplicadosJustificados} justificadas.`
     );
+  };
+
+  const replicacaoPreview = useMemo(() => {
+    if (!plenariaAtual) return { incluidos: 0, excluidosInativos: [] as string[] };
+    const targetYear = replicarTargetAno.trim() || String(Number(plenariaAtual.ano) + 1);
+    const res = replicarPlenariaProximoAno(
+      state.plenarias,
+      plenariaAtual.ano,
+      targetYear,
+      state.docentes,
+      state.docenteAliasMap
+    );
+    return { incluidos: res.incluidos, excluidosInativos: res.excluidosInativos };
+  }, [plenariaAtual, replicarTargetAno, state.plenarias, state.docentes, state.docenteAliasMap]);
+
+  const handleOpenDesativarModal = (presetDocente?: string) => {
+    if (!plenariaAtual) return;
+    const firstActive = plenariaAtual.docentes.find(
+      (d) => !isDocenteInativoPlenaria(d, state.docentes, state.docenteAliasMap)
+    );
+    setDesativarDocenteNome(presetDocente || firstActive?.nome || plenariaAtual.docentes[0]?.nome || '');
+    setDesativarMotivo('Remoção');
+    setDesativarDesdeData(plenariaAtual.datas[plenariaAtual.datas.length - 1] || plenariaAtual.datas[0] || '');
+    setDesativarModalOpen(true);
+  };
+
+  const handleConfirmDesativacao = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!plenariaAtual || !desativarDocenteNome) return;
+    onCommitState(
+      (prev) =>
+        desativarDocentePlenaria(
+          prev,
+          plenariaAtual.ano,
+          desativarDocenteNome,
+          desativarMotivo,
+          desativarDesdeData || undefined
+        ),
+      `${nomeVisivelDocente(desativarDocenteNome)} desativado(a) por ${desativarMotivo} a partir de ${desativarDesdeData || plenariaAtual.ano}.`
+    );
+    setDesativarModalOpen(false);
+  };
+
+  const handleConfirmReplicarProximoAno = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!plenariaAtual) return;
+    const targetYear = replicarTargetAno.trim() || String(Number(plenariaAtual.ano) + 1);
+    const preview = replicarPlenariaProximoAno(
+      state.plenarias,
+      plenariaAtual.ano,
+      targetYear,
+      state.docentes,
+      state.docenteAliasMap
+    );
+    onCommitState(
+      (prev) => {
+        const res = replicarPlenariaProximoAno(
+          prev.plenarias,
+          plenariaAtual.ano,
+          targetYear,
+          prev.docentes,
+          prev.docenteAliasMap
+        );
+        return {
+          ...prev,
+          plenarias: res.nextPlenarias,
+        };
+      },
+      `Lista de ${plenariaAtual.ano} replicada para ${targetYear}: ${preview.incluidos} ativo(s) mantido(s) e ${preview.excluidosInativos.length} inativo(s) removido(s).`
+    );
+    setPlenariaAno(targetYear);
+    setReplicarModalOpen(false);
   };
 
   const handleApplyIncomingPatrimonioDraft = () => {
@@ -569,22 +659,25 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                     setPlenariaAno(nextYear);
                     return;
                   }
+                  const preview = replicarPlenariaProximoAno(
+                    state.plenarias,
+                    plenariaAtual.ano,
+                    nextYear,
+                    state.docentes,
+                    state.docenteAliasMap
+                  );
                   onCommitState(
                     (prev) => ({
                       ...prev,
-                      plenarias: {
-                        ...prev.plenarias,
-                        [nextYear]: {
-                          ano: nextYear,
-                          datas: [`MARÇO - 10.03.${nextYear}`],
-                          docentes: plenariaAtual.docentes.map((d) => ({
-                            ...d,
-                            presencas: {},
-                          })),
-                        },
-                      },
+                      plenarias: replicarPlenariaProximoAno(
+                        prev.plenarias,
+                        plenariaAtual.ano,
+                        nextYear,
+                        prev.docentes,
+                        prev.docenteAliasMap
+                      ).nextPlenarias,
                     }),
-                    `Exercício ${nextYear} criado.`
+                    `Exercício ${nextYear} criado com ${preview.incluidos} ativo(s) (${preview.excluidosInativos.length} inativo(s) excluído(s)).`
                   );
                   setPlenariaAno(nextYear);
                 }}
@@ -592,9 +685,28 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
               >
                 + Novo Ano
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setReplicarTargetAno(String(Number(plenariaAtual.ano) + 1));
+                  setReplicarModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#245A1F]/40 bg-[#EBF0E8] text-[#245A1F] hover:bg-[#DDE7D8] dark:bg-[#245A1F]/25 dark:text-[#A9C78B] cursor-pointer"
+              >
+                <CopyPlus className="w-3.5 h-3.5" />
+                <span>Replicar Lista Próx. Ano</span>
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleOpenDesativarModal()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-red-300 bg-red-50 text-red-800 hover:bg-red-100 dark:bg-red-950/30 dark:border-red-800/60 dark:text-red-200 cursor-pointer"
+              >
+                <UserMinus className="w-3.5 h-3.5" />
+                <span>Remoção / Aposentadoria</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -913,56 +1025,139 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                       const stat = plenariaStats.find(
                         (s) => s.nome === nomeVisivelDocente(doc.nome)
                       );
+                      const isInativo = isDocenteInativoPlenaria(
+                        doc,
+                        state.docentes,
+                        state.docenteAliasMap
+                      );
                       return (
-                        <tr key={doc.nome} className="hover:bg-[var(--paper-0)]">
+                        <tr
+                          key={doc.nome}
+                          className={
+                            isInativo
+                              ? 'bg-red-50/40 dark:bg-red-950/15'
+                              : 'hover:bg-[var(--paper-0)]'
+                          }
+                        >
                           <td className="py-2 pr-3 font-medium text-[var(--ink-0)] whitespace-nowrap sticky left-0 bg-[var(--paper-1)]">
-                            {nomeVisivelDocente(doc.nome)}{' '}
-                            {doc.substituto ? (
-                              <span className="text-[10px] text-[var(--ink-2)]">(Sub.)</span>
-                            ) : null}
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <span className={isInativo ? 'line-through opacity-75' : ''}>
+                                  {nomeVisivelDocente(doc.nome)}
+                                </span>{' '}
+                                {doc.substituto ? (
+                                  <span className="text-[10px] text-[var(--ink-2)]">(Sub.)</span>
+                                ) : null}
+                                {isInativo && (
+                                  <span className="ml-1.5 rounded bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200 px-1.5 py-0.5 text-[10px] font-semibold">
+                                    {doc.motivoInativacao || 'Inativo'}
+                                    {doc.inativoDesdeData ? ` · desde ${doc.inativoDesdeData}` : ''}
+                                  </span>
+                                )}
+                              </div>
+                              {isInativo ? (
+                                <button
+                                  type="button"
+                                  title="Reativar docente na lista"
+                                  aria-label={`Reativar ${nomeVisivelDocente(doc.nome)}`}
+                                  onClick={() =>
+                                    onCommitState(
+                                      (prev) =>
+                                        reativarDocentePlenaria(prev, plenariaAtual.ano, doc.nome),
+                                      `${nomeVisivelDocente(doc.nome)} reativado(a) na lista e no Cadastro Mestre.`
+                                    )
+                                  }
+                                  className="p-1 rounded border border-[var(--hairline)] text-[var(--ink-2)] hover:text-[#245A1F] cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  title="Registrar Remoção, Aposentadoria ou Fim de Contrato a partir de uma plenária"
+                                  aria-label={`Desativar ${nomeVisivelDocente(doc.nome)}`}
+                                  onClick={() => handleOpenDesativarModal(doc.nome)}
+                                  className="p-1 rounded border border-transparent hover:border-red-300 text-[var(--ink-2)] hover:text-red-700 cursor-pointer"
+                                >
+                                  <UserMinus className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
                           </td>
-                          {plenariaAtual.datas.map((dt) => (
-                            <td key={dt} className="py-1.5 px-1.5 whitespace-nowrap">
-                              <select
-                                aria-label={`Presença de ${nomeVisivelDocente(doc.nome)} em ${dt}`}
-                                value={doc.presencas[dt] || ''}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  onCommitState((prev) => ({
-                                    ...prev,
-                                    plenarias: {
-                                      ...prev.plenarias,
-                                      [plenariaAtual.ano]: {
-                                        ...prev.plenarias[plenariaAtual.ano],
-                                        docentes: prev.plenarias[plenariaAtual.ano].docentes.map(
-                                          (item) =>
-                                            item.nome === doc.nome
-                                              ? {
-                                                  ...item,
-                                                  presencas: { ...item.presencas, [dt]: val },
-                                                }
-                                              : item
-                                        ),
+                          {plenariaAtual.datas.map((dt) => {
+                            const cellVal = doc.presencas[dt] || '';
+                            const isDesligamentoCell =
+                              cellVal === 'FIM DE CONTRATO' ||
+                              cellVal === 'APOSENTADORIA' ||
+                              cellVal === 'REMOÇÃO';
+                            return (
+                              <td key={dt} className="py-1.5 px-1.5 whitespace-nowrap">
+                                <select
+                                  aria-label={`Presença de ${nomeVisivelDocente(doc.nome)} em ${dt}`}
+                                  value={cellVal}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    const isDeslig =
+                                      val === 'FIM DE CONTRATO' ||
+                                      val === 'APOSENTADORIA' ||
+                                      val === 'REMOÇÃO';
+                                    if (isDeslig) {
+                                      const motivoMap: Record<string, PlenariaMotivoDesativacao> = {
+                                        'FIM DE CONTRATO': 'Fim de Contrato',
+                                        APOSENTADORIA: 'Aposentadoria',
+                                        REMOÇÃO: 'Remoção',
+                                      };
+                                      onCommitState(
+                                        (prev) =>
+                                          desativarDocentePlenaria(
+                                            prev,
+                                            plenariaAtual.ano,
+                                            doc.nome,
+                                            motivoMap[val],
+                                            dt
+                                          ),
+                                        `${nomeVisivelDocente(doc.nome)} marcado(a) como ${motivoMap[val]} a partir de ${dt} e desativado(a).`
+                                      );
+                                      return;
+                                    }
+                                    onCommitState((prev) => ({
+                                      ...prev,
+                                      plenarias: {
+                                        ...prev.plenarias,
+                                        [plenariaAtual.ano]: {
+                                          ...prev.plenarias[plenariaAtual.ano],
+                                          docentes: prev.plenarias[plenariaAtual.ano].docentes.map(
+                                            (item) =>
+                                              item.nome === doc.nome
+                                                ? {
+                                                    ...item,
+                                                    presencas: { ...item.presencas, [dt]: val },
+                                                  }
+                                                : item
+                                          ),
+                                        },
                                       },
-                                    },
-                                  }));
-                                }}
-                                className={`rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-1.5 py-1 text-[11px] font-semibold ${
-                                  doc.presencas[dt] === 'PRESENTE'
-                                    ? 'text-[#245A1F] dark:text-[#A9C78B]'
-                                    : doc.presencas[dt] === 'AUSENTE'
-                                    ? 'text-[#B91C1C] dark:text-[#FCA5A5]'
-                                    : 'text-[var(--ink-2)]'
-                                }`}
-                              >
-                                {PLENARIA_STATUS_OPCOES.map((opt) => (
-                                  <option key={opt || 'vazio'} value={opt}>
-                                    {opt || '—'}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                          ))}
+                                    }));
+                                  }}
+                                  className={`rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-1.5 py-1 text-[11px] font-semibold ${
+                                    cellVal === 'PRESENTE'
+                                      ? 'text-[#245A1F] dark:text-[#A9C78B]'
+                                      : cellVal === 'AUSENTE'
+                                      ? 'text-[#B91C1C] dark:text-[#FCA5A5]'
+                                      : isDesligamentoCell
+                                      ? 'text-red-800 bg-red-50 dark:text-red-200 dark:bg-red-950/30'
+                                      : 'text-[var(--ink-2)]'
+                                  }`}
+                                >
+                                  {PLENARIA_STATUS_OPCOES.map((opt) => (
+                                    <option key={opt || 'vazio'} value={opt}>
+                                      {opt || '—'}
+                                    </option>
+                                  ))}
+                                </select>
+                              </td>
+                            );
+                          })}
                           <td className="py-2 pl-3 text-right font-semibold">
                             {stat ? `${stat.freqPct}%` : '—'}
                           </td>
@@ -1420,6 +1615,9 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                             <td className="dn">
                               {nomeVisivelDocente(doc.nome)}
                               {doc.substituto ? ' (Sub.)' : ''}
+                              {isDocenteInativoPlenaria(doc, state.docentes, state.docenteAliasMap)
+                                ? ` · [${doc.motivoInativacao || 'Inativo'}]`
+                                : ''}
                             </td>
                             {plenariaAtual.datas.map((dt) => (
                               <td key={dt}>{doc.presencas[dt] || '—'}</td>
@@ -1604,6 +1802,186 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                 className="px-4 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold hover:bg-[#0F2E12] cursor-pointer"
               >
                 Criar Plenária Extraordinária
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal: Desativação de Docente (Remoção / Aposentadoria / Fim de Contrato) */}
+      {desativarModalOpen && plenariaAtual && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Registrar Remoção, Aposentadoria ou Fim de Contrato"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+        >
+          <form
+            onSubmit={handleConfirmDesativacao}
+            className="w-full max-w-lg rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4 shadow-xl text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <UserMinus className="w-4 h-4 text-red-700" />
+                <h4 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                  Remoção / Aposentadoria / Fim de Contrato
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDesativarModalOpen(false)}
+                aria-label="Fechar modal de desativação"
+                className="p-1 rounded-md border border-[var(--hairline)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-lg border border-red-200 bg-red-50/70 dark:bg-red-950/30 dark:border-red-800/50 p-3 text-red-900 dark:text-red-200 leading-relaxed">
+              Esta ação preenche as plenárias <strong>a partir da reunião selecionada</strong> em diante com o motivo escolhido, desativa o(a) docente no Cadastro Mestre e impede que seja replicado(a) para o próximo ano.
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block font-semibold mb-1">Docente na lista ({plenariaAtual.ano})</label>
+                <select
+                  value={desativarDocenteNome}
+                  onChange={(e) => setDesativarDocenteNome(e.target.value)}
+                  className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5"
+                >
+                  {plenariaAtual.docentes.map((d) => (
+                    <option key={d.nome} value={d.nome}>
+                      {nomeVisivelDocente(d.nome)}{d.substituto ? ' (Sub.)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Motivo da Desativação</label>
+                  <select
+                    value={desativarMotivo}
+                    onChange={(e) => setDesativarMotivo(e.target.value as PlenariaMotivoDesativacao)}
+                    className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5 font-semibold"
+                  >
+                    {PLENARIA_MOTIVOS_DESATIVACAO.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">A partir de qual plenária</label>
+                  <select
+                    value={desativarDesdeData}
+                    onChange={(e) => setDesativarDesdeData(e.target.value)}
+                    className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5"
+                  >
+                    {plenariaAtual.datas.map((dt) => (
+                      <option key={dt} value={dt}>
+                        {dt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDesativarModalOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-[var(--hairline)] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white font-semibold cursor-pointer"
+              >
+                <UserMinus className="w-3.5 h-3.5" />
+                <span>Confirmar Desativação</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal: Replicar Lista de Docentes para o Próximo Ano (sem inativos) */}
+      {replicarModalOpen && plenariaAtual && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Replicar Lista de Plenárias para o Próximo Ano"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+        >
+          <form
+            onSubmit={handleConfirmReplicarProximoAno}
+            className="w-full max-w-lg rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4 shadow-xl text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CopyPlus className="w-4 h-4 text-[#245A1F]" />
+                <h4 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                  Replicar Lista de Docentes ({plenariaAtual.ano} → Próximo Ano)
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReplicarModalOpen(false)}
+                aria-label="Fechar modal de replicação"
+                className="p-1 rounded-md border border-[var(--hairline)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Ano de Destino</label>
+              <input
+                type="text"
+                required
+                value={replicarTargetAno}
+                onChange={(e) => setReplicarTargetAno(e.target.value)}
+                placeholder="Ex.: 2027"
+                className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5 font-mono-code font-semibold"
+              />
+            </div>
+
+            <div className="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/60 dark:bg-[#245A1F]/20 p-3 space-y-1.5">
+              <div className="font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                Resumo da Replicação para {replicarTargetAno || Number(plenariaAtual.ano) + 1}
+              </div>
+              <p className="text-[var(--ink-1)]">
+                • <strong>{replicacaoPreview.incluidos}</strong> docente(s) ativo(s) serão incluídos na lista do novo exercício.
+              </p>
+              <p className="text-[var(--ink-1)]">
+                • <strong>{replicacaoPreview.excluidosInativos.length}</strong> docente(s) inativo(s) / desligado(s) (Fim de Contrato, Aposentadoria ou Remoção) serão <strong>removidos automaticamente</strong>.
+              </p>
+              {replicacaoPreview.excluidosInativos.length > 0 && (
+                <div className="pt-1 text-[11px] text-red-700 dark:text-red-300">
+                  Excluídos: {replicacaoPreview.excluidosInativos.join(', ')}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReplicarModalOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-[var(--hairline)] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white font-semibold cursor-pointer"
+              >
+                <CopyPlus className="w-3.5 h-3.5" />
+                <span>Replicar Somente Ativos</span>
               </button>
             </div>
           </form>

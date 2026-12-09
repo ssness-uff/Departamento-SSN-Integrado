@@ -41,6 +41,9 @@ interface StandaloneFormViewProps {
   onBackToHub: (mode: RouteMode) => void;
   canReturnToHub?: boolean;
   activeRoleLabel?: string;
+  cloudUserEmail?: string | null;
+  isAuthLoading?: boolean;
+  onGoogleSignIn?: () => void;
 }
 
 interface PesquisaDraft {
@@ -206,6 +209,9 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
   onBackToHub,
   canReturnToHub = true,
   activeRoleLabel,
+  cloudUserEmail,
+  isAuthLoading = false,
+  onGoogleSignIn,
 }) => {
   const [semestre, setSemestre] = useState<string>(state.semestreAtivo);
 
@@ -898,6 +904,18 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               <span>Manual de Instruções (PDF)</span>
             </button>
 
+            {!cloudUserEmail && onGoogleSignIn && (
+              <button
+                type="button"
+                onClick={onGoogleSignIn}
+                disabled={isAuthLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#DFC67A]/60 bg-white/10 text-white text-xs font-semibold hover:bg-white/20 disabled:opacity-60 cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#DFC67A]" />
+                <span>{isAuthLoading ? 'Conectando...' : 'Conectar @id.uff.br (Nuvem)'}</span>
+              </button>
+            )}
+
             {canReturnToHub ? (
               <button
                 type="button"
@@ -910,7 +928,9 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-white/20 bg-white/10 text-[#E4EFE8] text-xs font-semibold">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#DFC67A]" />
-                <span>{activeRoleLabel || 'Modo Respondente · Formulário'}</span>
+                <span>
+                  {cloudUserEmail ? cloudUserEmail : activeRoleLabel || 'Modo Respondente · Formulário'}
+                </span>
               </span>
             )}
           </div>

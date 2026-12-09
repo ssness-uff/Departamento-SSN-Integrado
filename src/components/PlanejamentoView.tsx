@@ -42,7 +42,12 @@ import {
   replicateSemestreGrade,
   validarEGirarFilaOptativas,
 } from '../domain/integration';
-import { detectarDuplicidadesDocentes } from '../domain/unification';
+import { chaveNormalizada, toCodCompleto } from '../domain/normalization';
+import {
+  canonicalizarNomeCadastro,
+  detectarDuplicidadesDocentes,
+  normalizeSalaCode,
+} from '../domain/unification';
 import { GradeUnificadaTab } from './planejamento/GradeUnificadaTab';
 import { EnsalamentoInfraTab } from './planejamento/EnsalamentoInfraTab';
 import {
@@ -818,10 +823,47 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           state={state}
           searchQuery={searchQuery}
           onUpdateDocente={(id, patch: Partial<DocenteRegistro>) =>
-            onCommitState((prev) => ({
-              ...prev,
-              docentes: prev.docentes.map((d) => (d.id === id ? { ...d, ...patch } : d)),
-            }))
+            onCommitState((prev) => {
+              const target = prev.docentes.find((d) => d.id === id);
+              const nextDocentes = prev.docentes.map((d) => {
+                if (d.id !== id) return d;
+                const nextAtivo = patch.ativo !== undefined ? patch.ativo : d.ativo;
+                return {
+                  ...d,
+                  ...patch,
+                  ...(patch.ativo === false
+                    ? {
+                        inativoEm: d.inativoEm || new Date().toLocaleDateString('pt-BR'),
+                        motivoInativacao:
+                          patch.motivoInativacao ||
+                          d.motivoInativacao ||
+                          'Desativado no Cadastro Mestre',
+                      }
+                    : {}),
+                  ...(patch.ativo === true
+                    ? { inativoEm: undefined, motivoInativacao: undefined }
+                    : {}),
+                  ativo: nextAtivo,
+                };
+              });
+              const targetKeys = target
+                ? new Set([
+                    chaveNormalizada(target.nome),
+                    chaveNormalizada(canonicalizarNomeCadastro(target.nome, prev.docenteAliasMap)),
+                  ])
+                : null;
+              return {
+                ...prev,
+                docentes: nextDocentes,
+                ...(patch.ativo === true && targetKeys
+                  ? {
+                      docentesExcluidos: (prev.docentesExcluidos || []).filter(
+                        (k) => !targetKeys.has(chaveNormalizada(k))
+                      ),
+                    }
+                  : {}),
+              };
+            })
           }
           onAddDocente={() =>
             onCommitState(
@@ -844,11 +886,24 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           }
           onDeleteDocente={(id) =>
             onCommitState(
-              (prev) => ({
-                ...prev,
-                docentes: prev.docentes.filter((d) => d.id !== id),
-              }),
-              'Docente removido do Cadastro Mestre.'
+              (prev) => {
+                const target = prev.docentes.find((d) => d.id === id);
+                const excl = new Set(prev.docentesExcluidos || []);
+                if (target) {
+                  const kRaw = chaveNormalizada(target.nome);
+                  const kCanon = chaveNormalizada(
+                    canonicalizarNomeCadastro(target.nome, prev.docenteAliasMap)
+                  );
+                  if (kRaw) excl.add(kRaw);
+                  if (kCanon) excl.add(kCanon);
+                }
+                return {
+                  ...prev,
+                  docentes: prev.docentes.filter((d) => d.id !== id),
+                  docentesExcluidos: Array.from(excl),
+                };
+              },
+              'Docente removido permanentemente do Cadastro Mestre.'
             )
           }
           onUpdateSala={(id, patch: Partial<SalaRegistro>) =>
@@ -859,26 +914,48 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           }
           onAddSala={() =>
             onCommitState(
-              (prev) => ({
-                ...prev,
-                salas: [
-                  ...prev.salas,
-                  {
-                    id: `SALA-N-${Date.now()}`,
-                    codigo: String(220 + prev.salas.length),
-                    nome: `Sala ${220 + prev.salas.length}`,
-                    bloco: 'Bloco E — ESS',
-                    capacidade: 45,
-                    arCondicionado: true,
-                    ventilador: true,
-                    datashowSom: true,
-                    caixaSom: true,
-                    infraResumo: 'Ventilador + Ar · Datashow · Caixa de Som',
-                  },
-                ],
-              }),
+              (prev) => {
+                const newCode = String(220 + prev.salas.length);
+                const newNorm = normalizeSalaCode(newCode);
+                return {
+                  ...prev,
+                  salasExcluidas: (prev.salasExcluidas || []).filter(
+                    (c) => normalizeSalaCode(c) !== newNorm
+                  ),
+                  salas: [
+                    ...prev.salas,
+                    {
+                      id: `SALA-N-${Date.now()}`,
+                      codigo: newCode,
+                      nome: `Sala ${newCode}`,
+                      bloco: 'Bloco E — ESS',
+                      capacidade: 45,
+                      arCondicionado: true,
+                      ventilador: true,
+                      datashowSom: true,
+                      caixaSom: true,
+                      infraResumo: 'Ventilador + Ar · Datashow · Caixa de Som',
+                    },
+                  ],
+                };
+              },
               'Nova sala cadastrada.'
             )
+          }
+          onDeleteSala={(id) =>
+            onCommitState((prev) => {
+              const target = prev.salas.find((s) => s.id === id);
+              const excl = new Set(prev.salasExcluidas || []);
+              if (target) {
+                const codNorm = normalizeSalaCode(target.codigo);
+                if (codNorm) excl.add(codNorm);
+              }
+              return {
+                ...prev,
+                salas: prev.salas.filter((s) => s.id !== id),
+                salasExcluidas: Array.from(excl),
+              };
+            }, 'Sala removida do Cadastro Mestre.')
           }
           onUpdateDisciplina={(codigo, patch: Partial<DisciplinaCatalogo>) =>
             onCommitState((prev) => ({
@@ -890,20 +967,39 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           }
           onAddDisciplina={() =>
             onCommitState(
-              (prev) => ({
-                ...prev,
-                disciplinasCatalogo: [
-                  ...prev.disciplinasCatalogo,
-                  {
-                    codigo: `SSN00${330 + prev.disciplinasCatalogo.length}`,
-                    nome: 'Nova Disciplina SSN',
-                    chSemanal: 4,
-                    tipo: 'obrigatoria',
-                  },
-                ],
-              }),
+              (prev) => {
+                const newCode = `SSN00${330 + prev.disciplinasCatalogo.length}`;
+                const fullCode = toCodCompleto(newCode);
+                return {
+                  ...prev,
+                  disciplinasExcluidas: (prev.disciplinasExcluidas || []).filter(
+                    (c) => toCodCompleto(c) !== fullCode
+                  ),
+                  disciplinasCatalogo: [
+                    ...prev.disciplinasCatalogo,
+                    {
+                      codigo: newCode,
+                      nome: 'Nova Disciplina SSN',
+                      chSemanal: 4,
+                      tipo: 'obrigatoria',
+                    },
+                  ],
+                };
+              },
               'Nova disciplina adicionada ao catálogo.'
             )
+          }
+          onDeleteDisciplina={(codigo) =>
+            onCommitState((prev) => {
+              const excl = new Set(prev.disciplinasExcluidas || []);
+              const full = toCodCompleto(codigo);
+              if (full) excl.add(full);
+              return {
+                ...prev,
+                disciplinasCatalogo: prev.disciplinasCatalogo.filter((c) => c.codigo !== codigo),
+                disciplinasExcluidas: Array.from(excl),
+              };
+            }, `Disciplina ${codigo} removida do catálogo.`)
           }
           onUpdateRegraCH={(id, patch: Partial<DocenteRegraCH>) =>
             onCommitState((prev) => ({

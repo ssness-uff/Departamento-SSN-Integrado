@@ -73,7 +73,9 @@ export const DtsView: React.FC<DtsViewProps> = ({
     'TODOS' | 'EM CONSTRUÇÃO' | 'ENVIADA' | 'PUBLICADA'
   >('TODOS');
   const [dtsPrintMode, setDtsPrintMode] = useState<'todas' | 'ano' | 'docente'>('todas');
-  const [dtsSortBy, setDtsSortBy] = useState<'data_numero' | 'data' | 'numero'>('data_numero');
+  const [dtsSortBy, setDtsSortBy] = useState<'planilha' | 'data_numero' | 'data' | 'numero'>(
+    'planilha'
+  );
   const [dtsSortDir, setDtsSortDir] = useState<'desc' | 'asc'>('desc');
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
 
@@ -182,6 +184,10 @@ export const DtsView: React.FC<DtsViewProps> = ({
           ),
         };
       }
+      const maxOrdem = list.reduce((acc, item, idx) => {
+        const ord = typeof item.ordemRegistro === 'number' ? item.ordemRegistro : idx + 1;
+        return Math.max(acc, ord);
+      }, list.length);
       const novo: DtsPublicacaoRegistro = {
         id: `DTS-${Date.now()}`,
         dts: epigrafe,
@@ -192,8 +198,9 @@ export const DtsView: React.FC<DtsViewProps> = ({
         membros: cleanMembros,
         controle: dtsForm.controle,
         tipo: 'comissao',
+        ordemRegistro: maxOrdem + 1,
       };
-      return { ...prev, dtsPublicacoes: [novo, ...list] };
+      return { ...prev, dtsPublicacoes: [...list, novo] };
     }, `DTS ${epigrafe} salva.`);
     try {
       localStorage.removeItem(DTS_DRAFT_KEY);
@@ -415,6 +422,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
             onChange={(e) => setDtsSortBy(e.target.value as typeof dtsSortBy)}
             className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 text-xs font-medium"
           >
+            <option value="planilha">Ordenar: Planilha (Últimas no topo)</option>
             <option value="data_numero">Ordenar: Data e Nº</option>
             <option value="data">Ordenar: Data</option>
             <option value="numero">Ordenar: Número DTS</option>
@@ -426,7 +434,15 @@ export const DtsView: React.FC<DtsViewProps> = ({
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] cursor-pointer"
           >
             <ArrowUpDown className="w-3.5 h-3.5 text-[#245A1F]" />
-            <span>{dtsSortDir === 'desc' ? '↓ Recentes' : '↑ Antigas'}</span>
+            <span>
+              {dtsSortBy === 'planilha'
+                ? dtsSortDir === 'desc'
+                  ? '↓ Últimas inseridas'
+                  : '↑ Ordem da planilha'
+                : dtsSortDir === 'desc'
+                ? '↓ Recentes'
+                : '↑ Antigas'}
+            </span>
           </button>
           <select
             aria-label="Escopo de impressão de DTSs"
@@ -450,8 +466,19 @@ export const DtsView: React.FC<DtsViewProps> = ({
             type="button"
             onClick={() => {
               setEditingDtsId(null);
-              const num = String((state.dtsPublicacoes || []).length + 14);
               const today = new Date().toISOString().slice(0, 10);
+              const currentYear = today.slice(0, 4);
+              const maxNumYear = (state.dtsPublicacoes || []).reduce((acc, item) => {
+                const sameYear =
+                  (item.data || '').startsWith(currentYear) || item.dts.includes(currentYear);
+                if (!sameYear) return acc;
+                const m = String(item.numero || item.dts || '').match(/(?:n[º°o]?\s*)?(\d+)/i);
+                const val = m ? Number(m[1]) : 0;
+                return Number.isFinite(val) ? Math.max(acc, val) : acc;
+              }, 0);
+              const num = String(
+                maxNumYear > 0 ? maxNumYear + 1 : (state.dtsPublicacoes || []).length + 14
+              );
               setDtsForm({
                 numero: num,
                 data: today,

@@ -25,7 +25,8 @@ import {
 } from 'lucide-react';
 import { RoleCapabilities, RouteMode, UnifiedOperationsState } from '../domain/types';
 import { computeMapaMetricas, detectMapaAlertas } from '../domain/integration';
-import { detectarDuplicidadesDocentes } from '../domain/unification';
+import { chaveNormalizada } from '../domain/normalization';
+import { canonicalizarNomeCadastro, detectarDuplicidadesDocentes } from '../domain/unification';
 import { MapaAbasEditaveis, MapaDisciplinasTable } from './mapa/MapaProducaoTables';
 import { MapaMonitoramentoTabs } from './mapa/MapaMonitoramentoTabs';
 import { MapaRelatorioId, MapaRelatorios6Section } from './mapa/MapaRelatorios6Section';
@@ -148,13 +149,17 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
   };
 
   const handleLinhaParaTodos = () => {
+    const aliases = state.docenteAliasMap;
     const alreadyIds = new Set(
       state.respostasFormulario
         .filter((r) => r.semestre === sem)
-        .map((r) => r.docenteNome.toLowerCase())
+        .map((r) => chaveNormalizada(canonicalizarNomeCadastro(r.docenteNome, aliases)))
     );
     const missingEfetivos = state.docentes.filter(
-      (d) => d.ativo && d.vinculo === 'efetivo' && !alreadyIds.has(d.nome.toLowerCase())
+      (d) =>
+        d.ativo &&
+        d.vinculo === 'efetivo' &&
+        !alreadyIds.has(chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases)))
     );
     if (missingEfetivos.length === 0) {
       onNotify(`Todos os docentes efetivos ativos já possuem linha em ${sem}.`);
@@ -192,20 +197,29 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
   };
 
   const handleTrazerOutroSemestre = () => {
+    const aliases = state.docenteAliasMap;
     const sourceSem = availableSemestres.find((s) => s !== sem) || '2026.2';
     const sourceResps = state.respostasFormulario.filter((r) => r.semestre === sourceSem);
     if (sourceResps.length === 0) {
       onNotify(`Nenhum registro encontrado em ${sourceSem} para copiar.`);
       return;
     }
+    const inactiveKeys = new Set(
+      state.docentes
+        .filter((d) => !d.ativo)
+        .map((d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases)))
+    );
     const existingKeys = new Set(
       state.respostasFormulario
         .filter((r) => r.semestre === sem)
-        .map((r) => r.docenteNome.toLowerCase())
+        .map((r) => chaveNormalizada(canonicalizarNomeCadastro(r.docenteNome, aliases)))
     );
-    const toImport = sourceResps.filter((r) => !existingKeys.has(r.docenteNome.toLowerCase()));
+    const toImport = sourceResps.filter((r) => {
+      const k = chaveNormalizada(canonicalizarNomeCadastro(r.docenteNome, aliases));
+      return k && !existingKeys.has(k) && !inactiveKeys.has(k);
+    });
     if (toImport.length === 0) {
-      onNotify(`Todos os docentes de ${sourceSem} já constam em ${sem}.`);
+      onNotify(`Todos os docentes ativos de ${sourceSem} já constam em ${sem}.`);
       return;
     }
     onCommitState(
@@ -215,6 +229,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
           ...prev.respostasFormulario,
           ...toImport.map((r, i) => ({
             ...r,
+            docenteNome: canonicalizarNomeCadastro(r.docenteNome, aliases) || r.docenteNome,
             id: `RESP-CPY-${Date.now()}-${i}`,
             semestre: sem,
             enviadoEm: new Date().toISOString(),
@@ -916,9 +931,18 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
             onCommitState(
               (prev) => ({
                 ...prev,
-                docentes: prev.docentes.map((d) =>
-                  d.id === docId ? { ...d, ativo: !d.ativo } : d
-                ),
+                docentes: prev.docentes.map((d) => {
+                  if (d.id !== docId) return d;
+                  const nextAtivo = !d.ativo;
+                  return {
+                    ...d,
+                    ativo: nextAtivo,
+                    inativoEm: nextAtivo ? undefined : d.inativoEm || new Date().toLocaleDateString('pt-BR'),
+                    motivoInativacao: nextAtivo
+                      ? undefined
+                      : d.motivoInativacao || 'Desativado na Base Oficial',
+                  };
+                }),
               }),
               'Status do docente atualizado.'
             )

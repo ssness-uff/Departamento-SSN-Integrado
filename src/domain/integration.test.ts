@@ -59,8 +59,15 @@ import {
 import {
   PATRIMONIO_UNIDADES_OFICIAIS,
   createConcursoFasesTemplate,
+  desativarDocentePlenaria,
+  isDocenteInativoPlenaria,
+  parseCandidatosEmLista,
+  replicarPlenariaProximoAno,
   sortDtsRegistros,
 } from './legacyModules';
+import {
+  parseCadastroDocentesRows,
+} from './workspaceSheetsParsers';
 import {
   aplicarUnificacaoNomesDocentes,
   detectarDuplicidadesDocentes,
@@ -1473,6 +1480,263 @@ test('Concursos (8 fases/55 etapas e MV-06), ordenação DTS desc/asc, unificaç
   // 4. Unidades oficiais de Patrimônio & Compras
   assert.deepEqual([...PATRIMONIO_UNIDADES_OFICIAIS], ['Unidade', 'Pacote/Caixa']);
 });
+
+test('DTS ordem da Dashboard Apps Script (últimas linhas da planilha no topo) e Concursos candidatos em lista', () => {
+  // 1. Replica exatamente a sequência do print da Dashboard original (DTS 25, 26, 27, 29, 28 na planilha -> 28, 29, 27, 26, 25 na UI)
+  const dtsSheetMock = parseDtsSheetTabs({
+    DTS: [
+      ['DTS-SSN', 'ASSUNTO', 'INTERESSADO / MOTIVO', 'MEMBROS DA COMISSÃO', 'CONTROLE INTERNO'],
+      ['DTS SSN Nº 25, de 12 de novembro de 2026', 'Formar Comissão...', 'AUREA CRISTINA', 'Paula dos Santos Kropf (Presidente)', 'Publicada'],
+      ['DTS SSN Nº 26, de 12 de novembro de 2026', 'Formar comissão...', 'PAULA DOS SANTOS', 'Andrea Araujo do Vale (Presidente)', 'Publicada'],
+      ['DTS SSN Nº 27, de 12 de novembro de 2026', 'Recomposição Afastamentos', 'Recompor Comissão', 'Francine Helfreich (Presidente)', 'Publicada'],
+      ['DTS SSN Nº 29, de 12 de novembro de 2026', 'Indicação ABEPSS', 'Indicar delegadas', 'Monica Senna (Membro)', 'Enviada'],
+      ['DTS SSN Nº 28, de 09 de julho de 2026', 'Recomposição Residência HUAP', 'Recompor HUAP', 'Valeria Rosa Bicudo (Presidente)', 'Publicada'],
+    ],
+  });
+  assert.equal(dtsSheetMock.length, 5);
+  assert.equal(dtsSheetMock[4].numero, '28');
+  assert.equal(dtsSheetMock[4].data, '2026-07-09');
+
+  const ordenadasDashboard = sortDtsRegistros(dtsSheetMock, 'planilha', 'desc');
+  assert.deepEqual(
+    ordenadasDashboard.map((d) => d.numero),
+    ['28', '29', '27', '26', '25']
+  );
+
+  // 2. Importação de candidatos em lote com múltiplos formatos e numeração automática
+  const parsedLista = parseCandidatosEmLista(
+    [
+      'Inscrição\tCandidato',
+      '86-004 ; Ana Paula Souza',
+      'Carlos Henrique Lima\t86-005',
+      '86-006 - Beatriz Oliveira Santos',
+      '1. Mariana Costa Ferreira',
+      'João Pedro Almeida',
+    ].join('\n'),
+    3
+  );
+  assert.equal(parsedLista.length, 5);
+  assert.deepEqual(parsedLista[0], { nome: 'Ana Paula Souza', inscricao: '86-004' });
+  assert.deepEqual(parsedLista[1], { nome: 'Carlos Henrique Lima', inscricao: '86-005' });
+  assert.deepEqual(parsedLista[2], { nome: 'Beatriz Oliveira Santos', inscricao: '86-006' });
+  assert.deepEqual(parsedLista[3], { nome: 'Mariana Costa Ferreira', inscricao: 'INSC-4' });
+  assert.deepEqual(parsedLista[4], { nome: 'João Pedro Almeida', inscricao: 'INSC-5' });
+});
+
+test('Persistência de aliases (Carol Vazquez), inativos (Ivan Ducatti), exclusões em Cadastros Mestres e Plenárias SSN', () => {
+  // 1. Unificação grava alias no dicionário permanente e sobrevive a nova sincronização de Planilhas
+  const stateComCarol = {
+    ...INITIAL_STATE,
+    docentes: [
+      {
+        id: 'DOC-CAROL-1',
+        nome: 'Ana Carolina Brandao Vazquez',
+        vinculo: 'efetivo' as const,
+        depto: 'SSN',
+        ativo: true,
+      },
+      {
+        id: 'DOC-IVAN',
+        nome: 'Ivan Ducatti',
+        vinculo: 'efetivo' as const,
+        depto: 'SSN',
+        ativo: false,
+        inativoEm: '2026-06-01',
+        motivoInativacao: 'Remoção',
+      },
+    ],
+    salas: [
+      {
+        id: 'SALA-201',
+        codigo: '201',
+        nome: 'Sala 201',
+        bloco: 'Bloco E',
+        capacidade: 45,
+        arCondicionado: true,
+        ventilador: false,
+        datashowSom: true,
+        datashowSemHdmi: false,
+        caixaSom: false,
+      },
+    ],
+    docentesExcluidos: ['Docente Excluido Teste'],
+    salasExcluidas: ['999'],
+    disciplinasExcluidas: ['SSN00999'],
+  };
+
+  const { nextState: unifiedCarol } = aplicarUnificacaoNomesDocentes(stateComCarol, [
+    {
+      aliases: ['Carol Vazquez', 'Carol Brandao Vazquez', 'Ana Carolina Brandao Vazquez'],
+      targetCanonical: 'Ana Carolina Brandão Vazquez',
+    },
+  ]);
+
+  assert.equal(
+    unifiedCarol.docenteAliasMap?.['carol vazquez'],
+    'Ana Carolina Brandão Vazquez'
+  );
+
+  const cadSheetRows = parseCadastroDocentesRows(
+    [
+      ['Nome', 'Vínculo', 'Ativo'],
+      ['Carol Vazquez', 'Efetivo', 'Sim'],
+      ['Ivan Ducatti', 'Efetivo', 'Sim'],
+      ['Docente Excluido Teste', 'Efetivo', 'Sim'],
+    ],
+    unifiedCarol.docenteAliasMap
+  );
+  assert.equal(cadSheetRows[0].nome, 'Ana Carolina Brandão Vazquez');
+
+  // Re-unificação externa não duplica Carol, não reativa Ivan Ducatti e não recria excluído
+  const { nextState: afterWorkspace } = unifyCadastrosFromWorkspace(unifiedCarol, {
+    origem: 'Google Sheets',
+    docentes: cadSheetRows,
+    salas: [
+      { codigo: '201', capacidade: 45 },
+      { codigo: '999', capacidade: 30 },
+    ],
+    disciplinas: [
+      { codigo: 'SSN00999', nome: 'Disciplina Removida', chSemanal: 4 },
+    ],
+  });
+
+  const carols = afterWorkspace.docentes.filter((d) =>
+    d.nome.toLowerCase().includes('vazquez')
+  );
+  assert.equal(carols.length, 1);
+  assert.equal(carols[0].nome, 'Ana Carolina Brandão Vazquez');
+
+  const ivan = afterWorkspace.docentes.find((d) => d.nome === 'Ivan Ducatti');
+  assert.equal(ivan?.ativo, false);
+
+  assert.equal(
+    afterWorkspace.docentes.some((d) => d.nome === 'Docente Excluido Teste'),
+    false
+  );
+  assert.equal(afterWorkspace.salas.some((s) => s.codigo === '999'), false);
+  assert.equal(
+    afterWorkspace.disciplinasCatalogo.some((d) => d.codigo === 'SSN00999'),
+    false
+  );
+
+  // parseMapaSpreadsheetTabs também respeita aliases, inativos e exclusões
+  const parsedMapa = parseMapaSpreadsheetTabs(
+    {
+      '03_IDENTIFICACAO': [
+        ['Timestamp', 'Semestre', 'Email', 'Docente'],
+        ['2026-12-03', '2027.1', 'carol@id.uff.br', 'Carol Vazquez'],
+      ],
+      Docentes: [
+        ['Nome', 'Tipo', 'Ativo'],
+        ['Ivan Ducatti', 'Efetivo', 'Sim'],
+        ['Docente Excluido Teste', 'Efetivo', 'Sim'],
+      ],
+    },
+    afterWorkspace
+  );
+  assert.equal(
+    parsedMapa.patch.respostasFormulario?.[0]?.docenteNome,
+    'Ana Carolina Brandão Vazquez'
+  );
+  const ivanAfterMapa = parsedMapa.patch.docentes?.find((d) => d.nome === 'Ivan Ducatti');
+  assert.equal(ivanAfterMapa?.ativo, false);
+  assert.equal(
+    parsedMapa.patch.docentes?.some((d) => d.nome === 'Docente Excluido Teste'),
+    false
+  );
+
+  // parsePlanejamentoBaseTabs preserva salas excluídas e edições locais
+  const parsedBase = parsePlanejamentoBaseTabs(
+    {
+      Salas: [
+        ['Codigo', 'Nome', 'Bloco', 'Capacidade'],
+        ['999', 'Sala Excluída', 'Bloco E', '30'],
+        ['201', 'Sala 201', 'Bloco E', '50'],
+      ],
+    },
+    afterWorkspace
+  );
+  assert.equal(parsedBase.salas.some((s) => s.codigo === '999'), false);
+
+  // 2. Plenárias SSN: desativação a partir de plenária, chamada rápida sem marcar ausente e replicação sem inativos
+  const plenDatas = ['MARÇO - 10.03.2026', 'ABRIL - 14.04.2026', 'MAIO - 12.05.2026'];
+  const statePlenBase = {
+    ...afterWorkspace,
+    plenarias: {
+      '2026': {
+        ano: '2026',
+        datas: plenDatas,
+        docentes: [
+          {
+            nome: 'Ana Carolina Brandão Vazquez',
+            substituto: false,
+            presencas: { 'MARÇO - 10.03.2026': 'PRESENTE' },
+          },
+          {
+            nome: 'Docente Aposentada Teste',
+            substituto: false,
+            presencas: { 'MARÇO - 10.03.2026': 'PRESENTE' },
+          },
+          {
+            nome: 'Docente Contrato Fim Teste',
+            substituto: true,
+            presencas: { 'MARÇO - 10.03.2026': 'PRESENTE' },
+          },
+        ],
+      },
+    },
+  };
+
+  const afterAposent = desativarDocentePlenaria(
+    statePlenBase,
+    '2026',
+    'Docente Aposentada Teste',
+    'Aposentadoria',
+    'ABRIL - 14.04.2026'
+  );
+  const afterFimContrato = desativarDocentePlenaria(
+    afterAposent,
+    '2026',
+    'Docente Contrato Fim Teste',
+    'Fim de Contrato',
+    'MAIO - 12.05.2026'
+  );
+
+  const plen2026 = afterFimContrato.plenarias['2026'];
+  const aposRow = plen2026.docentes.find((d) => d.nome === 'Docente Aposentada Teste')!;
+  assert.equal(aposRow.presencas['MARÇO - 10.03.2026'], 'PRESENTE');
+  assert.equal(aposRow.presencas['ABRIL - 14.04.2026'], 'APOSENTADORIA');
+  assert.equal(aposRow.presencas['MAIO - 12.05.2026'], 'APOSENTADORIA');
+  assert.equal(isDocenteInativoPlenaria(aposRow, afterFimContrato.docentes), true);
+
+  // Chamada rápida em Maio não pode sobrescrever aposentado/removido com AUSENTE
+  const chamadaMaio = aplicarChamadaRapidaPlenaria(
+    plen2026.docentes,
+    'MAIO - 12.05.2026',
+    'Ana Carolina Brandão Vazquez',
+    '',
+    true,
+    plenDatas
+  );
+  const aposMaio = chamadaMaio.updatedDocentes.find((d) => d.nome === 'Docente Aposentada Teste')!;
+  const fimMaio = chamadaMaio.updatedDocentes.find((d) => d.nome === 'Docente Contrato Fim Teste')!;
+  assert.equal(aposMaio.presencas['MAIO - 12.05.2026'], 'APOSENTADORIA');
+  assert.equal(fimMaio.presencas['MAIO - 12.05.2026'], 'FIM DE CONTRATO');
+
+  // Replicação para 2027 exclui todos os inativos (Aposentadoria + Fim de Contrato)
+  const repl = replicarPlenariaProximoAno(
+    afterFimContrato.plenarias,
+    '2026',
+    '2027',
+    afterFimContrato.docentes,
+    afterFimContrato.docenteAliasMap
+  );
+  assert.equal(repl.incluidos, 1);
+  assert.equal(repl.nextPlenarias['2027'].docentes.length, 1);
+  assert.equal(repl.nextPlenarias['2027'].docentes[0].nome, 'Ana Carolina Brandão Vazquez');
+  assert.equal(repl.excluidosInativos.length, 2);
+});
+
 
 
 

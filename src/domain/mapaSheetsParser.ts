@@ -284,29 +284,53 @@ export function parseMapaSpreadsheetTabs(
   const valRows = readCanon('Validacoes');
   const alertRows = readCanon('AlertasConferidos');
 
-  // Mescla Docentes oficiais da aba Docentes sem expor SIAPE/Email (mantendo cargos locais já configurados)
+  const aliases = currentState.docenteAliasMap;
+  const excludedDocKeys = new Set(
+    (currentState.docentesExcluidos || []).map((x) => chaveNormalizada(x)).filter(Boolean)
+  );
+  const excludedDiscKeys = new Set(
+    (currentState.disciplinasExcluidas || []).map((x) => toCodCompleto(x)).filter(Boolean)
+  );
+
+  // Mescla Docentes oficiais da aba Docentes sem expor SIAPE/Email (preservando cargos, exclusões e inativos locais)
   const docMap = new Map<string, DocenteRegistro>();
   for (const d of currentState.docentes) {
-    const canon = canonicalizarNomeCadastro(d.nome);
-    docMap.set(chaveNormalizada(canon), { ...d, nome: canon });
+    const canon = canonicalizarNomeCadastro(d.nome, aliases);
+    const key = chaveNormalizada(canon);
+    if (!key || excludedDocKeys.has(key)) continue;
+    const prev = docMap.get(key);
+    if (!prev) {
+      docMap.set(key, { ...d, nome: canon });
+    } else {
+      const keepInactive = prev.ativo === false || d.ativo === false;
+      docMap.set(key, {
+        ...prev,
+        nome: canon,
+        ativo: keepInactive ? false : prev.ativo && d.ativo,
+        inativoEm: prev.inativoEm || d.inativoEm,
+        motivoInativacao: prev.motivoInativacao || d.motivoInativacao,
+      });
+    }
   }
   let docentesSheetCount = 0;
   for (const r of docRows) {
     const rawName = cleanDocenteName(r.Docente || '');
     if (!rawName) continue;
-    const canonName = canonicalizarNomeCadastro(rawName);
+    const canonName = canonicalizarNomeCadastro(rawName, aliases);
     const key = chaveNormalizada(canonName);
-    if (!key) continue;
+    if (!key || excludedDocKeys.has(key) || excludedDocKeys.has(chaveNormalizada(rawName))) continue;
     docentesSheetCount += 1;
     const isSub = /substit/i.test(String(r.Tipo || '')) || key.startsWith('ethienedapurificacao');
-    const isAtivo = !/^(nao|não|inativ|0|false)$/i.test(String(r.Ativo || 'Sim').trim());
+    const sheetAtivo = !/^(nao|não|inativ|0|false)$/i.test(String(r.Ativo || 'Sim').trim());
     const existing = docMap.get(key);
     if (existing) {
+      // Docente marcado como inativo localmente (ex.: Ivan Ducatti, aposentadoria, remoção) não é reativado pela planilha
+      const finalAtivo = existing.ativo === false ? false : sheetAtivo;
       docMap.set(key, {
         ...existing,
         nome: canonName,
         vinculo: isSub ? 'substituto' : 'efetivo',
-        ativo: isAtivo,
+        ativo: finalAtivo,
       });
     } else {
       docMap.set(key, {
@@ -315,7 +339,7 @@ export function parseMapaSpreadsheetTabs(
         vinculo: isSub ? 'substituto' : 'efetivo',
         depto: 'Serviço Social - SSN',
         cargoGestao: 'nenhum',
-        ativo: isAtivo,
+        ativo: sheetAtivo,
       });
     }
   }
@@ -323,7 +347,7 @@ export function parseMapaSpreadsheetTabs(
     a.nome.localeCompare(b.nome, 'pt-BR')
   );
 
-  // Mescla catálogo de disciplinas da aba DisciplinasCatalogo
+  // Mescla catálogo de disciplinas da aba DisciplinasCatalogo (respeitando exclusões locais)
   const discCatMap = new Map<string, DisciplinaCatalogo>();
   for (const d of currentState.disciplinasCatalogo) {
     discCatMap.set(toCodCompleto(d.codigo), d);
@@ -331,7 +355,7 @@ export function parseMapaSpreadsheetTabs(
   for (const r of catRows) {
     const cod = toCodCompleto(r.Codigo || '');
     const nome = String(r.Disciplina || r.Nome || '').trim();
-    if (!cod || !nome) continue;
+    if (!cod || !nome || excludedDiscKeys.has(cod)) continue;
     if (!discCatMap.has(cod)) {
       discCatMap.set(cod, {
         codigo: cod,
@@ -358,9 +382,11 @@ export function parseMapaSpreadsheetTabs(
   const respostasMap = new Map<string, FormRespostaMapa>();
 
   const findDocenteMatch = (nome: string): DocenteRegistro | undefined => {
-    const canon = canonicalizarNomeCadastro(nome);
+    const canon = canonicalizarNomeCadastro(nome, aliases);
     const k = chaveNormalizada(canon);
-    return nextDocentes.find((d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome)) === k);
+    return nextDocentes.find(
+      (d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases)) === k
+    );
   };
 
   for (let i = 0; i < identRows.length; i++) {
@@ -368,7 +394,7 @@ export function parseMapaSpreadsheetTabs(
     const sem = normalizeMapaSemestre(r.Semestre || currentState.semestreAtivo);
     const rawDoc = cleanDocenteName(r.Docente || '');
     if (!sem || !rawDoc) continue;
-    const canonDoc = canonicalizarNomeCadastro(rawDoc);
+    const canonDoc = canonicalizarNomeCadastro(rawDoc, aliases);
     const matchedDoc = findDocenteMatch(canonDoc);
     const displayDoc = matchedDoc?.nome || canonDoc;
     semSet.add(sem);
@@ -407,7 +433,7 @@ export function parseMapaSpreadsheetTabs(
     const nome = String(r.Disciplina || codigo).trim();
     if (!sem || !docRaw || !codigo) continue;
     const matchedDoc = findDocenteMatch(docRaw);
-    const displayDoc = matchedDoc?.nome || canonicalizarNomeCadastro(docRaw);
+    const displayDoc = matchedDoc?.nome || canonicalizarNomeCadastro(docRaw, aliases);
     semSet.add(sem);
     const key = `${sem}::${chaveNormalizada(displayDoc)}`;
     let resp = respostasMap.get(key);
@@ -441,7 +467,7 @@ export function parseMapaSpreadsheetTabs(
       const sem = normalizeMapaSemestre(r.Semestre || currentState.semestreAtivo);
       const docRaw = cleanDocenteName(r.Docente || '');
       if (!sem || !docRaw) return null;
-      const doc = findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw);
+      const doc = findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw, aliases);
       semSet.add(sem);
       const confNorm = chaveNormalizada(r.Confirmado || '');
       return {
@@ -471,7 +497,7 @@ export function parseMapaSpreadsheetTabs(
       const sem = normalizeMapaSemestre(r.Semestre || currentState.semestreAtivo);
       const docRaw = cleanDocenteName(r.Docente || '');
       if (!sem || !docRaw) return null;
-      const doc = findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw);
+      const doc = findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw, aliases);
       semSet.add(sem);
       return {
         id: `SHEET-MOR-${i + 1}`,
@@ -491,10 +517,10 @@ export function parseMapaSpreadsheetTabs(
       const sem = normalizeMapaSemestre(r.Semestre || currentState.semestreAtivo);
       const docRaw = cleanDocenteName(r.Docente || '');
       if (!sem || (!docRaw && !r.NucleoGrupo)) return null;
-      const doc = docRaw ? (findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw)) : '';
+      const doc = docRaw ? (findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw, aliases)) : '';
       semSet.add(sem);
       const pesquisadores = splitListField(r.Pesquisadores || doc).map((p) =>
-        findDocenteMatch(p)?.nome || canonicalizarNomeCadastro(p)
+        findDocenteMatch(p)?.nome || canonicalizarNomeCadastro(p, aliases)
       );
       const bolNorm = chaveNormalizada(r.PossuiBolsistas || '');
       return {
@@ -515,7 +541,7 @@ export function parseMapaSpreadsheetTabs(
       const sem = normalizeMapaSemestre(r.Semestre || currentState.semestreAtivo);
       const docRaw = cleanDocenteName(r.Docente || '');
       if (!sem || (!docRaw && !r.Titulo)) return null;
-      const doc = docRaw ? (findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw)) : '';
+      const doc = docRaw ? (findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw, aliases)) : '';
       semSet.add(sem);
       const tipoNorm = chaveNormalizada(r.Tipo || '');
       const tipo: MapaExtensaoAcao['tipo'] = tipoNorm.includes('programa')
@@ -524,7 +550,7 @@ export function parseMapaSpreadsheetTabs(
         ? 'Curso'
         : 'Projeto';
       const coord = splitListField(r.Coordenacao || doc).map((p) =>
-        findDocenteMatch(p)?.nome || canonicalizarNomeCadastro(p)
+        findDocenteMatch(p)?.nome || canonicalizarNomeCadastro(p, aliases)
       );
       const bolNorm = chaveNormalizada(r.PossuiBolsistas || '');
       return {
@@ -546,7 +572,7 @@ export function parseMapaSpreadsheetTabs(
       const sem = normalizeMapaSemestre(r.Semestre || currentState.semestreAtivo);
       const docRaw = cleanDocenteName(r.Docente || '');
       if (!sem || !docRaw) return null;
-      const doc = findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw);
+      const doc = findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw, aliases);
       semSet.add(sem);
       return {
         id: `SHEET-MLI-${i + 1}`,
@@ -565,7 +591,7 @@ export function parseMapaSpreadsheetTabs(
       const docRaw = cleanDocenteName(r.Docente || '');
       const texto = String(r.Sugestao || '').trim();
       if (!sem || !docRaw || !texto) return null;
-      const doc = findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw);
+      const doc = findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw, aliases);
       semSet.add(sem);
       return {
         id: `SHEET-MSU-${i + 1}`,
@@ -595,7 +621,7 @@ export function parseMapaSpreadsheetTabs(
     const sem = normalizeMapaSemestre(r.Semestre || currentState.semestreAtivo);
     const docRaw = cleanDocenteName(r.Docente || '');
     if (!sem || !docRaw) continue;
-    const doc = findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw);
+    const doc = findDocenteMatch(docRaw)?.nome || canonicalizarNomeCadastro(docRaw, aliases);
     semSet.add(sem);
     countSemestreSubmission(sem);
     const key = `${sem}::${chaveNormalizada(doc)}`;

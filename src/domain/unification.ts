@@ -26,6 +26,9 @@ export const DOCENTE_ALIASES: Record<string, string> = {
   'ethiene santos': 'Ethiene da Purificacao dos Anjos Santos',
   'henrique rozendo': 'Francisco Henrique da Costa Rozendo',
   'ana carolina vazquez': 'Ana Carolina Brandao Vazquez',
+  'carol vazquez': 'Ana Carolina Brandao Vazquez',
+  'carol brandao vazquez': 'Ana Carolina Brandao Vazquez',
+  'ana carolina brandao vazquez': 'Ana Carolina Brandao Vazquez',
   'ana cristina oliveira': 'Ana Cristina Oliveira de Oliveira',
   'priscila keiko': 'Priscila Keiko Cossual Sakurada',
   'keiko sakurada': 'Priscila Keiko Cossual Sakurada',
@@ -57,11 +60,19 @@ export const DOCENTE_ALIASES: Record<string, string> = {
   'cesar caldeira': 'Antonio Cesar Pimentel Caldeira',
 };
 
-export function canonicalizarNomeCadastro(nome: string): string {
+export function canonicalizarNomeCadastro(
+  nome: string,
+  extraAliases?: Record<string, string>
+): string {
   const raw = String(nome || '').trim().replace(/\s+/g, ' ');
   if (!raw) return '';
   const k = chaveNormalizada(raw);
-  if (DOCENTE_ALIASES[k]) return DOCENTE_ALIASES[k];
+  if (extraAliases?.[k]) return extraAliases[k];
+  if (DOCENTE_ALIASES[k]) {
+    const mapped = DOCENTE_ALIASES[k];
+    const mappedKey = chaveNormalizada(mapped);
+    return extraAliases?.[mappedKey] || mapped;
+  }
   return capitalizarPtBr(raw);
 }
 
@@ -130,10 +141,28 @@ export function unifyCadastrosFromWorkspace(
 ): { nextState: UnifiedOperationsState; summary: CadastrosUnificationSummary } {
   const detalhes: string[] = [];
 
-  // 1. Docentes (deduplica por chave normalizada + aliases sem nunca importar PII/SIAPE)
+  const aliases = state.docenteAliasMap;
+  const excludedDocKeys = new Set((state.docentesExcluidos || []).map(chaveNormalizada));
+  const excludedSalaKeys = new Set((state.salasExcluidas || []).map(normalizeSalaCode));
+  const excludedDiscKeys = new Set((state.disciplinasExcluidas || []).map(toCodCompleto));
+
+  // 1. Docentes (deduplica por chave normalizada + aliases sem nunca importar PII/SIAPE e preservando inativos/excluídos)
   const docMap = new Map<string, DocenteRegistro>();
   for (const d of state.docentes) {
-    docMap.set(chaveNormalizada(canonicalizarNomeCadastro(d.nome)), { ...d });
+    const canon = canonicalizarNomeCadastro(d.nome, aliases);
+    const key = chaveNormalizada(canon);
+    if (!key) continue;
+    const prev = docMap.get(key);
+    if (!prev) {
+      docMap.set(key, { ...d, nome: canon });
+    } else {
+      docMap.set(key, {
+        ...prev,
+        ativo: prev.ativo && d.ativo,
+        inativoEm: prev.inativoEm || d.inativoEm,
+        motivoInativacao: prev.motivoInativacao || d.motivoInativacao,
+      });
+    }
   }
 
   let docentesAdicionados = 0;
@@ -142,9 +171,11 @@ export function unifyCadastrosFromWorkspace(
   const seenBatchDoc = new Set<string>();
 
   for (const rawDoc of input.docentes || []) {
-    const nomeCanon = canonicalizarNomeCadastro(rawDoc.nome);
+    const nomeCanon = canonicalizarNomeCadastro(rawDoc.nome, aliases);
     const key = chaveNormalizada(nomeCanon);
-    if (!key) continue;
+    if (!key || excludedDocKeys.has(key) || excludedDocKeys.has(chaveNormalizada(rawDoc.nome))) {
+      continue;
+    }
     if (seenBatchDoc.has(key)) {
       docentesDeduplicados += 1;
       continue;
@@ -157,7 +188,13 @@ export function unifyCadastrosFromWorkspace(
     if (existing) {
       docentesDeduplicados += 1;
       const cargoDesc = rawDoc.cargoDescricao?.trim() || existing.cargoDescricao;
-      const nextAtivo = rawDoc.ativo !== undefined ? rawDoc.ativo : existing.ativo;
+      // Docente inativado localmente (ex.: Ivan Ducatti, remoção, aposentadoria) não é reativado por planilha externa
+      const nextAtivo =
+        existing.ativo === false
+          ? false
+          : rawDoc.ativo !== undefined
+          ? rawDoc.ativo
+          : existing.ativo;
       if (
         cargoDesc !== existing.cargoDescricao ||
         nextAtivo !== existing.ativo ||
@@ -186,7 +223,7 @@ export function unifyCadastrosFromWorkspace(
     }
   }
 
-  // 2. Salas (deduplica por código normalizado, preservando Sala 303 e Espaço Avançado)
+  // 2. Salas (deduplica por código normalizado, preservando Sala 303, Espaço Avançado e exclusões locais)
   const salaMap = new Map<string, SalaRegistro>();
   for (const s of state.salas) {
     salaMap.set(normalizeSalaCode(s.codigo), { ...s });
@@ -199,7 +236,7 @@ export function unifyCadastrosFromWorkspace(
 
   for (const rawSala of input.salas || []) {
     const cod = normalizeSalaCode(rawSala.codigo || rawSala.nome || '');
-    if (!cod) continue;
+    if (!cod || excludedSalaKeys.has(cod)) continue;
     if (seenBatchSala.has(cod)) {
       salasDeduplicadas += 1;
       continue;
@@ -248,7 +285,7 @@ export function unifyCadastrosFromWorkspace(
     }
   }
 
-  // 3. Disciplinas (deduplica por toCodCompleto; preserva sigilo TCC no formulário)
+  // 3. Disciplinas (deduplica por toCodCompleto; preserva sigilo TCC e exclusões locais)
   const discMap = new Map<string, DisciplinaCatalogo>();
   for (const d of state.disciplinasCatalogo) {
     discMap.set(toCodCompleto(d.codigo), { ...d });
@@ -261,7 +298,7 @@ export function unifyCadastrosFromWorkspace(
 
   for (const rawDisc of input.disciplinas || []) {
     const codFull = toCodCompleto(rawDisc.codigo);
-    if (!codFull) continue;
+    if (!codFull || excludedDiscKeys.has(codFull)) continue;
     if (seenBatchDisc.has(codFull)) {
       disciplinasDeduplicadas += 1;
       continue;
@@ -540,17 +577,30 @@ function tokenizeName(nome: string): string[] {
 
 function isOrderedSubsequence(shortTokens: string[], longTokens: string[]): boolean {
   if (shortTokens.length < 2 || shortTokens.length >= longTokens.length) return false;
-  if (shortTokens[0] !== longTokens[0]) return false;
-  let j = 0;
-  for (let i = 0; i < shortTokens.length; i += 1) {
-    const target = shortTokens[i];
-    while (j < longTokens.length && longTokens[j] !== target) {
+  if (shortTokens[0] === longTokens[0]) {
+    let j = 0;
+    for (let i = 0; i < shortTokens.length; i += 1) {
+      const target = shortTokens[i];
+      while (j < longTokens.length && longTokens[j] !== target) {
+        j += 1;
+      }
+      if (j >= longTokens.length) return false;
       j += 1;
     }
-    if (j >= longTokens.length) return false;
-    j += 1;
+    return true;
   }
-  return true;
+  // Suporta apelido/abreviatura no primeiro nome com mesmo sobrenome final (ex.: Carol Vazquez vs Ana Carolina Brandao Vazquez)
+  const firstShort = shortTokens[0];
+  const lastShort = shortTokens[shortTokens.length - 1];
+  const lastLong = longTokens[longTokens.length - 1];
+  if (
+    firstShort.length >= 4 &&
+    lastShort === lastLong &&
+    longTokens.some((lt) => lt.startsWith(firstShort) || (lt.length >= 4 && firstShort.startsWith(lt)))
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function isIgnorableDocenteLabel(raw: string): boolean {
@@ -561,6 +611,7 @@ function isIgnorableDocenteLabel(raw: string): boolean {
 export function detectarDuplicidadesDocentes(
   state: UnifiedOperationsState
 ): DuplicateDocenteGroup[] {
+  const aliases = state.docenteAliasMap;
   const variantStats = new Map<string, { nomeOriginal: string; ocorrencias: number; origens: Set<string> }>();
 
   const register = (raw: string | undefined, origem: string, splitCo = false) => {
@@ -591,6 +642,10 @@ export function detectarDuplicidadesDocentes(
   for (const af of state.afastamentos || []) register(af.docenteNome, 'Afastamentos');
   for (const em of state.ementas || []) register(em.docente, 'Controle de Ementas', true);
   for (const fn of state.funcional || []) register(fn.nome, 'Carreira Funcional');
+  for (const s of state.scdp || []) register(s.docenteNome, 'SCDP');
+  for (const pl of Object.values(state.plenarias || {})) {
+    for (const pd of pl.docentes || []) register(pd.nome, `Plenárias ${pl.ano}`);
+  }
   for (const m of state.mapaOptativas || []) register(m.docente, 'Mapa Optativas');
   for (const m of state.mapaOrientacoes || []) register(m.docente, 'Mapa Orientação');
   for (const m of state.mapaPesquisas || []) {
@@ -606,10 +661,10 @@ export function detectarDuplicidadesDocentes(
   const allDistinct = Array.from(variantStats.keys());
   if (allDistinct.length < 2) return [];
 
-  // Passo 1: agrupar por chave canônica exata (acentos, maiúsculas ou DOCENTE_ALIASES)
+  // Passo 1: agrupar por chave canônica exata (acentos, maiúsculas, aliases salvos ou DOCENTE_ALIASES)
   const canonBuckets = new Map<string, string[]>();
   for (const name of allDistinct) {
-    const canonKey = chaveNormalizada(canonicalizarNomeCadastro(name));
+    const canonKey = chaveNormalizada(canonicalizarNomeCadastro(name, aliases));
     const bucket = canonBuckets.get(canonKey) || [];
     bucket.push(name);
     canonBuckets.set(canonKey, bucket);
@@ -701,7 +756,7 @@ export function detectarDuplicidadesDocentes(
     const sugestaoCanonica =
       cadastroMatch && tokenizeName(cadastroMatch).length >= tokenizeName(sortedVariants[0].nomeOriginal).length
         ? cadastroMatch
-        : canonicalizarNomeCadastro(sortedVariants[0].nomeOriginal);
+        : canonicalizarNomeCadastro(sortedVariants[0].nomeOriginal, aliases);
 
     const exactNormSet = new Set(uniqueNames.map((n) => chaveNormalizada(n)));
     const motivo: DuplicateDocenteGroup['motivo'] =
@@ -774,7 +829,24 @@ export function aplicarUnificacaoNomesDocentes(
     return deduped.join(' / ');
   };
 
-  // 1. Docentes (atualiza nomes e deduplica mantendo o registro mais completo)
+  // Persiste mapeamentos de alias no estado para evitar retorno das duplicidades em sincronizações futuras
+  const nextAliasMap: Record<string, string> = { ...(state.docenteAliasMap || {}) };
+  for (const m of validMappings) {
+    const target = m.targetCanonical.trim().replace(/\s+/g, ' ');
+    const aliasKeys = new Set(m.aliases.map((a) => chaveNormalizada(a)).filter(Boolean));
+    for (const [k, prevVal] of Object.entries(nextAliasMap)) {
+      if (aliasKeys.has(chaveNormalizada(prevVal))) {
+        nextAliasMap[k] = target;
+      }
+    }
+    for (const ak of aliasKeys) {
+      nextAliasMap[ak] = target;
+    }
+    const targetKey = chaveNormalizada(target);
+    if (targetKey) nextAliasMap[targetKey] = target;
+  }
+
+  // 1. Docentes (atualiza nomes e deduplica preservando status de inativação)
   const docentesMergedMap = new Map<string, DocenteRegistro>();
   for (const d of state.docentes || []) {
     const nextNome = resolveSingle(d.nome);
@@ -784,10 +856,16 @@ export function aplicarUnificacaoNomesDocentes(
       docentesMergedMap.set(k, { ...d, nome: nextNome });
     } else {
       registrosAlterados += 1;
+      const keepInactive =
+        existing.ativo === false ||
+        d.ativo === false ||
+        Boolean(existing.inativoEm || existing.motivoInativacao || d.inativoEm || d.motivoInativacao);
       docentesMergedMap.set(k, {
         ...existing,
         nome: nextNome,
-        ativo: existing.ativo || d.ativo,
+        ativo: keepInactive ? false : existing.ativo && d.ativo,
+        inativoEm: existing.inativoEm || d.inativoEm,
+        motivoInativacao: existing.motivoInativacao || d.motivoInativacao,
         siape: existing.siape || d.siape,
         cargoDescricao: existing.cargoDescricao || d.cargoDescricao,
         cargoGestao: existing.cargoGestao !== 'nenhum' ? existing.cargoGestao : d.cargoGestao,
@@ -840,10 +918,14 @@ export function aplicarUnificacaoNomesDocentes(
     })
     .map((f, idx) => ({ ...f, ordem: idx + 1 }));
 
-  // 5. Afastamentos
+  // 5. Afastamentos & SCDP
   const nextAfastamentos = (state.afastamentos || []).map((af) => ({
     ...af,
     docenteNome: resolveSingle(af.docenteNome),
+  }));
+  const nextScdp = (state.scdp || []).map((s) => ({
+    ...s,
+    docenteNome: resolveSingle(s.docenteNome),
   }));
 
   // 6. Ementas (deduplica (semestre, turma, docente, coddisc) preservando 'Sim')
@@ -879,7 +961,35 @@ export function aplicarUnificacaoNomesDocentes(
   }
   const nextFuncional = Array.from(funcMap.values());
 
-  // 8. Abas do Mapa de Produção
+  // 8. Plenárias (atualiza nomes e deduplica linhas dentro de cada ano)
+  const nextPlenarias: typeof state.plenarias = {};
+  for (const [anoKey, plen] of Object.entries(state.plenarias || {})) {
+    const pMap = new Map<string, typeof plen.docentes[number]>();
+    for (const pd of plen.docentes || []) {
+      const nextNome = resolveSingle(pd.nome);
+      const k = chaveNormalizada(nextNome);
+      const existing = pMap.get(k);
+      if (!existing) {
+        pMap.set(k, { ...pd, nome: nextNome });
+      } else {
+        registrosAlterados += 1;
+        pMap.set(k, {
+          ...existing,
+          nome: nextNome,
+          inativoEm: existing.inativoEm || pd.inativoEm,
+          inativoDesdeData: existing.inativoDesdeData || pd.inativoDesdeData,
+          motivoInativacao: existing.motivoInativacao || pd.motivoInativacao,
+          presencas: { ...pd.presencas, ...existing.presencas },
+        });
+      }
+    }
+    nextPlenarias[anoKey] = {
+      ...plen,
+      docentes: Array.from(pMap.values()),
+    };
+  }
+
+  // 9. Abas do Mapa de Produção
   const nextMapaOptativas = (state.mapaOptativas || []).map((m) => ({
     ...m,
     docente: resolveSingle(m.docente),
@@ -916,13 +1026,16 @@ export function aplicarUnificacaoNomesDocentes(
 
   const nextState: UnifiedOperationsState = {
     ...state,
+    docenteAliasMap: nextAliasMap,
     docentes: nextDocentes,
     respostasFormulario: nextRespostas,
     alocacoesGrade: nextAlocacoes,
     filaOptativas: nextFila,
     afastamentos: nextAfastamentos,
+    scdp: nextScdp,
     ementas: nextEmentas,
     funcional: nextFuncional,
+    plenarias: nextPlenarias,
     mapaOptativas: nextMapaOptativas,
     mapaOrientacoes: nextMapaOrientacoes,
     mapaPesquisas: nextMapaPesquisas,
@@ -936,7 +1049,7 @@ export function aplicarUnificacaoNomesDocentes(
         id: `ACT-NAME-UNIF-${Date.now()}`,
         timestamp: new Date().toISOString(),
         regra: 'Unificação de Nomes de Docentes',
-        detalhe: `${validMappings.length} grupo(s) unificado(s) com confirmação e revisão (${registrosAlterados} ajuste(s) aplicados em Grade, Mapa, Ementas e Cadastros).`,
+        detalhe: `${validMappings.length} grupo(s) unificado(s) e salvos no dicionário permanente (${registrosAlterados} ajuste(s) aplicados em Grade, Mapa, Plenárias, Ementas e Cadastros).`,
         ator: 'Coordenação SSN',
         modulo: 'mapa-form' as const,
       },

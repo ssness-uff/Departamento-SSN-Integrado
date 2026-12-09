@@ -78,6 +78,10 @@ interface WorkspaceIntegracaoViewProps {
   onExportManualToDoc: (manual: LivingManualSection, itens: ChecklistItem[]) => void;
   activeSubTab?: 'workspace' | 'manuais';
   onSubTabChange?: (tab: 'workspace' | 'manuais') => void;
+  onPushAllToFirestore?: () => void;
+  onPullFromFirestore?: () => void;
+  isCloudSyncing?: boolean;
+  hasCloudAuth?: boolean;
   onNotify: (msg: string) => void;
 }
 
@@ -143,6 +147,10 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
   onExportManualToDoc,
   activeSubTab,
   onSubTabChange,
+  onPushAllToFirestore,
+  onPullFromFirestore,
+  isCloudSyncing = false,
+  hasCloudAuth = false,
   onNotify,
 }) => {
   const [internalSubTab, setInternalSubTab] = useState<'workspace' | 'manuais'>('workspace');
@@ -472,6 +480,42 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                 )}
               </div>
             )}
+          </div>
+
+          {/* Cloud Firestore Multi-User Sync Actions */}
+          <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                Nuvem Compartilhada · Firebase Firestore
+              </h3>
+              <p className="text-xs text-[var(--ink-2)] mt-0.5">
+                Sincronize os 10 domínios operacionais entre dispositivos da chefia, comissão e bancas autenticadas com conta Google verificada.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {onPushAllToFirestore && (
+                <button
+                  type="button"
+                  onClick={onPushAllToFirestore}
+                  disabled={isCloudSyncing || !hasCloudAuth}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-50 cursor-pointer"
+                >
+                  <UploadCloud className={`w-3.5 h-3.5 ${isCloudSyncing ? 'animate-pulse' : ''}`} />
+                  <span>{isCloudSyncing ? 'Sincronizando...' : 'Publicar Base no Firestore'}</span>
+                </button>
+              )}
+              {onPullFromFirestore && (
+                <button
+                  type="button"
+                  onClick={onPullFromFirestore}
+                  disabled={isCloudSyncing || !hasCloudAuth}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isCloudSyncing ? 'animate-spin' : ''}`} />
+                  <span>Baixar do Firestore</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Bidirectional Workspace Sync Protection Summary */}

@@ -189,6 +189,9 @@ export const BaseDocentesMapaModal: React.FC<{
                 <div className="text-[11px] text-[var(--ink-2)]">
                   {d.vinculo === 'efetivo' ? 'Efetivo SSN' : 'Substituto'} ·{' '}
                   {d.cargoDescricao || 'Sem cargo administrativo'}
+                  {!d.ativo && (d.motivoInativacao || d.inativoEm)
+                    ? ` · Inativo (${[d.motivoInativacao, d.inativoEm].filter(Boolean).join(' · ')})`
+                    : ''}
                 </div>
               </div>
               <button

@@ -1,0 +1,323 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Metadados de perfil e papel RBAC do usuário no sistema (sem PII como e-mail).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID do usuário."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["docente", "comissao", "banca", "departamento", "admin"],
+          "maxLength": 32,
+          "description": "Papel RBAC atribuído no Departamento SSN."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ativo", "inativo"],
+          "maxLength": 16,
+          "description": "Situação do vínculo do usuário no sistema."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Nome público institucional para exibição."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo de criação validado por request.time."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo da última atualização validado por request.time."
+        }
+      },
+      "required": ["uid", "role", "status", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Subcoleção isolada de PII (e-mail institucional) acessível apenas ao titular e administradores.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "AdminMembership": {
+      "title": "AdminMembership",
+      "description": "Registro explícito de privilégio administrativo/chefia do Departamento SSN.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["departamento", "admin"],
+          "maxLength": 32
+        },
+        "grantedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "grantedByUid", "createdAt", "updatedAt"]
+    },
+    "SsnDomainSnapshot": {
+      "title": "SsnDomainSnapshot",
+      "description": "Partição modular do estado operacional do Departamento SSN Integrado em formato nativo Map/List.",
+      "type": "object",
+      "properties": {
+        "domainId": {
+          "type": "string",
+          "enum": [
+            "config_cadastros",
+            "planejamento_grade",
+            "mapa_producao",
+            "sei_scdp",
+            "dts_comissoes",
+            "plenarias_ssn",
+            "concursos_selecoes",
+            "gedoc_patrimonio",
+            "colegiado_links",
+            "atividades_acesso"
+          ],
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "version": {
+          "type": "number"
+        },
+        "payload": {
+          "type": "object",
+          "description": "Mapa nativo com os registros do domínio operacional (sem JSON.stringify)."
+        },
+        "payloadSizeBytes": {
+          "type": "number"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByLabel": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "domainId",
+        "version",
+        "payload",
+        "payloadSizeBytes",
+        "updatedByUid",
+        "updatedByLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SsnPublicFormCatalog": {
+      "title": "SsnPublicFormCatalog",
+      "description": "Catálogo não sensível (Zero-PII) para docentes respondentes preencherem o Formulário do Mapa de Produção.",
+      "type": "object",
+      "properties": {
+        "catalogId": {
+          "type": "string",
+          "enum": ["form_active"],
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "semestreAtivo": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^20\\d{2}\\.[12]$"
+        },
+        "docentesAtivosNomes": {
+          "type": "array",
+          "description": "Lista limitada (<= 150) apenas com nomes públicos de docentes efetivos ativos."
+        },
+        "disciplinasCatalogo": {
+          "type": "array",
+          "description": "Lista limitada (<= 250) de disciplinas visíveis (sem TCC ocultas)."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "catalogId",
+        "semestreAtivo",
+        "docentesAtivosNomes",
+        "disciplinasCatalogo",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MapaSubmissionRecord": {
+      "title": "MapaSubmissionRecord",
+      "description": "Submissão individual do Formulário do Mapa de Produção enviada por docente autenticado (Zero-PII).",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "semestre": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^20\\d{2}\\.[12]$"
+        },
+        "docenteNome": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["enviada", "integrada"],
+          "maxLength": 24
+        },
+        "resposta": {
+          "type": "object",
+          "description": "Mapa nativo FormRespostaMapa sem SIAPE ou CPF."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "submissionId",
+        "ownerUid",
+        "semestre",
+        "docenteNome",
+        "status",
+        "resposta",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConnectionHealthProbe": {
+      "title": "ConnectionHealthProbe",
+      "description": "Documento de sondagem somente-leitura utilizado pelo check inicial getDocFromServer('test/connection').",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Perfil de acesso e papel RBAC do usuário (isolado de PII)."
+    },
+    "/users/{uid}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateProfile"
+      },
+      "description": "Dados pessoais isolados (e-mail institucional), legíveis apenas pelo titular e pela Chefia/Admin."
+    },
+    "/admins/{uid}": {
+      "schema": {
+        "$ref": "#/entities/AdminMembership"
+      },
+      "description": "Lista confiável de administradores/chefia do Departamento SSN."
+    },
+    "/ssn_domains/{domainId}": {
+      "schema": {
+        "$ref": "#/entities/SsnDomainSnapshot"
+      },
+      "description": "10 partições modulares do estado operacional do Departamento SSN Integrado."
+    },
+    "/ssn_public_catalog/{catalogId}": {
+      "schema": {
+        "$ref": "#/entities/SsnPublicFormCatalog"
+      },
+      "description": "Catálogo Zero-PII de disciplinas e docentes ativos para carregamento do formulário."
+    },
+    "/mapa_submissoes/{submissionId}": {
+      "schema": {
+        "$ref": "#/entities/MapaSubmissionRecord"
+      },
+      "description": "Respostas individuais submetidas por docentes para o Mapa de Produção."
+    },
+    "/test/{docId}": {
+      "schema": {
+        "$ref": "#/entities/ConnectionHealthProbe"
+      },
+      "description": "Documento de verificação de conectividade inicial (somente get para docId == 'connection')."
+    }
+  }
+}

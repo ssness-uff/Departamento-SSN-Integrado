@@ -316,27 +316,28 @@ export function computeDocentesCargaGrade(
   state: UnifiedOperationsState,
   semestre: string
 ): DocenteCargaGradeRow[] {
+  const aliases = state.docenteAliasMap;
   const rowsSem = state.alocacoesGrade.filter((a) => a.semestre === semestre);
   const ocultosSet = new Set((state.docentesOcultosSemestre?.[semestre] || []).map(chaveNormalizada));
   const afastadosSet = new Set(
     state.afastamentos
       .filter((af) => isAfastamentoAtivoInSemestre(af, semestre))
-      .map((af) => chaveNormalizada(canonicalizarNomeCadastro(af.docenteNome)))
+      .map((af) => chaveNormalizada(canonicalizarNomeCadastro(af.docenteNome, aliases)))
   );
   const entregasMap = new Map<string, string>();
   for (const ent of state.mapaEntregas || []) {
     if (ent.semestre === semestre && ent.cargo && !/não exercendo/i.test(ent.cargo)) {
-      entregasMap.set(chaveNormalizada(canonicalizarNomeCadastro(ent.docenteNome)), ent.cargo);
+      entregasMap.set(chaveNormalizada(canonicalizarNomeCadastro(ent.docenteNome, aliases)), ent.cargo);
     }
   }
 
   return state.docentes
     .filter((d) => d.ativo)
     .map((doc) => {
-      const kDoc = chaveNormalizada(canonicalizarNomeCadastro(doc.nome));
+      const kDoc = chaveNormalizada(canonicalizarNomeCadastro(doc.nome, aliases));
       const turmas = rowsSem.filter((a) =>
         splitDocentesCoDocencia(a.docenteNome).some(
-          (p) => chaveNormalizada(canonicalizarNomeCadastro(p)) === kDoc
+          (p) => chaveNormalizada(canonicalizarNomeCadastro(p, aliases)) === kDoc
         )
       );
       const chAlocada = turmas.reduce(
@@ -519,14 +520,15 @@ export function computeCrossProjectAlerts(state: UnifiedOperationsState): CrossA
     }
   }
 
+  const aliases = state.docenteAliasMap;
   const afastadosNomes = new Set(
     state.afastamentos
       .filter((a) => isAfastamentoAtivoInSemestre(a, state.semestreAtivo))
-      .map((a) => chaveNormalizada(canonicalizarNomeCadastro(a.docenteNome)))
+      .map((a) => chaveNormalizada(canonicalizarNomeCadastro(a.docenteNome, aliases)))
   );
   for (const aloc of state.alocacoesGrade.filter((x) => x.semestre === state.semestreAtivo)) {
     const matchedDoc = splitDocentesCoDocencia(aloc.docenteNome).find((n) =>
-      afastadosNomes.has(chaveNormalizada(canonicalizarNomeCadastro(n)))
+      afastadosNomes.has(chaveNormalizada(canonicalizarNomeCadastro(n, aliases)))
     );
     if (matchedDoc) {
       alerts.push({
@@ -933,6 +935,9 @@ export function applyFormularioSubmission(
   state: UnifiedOperationsState,
   submission: Omit<FormRespostaMapa, 'id' | 'enviadoEm'>
 ): UnifiedOperationsState {
+  const aliases = state.docenteAliasMap;
+  const canonDocenteNome =
+    canonicalizarNomeCadastro(submission.docenteNome, aliases) || submission.docenteNome;
   const isSecond = isSemestreSegundo(submission.semestre);
   const safeDisciplinas = submission.disciplinasSelecionadas.filter(
     (d) => !isDisciplinaOcultaGraduacao(d.codigo)
@@ -945,6 +950,18 @@ export function applyFormularioSubmission(
 
   const newResposta: FormRespostaMapa = {
     ...submission,
+    docenteNome: canonDocenteNome,
+    pesquisa: submission.pesquisa
+      ? {
+          ...submission.pesquisa,
+          pesquisadores: (submission.pesquisa.pesquisadores || []).map(
+            (p) => canonicalizarNomeCadastro(p, aliases) || p
+          ),
+        }
+      : undefined,
+    extensaoCoordenacao: submission.extensaoCoordenacao?.map(
+      (c) => canonicalizarNomeCadastro(c, aliases) || c
+    ),
     emailPessoal: submission.emailPessoal?.trim() || undefined,
     irregularidadeEmail:
       submission.irregularidadeEmail || emailValidation.irregularidadeEmail || undefined,
@@ -960,7 +977,8 @@ export function applyFormularioSubmission(
 
   const existingAlocKeys = new Set(
     state.alocacoesGrade.map(
-      (a) => `${a.semestre}|${chaveNormalizada(a.docenteNome)}|${toCodCompleto(a.disciplinaCodigo)}`
+      (a) =>
+        `${a.semestre}|${chaveNormalizada(canonicalizarNomeCadastro(a.docenteNome, aliases))}|${toCodCompleto(a.disciplinaCodigo)}`
     )
   );
   const novasAlocacoes: AlocacaoGrade[] = [];
@@ -968,15 +986,16 @@ export function applyFormularioSubmission(
     for (const disc of safeDisciplinas) {
       const cod = toCodCompleto(disc.codigo);
       if (!cod || cod === 'DISPENSADO') continue;
-      const key = `${submission.semestre}|${chaveNormalizada(submission.docenteNome)}|${cod}`;
+      const key = `${submission.semestre}|${chaveNormalizada(canonDocenteNome)}|${cod}`;
       if (!existingAlocKeys.has(key)) {
         const docenteObj = state.docentes.find(
           (d) =>
             d.id === submission.docenteId ||
-            chaveNormalizada(d.nome) === chaveNormalizada(submission.docenteNome)
+            chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases)) ===
+              chaveNormalizada(canonDocenteNome)
         ) || {
           id: submission.docenteId || 'DOC-EXT',
-          nome: submission.docenteNome,
+          nome: canonDocenteNome,
           vinculo: submission.isSubstituto ? ('substituto' as const) : ('efetivo' as const),
           depto: 'Serviço Social - SSN',
           ativo: true,
@@ -989,7 +1008,7 @@ export function applyFormularioSubmission(
           id: `ALOC-${Date.now()}-${cod}`,
           semestre: submission.semestre,
           docenteId: docenteObj.id,
-          docenteNome: submission.docenteNome,
+          docenteNome: canonDocenteNome,
           disciplinaCodigo: cod,
           disciplinaNome: disc.nome,
           turma: turmaCode,
@@ -1012,8 +1031,8 @@ export function applyFormularioSubmission(
   const deliveryIdx = nextEntregas.findIndex(
     (e) =>
       e.semestre === submission.semestre &&
-      chaveNormalizada(canonicalizarNomeCadastro(e.docenteNome)) ===
-        chaveNormalizada(canonicalizarNomeCadastro(submission.docenteNome))
+      chaveNormalizada(canonicalizarNomeCadastro(e.docenteNome, aliases)) ===
+        chaveNormalizada(canonDocenteNome)
   );
   const resolvedCargo = submission.isSubstituto
     ? 'Substituto'
@@ -1021,6 +1040,7 @@ export function applyFormularioSubmission(
   if (deliveryIdx >= 0) {
     nextEntregas[deliveryIdx] = {
       ...nextEntregas[deliveryIdx],
+      docenteNome: canonDocenteNome,
       cargo: resolvedCargo,
       cargoFuncao: submission.cargoFuncao,
       cargoOutro: submission.cargoOutro,
@@ -1031,7 +1051,7 @@ export function applyFormularioSubmission(
     nextEntregas.push({
       id: `MEN-${Date.now()}`,
       semestre: submission.semestre,
-      docenteNome: submission.docenteNome,
+      docenteNome: canonDocenteNome,
       origem: 'Formulario',
       cargo: resolvedCargo,
       cargoFuncao: submission.cargoFuncao,
@@ -1046,7 +1066,7 @@ export function applyFormularioSubmission(
     nextOptativas.unshift({
       id: `MOP-${Date.now()}`,
       semestre: submission.semestre,
-      docente: submission.docenteNome,
+      docente: canonDocenteNome,
       nucleo: submission.optativaNucleo || 'Optativa SSN',
       outro: submission.optativaOutro,
       disciplinaOptativa: submission.optativaTema || 'Tema a definir',
@@ -1060,13 +1080,13 @@ export function applyFormularioSubmission(
     const existingOriIdx = nextOrientacoes.findIndex(
       (o) =>
         o.semestre === submission.semestre &&
-        chaveNormalizada(canonicalizarNomeCadastro(o.docente)) ===
-          chaveNormalizada(canonicalizarNomeCadastro(submission.docenteNome))
+        chaveNormalizada(canonicalizarNomeCadastro(o.docente, aliases)) ===
+          chaveNormalizada(canonDocenteNome)
     );
     const oriRecord: MapaOrientacaoRegistro = {
       id: existingOriIdx >= 0 ? nextOrientacoes[existingOriIdx].id : `MOR-${Date.now()}`,
       semestre: submission.semestre,
-      docente: submission.docenteNome,
+      docente: canonDocenteNome,
       vagasProximoPeriodo: submission.orientacaoVagas || '0',
       orientandosGraduacao: submission.orientacaoAtuaisGrad || 0,
       orientandosPos: submission.orientacaoAtuaisPos || 0,
@@ -1089,8 +1109,8 @@ export function applyFormularioSubmission(
       nucleoGrupo: submission.pesquisa.titulo.trim(),
       pesquisadores:
         submission.pesquisa.pesquisadores && submission.pesquisa.pesquisadores.length > 0
-          ? submission.pesquisa.pesquisadores
-          : [submission.docenteNome],
+          ? submission.pesquisa.pesquisadores.map((p) => canonicalizarNomeCadastro(p, aliases) || p)
+          : [canonDocenteNome],
       docentesExternos: submission.pesquisa.docentesExternos || [],
       linhasPesquisa: submission.pesquisa.linhasPesquisa || '',
       possuiBolsistas: submission.pesquisa.bolsistasQtd !== '0' ? 'Sim' : 'Não',
@@ -1109,8 +1129,8 @@ export function applyFormularioSubmission(
       tituloAcao: submission.extensaoTitulo.trim(),
       coordenacao:
         submission.extensaoCoordenacao && submission.extensaoCoordenacao.length > 0
-          ? submission.extensaoCoordenacao
-          : [submission.docenteNome],
+          ? submission.extensaoCoordenacao.map((c) => canonicalizarNomeCadastro(c, aliases) || c)
+          : [canonDocenteNome],
       docentesExternos: submission.extensaoExternos || [],
       periodoAcao: submission.extensaoPeriodo || submission.semestre,
       possuiBolsistas:
@@ -1124,7 +1144,7 @@ export function applyFormularioSubmission(
     nextLicencas.unshift({
       id: `MLC-${Date.now()}`,
       semestre: submission.semestre,
-      docente: submission.docenteNome,
+      docente: canonDocenteNome,
       modalidade: submission.licencaModalidade || 'Licença / Afastamento',
       ano: submission.licencaAno || submission.semestre.split('.')[0],
       especificacao: submission.licencaEspecificacao || submission.programacaoLicenca || '',
@@ -1136,7 +1156,7 @@ export function applyFormularioSubmission(
     nextSugestoes.unshift({
       id: `MSU-${Date.now()}`,
       semestre: submission.semestre,
-      docente: submission.docenteNome,
+      docente: canonDocenteNome,
       sugestao: submission.sugestaoTexto.trim(),
     });
   }
@@ -1204,6 +1224,10 @@ export function upsertDtsFromCrossDraft(
     );
     return { nextList: updated, created: false };
   }
+  const maxOrdem = existing.reduce((acc, item, idx) => {
+    const ord = typeof item.ordemRegistro === 'number' ? item.ordemRegistro : idx + 1;
+    return Math.max(acc, ord);
+  }, existing.length);
   const novo: DtsPublicacaoRegistro = {
     id: `DTS-${Date.now()}`,
     dts: epigrafe,
@@ -1214,8 +1238,9 @@ export function upsertDtsFromCrossDraft(
     membros: draft.payload.membros || '',
     controle: draft.payload.dtsControle || 'ENVIADA',
     tipo: 'comissao',
+    ordemRegistro: maxOrdem + 1,
   };
-  return { nextList: [novo, ...existing], created: true };
+  return { nextList: [...existing, novo], created: true };
 }
 
 export function appendPautaFromCrossDraft(
@@ -1336,16 +1361,17 @@ export function detectMapaAlertas(
   state: UnifiedOperationsState,
   semestre: string
 ): MapaAlertaItem[] {
+  const aliases = state.docenteAliasMap;
   const alerts: MapaAlertaItem[] = [];
   const conferred = new Set(state.alertasConferidos || []);
   const catCodes = new Set(state.disciplinasCatalogo.map((c) => toCodCompleto(c.codigo)));
   const knownDocs = new Set(
-    state.docentes.map((d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome)))
+    state.docentes.map((d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases)))
   );
 
   // 1. Disciplinas fora do catálogo (vindas de respostas)
   for (const resp of state.respostasFormulario.filter((r) => r.semestre === semestre)) {
-    const docKey = chaveNormalizada(canonicalizarNomeCadastro(resp.docenteNome));
+    const docKey = chaveNormalizada(canonicalizarNomeCadastro(resp.docenteNome, aliases));
     if (!knownDocs.has(docKey)) {
       const id = `AL-DOC-${docKey}`;
       if (!conferred.has(id)) {
@@ -1464,14 +1490,15 @@ export function computeMapaMetricas(
   state: UnifiedOperationsState,
   semestre: string
 ): MapaMetricasSemestre {
+  const aliases = state.docenteAliasMap;
   const efetivosAtivosList = state.docentes.filter((d) => d.ativo && d.vinculo === 'efetivo');
   const entregasSem = (state.mapaEntregas || []).filter((e) => e.semestre === semestre);
   const entregasByKey = new Map<string, MapaEntregaValidacao>();
   for (const ent of entregasSem) {
-    entregasByKey.set(chaveNormalizada(canonicalizarNomeCadastro(ent.docenteNome)), ent);
+    entregasByKey.set(chaveNormalizada(canonicalizarNomeCadastro(ent.docenteNome, aliases)), ent);
   }
   for (const resp of state.respostasFormulario.filter((r) => r.semestre === semestre)) {
-    const k = chaveNormalizada(canonicalizarNomeCadastro(resp.docenteNome));
+    const k = chaveNormalizada(canonicalizarNomeCadastro(resp.docenteNome, aliases));
     if (!entregasByKey.has(k)) {
       entregasByKey.set(k, {
         id: `AUTO-ENT-${resp.id}`,
@@ -1490,17 +1517,17 @@ export function computeMapaMetricas(
 
   const deliveredKeys = new Set(entregasByKey.keys());
   const pendentesLista = efetivosAtivosList
-    .filter((d) => !deliveredKeys.has(chaveNormalizada(canonicalizarNomeCadastro(d.nome))))
+    .filter((d) => !deliveredKeys.has(chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases))))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
   const subNames = new Set(
     state.docentes
       .filter((d) => d.vinculo === 'substituto')
-      .map((d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome)))
+      .map((d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases)))
   );
   const substitutosEntregues = allEntregas.filter(
     (e) =>
-      subNames.has(chaveNormalizada(canonicalizarNomeCadastro(e.docenteNome))) ||
+      subNames.has(chaveNormalizada(canonicalizarNomeCadastro(e.docenteNome, aliases))) ||
       /substitut/i.test(e.cargo)
   );
 
@@ -1568,12 +1595,13 @@ export function computeMapaRelatorioAlocacao(
   docenteFilter: string = '',
   query: string = ''
 ) {
+  const aliases = state.docenteAliasMap;
   const qNorm = chaveNormalizada(query);
-  const dNorm = chaveNormalizada(canonicalizarNomeCadastro(docenteFilter));
+  const dNorm = chaveNormalizada(canonicalizarNomeCadastro(docenteFilter, aliases));
   const resps = state.respostasFormulario.filter(
     (r) =>
       r.semestre === semestre &&
-      (!dNorm || chaveNormalizada(canonicalizarNomeCadastro(r.docenteNome)) === dNorm)
+      (!dNorm || chaveNormalizada(canonicalizarNomeCadastro(r.docenteNome, aliases)) === dNorm)
   );
 
   const catMap = new Map(state.disciplinasCatalogo.map((c) => [toCodCompleto(c.codigo), c.nome]));
@@ -1617,7 +1645,7 @@ export function computeMapaRelatorioAlocacao(
   >();
   for (const ent of (state.mapaEntregas || []).filter((e) => e.semestre === semestre)) {
     if (!ent.cargo || /não exercendo|substituto/i.test(ent.cargo)) continue;
-    const k = chaveNormalizada(canonicalizarNomeCadastro(ent.docenteNome));
+    const k = chaveNormalizada(canonicalizarNomeCadastro(ent.docenteNome, aliases));
     if (dNorm && k !== dNorm) continue;
     if (qNorm && !chaveNormalizada(`${ent.docenteNome} ${ent.cargo}`).includes(qNorm)) continue;
     impactosMap.set(k, {
@@ -1628,7 +1656,7 @@ export function computeMapaRelatorioAlocacao(
     });
   }
   for (const lic of (state.mapaLicencas || []).filter((l) => l.semestre === semestre)) {
-    const k = chaveNormalizada(canonicalizarNomeCadastro(lic.docente));
+    const k = chaveNormalizada(canonicalizarNomeCadastro(lic.docente, aliases));
     if (dNorm && k !== dNorm) continue;
     const licTxt = [lic.modalidade, lic.ano, lic.especificacao].filter(Boolean).join(' · ');
     const prev = impactosMap.get(k);
@@ -1664,8 +1692,9 @@ export function computeMapaRelatorioCobertura(
   query: string = '',
   statusFilter: 'todas' | 'sem' | 'multiplo' | 'simples' = 'todas'
 ) {
+  const aliases = state.docenteAliasMap;
   const qNorm = chaveNormalizada(query);
-  const dNorm = chaveNormalizada(canonicalizarNomeCadastro(docenteFilter));
+  const dNorm = chaveNormalizada(canonicalizarNomeCadastro(docenteFilter, aliases));
   const obrigatorias = state.disciplinasCatalogo.filter(
     (d) =>
       (d.tipo === 'obrigatoria' || d.tipo === 'estagio') &&
@@ -1674,7 +1703,7 @@ export function computeMapaRelatorioCobertura(
 
   const byCod = new Map<string, { docentes: string[]; turnos: string[] }>();
   for (const r of state.respostasFormulario.filter((x) => x.semestre === semestre)) {
-    if (dNorm && chaveNormalizada(canonicalizarNomeCadastro(r.docenteNome)) !== dNorm) continue;
+    if (dNorm && chaveNormalizada(canonicalizarNomeCadastro(r.docenteNome, aliases)) !== dNorm) continue;
     for (const d of r.disciplinasSelecionadas) {
       const cod = toCodCompleto(d.codigo);
       if (!cod || cod === 'DISPENSADO') continue;
@@ -1741,13 +1770,14 @@ export function computeMapaRelatorioOrientacao(
   docenteFilter: string = '',
   query: string = ''
 ) {
+  const aliases = state.docenteAliasMap;
   const qNorm = chaveNormalizada(query);
-  const dNorm = chaveNormalizada(canonicalizarNomeCadastro(docenteFilter));
+  const dNorm = chaveNormalizada(canonicalizarNomeCadastro(docenteFilter, aliases));
   const rows = (state.mapaOrientacoes || [])
     .filter(
       (r) =>
         r.semestre === semestre &&
-        (!dNorm || chaveNormalizada(canonicalizarNomeCadastro(r.docente)) === dNorm) &&
+        (!dNorm || chaveNormalizada(canonicalizarNomeCadastro(r.docente, aliases)) === dNorm) &&
         (!qNorm ||
           chaveNormalizada(`${r.docente} ${r.temas} ${r.justificativa}`).includes(qNorm))
     )
@@ -1818,14 +1848,15 @@ export function computeMapaRelatorioDossie(
   docenteFilter: string = '',
   query: string = ''
 ) {
+  const aliases = state.docenteAliasMap;
   const qNorm = chaveNormalizada(query);
-  const dNorm = chaveNormalizada(canonicalizarNomeCadastro(docenteFilter));
+  const dNorm = chaveNormalizada(canonicalizarNomeCadastro(docenteFilter, aliases));
 
   const rawPesq = (state.mapaPesquisas || []).filter(
     (p) =>
       p.semestre === semestre &&
       (!dNorm ||
-        p.pesquisadores.some((n) => chaveNormalizada(canonicalizarNomeCadastro(n)) === dNorm)) &&
+        p.pesquisadores.some((n) => chaveNormalizada(canonicalizarNomeCadastro(n, aliases)) === dNorm)) &&
       (!qNorm ||
         chaveNormalizada(
           `${p.nucleoGrupo} ${p.pesquisadores.join(' ')} ${p.linhasPesquisa} ${p.tipoBolsa}`
@@ -1882,7 +1913,7 @@ export function computeMapaRelatorioDossie(
     (e) =>
       e.semestre === semestre &&
       (!dNorm ||
-        e.coordenacao.some((n) => chaveNormalizada(canonicalizarNomeCadastro(n)) === dNorm)) &&
+        e.coordenacao.some((n) => chaveNormalizada(canonicalizarNomeCadastro(n, aliases)) === dNorm)) &&
       (!qNorm ||
         chaveNormalizada(
           `${e.tipo} ${e.tituloAcao} ${e.coordenacao.join(' ')} ${e.periodoAcao}`
@@ -2011,14 +2042,15 @@ export function computeMapaRelatorioAta(
   docenteFilter: string = '',
   query: string = ''
 ) {
+  const aliases = state.docenteAliasMap;
   const m = computeMapaMetricas(state, semestre);
   const qNorm = chaveNormalizada(query);
-  const dNorm = chaveNormalizada(canonicalizarNomeCadastro(docenteFilter));
+  const dNorm = chaveNormalizada(canonicalizarNomeCadastro(docenteFilter, aliases));
   const sugs = (state.mapaSugestoes || [])
     .filter(
       (s) =>
         s.semestre === semestre &&
-        (!dNorm || chaveNormalizada(canonicalizarNomeCadastro(s.docente)) === dNorm) &&
+        (!dNorm || chaveNormalizada(canonicalizarNomeCadastro(s.docente, aliases)) === dNorm) &&
         (!qNorm || chaveNormalizada(`${s.docente} ${s.sugestao}`).includes(qNorm))
     )
     .sort((a, b) => a.docente.localeCompare(b.docente, 'pt-BR'));
@@ -2033,16 +2065,17 @@ export function computeMapaRelatorioAta(
 export function findDocenteOptativaNaGrade(
   alocacoesGrade: AlocacaoGrade[],
   semestre: string,
-  docenteNome: string
+  docenteNome: string,
+  aliasMap?: Record<string, string>
 ): AlocacaoGrade | undefined {
-  const targetKey = chaveNormalizada(canonicalizarNomeCadastro(docenteNome));
+  const targetKey = chaveNormalizada(canonicalizarNomeCadastro(docenteNome, aliasMap));
   if (!targetKey) return undefined;
   return alocacoesGrade.find((a) => {
     if (a.semestre !== semestre) return false;
     const isOpt = a.isOptativa || String(a.periodoCodigo || '').trim().toUpperCase() === 'OP';
     if (!isOpt) return false;
     return splitDocentesCoDocencia(a.docenteNome).some(
-      (n) => chaveNormalizada(canonicalizarNomeCadastro(n)) === targetKey
+      (n) => chaveNormalizada(canonicalizarNomeCadastro(n, aliasMap)) === targetKey
     );
   });
 }
@@ -2062,7 +2095,12 @@ export function validarEGirarFilaOptativas(
       keep.push(item);
       continue;
     }
-    const matched = findDocenteOptativaNaGrade(state.alocacoesGrade, semestre, item.docenteNome);
+    const matched = findDocenteOptativaNaGrade(
+      state.alocacoesGrade,
+      semestre,
+      item.docenteNome,
+      state.docenteAliasMap
+    );
     if (matched) {
       movidos.push(item.docenteNome);
       toRotate.push({
@@ -2108,7 +2146,8 @@ export function validarEGirarFilaOptativas(
 export function syncEmentasFromGrade(
   ementas: EmentaRegistro[],
   alocacoesGrade: AlocacaoGrade[],
-  semestre: string
+  semestre: string,
+  aliasMap?: Record<string, string>
 ): { nextEmentas: EmentaRegistro[]; adicionadas: number } {
   if (!semestre) return { nextEmentas: ementas, adicionadas: 0 };
 
@@ -2116,7 +2155,7 @@ export function syncEmentasFromGrade(
     ementas.map(
       (e) =>
         `${e.semestre}|${toCodCompleto(e.coddisc)}|${chaveNormalizada(e.turma || 'A1')}|${chaveNormalizada(
-          canonicalizarNomeCadastro(e.docente)
+          canonicalizarNomeCadastro(e.docente, aliasMap)
         )}`
     )
   );
@@ -2132,7 +2171,7 @@ export function syncEmentasFromGrade(
     const turma = (al.turma || 'A1').trim() || 'A1';
 
     for (const rawDoc of docentesSplit) {
-      const docenteCanon = canonicalizarNomeCadastro(rawDoc);
+      const docenteCanon = canonicalizarNomeCadastro(rawDoc, aliasMap);
       const dedupKey = `${semestre}|${cod}|${chaveNormalizada(turma)}|${chaveNormalizada(docenteCanon)}`;
       if (existingKeys.has(dedupKey)) continue;
       existingKeys.add(dedupKey);
@@ -2194,10 +2233,12 @@ export function computeSugestoesAlocacaoGrade(
   state: UnifiedOperationsState,
   semestre: string
 ): PredictiveGradeSuggestion[] {
+  const aliases = state.docenteAliasMap;
   const alocsSem = state.alocacoesGrade.filter((a) => a.semestre === semestre);
   const existingKeys = new Set(
     alocsSem.map(
-      (a) => `${chaveNormalizada(canonicalizarNomeCadastro(a.docenteNome))}|${toCodCompleto(a.disciplinaCodigo)}`
+      (a) =>
+        `${chaveNormalizada(canonicalizarNomeCadastro(a.docenteNome, aliases))}|${toCodCompleto(a.disciplinaCodigo)}`
     )
   );
   const diasDisponiveis: DiaSemana[] = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
@@ -2208,7 +2249,7 @@ export function computeSugestoesAlocacaoGrade(
   for (const a of alocsSem) {
     occupiedSlots.add(`${a.salaId}|${a.dia}|${a.turno}`);
     for (const n of splitDocentesCoDocencia(a.docenteNome)) {
-      occupiedDocSlots.add(`${chaveNormalizada(canonicalizarNomeCadastro(n))}|${a.dia}|${a.turno}`);
+      occupiedDocSlots.add(`${chaveNormalizada(canonicalizarNomeCadastro(n, aliases))}|${a.dia}|${a.turno}`);
     }
   }
 
@@ -2216,10 +2257,10 @@ export function computeSugestoesAlocacaoGrade(
   const suggestions: PredictiveGradeSuggestion[] = [];
 
   for (const resp of state.respostasFormulario.filter((r) => r.semestre === semestre)) {
-    const docCanon = canonicalizarNomeCadastro(resp.docenteNome);
+    const docCanon = canonicalizarNomeCadastro(resp.docenteNome, aliases);
     const docKey = chaveNormalizada(docCanon);
     const docObj = state.docentes.find(
-      (d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome)) === docKey
+      (d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases)) === docKey
     );
 
     for (const disc of resp.disciplinasSelecionadas || []) {

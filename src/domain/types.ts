@@ -196,6 +196,7 @@ export interface PlenariaDocentePresenca {
   nome: string;
   substituto: boolean;
   inativoEm?: string;
+  inativoDesdeData?: string;
   motivoInativacao?: string;
   presencas: Record<string, string>;
 }
@@ -480,6 +481,7 @@ export interface DtsPublicacaoRegistro {
   tipo?: 'docente' | 'comissao';
   numero?: string;
   data?: string;
+  ordemRegistro?: number;
 }
 
 export interface MembroNaoDocente {
@@ -802,6 +804,10 @@ export interface UnifiedOperationsState {
   semestreAtivo: string;
   semestreStatus?: Record<string, 'rascunho' | 'confirmado'>;
   docentesOcultosSemestre?: Record<string, string[]>;
+  docenteAliasMap?: Record<string, string>;
+  docentesExcluidos?: string[];
+  salasExcluidas?: string[];
+  disciplinasExcluidas?: string[];
   docentes: DocenteRegistro[];
   disciplinasCatalogo: DisciplinaCatalogo[];
   salas: SalaRegistro[];

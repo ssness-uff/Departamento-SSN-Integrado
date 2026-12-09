@@ -27,7 +27,7 @@ import {
   chaveNormalizada,
   toCodCompleto,
 } from './normalization';
-import { canonicalizarNomeCadastro } from './unification';
+import { canonicalizarNomeCadastro, normalizeSalaCode } from './unification';
 
 /**
  * Extrai o ID limpo de URLs do Google Sheets, Google Docs, Google Drive Folders ou query ?id=...
@@ -297,9 +297,10 @@ export function parseFilaOptativasMatrix(
   const headerIdx = rows.findIndex((r) => /docente|professor/i.test(String(r?.[0] || '')));
   const dataRows = rows.slice(headerIdx >= 0 ? headerIdx + 1 : 0);
 
+  const aliases = currentState.docenteAliasMap;
   const existingByDoc = new Map<string, FilaOptativaItem>();
   for (const item of currentState.filaOptativas || []) {
-    existingByDoc.set(chaveNormalizada(canonicalizarNomeCadastro(item.docenteNome)), item);
+    existingByDoc.set(chaveNormalizada(canonicalizarNomeCadastro(item.docenteNome, aliases)), item);
   }
 
   const out: FilaOptativaItem[] = [];
@@ -308,7 +309,7 @@ export function parseFilaOptativasMatrix(
   for (const r of dataRows) {
     const rawName = stripSiapeSuffix(String(r?.[0] || '').trim());
     if (!rawName || /^substituto/i.test(rawName)) continue;
-    const canonName = canonicalizarNomeCadastro(rawName);
+    const canonName = canonicalizarNomeCadastro(rawName, aliases);
     const key = chaveNormalizada(canonName);
     if (!key || seen.has(key)) continue;
     seen.add(key);
@@ -317,7 +318,7 @@ export function parseFilaOptativasMatrix(
     const obs = String(r?.[2] || '').trim();
     const prevItem = existingByDoc.get(key);
     const docMatch = currentState.docentes.find(
-      (d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome)) === key
+      (d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases)) === key
     );
 
     const codeMatch = obs.match(/SSN0*\d{3}/i);
@@ -356,7 +357,8 @@ export function serializeFilaOptativasMatrix(fila: FilaOptativaItem[]): string[]
 }
 
 export function parseAfastamentosSheetTabs(
-  rawTabs: Record<string, string[][]>
+  rawTabs: Record<string, string[][]>,
+  aliasMap?: Record<string, string>
 ): AfastamentoRegistro[] {
   const results: AfastamentoRegistro[] = [];
   const seen = new Set<string>();
@@ -415,7 +417,7 @@ export function parseAfastamentosSheetTabs(
       const row = rows[r] || [];
       const docRaw = stripSiapeSuffix(String(row[idxDoc] || '').trim());
       if (!docRaw) continue;
-      const docCanon = canonicalizarNomeCadastro(docRaw);
+      const docCanon = canonicalizarNomeCadastro(docRaw, aliasMap);
       const tipoStr = idxTipo >= 0 ? String(row[idxTipo] || '') : tabName;
       const inicio = idxInicio >= 0 ? normalizeIsoDate(String(row[idxInicio] || '')) : '';
       const termino = idxTermino >= 0 ? normalizeIsoDate(String(row[idxTermino] || '')) : '';
@@ -445,7 +447,10 @@ export function parseAfastamentosSheetTabs(
   return results;
 }
 
-export function parseCadastroDocentesRows(rows: string[][]): Array<{
+export function parseCadastroDocentesRows(
+  rows: string[][],
+  aliasMap?: Record<string, string>
+): Array<{
   nome: string;
   vinculo: 'efetivo' | 'substituto';
   ativo: boolean;
@@ -464,7 +469,7 @@ export function parseCadastroDocentesRows(rows: string[][]): Array<{
     const vincRaw = idxVinculo >= 0 ? normTxt(row[idxVinculo]) : '';
     const ativoRaw = idxAtivo >= 0 ? normTxt(row[idxAtivo]) : 'sim';
     out.push({
-      nome: canonicalizarNomeCadastro(nomeRaw),
+      nome: canonicalizarNomeCadastro(nomeRaw, aliasMap),
       vinculo: vincRaw.includes('subst') ? 'substituto' : 'efetivo',
       ativo: !/^(nao|não|false|0|inativ)/.test(ativoRaw),
     });
@@ -489,6 +494,11 @@ export function parsePlanejamentoBaseTabs(
   const semKey = findTab('Semestres');
   const salasKey = findTab('Salas');
 
+  const aliases = currentState.docenteAliasMap;
+  const excludedSalaKeys = new Set(
+    (currentState.salasExcluidas || []).map(normalizeSalaCode).filter(Boolean)
+  );
+
   const alocacoesGrade: AlocacaoGrade[] = [];
   if (aulasKey && (rawTabs[aulasKey] || []).length > 1) {
     const rows = rawTabs[aulasKey];
@@ -502,7 +512,8 @@ export function parsePlanejamentoBaseTabs(
       const salaRaw = String(r[3] || '201').trim();
       const dia = parseDiaSemana(String(r[4] || 'Seg'));
       const horario = String(r[5] || '14:00–18:00').trim();
-      const docenteNome = canonicalizarNomeCadastro(stripSiapeSuffix(String(r[6] || '').trim())) || 'A definir';
+      const docenteNome =
+        canonicalizarNomeCadastro(stripSiapeSuffix(String(r[6] || '').trim()), aliases) || 'A definir';
       const periodoCodigo = String(r[7] || '').trim() || undefined;
       const enfase = String(r[8] || '').trim() || undefined;
       const vagas = Number.parseInt(String(r[9] || '45'), 10) || 45;
@@ -511,7 +522,9 @@ export function parsePlanejamentoBaseTabs(
         (d) => toCodCompleto(d.codigo) === cod
       );
       const docMatch = currentState.docentes.find(
-        (d) => chaveNormalizada(canonicalizarNomeCadastro(d.nome)) === chaveNormalizada(docenteNome)
+        (d) =>
+          chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases)) ===
+          chaveNormalizada(docenteNome)
       );
       const salaNorm = normTxt(salaRaw).includes('avanc') || normTxt(salaRaw) === 'av' ? 'AV' : salaRaw.replace(/^sala\s*/i, '').trim();
       const salaMatch = currentState.salas.find(
@@ -555,29 +568,44 @@ export function parsePlanejamentoBaseTabs(
 
   let salas = currentState.salas;
   if (salasKey && (rawTabs[salasKey] || []).length > 1) {
-    const parsedSalas: SalaRegistro[] = [];
+    const salaMap = new Map<string, SalaRegistro>();
+    for (const s of currentState.salas) {
+      salaMap.set(normalizeSalaCode(s.codigo), s);
+    }
     for (const r of rawTabs[salasKey].slice(1)) {
       const codRaw = String(r?.[0] || '').trim();
       if (!codRaw) continue;
       const cod = /esp[aá][çc]o\s*avan[çc]ado/i.test(codRaw) ? 'AV' : codRaw;
+      const codNorm = normalizeSalaCode(cod);
+      if (!codNorm || excludedSalaKeys.has(codNorm)) continue;
       const cap = Number.parseInt(String(r?.[2] || '45'), 10) || 45;
-      parsedSalas.push({
-        id: `SALA-${cod}`,
-        codigo: cod,
-        nome: cod === 'AV' ? 'Espaço Avançado' : `Sala ${cod}`,
-        bloco: String(r?.[1] || 'Bloco E — ESS').trim(),
-        capacidade: cap,
-        arCondicionado: !/^n/i.test(String(r?.[6] || 'S').trim()),
-        ventilador: !/^n/i.test(String(r?.[5] || 'S').trim()),
-        datashowSom: /sim/i.test(String(r?.[7] || '')),
-        datashowSemHdmi: /s\/hdmi/i.test(String(r?.[7] || '')),
-        caixaSom: /^s/i.test(String(r?.[8] || '')),
-        infraResumo: String(r?.[3] || '').trim(),
-        modulacaoEspacoAvancado: cod === 'AV' ? (cap === 20 || cap === 80 ? cap : 60) : undefined,
-        observacao: /sim/i.test(String(r?.[9] || '')) ? 'Contingencial Pós' : undefined,
-      });
+      const existing = salaMap.get(codNorm);
+      if (existing) {
+        // Preserva edições e inclusões manuais locais do Cadastro Mestre de Salas
+        salaMap.set(codNorm, {
+          ...existing,
+          infraResumo: existing.infraResumo || String(r?.[3] || '').trim(),
+          observacao: existing.observacao || (/sim/i.test(String(r?.[9] || '')) ? 'Contingencial Pós' : undefined),
+        });
+      } else {
+        salaMap.set(codNorm, {
+          id: `SALA-${cod}`,
+          codigo: cod,
+          nome: cod === 'AV' ? 'Espaço Avançado' : `Sala ${cod}`,
+          bloco: String(r?.[1] || 'Bloco E — ESS').trim(),
+          capacidade: cap,
+          arCondicionado: !/^n/i.test(String(r?.[6] || 'S').trim()),
+          ventilador: !/^n/i.test(String(r?.[5] || 'S').trim()),
+          datashowSom: /sim/i.test(String(r?.[7] || '')),
+          datashowSemHdmi: /s\/hdmi/i.test(String(r?.[7] || '')),
+          caixaSom: /^s/i.test(String(r?.[8] || '')),
+          infraResumo: String(r?.[3] || '').trim(),
+          modulacaoEspacoAvancado: cod === 'AV' ? (cap === 20 || cap === 80 ? cap : 60) : undefined,
+          observacao: /sim/i.test(String(r?.[9] || '')) ? 'Contingencial Pós' : undefined,
+        });
+      }
     }
-    if (parsedSalas.length > 0) salas = parsedSalas;
+    salas = Array.from(salaMap.values());
   }
 
   return {
@@ -814,6 +842,38 @@ export function serializeSeiToMatrix(sei: SeiProcesso[]): string[][] {
 // 4. DTSs & Comissões (Nina_g)
 // ---------------------------------------------------------------------------
 
+const MESES_DTS_PT: Record<string, string> = {
+  janeiro: '01',
+  fevereiro: '02',
+  marco: '03',
+  março: '03',
+  abril: '04',
+  maio: '05',
+  junho: '06',
+  julho: '07',
+  agosto: '08',
+  setembro: '09',
+  outubro: '10',
+  novembro: '11',
+  dezembro: '12',
+};
+
+function parseEpigrafeDtsMeta(dtsStr: string): { numero?: string; data?: string } {
+  const numMatch = dtsStr.match(/n[º°o]?\s*(\d+(?:\/\d{4})?)/i);
+  const dataMatch = dtsStr.match(/(\d{1,2})\s+de\s+([a-zç]+)\s+de\s+(\d{4})/i);
+  let data: string | undefined;
+  if (dataMatch) {
+    const mes = MESES_DTS_PT[chaveNormalizada(dataMatch[2])];
+    if (mes) {
+      data = `${dataMatch[3]}-${mes}-${String(Number(dataMatch[1])).padStart(2, '0')}`;
+    }
+  }
+  return {
+    ...(numMatch ? { numero: numMatch[1] } : {}),
+    ...(data ? { data } : {}),
+  };
+}
+
 export function parseDtsSheetTabs(rawTabs: Record<string, string[][]>): DtsPublicacaoRegistro[] {
   for (const rows of Object.values(rawTabs || {})) {
     if (!rows || rows.length < 2) continue;
@@ -831,7 +891,7 @@ export function parseDtsSheetTabs(rawTabs: Record<string, string[][]>): DtsPubli
       for (let i = r + 1; i < rows.length; i++) {
         const line = rows[i] || [];
         const dtsStr = String(line[colDts] || '').trim();
-        if (!dtsStr) break;
+        if (!dtsStr) continue;
         const ctrlRaw = normTxt(colControle >= 0 ? line[colControle] : '');
         const controle: DtsPublicacaoRegistro['controle'] = ctrlRaw.includes('public')
           ? 'PUBLICADA'
@@ -839,6 +899,7 @@ export function parseDtsSheetTabs(rawTabs: Record<string, string[][]>): DtsPubli
           ? 'ENVIADA'
           : 'EM CONSTRUÇÃO';
         const membros = colMembros >= 0 ? String(line[colMembros] || '').trim() : '';
+        const meta = parseEpigrafeDtsMeta(dtsStr);
         out.push({
           id: `DTS-WS-${i + 1}`,
           dts: dtsStr,
@@ -847,6 +908,8 @@ export function parseDtsSheetTabs(rawTabs: Record<string, string[][]>): DtsPubli
           membros,
           controle,
           tipo: membros ? 'comissao' : 'docente',
+          ordemRegistro: i,
+          ...meta,
         });
       }
       return out;
@@ -873,7 +936,10 @@ export function serializeDtsToMatrix(dtsList: DtsPublicacaoRegistro[]): string[]
 // 5. SCDP, Plenárias, Ementas, Funcional (Zero-PII)
 // ---------------------------------------------------------------------------
 
-export function parseScdpSheetTabs(rawTabs: Record<string, string[][]>): ScdpRegistro[] {
+export function parseScdpSheetTabs(
+  rawTabs: Record<string, string[][]>,
+  aliasMap?: Record<string, string>
+): ScdpRegistro[] {
   const preferred = ['ATG1', 'Processos', 'Afastamentos', 'Processos Docentes'];
   const entries = Object.entries(rawTabs || {});
   const ordered = [
@@ -908,7 +974,7 @@ export function parseScdpSheetTabs(rawTabs: Record<string, string[][]>): ScdpReg
     const out: ScdpRegistro[] = [];
     for (let i = headerIdx + 1; i < rows.length; i++) {
       const r = rows[i] || [];
-      const doc = canonicalizarNomeCadastro(stripSiapeSuffix(String(r[idxNome] || '').trim()));
+      const doc = canonicalizarNomeCadastro(stripSiapeSuffix(String(r[idxNome] || '').trim()), aliasMap);
       const pcdp = String(r[idxPcdp] || '').trim();
       if (!doc || !pcdp) continue;
       const pend = idxPend >= 0 ? String(r[idxPend] || '').trim() : '';
@@ -945,7 +1011,8 @@ export function parseScdpSheetTabs(rawTabs: Record<string, string[][]>): ScdpReg
 }
 
 export function parsePlenariasSheetTabs(
-  rawTabs: Record<string, string[][]>
+  rawTabs: Record<string, string[][]>,
+  aliasMap?: Record<string, string>
 ): Record<string, PlenariaAno> {
   const result: Record<string, PlenariaAno> = {};
   for (const [tabName, rows] of Object.entries(rawTabs || {})) {
@@ -979,7 +1046,7 @@ export function parsePlenariasSheetTabs(
         if (val) presencas[dc.label] = val;
       }
       docentes.push({
-        nome: capitalizarPtBr(stripSiapeSuffix(rawNome)),
+        nome: canonicalizarNomeCadastro(stripSiapeSuffix(rawNome), aliasMap) || capitalizarPtBr(stripSiapeSuffix(rawNome)),
         substituto,
         presencas,
       });
@@ -996,7 +1063,8 @@ export function parsePlenariasSheetTabs(
 
 export function parseEmentasSheetTabs(
   rawTabs: Record<string, string[][]>,
-  current: EmentaRegistro[]
+  current: EmentaRegistro[],
+  aliasMap?: Record<string, string>
 ): EmentaRegistro[] {
   const key =
     Object.keys(rawTabs || {}).find((k) => chaveNormalizada(k).includes('ementa')) ||
@@ -1008,7 +1076,7 @@ export function parseEmentasSheetTabs(
   const deliveredSet = new Set(
     (current || [])
       .filter((e) => e.enviou === 'Sim')
-      .map((e) => `${e.semestre}|${e.turma}|${chaveNormalizada(e.docente)}|${toCodCompleto(e.coddisc)}`)
+      .map((e) => `${e.semestre}|${e.turma}|${chaveNormalizada(canonicalizarNomeCadastro(e.docente, aliasMap))}|${toCodCompleto(e.coddisc)}`)
   );
 
   const out: EmentaRegistro[] = [];
@@ -1016,7 +1084,7 @@ export function parseEmentasSheetTabs(
     const r = rows[i] || [];
     const sem = String(r[0] || '').trim();
     const turma = String(r[1] || '').trim();
-    const docente = canonicalizarNomeCadastro(stripSiapeSuffix(String(r[2] || '').trim()));
+    const docente = canonicalizarNomeCadastro(stripSiapeSuffix(String(r[2] || '').trim()), aliasMap);
     // Col 3 is SIAPE -> intentionally skipped (Zero-PII)
     const coddisc = toCodCompleto(String(r[4] || '').trim());
     const nomedisc = String(r[5] || '').trim();
@@ -1041,7 +1109,10 @@ export function parseEmentasSheetTabs(
   return out;
 }
 
-export function parseFuncionalSheetMatrix(rows: string[][]): FuncionalRegistro[] {
+export function parseFuncionalSheetMatrix(
+  rows: string[][],
+  aliasMap?: Record<string, string>
+): FuncionalRegistro[] {
   if (!rows || rows.length < 2) return [];
   const headerIdx = rows.findIndex((r) => normTxt(r?.[0]) === 'docente');
   const start = headerIdx >= 0 ? headerIdx + 1 : 1;
@@ -1057,7 +1128,7 @@ export function parseFuncionalSheetMatrix(rows: string[][]): FuncionalRegistro[]
 
     out.push({
       id: `FUNC-WS-${out.length + 1}`,
-      nome: canonicalizarNomeCadastro(nomeRaw),
+      nome: canonicalizarNomeCadastro(nomeRaw, aliasMap),
       nivelAtual: String(r[1] || '').trim(),
       proximoNivel: String(r[2] || '').trim(),
       ultimaProgr: String(r[3] || '').trim(),

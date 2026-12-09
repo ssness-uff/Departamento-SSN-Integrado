@@ -1,0 +1,467 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -----------------------------------------------------------------------
+    // 1. Global Safety Net (Default-Deny)
+    // -----------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. Primitives & Identity Helpers (Pillar 3 & Pillar 4)
+    // -----------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isSignedIn() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() in [
+          'ssn.ess@id.uff.br',
+          'fabio.simas@id.uff.br',
+          'andrea.vale@id.uff.br',
+          'robson.silva@id.uff.br',
+          'larissa.pereira@id.uff.br'
+        ];
+    }
+
+    function hasAdminDoc() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function hasUserAdminRole() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'departamento'] &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'ativo';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdminEmail() || hasAdminDoc() || hasUserAdminRole();
+    }
+
+    function userRole() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : 'docente';
+    }
+
+    function isActiveComissao() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'ativo' &&
+        userRole() == 'comissao';
+    }
+
+    function isActiveBanca() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'ativo' &&
+        userRole() == 'banca';
+    }
+
+    function isValidTimestampOnCreate(data) {
+      return data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidTimestampOnUpdate(data, prev) {
+      return data.createdAt == prev.createdAt &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // -----------------------------------------------------------------------
+    function isValidUserAccount(data, uid) {
+      return data.keys().hasAll(['uid', 'role', 'status', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'status', 'displayName', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == uid &&
+        data.role is string &&
+        data.role.size() <= 32 &&
+        data.role in ['docente', 'comissao', 'banca', 'departamento', 'admin'] &&
+        data.status is string &&
+        data.status.size() <= 16 &&
+        data.status in ['ativo', 'inativo'] &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 160;
+    }
+
+    function isValidUserPrivateProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == uid &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 160 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 160;
+    }
+
+    function isValidAdminMembership(data, uid) {
+      return data.keys().hasAll(['uid', 'role', 'grantedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'grantedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == uid &&
+        data.role is string &&
+        data.role.size() <= 32 &&
+        data.role in ['departamento', 'admin'] &&
+        isValidId(data.grantedByUid);
+    }
+
+    function isAllowedDomainId(domainId) {
+      return domainId in [
+        'config_cadastros',
+        'planejamento_grade',
+        'mapa_producao',
+        'sei_scdp',
+        'dts_comissoes',
+        'plenarias_ssn',
+        'concursos_selecoes',
+        'gedoc_patrimonio',
+        'colegiado_links',
+        'atividades_acesso'
+      ];
+    }
+
+    function isValidSsnDomainSnapshot(data, domainId) {
+      return data.keys().hasAll([
+          'domainId',
+          'version',
+          'payload',
+          'payloadSizeBytes',
+          'updatedByUid',
+          'updatedByLabel',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'domainId',
+          'version',
+          'payload',
+          'payloadSizeBytes',
+          'updatedByUid',
+          'updatedByLabel',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.domainId is string &&
+        data.domainId.size() <= 40 &&
+        data.domainId.matches('^[a-z0-9_]+$') &&
+        data.domainId == domainId &&
+        isAllowedDomainId(domainId) &&
+        data.version is number &&
+        data.version >= 1 &&
+        data.payload is map &&
+        data.payloadSizeBytes is number &&
+        data.payloadSizeBytes >= 2 &&
+        data.payloadSizeBytes <= 750000 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedByLabel is string &&
+        data.updatedByLabel.size() >= 1 &&
+        data.updatedByLabel.size() <= 160;
+    }
+
+    function isValidPublicFormCatalog(data, catalogId) {
+      return catalogId == 'form_active' &&
+        data.keys().hasAll([
+          'catalogId',
+          'semestreAtivo',
+          'docentesAtivosNomes',
+          'disciplinasCatalogo',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'catalogId',
+          'semestreAtivo',
+          'docentesAtivosNomes',
+          'disciplinasCatalogo',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.catalogId is string &&
+        data.catalogId == 'form_active' &&
+        data.catalogId.size() <= 32 &&
+        data.catalogId.matches('^[a-z0-9_]+$') &&
+        data.semestreAtivo is string &&
+        data.semestreAtivo.size() <= 16 &&
+        data.semestreAtivo.matches('^20\\d{2}\\.[12]$') &&
+        data.docentesAtivosNomes is list &&
+        data.docentesAtivosNomes.size() <= 150 &&
+        (data.docentesAtivosNomes.size() == 0 || data.docentesAtivosNomes[0] is string) &&
+        data.disciplinasCatalogo is list &&
+        data.disciplinasCatalogo.size() <= 250 &&
+        (data.disciplinasCatalogo.size() == 0 || data.disciplinasCatalogo[0] is map) &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid;
+    }
+
+    function isValidMapaSubmission(data, submissionId) {
+      return data.keys().hasAll([
+          'submissionId',
+          'ownerUid',
+          'semestre',
+          'docenteNome',
+          'status',
+          'resposta',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'submissionId',
+          'ownerUid',
+          'semestre',
+          'docenteNome',
+          'status',
+          'resposta',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.submissionId) &&
+        data.submissionId == submissionId &&
+        isValidId(data.ownerUid) &&
+        data.semestre is string &&
+        data.semestre.size() <= 16 &&
+        data.semestre.matches('^20\\d{2}\\.[12]$') &&
+        data.docenteNome is string &&
+        data.docenteNome.size() >= 2 &&
+        data.docenteNome.size() <= 160 &&
+        data.status is string &&
+        data.status.size() <= 24 &&
+        data.status in ['enviada', 'integrada'] &&
+        data.resposta is map;
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. Collection Rules
+    // -----------------------------------------------------------------------
+
+    // Probe de conectividade inicial (somente leitura pontual do documento fixo)
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    // Usuários (sem PII) & Subcoleção privada de PII
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      // Previne auto-escalação de privilégio: usuário comum só pode registrar role='docente'
+      allow create: if isValidId(uid) &&
+        isSignedIn() &&
+        isValidUserAccount(incoming(), uid) &&
+        isValidTimestampOnCreate(incoming()) &&
+        (
+          (isOwner(uid) && incoming().role == 'docente' && incoming().status == 'ativo') ||
+          isAdmin()
+        );
+
+      allow update: if isValidId(uid) &&
+        isSignedIn() &&
+        isValidUserAccount(incoming(), uid) &&
+        isValidTimestampOnUpdate(incoming(), existing()) &&
+        incoming().uid == existing().uid &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'displayName', 'updatedAt'])) ||
+          (
+            isOwner(uid) &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(uid) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(uid) && docId == 'profile' && (isOwner(uid) || isAdmin());
+        allow list: if false;
+
+        allow create: if isValidId(uid) &&
+          docId == 'profile' &&
+          (isOwner(uid) || isAdmin()) &&
+          isValidUserPrivateProfile(incoming(), uid) &&
+          isValidTimestampOnCreate(incoming());
+
+        allow update: if isValidId(uid) &&
+          docId == 'profile' &&
+          (isOwner(uid) || isAdmin()) &&
+          isValidUserPrivateProfile(incoming(), uid) &&
+          isValidTimestampOnUpdate(incoming(), existing()) &&
+          incoming().uid == existing().uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+
+        allow delete: if isValidId(uid) && docId == 'profile' && isAdmin();
+      }
+    }
+
+    // Administradores / Chefia confiável
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(uid) &&
+        isAdmin() &&
+        isValidAdminMembership(incoming(), uid) &&
+        isValidTimestampOnCreate(incoming());
+
+      allow update: if isValidId(uid) &&
+        isAdmin() &&
+        isValidAdminMembership(incoming(), uid) &&
+        isValidTimestampOnUpdate(incoming(), existing()) &&
+        incoming().uid == existing().uid &&
+        incoming().grantedByUid == existing().grantedByUid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']);
+
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Partições do Estado Operacional do Departamento SSN
+    match /ssn_domains/{domainId} {
+      allow get: if isValidId(domainId) &&
+        isAllowedDomainId(domainId) &&
+        isSignedIn() &&
+        (
+          isAdmin() ||
+          (isActiveComissao() && domainId in ['config_cadastros', 'planejamento_grade', 'mapa_producao', 'colegiado_links']) ||
+          (isActiveBanca() && domainId in ['concursos_selecoes', 'gedoc_patrimonio', 'config_cadastros'])
+        );
+
+      // Leitura sempre pontual por ID de domínio (sem scraping via list)
+      allow list: if false;
+
+      allow create: if isValidId(domainId) &&
+        isAllowedDomainId(domainId) &&
+        isSignedIn() &&
+        isValidSsnDomainSnapshot(incoming(), domainId) &&
+        isValidTimestampOnCreate(incoming()) &&
+        (
+          isAdmin() ||
+          (isActiveComissao() && domainId in ['planejamento_grade', 'mapa_producao']) ||
+          (isActiveBanca() && domainId in ['concursos_selecoes', 'gedoc_patrimonio'])
+        );
+
+      allow update: if isValidId(domainId) &&
+        isAllowedDomainId(domainId) &&
+        isSignedIn() &&
+        isValidSsnDomainSnapshot(incoming(), domainId) &&
+        isValidTimestampOnUpdate(incoming(), existing()) &&
+        incoming().domainId == existing().domainId &&
+        incoming().version == existing().version + 1 &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'version',
+          'payload',
+          'payloadSizeBytes',
+          'updatedByUid',
+          'updatedByLabel',
+          'updatedAt'
+        ]) &&
+        (
+          isAdmin() ||
+          (isActiveComissao() && domainId in ['planejamento_grade', 'mapa_producao']) ||
+          (isActiveBanca() && domainId in ['concursos_selecoes', 'gedoc_patrimonio'])
+        );
+
+      allow delete: if isValidId(domainId) && isAdmin();
+    }
+
+    // Catálogo Público Zero-PII para carregamento do Formulário de Docentes
+    match /ssn_public_catalog/{catalogId} {
+      allow get: if isValidId(catalogId) && catalogId == 'form_active' && isSignedIn();
+      allow list: if false;
+
+      allow create: if isValidId(catalogId) &&
+        isAdmin() &&
+        isValidPublicFormCatalog(incoming(), catalogId) &&
+        isValidTimestampOnCreate(incoming());
+
+      allow update: if isValidId(catalogId) &&
+        isAdmin() &&
+        isValidPublicFormCatalog(incoming(), catalogId) &&
+        isValidTimestampOnUpdate(incoming(), existing()) &&
+        incoming().catalogId == existing().catalogId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'semestreAtivo',
+          'docentesAtivosNomes',
+          'disciplinasCatalogo',
+          'updatedByUid',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(catalogId) && isAdmin();
+    }
+
+    // Submissões Individuais de Formulário do Mapa de Produção
+    match /mapa_submissoes/{submissionId} {
+      allow get: if isValidId(submissionId) &&
+        isSignedIn() &&
+        (existing().ownerUid == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (existing().ownerUid == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(submissionId) &&
+        isSignedIn() &&
+        isValidMapaSubmission(incoming(), submissionId) &&
+        isValidTimestampOnCreate(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'enviada';
+
+      allow update: if isValidId(submissionId) &&
+        isSignedIn() &&
+        isValidMapaSubmission(incoming(), submissionId) &&
+        isValidTimestampOnUpdate(incoming(), existing()) &&
+        incoming().submissionId == existing().submissionId &&
+        incoming().ownerUid == existing().ownerUid &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'semestre', 'docenteNome', 'resposta', 'updatedAt'])) ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            existing().status == 'enviada' &&
+            incoming().status == 'enviada' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'semestre',
+              'docenteNome',
+              'resposta',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+  }
+}

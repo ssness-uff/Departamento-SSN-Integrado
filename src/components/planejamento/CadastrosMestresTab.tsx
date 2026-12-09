@@ -17,8 +17,10 @@ interface CadastrosMestresTabProps {
   onDeleteDocente: (id: string) => void;
   onUpdateSala: (id: string, patch: Partial<SalaRegistro>) => void;
   onAddSala: () => void;
+  onDeleteSala?: (id: string) => void;
   onUpdateDisciplina: (codigo: string, patch: Partial<DisciplinaCatalogo>) => void;
   onAddDisciplina: () => void;
+  onDeleteDisciplina?: (codigo: string) => void;
   onUpdateRegraCH: (id: string, patch: Partial<DocenteRegraCH>) => void;
   onAddRegraCH: () => void;
   onOpenUnificacaoModal: () => void;
@@ -32,8 +34,10 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
   onDeleteDocente,
   onUpdateSala,
   onAddSala,
+  onDeleteSala,
   onUpdateDisciplina,
   onAddDisciplina,
+  onDeleteDisciplina,
   onUpdateRegraCH,
   onAddRegraCH,
   onOpenUnificacaoModal,
@@ -251,6 +255,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
                   <th className="py-2.5 px-3 uppercase text-[11px]">Datashow</th>
                   <th className="py-2.5 px-3 uppercase text-[11px]">Caixa Som</th>
                   <th className="py-2.5 px-3 uppercase text-[11px]">Observação / Infraestrutura</th>
+                  {onDeleteSala && <th className="py-2.5 px-3 text-right uppercase text-[11px]">Ações</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--hairline)]">
@@ -324,6 +329,18 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
                         className="w-60 rounded border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 text-xs"
                       />
                     </td>
+                    {onDeleteSala && (
+                      <td className="py-1.5 px-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSala(s.id)}
+                          aria-label={`Remover sala ${s.codigo}`}
+                          className="p-1.5 rounded border border-red-200 text-red-700 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -345,6 +362,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
                   <th className="py-2.5 px-3 uppercase text-[11px]">CH</th>
                   <th className="py-2.5 px-3 uppercase text-[11px]">Período</th>
                   <th className="py-2.5 px-3 uppercase text-[11px]">Regra Formulário</th>
+                  {onDeleteDisciplina && <th className="py-2.5 px-3 text-right uppercase text-[11px]">Ações</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--hairline)]">
@@ -419,6 +437,18 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
                           <span className="text-[var(--ink-2)]">Visível</span>
                         )}
                       </td>
+                      {onDeleteDisciplina && (
+                        <td className="py-1.5 px-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => onDeleteDisciplina(d.codigo)}
+                            aria-label={`Remover disciplina ${d.codigo}`}
+                            className="p-1.5 rounded border border-red-200 text-red-700 hover:bg-red-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

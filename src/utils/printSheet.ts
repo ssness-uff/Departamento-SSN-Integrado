@@ -166,6 +166,12 @@ export const SSN_PRINT_BASE_CSS = `
     font-size: 10px;
     break-inside: avoid;
   }
+  .no-print {
+    display: none !important;
+  }
+  [class*="max-h-"] {
+    max-height: none !important;
+  }
   [data-print-break="page"] {
     page-break-before: always;
     break-before: page;
@@ -211,6 +217,118 @@ export function buildPrintableHtmlDocument(
 </html>`;
 }
 
+const PRINT_STAGE_ID = 'ssn-print-stage';
+const PRINT_STYLE_ID = 'ssn-print-stage-style';
+const DANGEROUS_URI_RE = /^\s*(javascript|vbscript|data\s*:\s*text\/html):/i;
+
+function sanitizeClonedNodeTree(root: HTMLElement): void {
+  root.querySelectorAll('script, iframe, object, embed, applet, base, link, meta, noscript').forEach((el) => {
+    el.remove();
+  });
+
+  const walk = (el: Element) => {
+    const attrs = Array.from(el.attributes);
+    for (const attr of attrs) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith('on') || name === 'srcdoc') {
+        el.removeAttribute(attr.name);
+        continue;
+      }
+      if (
+        (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction') &&
+        DANGEROUS_URI_RE.test(attr.value)
+      ) {
+        el.removeAttribute(attr.name);
+      }
+    }
+    Array.from(el.children).forEach(walk);
+  };
+  walk(root);
+}
+
+function syncFormValuesToClone(source: HTMLElement, clone: HTMLElement): void {
+  const srcControls = source.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+    'input, textarea, select'
+  );
+  const dstControls = clone.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+    'input, textarea, select'
+  );
+
+  srcControls.forEach((src, index) => {
+    const dst = dstControls[index];
+    if (!dst) return;
+
+    if (src instanceof HTMLInputElement && dst instanceof HTMLInputElement) {
+      if (src.type === 'checkbox' || src.type === 'radio') {
+        dst.checked = src.checked;
+        if (src.checked) dst.setAttribute('checked', 'checked');
+        else dst.removeAttribute('checked');
+      } else {
+        dst.value = src.value;
+        dst.setAttribute('value', src.value);
+      }
+    } else if (src instanceof HTMLTextAreaElement && dst instanceof HTMLTextAreaElement) {
+      dst.value = src.value;
+      dst.textContent = src.value;
+    } else if (src instanceof HTMLSelectElement && dst instanceof HTMLSelectElement) {
+      dst.selectedIndex = src.selectedIndex;
+      Array.from(dst.options).forEach((opt, optIdx) => {
+        const isSel = optIdx === src.selectedIndex || Boolean(src.options[optIdx]?.selected);
+        opt.selected = isSel;
+        if (isSel) opt.setAttribute('selected', 'selected');
+        else opt.removeAttribute('selected');
+      });
+    }
+  });
+}
+
+function buildInstitutionalHeaderNode(title: string): HTMLElement {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'ph';
+
+  const left = document.createElement('div');
+  const kicker = document.createElement('div');
+  kicker.className = 'ph-kicker';
+  kicker.textContent = 'Universidade Federal Fluminense · Escola de Serviço Social · SSN';
+
+  const h2 = document.createElement('h2');
+  h2.textContent = title;
+
+  left.appendChild(kicker);
+  left.appendChild(h2);
+
+  const meta = document.createElement('div');
+  meta.className = 'ph-meta';
+  meta.textContent = `Emitido em ${new Date().toLocaleDateString('pt-BR')} · Documento institucional sem dados sensíveis`;
+
+  wrapper.appendChild(left);
+  wrapper.appendChild(meta);
+  return wrapper;
+}
+
+function prepareClonedPrintContent(
+  sourceEl: HTMLElement,
+  title: string,
+  includeDefaultHeader: boolean
+): HTMLElement {
+  const clone = sourceEl.cloneNode(true) as HTMLElement;
+  clone.removeAttribute('id');
+  syncFormValuesToClone(sourceEl, clone);
+  sanitizeClonedNodeTree(clone);
+
+  const stage = document.createElement('div');
+  stage.id = PRINT_STAGE_ID;
+  stage.className = 'ssn-pp';
+
+  if (includeDefaultHeader) {
+    stage.appendChild(buildInstitutionalHeaderNode(title));
+  }
+  stage.appendChild(clone);
+  return stage;
+}
+
+let activePrintCleanup: (() => void) | null = null;
+
 export function executeElementPrint(
   elementId: string,
   title: string,
@@ -220,40 +338,153 @@ export function executeElementPrint(
   const sourceEl = document.getElementById(elementId);
   if (!sourceEl) return false;
 
-  const existing = document.getElementById('ssn-print-frame');
-  if (existing) existing.remove();
+  if (activePrintCleanup) {
+    activePrintCleanup();
+  }
 
-  const iframe = document.createElement('iframe');
-  iframe.id = 'ssn-print-frame';
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(iframe);
+  const prevTitle = document.title;
+  const stage = prepareClonedPrintContent(sourceEl, title, includeDefaultHeader);
 
-  const win = iframe.contentWindow;
-  const doc = win?.document;
-  if (!doc || !win) return false;
+  const styleEl = document.createElement('style');
+  styleEl.id = PRINT_STYLE_ID;
+  styleEl.textContent = `
+    @page {
+      size: A4 ${orientation};
+      margin: 12mm;
+    }
+    #${PRINT_STAGE_ID} {
+      position: fixed;
+      left: -200vw;
+      top: 0;
+      width: 210mm;
+      height: auto;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      z-index: -1;
+    }
+    @media print {
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #1A241E !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body > *:not(#${PRINT_STAGE_ID}) {
+        display: none !important;
+      }
+      #${PRINT_STAGE_ID} {
+        display: block !important;
+        position: static !important;
+        left: auto !important;
+        top: auto !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        z-index: auto !important;
+        background: #ffffff !important;
+      }
+      ${SSN_PRINT_BASE_CSS}
+    }
+  `;
 
-  doc.open();
-  doc.write(buildPrintableHtmlDocument(title, sourceEl.innerHTML, orientation, includeDefaultHeader));
-  doc.close();
+  document.head.appendChild(styleEl);
+  document.body.appendChild(stage);
+
+  let cleaned = false;
+  let fallbackTimer: number | undefined;
 
   const cleanup = () => {
-    setTimeout(() => {
-      const frame = document.getElementById('ssn-print-frame');
-      if (frame) frame.remove();
-    }, 300);
+    if (cleaned) return;
+    cleaned = true;
+    if (fallbackTimer !== undefined) {
+      window.clearTimeout(fallbackTimer);
+    }
+    window.removeEventListener('afterprint', cleanup);
+    document.getElementById(PRINT_STAGE_ID)?.remove();
+    document.getElementById(PRINT_STYLE_ID)?.remove();
+    document.title = prevTitle;
+    if (activePrintCleanup === cleanup) {
+      activePrintCleanup = null;
+    }
   };
 
-  win.onafterprint = cleanup;
-  setTimeout(() => {
-    win.focus();
-    win.print();
-  }, 140);
+  activePrintCleanup = cleanup;
+  window.addEventListener('afterprint', cleanup, { once: true });
+  fallbackTimer = window.setTimeout(cleanup, 90_000);
 
+  if (title.trim()) {
+    document.title = title.trim();
+  }
+
+  const invokeWindowPrint = () => {
+    if (cleaned) return;
+    window.focus();
+    window.print();
+  };
+
+  const pendingImages = Array.from(stage.querySelectorAll('img')).filter((img) => !img.complete);
+  if (pendingImages.length === 0) {
+    // Chamada síncrona preserva 100% do UserActivation exigido por Chrome/Edge/iFrames
+    invokeWindowPrint();
+  } else {
+    let fired = false;
+    const fireOnce = () => {
+      if (fired) return;
+      fired = true;
+      invokeWindowPrint();
+    };
+    const imgTimeout = window.setTimeout(fireOnce, 750);
+    Promise.all(
+      pendingImages.map(
+        (img) =>
+          new Promise<void>((resolve) => {
+            const done = () => resolve();
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', done, { once: true });
+          })
+      )
+    ).then(() => {
+      window.clearTimeout(imgTimeout);
+      fireOnce();
+    });
+  }
+
+  return true;
+}
+
+export function downloadPrintableHtml(
+  elementId: string,
+  title: string,
+  orientation: 'portrait' | 'landscape' = 'portrait',
+  includeDefaultHeader: boolean = false
+): boolean {
+  const sourceEl = document.getElementById(elementId);
+  if (!sourceEl) return false;
+
+  const html = buildPrintableHtmlDocument(title, sourceEl.innerHTML, orientation, includeDefaultHeader);
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const safeName = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 80) || 'documento_ssn';
+
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `${safeName}.html`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   return true;
 }
