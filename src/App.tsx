@@ -61,21 +61,11 @@ import {
 import { sanitizePatrimonioBens } from './domain/legacyModules';
 import { parseMapaSpreadsheetTabs } from './domain/mapaSheetsParser';
 import { chaveNormalizada } from './domain/normalization';
-import { canonicalizarNomeCadastro, unifyCadastrosFromWorkspace } from './domain/unification';
 import {
-  extractGoogleResourceId,
-  parseAfastamentosSheetTabs,
-  parseCadastroDocentesRows,
-  parseDtsSheetTabs,
-  parseEmentasSheetTabs,
-  parseFilaOptativasMatrix,
-  parseFuncionalSheetMatrix,
-  parsePatrimonioSheetRows,
-  parsePlanejamentoBaseTabs,
-  parsePlenariasSheetTabs,
-  parseScdpSheetTabs,
-  parseSeiSheetMatrix,
-} from './domain/workspaceSheetsParsers';
+  allocateUniqueDocenteId,
+  ensureUniqueDocentes,
+} from './domain/unification';
+import { extractGoogleResourceId } from './domain/workspaceSheetsParsers';
 import { buildCommandSearchIndex, CommandSearchItem } from './domain/commandSearch';
 import {
   getAccessToken,
@@ -113,11 +103,17 @@ import {
   buildPlenariaAtaGoogleDocText,
   createConsolidatedOperationsSheet,
   createGoogleDocument,
+  createMasterDatabaseSpreadsheet,
+  distributeMasterToLinkedSheets,
   fetchMapaProducaoRawTabs,
+  integrateAllProjectSheetsWithMaster,
   listDriveWorkspaceFiles,
+  mergeLinkedSpreadsheetsIntoState,
+  pullMasterDatabaseFromSheet,
   pushDtsToSheet,
   pushFilaOptativasToSheet,
   pushMapaValidacoesToSheet,
+  pushMasterDatabaseToSheet,
   pushPatrimonioToSheet,
   pushPlanejamentoBaseToSheet,
   pushSeiToSheet,
@@ -125,6 +121,7 @@ import {
   syncLinkedSpreadsheets,
   writeChecklistsToSpreadsheet,
 } from './services/googleWorkspaceSync';
+import { MASTER_SHEET_TABS } from './domain/masterSpreadsheet';
 import { executeElementPrint } from './utils/printSheet';
 import { safeJsonParse } from './utils/security';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
@@ -200,36 +197,12 @@ function loadPersistedState(): UnifiedOperationsState {
         ? parsed.docenteAliasMap
         : INITIAL_STATE.docenteAliasMap || {};
     const excludedDocs = Array.isArray(parsed.docentesExcluidos) ? parsed.docentesExcluidos : [];
-    const excludedDocSet = new Set(excludedDocs.map((x) => chaveNormalizada(x)).filter(Boolean));
     const excludedSalas = Array.isArray(parsed.salasExcluidas) ? parsed.salasExcluidas : [];
     const excludedDiscs = Array.isArray(parsed.disciplinasExcluidas) ? parsed.disciplinasExcluidas : [];
 
-    // Deduplica docentes já gravados em localStorage respeitando aliases salvos e preservando inativos (ex.: Ivan Ducatti)
+    // Deduplica docentes já gravados em localStorage respeitando aliases salvos, preservando inativos e reparando IDs colididos
     const rawDocentes = Array.isArray(parsed.docentes) ? parsed.docentes : INITIAL_STATE.docentes;
-    const dedupDocMap = new Map<string, (typeof rawDocentes)[number]>();
-    for (const d of rawDocentes) {
-      const canon = canonicalizarNomeCadastro(d.nome, aliasMap);
-      const key = chaveNormalizada(canon);
-      if (!key || excludedDocSet.has(key) || excludedDocSet.has(chaveNormalizada(d.nome))) continue;
-      const prevDoc = dedupDocMap.get(key);
-      if (!prevDoc) {
-        dedupDocMap.set(key, { ...d, nome: canon });
-      } else {
-        const keepInactive = prevDoc.ativo === false || d.ativo === false;
-        dedupDocMap.set(key, {
-          ...prevDoc,
-          nome: canon,
-          ativo: keepInactive ? false : prevDoc.ativo && d.ativo,
-          inativoEm: prevDoc.inativoEm || d.inativoEm,
-          motivoInativacao: prevDoc.motivoInativacao || d.motivoInativacao,
-          cargoDescricao: prevDoc.cargoDescricao || d.cargoDescricao,
-          cargoGestao: prevDoc.cargoGestao !== 'nenhum' ? prevDoc.cargoGestao : d.cargoGestao,
-        });
-      }
-    }
-    const cleanDocentes = Array.from(dedupDocMap.values()).sort((a, b) =>
-      a.nome.localeCompare(b.nome, 'pt-BR')
-    );
+    const cleanDocentes = ensureUniqueDocentes(rawDocentes, aliasMap, excludedDocs);
 
     const baseSemestre = parsed.semestreAtivo || INITIAL_STATE.semestreAtivo;
     const baseAlocacoes = parsed.alocacoesGrade || INITIAL_STATE.alocacoesGrade;
@@ -374,6 +347,11 @@ export default function App() {
     actionType:
       | 'write-checklists'
       | 'create-base'
+      | 'create-master'
+      | 'push-master'
+      | 'pull-master'
+      | 'integrate-all-to-master'
+      | 'distribute-master-to-linked'
       | 'create-doc'
       | 'append-doc'
       | 'push-planejamento'
@@ -564,12 +542,13 @@ export default function App() {
             const existingByNorm = new Map(
               prev.docentes.map((d) => [chaveNormalizada(d.nome), d])
             );
+            const usedDocIds = new Set(prev.docentes.map((d) => d.id).filter(Boolean));
             const nextDocentes = [...prev.docentes];
-            (catalog.docentesAtivosNomes || []).forEach((nome, idx) => {
+            (catalog.docentesAtivosNomes || []).forEach((nome) => {
               const key = chaveNormalizada(nome);
               if (!key || existingByNorm.has(key)) return;
               nextDocentes.push({
-                id: `DOC-PUB-${idx + 1}`,
+                id: allocateUniqueDocenteId('DOC-PUB', usedDocIds),
                 nome,
                 vinculo: 'efetivo',
                 depto: 'SSN',
@@ -969,208 +948,11 @@ export default function App() {
       const nowIso = new Date().toISOString();
       setLastSyncAt(nowIso);
 
-      const importedSummaries: string[] = [];
+      let importedSummaries: string[] = [];
       commitState((prev) => {
-        let next = { ...prev };
-
-        // 1. Mapa de Produção
-        const mapaRaw = res.rawByKey.mapaId;
-        if (mapaRaw && Object.keys(mapaRaw).length > 0) {
-          const parsedMapa = parseMapaSpreadsheetTabs(mapaRaw, next);
-          if (parsedMapa.abasLidas.length > 0) {
-            next = { ...next, ...parsedMapa.patch };
-            importedSummaries.push(
-              `Mapa (${parsedMapa.counts.respostas} resp., ${parsedMapa.semestreRecomendado || next.semestreAtivo})`
-            );
-          }
-        }
-
-        // 2. Cadastro de Docentes Planejamento (Zero-PII)
-        const cadRaw = res.rawByKey.cadId;
-        if (cadRaw) {
-          const firstRows = Object.values(cadRaw)[0] || [];
-          const docsCad = parseCadastroDocentesRows(firstRows, next.docenteAliasMap);
-          if (docsCad.length > 0) {
-            const unified = unifyCadastrosFromWorkspace(next, {
-              origem: 'Google Sheets',
-              docentes: docsCad,
-            });
-            next = unified.nextState;
-            importedSummaries.push(`Cadastro (${docsCad.length} doc.)`);
-          }
-        }
-
-        // 3. Base Integrada do Planejamento
-        const baseRaw = res.rawByKey.baseId;
-        if (baseRaw && Object.keys(baseRaw).length > 0) {
-          const parsedBase = parsePlanejamentoBaseTabs(baseRaw, next);
-          next = {
-            ...next,
-            semestreStatus: parsedBase.semestreStatus,
-            salas: parsedBase.salas,
-            ...(parsedBase.hasAulasTab && parsedBase.alocacoesGrade.length > 0
-              ? { alocacoesGrade: parsedBase.alocacoesGrade }
-              : {}),
-          };
-          if (parsedBase.alocacoesGrade.length > 0) {
-            importedSummaries.push(`Grade Base (${parsedBase.alocacoesGrade.length} aulas)`);
-          }
-        }
-
-        // 4. Fila de Optativas
-        const filaRaw = res.rawByKey.filaId;
-        if (filaRaw) {
-          const firstRows = Object.values(filaRaw)[0] || [];
-          const parsedFila = parseFilaOptativasMatrix(firstRows, next);
-          if (parsedFila.length > 0) {
-            next = { ...next, filaOptativas: parsedFila };
-            importedSummaries.push(`Fila Optativas (${parsedFila.length})`);
-          }
-        }
-
-        // 5. Afastamentos
-        const afastRaw = res.rawByKey.afastId;
-        if (afastRaw && Object.keys(afastRaw).length > 0) {
-          const parsedAfast = parseAfastamentosSheetTabs(afastRaw, next.docenteAliasMap);
-          if (parsedAfast.length > 0) {
-            next = { ...next, afastamentos: parsedAfast };
-            importedSummaries.push(`Afastamentos (${parsedAfast.length})`);
-          }
-        }
-
-        // 6. Patrimônio & Compras
-        const patRaw = res.rawByKey.patrimonioId;
-        if (patRaw) {
-          const firstRows = Object.values(patRaw)[0] || [];
-          const parsedPat = parsePatrimonioSheetRows(firstRows);
-          if (parsedPat.bens.length > 0 || parsedPat.compras.length > 0) {
-            next = {
-              ...next,
-              ...(parsedPat.bens.length > 0 ? { patrimonioBens: parsedPat.bens } : {}),
-              ...(parsedPat.compras.length > 0 ? { patrimonioCompras: parsedPat.compras } : {}),
-            };
-            importedSummaries.push(
-              `Patrimônio (${parsedPat.bens.length} bens, ${parsedPat.compras.length} compras)`
-            );
-          }
-        }
-
-        // 7. SEI & SCDP
-        const seiRaw = res.rawByKey.seiId;
-        if (seiRaw) {
-          const firstRows = Object.values(seiRaw)[0] || [];
-          const parsedSei = parseSeiSheetMatrix(firstRows);
-          if (parsedSei.length > 0) {
-            next = { ...next, sei: parsedSei };
-            importedSummaries.push(`SEI (${parsedSei.length})`);
-          }
-        }
-        const scdpRaw = res.rawByKey.scdpId;
-        if (scdpRaw && Object.keys(scdpRaw).length > 0) {
-          const parsedScdp = parseScdpSheetTabs(scdpRaw, next.docenteAliasMap);
-          if (parsedScdp.length > 0) {
-            next = { ...next, scdp: parsedScdp };
-            importedSummaries.push(`SCDP (${parsedScdp.length})`);
-          }
-        }
-
-        // 8. DTS
-        const dtsRaw = res.rawByKey.dtsId;
-        if (dtsRaw && Object.keys(dtsRaw).length > 0) {
-          const parsedDts = parseDtsSheetTabs(dtsRaw);
-          if (parsedDts.length > 0) {
-            next = { ...next, dtsPublicacoes: parsedDts };
-            importedSummaries.push(`DTS (${parsedDts.length})`);
-          }
-        }
-
-        // 9. Plenárias (preserva metadados locais de desligamento/inativação)
-        const plenRaw = res.rawByKey.plenariasId;
-        if (plenRaw && Object.keys(plenRaw).length > 0) {
-          const parsedPlen = parsePlenariasSheetTabs(plenRaw, next.docenteAliasMap);
-          if (Object.keys(parsedPlen).length > 0) {
-            const mergedPlen = { ...next.plenarias };
-            for (const [yrKey, incomingPlen] of Object.entries(parsedPlen)) {
-              const prevYear = next.plenarias[yrKey];
-              if (!prevYear) {
-                mergedPlen[yrKey] = incomingPlen;
-              } else {
-                const prevByDoc = new Map(
-                  prevYear.docentes.map((pd) => [chaveNormalizada(pd.nome), pd])
-                );
-                mergedPlen[yrKey] = {
-                  ...incomingPlen,
-                  docentes: incomingPlen.docentes.map((pd) => {
-                    const prevDoc = prevByDoc.get(chaveNormalizada(pd.nome));
-                    return prevDoc
-                      ? {
-                          ...pd,
-                          inativoEm: prevDoc.inativoEm,
-                          inativoDesdeData: prevDoc.inativoDesdeData,
-                          motivoInativacao: prevDoc.motivoInativacao,
-                          presencas: { ...pd.presencas, ...prevDoc.presencas },
-                        }
-                      : pd;
-                  }),
-                };
-              }
-            }
-            next = {
-              ...next,
-              plenarias: mergedPlen,
-            };
-            importedSummaries.push(`Plenárias (${Object.keys(parsedPlen).length} anos)`);
-          }
-        }
-
-        // 10. Ementas & Funcional
-        const emRaw = res.rawByKey.ementasId;
-        if (emRaw && Object.keys(emRaw).length > 0) {
-          const parsedEm = parseEmentasSheetTabs(emRaw, next.ementas, next.docenteAliasMap);
-          if (parsedEm.length > 0) {
-            next = { ...next, ementas: parsedEm };
-            importedSummaries.push(`Ementas (${parsedEm.length})`);
-          }
-        }
-        const syncedEm = syncEmentasFromGrade(
-          next.ementas,
-          next.alocacoesGrade,
-          next.semestreAtivo,
-          next.docenteAliasMap
-        );
-        if (syncedEm.adicionadas > 0) {
-          next = { ...next, ementas: syncedEm.nextEmentas };
-        }
-
-        const funcRaw = res.rawByKey.funcionalId;
-        if (funcRaw) {
-          const firstRows = Object.values(funcRaw)[0] || [];
-          const parsedFunc = parseFuncionalSheetMatrix(firstRows, next.docenteAliasMap);
-          if (parsedFunc.length > 0) {
-            next = { ...next, funcional: parsedFunc };
-            importedSummaries.push(`Funcional (${parsedFunc.length})`);
-          }
-        }
-
-        next = {
-          ...next,
-          atividadesRecentes: [
-            {
-              id: `ACT-SYNC-${Date.now()}`,
-              timestamp: nowIso,
-              regra: 'Sincronização Real · Google Sheets',
-              detalhe:
-                importedSummaries.length > 0
-                  ? `Hidratados: ${importedSummaries.join(' · ')}`
-                  : `${res.syncedCount} planilha(s) lidas sem novos registros tabulares.`,
-              ator: authUserEmail || 'ssn.ess@id.uff.br',
-              modulo: 'workspace',
-            },
-            ...next.atividadesRecentes.slice(0, 19),
-          ],
-        };
-
-        return next;
+        const merged = mergeLinkedSpreadsheetsIntoState(prev, res.rawByKey, authUserEmail);
+        importedSummaries = merged.importedSummaries;
+        return merged.nextState;
       });
 
       const okCount = res.report.filter((r) => r.ok).length;
@@ -1180,7 +962,9 @@ export default function App() {
       setSyncStatusMessage(summary);
       pushToast(`Sincronização real concluída (${okCount} planilha(s) conectadas).`);
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Erro ao ler planilhas.');
+      const msg = err instanceof Error ? err.message : 'Erro ao ler planilhas.';
+      setSyncStatusMessage(`Erro Workspace: ${msg}`);
+      pushToast(msg);
     } finally {
       setIsSyncingSheets(false);
     }
@@ -1317,6 +1101,121 @@ export default function App() {
         'As validações manuais registradas na plataforma serão gravadas na aba Validações do Mapa de Produção (Zero-PII).',
       affectedItems: [`Planilha Mapa: ${alvo}`, `${manuais.length} validação(ões) manual(is)`],
       actionType: 'push-mapa',
+      isBusy: false,
+    });
+  };
+
+  const handleRequestCreateMasterSheet = () => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de criar a Planilha Mestre no Drive.');
+      return;
+    }
+    setConfirmState({
+      open: true,
+      title: 'Criar Planilha Google Mestre Única (38 Abas)?',
+      description:
+        'Será criada no seu Google Drive uma planilha relacional completa unificando todas as decisões, regras Zero-PII, cadastros, grade, Mapa, SEI, SCDP, DTS, Plenárias, Concursos (8 fases), GEDOC e Patrimônio, com fórmulas ao vivo no Dashboard.',
+      affectedItems: [
+        `Título: Departamento SSN Integrado — Planilha Mestre Única (${state.semestreAtivo})`,
+        `${MASTER_SHEET_TABS.length} abas estruturadas + formatação institucional + validações dropdown`,
+        `${state.docentes.length} docentes · ${state.alocacoesGrade.length} aulas · ${state.respostasFormulario.length} respostas · ${state.sei.length} SEI`,
+      ],
+      actionType: 'create-master',
+      isBusy: false,
+    });
+  };
+
+  const handleRequestPushMasterSheet = () => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de gravar na Planilha Mestre.');
+      return;
+    }
+    const alvo = extractGoogleResourceId(state.sheetIds.masterId || '');
+    if (!alvo) {
+      handleRequestCreateMasterSheet();
+      return;
+    }
+    setConfirmState({
+      open: true,
+      title: 'Atualizar Planilha Google Mestre (38 Abas)?',
+      description:
+        'Todas as 38 abas relacionais da Planilha Mestre vinculada serão reescritas com os dados atuais da plataforma, preservando Zero-PII e recalculando fórmulas do Dashboard, Projeções e Concursos.',
+      affectedItems: [
+        `Planilha Mestre ID: ${alvo}`,
+        `${MASTER_SHEET_TABS.length} abas relacionais atualizadas em lote`,
+      ],
+      actionType: 'push-master',
+      isBusy: false,
+    });
+  };
+
+  const handleRequestPullMasterSheet = () => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de restaurar da Planilha Mestre.');
+      return;
+    }
+    const alvo = extractGoogleResourceId(state.sheetIds.masterId || '');
+    if (!alvo) {
+      pushToast('Informe ou vincule o ID da Planilha Google Mestre antes de restaurar.');
+      return;
+    }
+    setConfirmState({
+      open: true,
+      title: 'Restaurar Sistema Integral da Planilha Mestre?',
+      description:
+        'O estado atual na plataforma será substituído pelos dados lidos das 38 abas da Planilha Mestre no Google Drive (cadastros, grade, Mapa, SEI, SCDP, DTS, Plenárias, Concursos, GEDOC e Patrimônio).',
+      affectedItems: [
+        `Origem: Planilha Mestre ${alvo}`,
+        'Todas as coleções do aplicativo serão sincronizadas com a planilha',
+      ],
+      actionType: 'pull-master',
+      isBusy: false,
+    });
+  };
+
+  const handleRequestIntegrateAllToMaster = () => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de integrar as planilhas à Planilha Mestre.');
+      return;
+    }
+    const masterId = extractGoogleResourceId(state.sheetIds.masterId || '');
+    setConfirmState({
+      open: true,
+      title: 'Integrar Todas as Planilhas do Projeto → Planilha Mestre?',
+      description:
+        'A plataforma lerá todas as planilhas vinculadas no Google Drive (Mapa, Base, Fila, Afastamentos, Cadastros, SEI, SCDP, DTS, Plenárias, Ementas, Funcional, Patrimônio e GEDOC), consolidará os dados sem duplicidades nem PII e atualizará todas as 38 abas da Planilha Mestre.',
+      affectedItems: [
+        masterId
+          ? `Planilha Mestre destino: ${masterId}`
+          : 'Planilha Mestre destino: será criada automaticamente no seu Drive',
+        'Fontes conectadas: Mapa, Base, Fila Optativas, Afastamentos, Cadastros, SEI, SCDP, DTS, Plenárias, Ementas, Funcional, Patrimônio e GEDOC',
+      ],
+      actionType: 'integrate-all-to-master',
+      isBusy: false,
+    });
+  };
+
+  const handleRequestDistributeMasterToLinked = () => {
+    if (!hasToken) {
+      pushToast('Conecte sua conta Google Workspace antes de propagar dados às planilhas vinculadas.');
+      return;
+    }
+    const targets: string[] = [];
+    if (extractGoogleResourceId(state.sheetIds.baseId || '')) targets.push('Planejamento Base (Aulas, Salas, Semestres, Checklist)');
+    else targets.push('Planejamento Base (será criada no Drive)');
+    if (extractGoogleResourceId(state.sheetIds.filaId || '')) targets.push('Fila de Optativas');
+    if (extractGoogleResourceId(state.sheetIds.mapaId || '')) targets.push('Mapa de Produção (Validações)');
+    if (extractGoogleResourceId(state.sheetIds.patrimonioId || '')) targets.push('Patrimônio & Compras');
+    if (extractGoogleResourceId(state.sheetIds.seiId || '')) targets.push('Processos SEI');
+    if (extractGoogleResourceId(state.sheetIds.dtsId || '')) targets.push('DTSs & Comissões');
+
+    setConfirmState({
+      open: true,
+      title: 'Propagar Planilha Mestre / Plataforma → Planilhas do Projeto?',
+      description:
+        'Os dados consolidados da plataforma e da Planilha Mestre serão gravados nas planilhas setoriais vinculadas (respeitando Zero-PII).',
+      affectedItems: targets,
+      actionType: 'distribute-master-to-linked',
       isBusy: false,
     });
   };
@@ -1465,6 +1364,114 @@ export default function App() {
         setLastSyncAt(new Date().toISOString());
         setSyncStatusMessage('Validações do Mapa gravadas no Google Sheets.');
         pushToast('Validações do Mapa salvas no Google Sheets.');
+      } else if (confirmState.actionType === 'create-master') {
+        const created = await createMasterDatabaseSpreadsheet(
+          token,
+          stateWithLivingManuals,
+          (createdId) =>
+            commitState((prev) => ({
+              ...prev,
+              sheetIds: { ...prev.sheetIds, masterId: createdId },
+            }))
+        );
+        commitState(
+          (prev) => ({
+            ...prev,
+            sheetIds: { ...prev.sheetIds, masterId: created.spreadsheetId },
+            atividadesRecentes: [
+              {
+                id: `ACT-MASTER-CREATE-${Date.now()}`,
+                timestamp: new Date().toISOString(),
+                regra: 'Planilha Mestre Única · Criação',
+                detalhe: `Planilha Mestre (${created.tabsCount} abas) criada no Drive: ${created.spreadsheetId}.`,
+                ator: authUserEmail || 'ssn.ess@id.uff.br',
+                modulo: 'workspace',
+              },
+              ...prev.atividadesRecentes.slice(0, 19),
+            ],
+          }),
+          `Planilha Google Mestre (${created.tabsCount} abas) criada e vinculada no Drive.`
+        );
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage(`Planilha Mestre criada (${created.tabsCount} abas): ${created.spreadsheetId}`);
+      } else if (confirmState.actionType === 'push-master') {
+        const res = await pushMasterDatabaseToSheet(
+          token,
+          state.sheetIds.masterId || '',
+          stateWithLivingManuals
+        );
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage(`Planilha Mestre atualizada (${res.tabsWritten} abas): ${res.spreadsheetId}`);
+        pushToast(`Todas as ${res.tabsWritten} abas da Planilha Mestre foram atualizadas com sucesso.`);
+      } else if (confirmState.actionType === 'pull-master') {
+        const pulled = await pullMasterDatabaseFromSheet(
+          token,
+          state.sheetIds.masterId || '',
+          stateWithLivingManuals
+        );
+        commitState(
+          () => ({
+            ...pulled.nextState,
+            atividadesRecentes: [
+              {
+                id: `ACT-MASTER-PULL-${Date.now()}`,
+                timestamp: new Date().toISOString(),
+                regra: 'Planilha Mestre Única · Restauração',
+                detalhe: `Sistema restaurado de "${pulled.title}" (${pulled.tabsReadCount} abas lidas).`,
+                ator: authUserEmail || 'ssn.ess@id.uff.br',
+                modulo: 'workspace',
+              },
+              ...(pulled.nextState.atividadesRecentes || []).slice(0, 19),
+            ],
+          }),
+          `Sistema restaurado da Planilha Mestre (${pulled.tabsReadCount} abas lidas).`
+        );
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage(`Restauração concluída de "${pulled.title}" (${pulled.tabsReadCount} abas).`);
+      } else if (confirmState.actionType === 'integrate-all-to-master') {
+        const integrated = await integrateAllProjectSheetsWithMaster(
+          token,
+          stateWithLivingManuals,
+          authUserEmail,
+          (createdId) =>
+            commitState((prev) => ({
+              ...prev,
+              sheetIds: { ...prev.sheetIds, masterId: createdId },
+            }))
+        );
+        setLastSyncReport(integrated.syncResult.report);
+        commitState(
+          () => integrated.nextState,
+          `Integração completa concluída: ${integrated.syncResult.syncedCount} planilha(s) consolidadas e ${integrated.tabsWritten} abas atualizadas na Planilha Mestre.`
+        );
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage(
+          `Integração completa (${integrated.syncResult.syncedCount}/${integrated.syncResult.report.length} planilhas → ${integrated.tabsWritten} abas da Mestre ${integrated.masterSpreadsheetId}): ${
+            integrated.importedSummaries.join(' | ') || 'Dados consolidados'
+          }`
+        );
+      } else if (confirmState.actionType === 'distribute-master-to-linked') {
+        const dist = await distributeMasterToLinkedSheets(token, stateWithLivingManuals);
+        if (dist.createdBaseId) {
+          const newBaseId = dist.createdBaseId;
+          commitState((prev) => ({
+            ...prev,
+            sheetIds: { ...prev.sheetIds, baseId: newBaseId },
+          }));
+        }
+        const okItems = dist.results.filter((r) => r.ok);
+        const failItems = dist.results.filter((r) => !r.ok);
+        setLastSyncAt(new Date().toISOString());
+        if (failItems.length > 0 && okItems.length === 0) {
+          throw new Error(failItems.map((f) => `${f.label}: ${f.detail}`).join(' | '));
+        }
+        const statusMsg = `Propagação Mestre → Planilhas: ${okItems.length}/${dist.results.length} atualizadas (${okItems
+          .map((o) => o.label.split(' ')[0])
+          .join(', ')})${
+          failItems.length > 0 ? ` · Falhas: ${failItems.map((f) => `${f.label} (${f.detail})`).join('; ')}` : ''
+        }.`;
+        setSyncStatusMessage(statusMsg);
+        pushToast(statusMsg);
       } else if (confirmState.actionType === 'create-doc') {
         const createdDoc = await createGoogleDocument(
           token,
@@ -1487,7 +1494,9 @@ export default function App() {
         pushToast(`Registro anexado ao Google Doc "${updatedDoc.title}".`);
       }
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Erro ao gravar no Google Workspace.');
+      const msg = err instanceof Error ? err.message : 'Erro ao gravar no Google Workspace.';
+      setSyncStatusMessage(`Erro Workspace: ${msg}`);
+      pushToast(msg);
     } finally {
       setConfirmState({
         open: false,
@@ -2347,6 +2356,11 @@ export default function App() {
               onRequestPushSei={handleRequestPushSei}
               onRequestPushDts={handleRequestPushDts}
               onRequestPushMapa={handleRequestPushMapa}
+              onRequestCreateMasterSheet={handleRequestCreateMasterSheet}
+              onRequestPushMasterSheet={handleRequestPushMasterSheet}
+              onRequestPullMasterSheet={handleRequestPullMasterSheet}
+              onRequestIntegrateAllToMaster={handleRequestIntegrateAllToMaster}
+              onRequestDistributeMasterToLinked={handleRequestDistributeMasterToLinked}
               onReadGoogleDoc={handleReadGoogleDoc}
               onRequestCreateGoogleDoc={handleRequestCreateGoogleDoc}
               onRequestAppendGoogleDoc={handleRequestAppendGoogleDoc}

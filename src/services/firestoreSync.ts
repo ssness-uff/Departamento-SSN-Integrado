@@ -2,7 +2,9 @@ import { User } from 'firebase/auth';
 import {
   collection,
   doc,
+  DocumentSnapshot,
   getDoc,
+  getDocFromServer,
   limit,
   onSnapshot,
   query,
@@ -14,6 +16,7 @@ import {
 import { FormRespostaMapa, UnifiedOperationsState } from '../domain/types';
 import { getDisciplinasVisiveisCatalogo, getDocentesElegiveisFormulario } from '../domain/integration';
 import { stripPiiFields } from '../domain/normalization';
+import { ensureUniqueDocentes } from '../domain/unification';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   BLUEPRINT_DISPLAY_NAME_MAX_LEN,
@@ -155,6 +158,12 @@ export function mergeDomainSnapshotsIntoState(
       ...(payload as Partial<UnifiedOperationsState>),
     };
   }
+  if (Array.isArray(next.docentes)) {
+    next = {
+      ...next,
+      docentes: ensureUniqueDocentes(next.docentes, next.docenteAliasMap, next.docentesExcluidos),
+    };
+  }
   return next;
 }
 
@@ -216,8 +225,10 @@ export async function ensureUserAccountRecords(user: User): Promise<FirestoreUse
       if (data.status === 'ativo' && data.role) {
         resolvedRole = bootstrappedAdmin && data.role === 'docente' ? 'departamento' : data.role;
       }
-      if (data.displayName !== displayName) {
+      const needsRoleSync = bootstrappedAdmin && data.status === 'ativo' && data.role === 'docente';
+      if (data.displayName !== displayName || needsRoleSync) {
         await updateDoc(userRef, {
+          ...(needsRoleSync ? { role: 'departamento' } : {}),
           displayName,
           updatedAt: serverTimestamp(),
         });
@@ -290,7 +301,50 @@ export function subscribeDomainSnapshots(
   };
 }
 
+const domainWriteQueues = new Map<SsnFirestoreDomainId, Promise<unknown>>();
+const queuedResultVersions = new Map<SsnFirestoreDomainId, number>();
+
+async function getDomainSnapshotFresh(
+  ref: ReturnType<typeof doc>
+): Promise<DocumentSnapshot> {
+  try {
+    return await getDocFromServer(ref);
+  } catch {
+    return await getDoc(ref);
+  }
+}
+
 export async function writeSingleDomainSnapshot(params: {
+  domainId: SsnFirestoreDomainId;
+  payload: Record<string, unknown>;
+  currentVersion: number;
+  user: User;
+}): Promise<number> {
+  const previous = domainWriteQueues.get(params.domainId) || Promise.resolve();
+  const task = previous
+    .catch(() => undefined)
+    .then(async () => {
+      const queuedHint = queuedResultVersions.get(params.domainId) || 0;
+      const effectiveVersion = Math.max(params.currentVersion || 0, queuedHint);
+      const nextVer = await writeSingleDomainSnapshotInternal({
+        ...params,
+        currentVersion: effectiveVersion,
+      });
+      queuedResultVersions.set(params.domainId, nextVer);
+      return nextVer;
+    });
+  domainWriteQueues.set(params.domainId, task);
+  try {
+    return await task;
+  } finally {
+    if (domainWriteQueues.get(params.domainId) === task) {
+      domainWriteQueues.delete(params.domainId);
+      queuedResultVersions.delete(params.domainId);
+    }
+  }
+}
+
+async function writeSingleDomainSnapshotInternal(params: {
   domainId: SsnFirestoreDomainId;
   payload: Record<string, unknown>;
   currentVersion: number;
@@ -307,31 +361,52 @@ export async function writeSingleDomainSnapshot(params: {
   }
 
   const uid = sanitizeFirestoreId(user.uid);
-  const updatedByLabel = clampBlueprintString(
-    user.displayName || user.email || 'Operador SSN',
-    BLUEPRINT_DISPLAY_NAME_MAX_LEN
-  );
+  const updatedByLabel =
+    clampBlueprintString(
+      user.displayName || user.email || 'Operador SSN',
+      BLUEPRINT_DISPLAY_NAME_MAX_LEN
+    ) || 'Operador SSN';
   const path = `ssn_domains/${domainId}`;
   const ref = doc(db, 'ssn_domains', domainId);
 
+  const performCreateOrRepair = async (
+    existingData?: Record<string, unknown>
+  ): Promise<number> => {
+    const existingVer =
+      typeof existingData?.version === 'number' && existingData.version >= 1
+        ? existingData.version
+        : 0;
+    const nextVer = existingVer >= 1 ? existingVer + 1 : 1;
+    const createdAtValue = existingData?.createdAt || serverTimestamp();
+    await setDoc(ref, {
+      domainId,
+      version: nextVer,
+      payload: cleanPayload,
+      payloadSizeBytes,
+      updatedByUid: uid,
+      updatedByLabel,
+      createdAt: createdAtValue,
+      updatedAt: serverTimestamp(),
+    });
+    return nextVer;
+  };
+
   if (!currentVersion || currentVersion < 1) {
     try {
-      const existingSnap = await getDoc(ref);
+      const existingSnap = await getDomainSnapshotFresh(ref);
       if (!existingSnap.exists()) {
-        await setDoc(ref, {
-          domainId,
-          version: 1,
-          payload: cleanPayload,
-          payloadSizeBytes,
-          updatedByUid: uid,
-          updatedByLabel,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        return 1;
+        return await performCreateOrRepair();
       }
-      const remoteVer = Number((existingSnap.data() as { version?: number }).version || 1);
-      const nextVer = remoteVer + 1;
+      const existingData = existingSnap.data() as Record<string, unknown>;
+      const hasValidSchema =
+        existingData.domainId === domainId &&
+        Boolean(existingData.createdAt) &&
+        typeof existingData.version === 'number' &&
+        existingData.version >= 1;
+      if (!hasValidSchema) {
+        return await performCreateOrRepair(existingData);
+      }
+      const nextVer = Number(existingData.version) + 1;
       await updateDoc(ref, {
         version: nextVer,
         payload: cleanPayload,
@@ -358,28 +433,39 @@ export async function writeSingleDomainSnapshot(params: {
     });
     return nextVer;
   } catch (error) {
-    // Se outro navegador incrementou a versão simultaneamente, re-lê a versão remota e tenta 1x
-    try {
-      const freshSnap = await getDoc(ref);
-      if (freshSnap.exists()) {
-        const remoteVer = Number((freshSnap.data() as { version?: number }).version || 1);
-        if (remoteVer !== currentVersion) {
-          const retryVer = remoteVer + 1;
-          await updateDoc(ref, {
-            version: retryVer,
-            payload: cleanPayload,
-            payloadSizeBytes,
-            updatedByUid: uid,
-            updatedByLabel,
-            updatedAt: serverTimestamp(),
-          });
-          return retryVer;
+    // Recupera conflito de versão ou documento legado/ausente lendo direto do servidor
+    let lastError: unknown = error;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const freshSnap = await getDomainSnapshotFresh(ref);
+        if (!freshSnap.exists()) {
+          return await performCreateOrRepair();
         }
+        const existingData = freshSnap.data() as Record<string, unknown>;
+        const hasValidSchema =
+          existingData.domainId === domainId &&
+          Boolean(existingData.createdAt) &&
+          typeof existingData.version === 'number' &&
+          existingData.version >= 1;
+        if (!hasValidSchema) {
+          return await performCreateOrRepair(existingData);
+        }
+        const remoteVer = Number(existingData.version);
+        const retryVer = remoteVer + 1;
+        await updateDoc(ref, {
+          version: retryVer,
+          payload: cleanPayload,
+          payloadSizeBytes,
+          updatedByUid: uid,
+          updatedByLabel,
+          updatedAt: serverTimestamp(),
+        });
+        return retryVer;
+      } catch (retryErr) {
+        lastError = retryErr;
       }
-    } catch {
-      // Propaga erro estruturado original abaixo
     }
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    handleFirestoreError(lastError, OperationType.UPDATE, path);
   }
 }
 

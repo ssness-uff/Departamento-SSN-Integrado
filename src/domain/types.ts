@@ -452,6 +452,7 @@ export interface WorkflowActivityLog {
 }
 
 export interface SheetIdsConfig {
+  masterId?: string;
   mapaId: string;
   filaId: string;
   afastId: string;

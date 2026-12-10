@@ -44,6 +44,7 @@ import {
 } from '../domain/integration';
 import { chaveNormalizada, toCodCompleto } from '../domain/normalization';
 import {
+  allocateUniqueDocenteId,
   canonicalizarNomeCadastro,
   detectarDuplicidadesDocentes,
   normalizeSalaCode,
@@ -871,7 +872,10 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                 ...prev,
                 docentes: [
                   {
-                    id: `DOC-${Date.now()}`,
+                    id: allocateUniqueDocenteId(
+                      'DOC-MAN',
+                      new Set(prev.docentes.map((d) => d.id).filter(Boolean))
+                    ),
                     nome: 'Novo Docente SSN',
                     vinculo: 'efetivo',
                     depto: 'Serviço Social - SSN',

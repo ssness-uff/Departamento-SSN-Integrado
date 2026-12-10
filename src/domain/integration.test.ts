@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { DiaSemana, UnifiedOperationsState } from './types';
 import {
   isDisciplinaOcultaGraduacao,
   isDisciplinaOcultaTcc,
@@ -54,7 +55,12 @@ import { INITIAL_STATE } from './seedData';
 import {
   buildManualGoogleDocText,
   buildPlenariaAtaGoogleDocText,
+  distributeMasterToLinkedSheets,
   extractGoogleDocPlainText,
+  integrateAllProjectSheetsWithMaster,
+  mergeLinkedSpreadsheetsIntoState,
+  pullMasterDatabaseFromSheet,
+  pushMasterDatabaseToSheet,
 } from '../services/googleWorkspaceSync';
 import {
   PATRIMONIO_UNIDADES_OFICIAIS,
@@ -71,7 +77,19 @@ import {
 import {
   aplicarUnificacaoNomesDocentes,
   detectarDuplicidadesDocentes,
+  ensureUniqueDocentes,
 } from './unification';
+import {
+  buildMasterSpreadsheetFormattingRequests,
+  localizeFormulaForSpreadsheetLocale,
+  MASTER_SCHEMA_DICTIONARY,
+  MASTER_SHEET_TABS,
+  parseMasterDatabaseTabs,
+  sanitizeCellForSheetsUserEntered,
+  serializeMasterDatabaseTabs,
+  SYSTEM_DECISIONS_CATALOG,
+} from './masterSpreadsheet';
+import { buildMasterAppsScriptCode } from './appsScriptTemplates';
 
 test('oculta SSN00303, SSN00304 e SSN00305 no catálogo e busca, preservando Sala 303', () => {
   assert.equal(isDisciplinaOcultaTcc('SSN00303'), true);
@@ -1737,10 +1755,405 @@ test('Persistência de aliases (Carol Vazquez), inativos (Ivan Ducatti), exclus�
   assert.equal(repl.excluidosInativos.length, 2);
 });
 
+test('Planilha Google Mestre Única: 38 abas relacionais, Zero-PII, fórmulas EN-US, round-trip lossless e MasterCode.gs', async () => {
+  // 1. Coerência estrutural do dicionário (38 abas sem caracteres inválidos)
+  assert.equal(MASTER_SHEET_TABS.length, 38);
+  assert.equal(MASTER_SCHEMA_DICTIONARY.length, 38);
+  assert.ok(SYSTEM_DECISIONS_CATALOG.length >= 20);
+  for (let i = 0; i < MASTER_SHEET_TABS.length; i++) {
+    const tab = MASTER_SHEET_TABS[i];
+    assert.equal(MASTER_SCHEMA_DICTIONARY[i].tabName, tab);
+    assert.ok(tab.length <= 30, `Nome de aba excede 30 chars: ${tab}`);
+    assert.equal(/[\[\]*?/\\:]/.test(tab), false);
+  }
 
+  // 2. Estado enriquecido cobrindo todos os domínios do sistema (incluindo PII sensível para validar remoção)
+  const keyRec = await createAccessKeyRecord({
+    label: 'Banca Teste Master',
+    role: 'banca_temporaria',
+    secret: 'segredo-mestre-2027',
+    certameId: INITIAL_STATE.concursosCertames?.[0]?.id || 'CERT-01',
+    validFrom: '2026-12-01',
+    validTo: '2026-12-20',
+  });
 
+  const enriched: UnifiedOperationsState = {
+    ...INITIAL_STATE,
+    semestreAtivo: '2027.1',
+    qtdOptativasPlanejada: 8,
+    sheetIds: { ...INITIAL_STATE.sheetIds, masterId: '1MASTER_TEST_SHEET_ID_XYZ' },
+    docenteAliasMap: { 'Carol Vazquez': 'Ana Carolina Brandao Vazquez' },
+    docentesExcluidos: ['Docente Removido Teste'],
+    salasExcluidas: ['SALA-999'],
+    disciplinasExcluidas: ['SSN99999'],
+    manuaisVivos: buildLivingManualSections('2027.1', INITIAL_STATE),
+    accessControl: {
+      activeRole: 'departamento' as const,
+      activeLabel: 'Chefia SSN',
+      keys: [keyRec],
+    },
+    respostasFormulario: [
+      {
+        id: 'RESP-MESTRE-1',
+        semestre: '2027.1',
+        docenteId: 'DOC-001',
+        docenteNome: 'Adriana Ramos',
+        emailInstitucional: 'adriana@id.uff.br',
+        emailPessoal: 'pessoal.secreto@gmail.com',
+        isSubstituto: false,
+        diasPreferenciais: ['Seg', 'Qua'] as DiaSemana[],
+        disciplinasSelecionadas: [
+          { codigo: 'SSN00291', nome: 'Fundamentos I-A', turno: 'Noite' as const, diaPreferido: 'Qui' as const, horarioPreferido: '18-22' },
+        ],
+        interesseOptativa: true,
+        optativaNucleo: 'Fundamentos',
+        optativaTurno: 'Noturno' as const,
+        pesquisa: {
+          modalidade: 'Grupo / Núcleo' as const,
+          titulo: 'Núcleo Teste',
+          bolsistasQtd: '1' as const,
+          bolsistasNomes: 'Bolsista A',
+          naoBolsistasQtd: '0' as const,
+          pesquisadores: ['Adriana Ramos'],
+          docentesExternos: [],
+          linhasPesquisa: 'Trabalho e Formação',
+        },
+        observacoes: 'Observação teste mestre',
+        enviadoEm: '2026-12-05T10:00:00Z',
+        origem: 'formulario-publico' as const,
+      },
+      ...INITIAL_STATE.respostasFormulario,
+    ],
+    sei: [
+      {
+        ...INITIAL_STATE.sei[0],
+        arquivado: true,
+        dataArquivamento: '2026-12-04',
+        historico: [{ data: '2026-12-04', desc: 'Arquivamento de teste', autor: 'Secretaria SSN' }],
+      },
+      ...INITIAL_STATE.sei.slice(1),
+    ],
+    dtsPublicacoes: [
+      {
+        id: 'DTS-MESTRE-1',
+        dts: 'DTS 99/2026',
+        assunto: 'Comissão Teste Planilha Mestre',
+        interessado: 'SSN',
+        membros: 'Adriana Ramos; Fabio do Nascimento Simas',
+        controle: 'EM CONSTRUÇÃO' as const,
+        tipo: 'comissao' as const,
+        numero: '99',
+        data: '2026-12-05',
+        ordemRegistro: 99,
+      },
+      ...(INITIAL_STATE.dtsPublicacoes || []),
+    ],
+    gedocDocumentos: [
+      {
+        id: 'GED-MESTRE-1',
+        especie: 'oficio' as const,
+        numero: 'OFÍCIO Nº 42/2026/SSN',
+        data: '2026-12-05',
+        assunto: 'Encaminhamento Teste',
+        finalidade: 'PROGRAD',
+        orientacao: 'portrait' as const,
+        campos: { destinatario: 'Direção ESS', corpo: 'Texto oficial teste' },
+        itensLista: [{ nome: 'Adriana Ramos', cargo: 'Titular' }],
+        atualizadoEm: '2026-12-05T12:00:00Z',
+      },
+    ],
+    patrimonioBens: [
+      ...(INITIAL_STATE.patrimonioBens || []),
+      {
+        id: 'PAT-INVALIDO',
+        tombamento: 'UFF-000',
+        descricao: 'Sala fora da regra',
+        local: 'Sala 999 Externa',
+        estadoConservacao: 'Normal' as const,
+        observacao: 'Deve ser filtrado',
+      },
+    ],
+  };
 
+  // 3. Serialização e checagens de governança/fórmulas/Zero-PII
+  const matrices = serializeMasterDatabaseTabs(enriched);
+  assert.equal(Object.keys(matrices).length, 38);
 
+  // Linha 2 de 01_SYS_Config_Global tem de ser semestreAtivo (âncora para fórmulas do Dashboard)
+  assert.equal(matrices['01_SYS_Config_Global'][1][0], 'semestreAtivo');
+  assert.equal(matrices['01_SYS_Config_Global'][1][1], '2027.1');
 
+  // Zero-PII: nenhum SIAPE em 10_CAD_Docentes nem emailPessoal em 20_MAPA_Respostas_Form
+  for (const row of matrices['10_CAD_Docentes'].slice(1)) {
+    assert.equal(row[10], '', 'SIAPE deve permanecer vazio na Planilha Mestre');
+  }
+  const formHeaders = matrices['20_MAPA_Respostas_Form'][0];
+  assert.equal(formHeaders.includes('emailPessoal'), false);
+  const serializedFormBlob = JSON.stringify(matrices['20_MAPA_Respostas_Form']);
+  assert.equal(serializedFormBlob.includes('pessoal.secreto@gmail.com'), false);
+  assert.equal(serializedFormBlob.includes('adriana@id.uff.br'), true);
 
+  // Fórmulas EN-US no Dashboard, Projeções e Concursos
+  const kpiFormulas = matrices['00_DASHBOARD_MESTRE'].slice(1, 20).map((r) => r[3]);
+  assert.ok(kpiFormulas.every((f) => f.startsWith('=')));
+  assert.ok(matrices['15_PLAN_Projecoes'][1][7].startsWith('=IFERROR('));
+  assert.ok(matrices['34_CONC_Candidatos_Barema'][1][13].startsWith('=IF('));
+  assert.equal(matrices['34_CONC_Candidatos_Barema'][1][13].includes(';'), false);
+
+  // Sanitização anti-formula-injection em células comuns
+  assert.equal(sanitizeCellForSheetsUserEntered('=IMPORTXML("http://evil")', false), '\'=IMPORTXML("http://evil")');
+  assert.equal(sanitizeCellForSheetsUserEntered('=COUNTA(A2:A)', true), '=COUNTA(A2:A)');
+
+  // 4. Round-trip lossless via parseMasterDatabaseTabs
+  const restored = parseMasterDatabaseTabs(matrices, INITIAL_STATE);
+  assert.equal(restored.semestreAtivo, '2027.1');
+  assert.equal(restored.qtdOptativasPlanejada, 8);
+  assert.equal(restored.sheetIds.masterId, '1MASTER_TEST_SHEET_ID_XYZ');
+  assert.equal(restored.docenteAliasMap?.['Carol Vazquez'], 'Ana Carolina Brandao Vazquez');
+  assert.deepEqual(restored.docentesExcluidos, ['Docente Removido Teste']);
+  assert.deepEqual(restored.salasExcluidas, ['SALA-999']);
+  assert.deepEqual(restored.disciplinasExcluidas, ['SSN99999']);
+  assert.equal(restored.docentes.length, enriched.docentes.length);
+  assert.equal(restored.disciplinasCatalogo.length, enriched.disciplinasCatalogo.length);
+  assert.equal(restored.salas.length, enriched.salas.length);
+  assert.equal(restored.alocacoesGrade.length, enriched.alocacoesGrade.length);
+  assert.equal(restored.projecoes.length, enriched.projecoes.length);
+  assert.equal(restored.filaOptativas.length, enriched.filaOptativas.length);
+  assert.equal(restored.sei.length, enriched.sei.length);
+  assert.equal(restored.sei[0].arquivado, true);
+  assert.equal(restored.sei[0].dataArquivamento, '2026-12-04');
+  assert.equal(restored.sei[0].historico.length, 1);
+  assert.equal(restored.dtsPublicacoes?.[0].controle, 'EM CONSTRUÇÃO');
+  assert.equal(restored.gedocDocumentos?.length, 1);
+  assert.equal(restored.gedocDocumentos?.[0].campos.destinatario, 'Direção ESS');
+  assert.equal(restored.concursosCertames?.length, enriched.concursosCertames?.length);
+  assert.equal(restored.concursosCertames?.[0].fases.length, 8);
+  assert.equal(restored.concursosCertames?.[0].candidatos.length, enriched.concursosCertames?.[0].candidatos.length);
+  assert.equal(restored.patrimonioBens?.some((b) => b.id === 'PAT-INVALIDO'), false);
+  assert.equal(restored.patrimonioCompras?.length, enriched.patrimonioCompras?.length);
+  assert.equal(restored.manuaisVivos.length, enriched.manuaisVivos.length);
+  assert.equal(restored.checklists.length, enriched.checklists.length);
+  assert.equal(restored.accessControl?.keys.length, 1);
+  assert.equal(restored.accessControl?.keys[0].hashHex, keyRec.hashHex);
+  assert.equal(restored.respostasFormulario[0].pesquisa?.titulo, 'Núcleo Teste');
+  assert.equal(restored.respostasFormulario[0].emailPessoal, undefined);
+
+  // 5. Gerador MasterCode.gs Apps Script
+  const gs = buildMasterAppsScriptCode(enriched);
+  assert.ok(gs.includes('1MASTER_TEST_SHEET_ID_XYZ'));
+  assert.ok(gs.includes('inicializarPlanilhaMestreSSN'));
+  assert.ok(gs.includes('auditarIntegridadeBancoMestre'));
+  assert.ok(gs.includes('criarBackupIntegralDrive'));
+  assert.ok(gs.includes('function doGet(e)'));
+  assert.ok(gs.includes('function doPost(e)'));
+  assert.ok(gs.includes('37_PAT_Lista_Compras'));
+});
+
+test('unifyCadastrosFromWorkspace e ensureUniqueDocentes evitam e reparam colisões de IDs DOC-WS-62..72', () => {
+  // Simula cenário em que existiam registros com sufixos altos (62, 63, 65, 66, 67, 68, 72)
+  // enquanto a lista total tinha menos itens (< 62), o que antes fazia docMap.size + 1 colidir.
+  const sparseExisting = INITIAL_STATE.docentes.slice(0, 45).map((d, idx) => {
+    const highNums = [62, 63, 65, 66, 67, 68, 72];
+    if (idx < highNums.length) {
+      return { ...d, id: `DOC-WS-${highNums[idx]}` };
+    }
+    return d;
+  });
+
+  const baseState: UnifiedOperationsState = {
+    ...INITIAL_STATE,
+    docentes: sparseExisting,
+  };
+
+  const incoming = Array.from({ length: 25 }, (_, i) => ({
+    nome: `Docente Novo Teste ${i + 1}`,
+    vinculo: 'efetivo' as const,
+  }));
+
+  const { nextState } = unifyCadastrosFromWorkspace(baseState, {
+    origem: 'Google Sheets',
+    docentes: incoming,
+  });
+
+  const ids = nextState.docentes.map((d) => d.id);
+  const uniqueIds = new Set(ids);
+  assert.equal(uniqueIds.size, ids.length, 'Todos os docentes devem possuir IDs estritamente únicos');
+
+  // Testa autorreparo de estado legado corrompido que já contenha chaves duplicadas DOC-WS-62..72
+  const corrupted = [
+    ...INITIAL_STATE.docentes.slice(0, 7).map((d, i) => ({
+      ...d,
+      id: `DOC-WS-${[62, 63, 65, 66, 67, 68, 72][i]}`,
+    })),
+    {
+      id: 'DOC-WS-62',
+      nome: 'Docente Colidido Sessenta e Dois',
+      vinculo: 'efetivo' as const,
+      depto: 'Serviço Social - SSN',
+      cargoGestao: 'nenhum' as const,
+      ativo: true,
+    },
+    {
+      id: 'DOC-WS-72',
+      nome: 'Docente Colidido Setenta e Dois',
+      vinculo: 'efetivo' as const,
+      depto: 'Serviço Social - SSN',
+      cargoGestao: 'nenhum' as const,
+      ativo: true,
+    },
+  ];
+
+  const repaired = ensureUniqueDocentes(corrupted);
+  const repairedIds = repaired.map((d) => d.id);
+  assert.equal(repaired.length, 9);
+  assert.equal(new Set(repairedIds).size, 9, 'Autorreparo deve eliminar IDs duplicados DOC-WS-*');
+});
+
+test('Sincronização Planilha Mestre sem !A:AZ, fórmulas pt_BR, resize de 42 colunas e integração com planilhas vinculadas', async () => {
+  // 1. Localização de fórmulas para pt_BR vs en_US e proteção >50k chars
+  const f = `=IF(H2>65,"CRITICO, >65",IFERROR(F2/MAX(G2,1),0))`;
+  assert.equal(
+    localizeFormulaForSpreadsheetLocale(f, 'pt_BR'),
+    `=IF(H2>65;"CRITICO, >65";IFERROR(F2/MAX(G2;1);0))`
+  );
+  assert.equal(localizeFormulaForSpreadsheetLocale(f, 'en_US'), f);
+  const huge = 'X'.repeat(50500);
+  const clamped = String(sanitizeCellForSheetsUserEntered(huge, false, 'pt_BR'));
+  assert.ok(clamped.length < 50000);
+
+  // 2. Formatação evita proteções duplicadas e respeita limites da grade
+  const matrices = serializeMasterDatabaseTabs(INITIAL_STATE);
+  const sheetIdsMap: Record<string, number> = {};
+  const gridByTitle: Record<string, { rowCount: number; columnCount: number }> = {};
+  MASTER_SHEET_TABS.forEach((tab, idx) => {
+    sheetIdsMap[tab] = idx + 1;
+    gridByTitle[tab] = { rowCount: 1000, columnCount: tab === '20_MAPA_Respostas_Form' ? 42 : 26 };
+  });
+  const existingProtected = new Set<number>([1, 2, 3]);
+  const fmtReqs = buildMasterSpreadsheetFormattingRequests(sheetIdsMap, matrices, {
+    existingProtectedSheetIds: existingProtected,
+    sheetGridByTitle: gridByTitle,
+  });
+  const addedProtectedIds = fmtReqs
+    .map((r) => (r as { addProtectedRange?: { protectedRange?: { range?: { sheetId?: number } } } }).addProtectedRange?.protectedRange?.range?.sheetId)
+    .filter((id): id is number => id !== undefined);
+  assert.equal(addedProtectedIds.includes(1), false, 'Não deve duplicar proteção na aba 1');
+  assert.equal(addedProtectedIds.includes(2), false, 'Não deve duplicar proteção na aba 2');
+
+  // 3. Mock Google Sheets API v4 para testar pushMasterDatabaseToSheet e pullMasterDatabaseFromSheet
+  const recordedCalls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input.toString();
+    const method = init?.method || 'GET';
+    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
+    recordedCalls.push({ url, method, body });
+
+    if (url.includes('fields=properties(title,locale)')) {
+      return new Response(
+        JSON.stringify({
+          properties: { title: 'Planilha Mestre Teste', locale: 'pt_BR' },
+          sheets: MASTER_SHEET_TABS.map((title, idx) => ({
+            properties: {
+              sheetId: idx + 1,
+              title,
+              gridProperties: { rowCount: 1000, columnCount: 26 },
+            },
+            protectedRanges: title === '00_DASHBOARD_MESTRE' ? [{ range: { sheetId: idx + 1 } }] : [],
+          })),
+        }),
+        { status: 200 }
+      );
+    }
+    if (url.includes('fields=properties.title,sheets.properties.title')) {
+      return new Response(
+        JSON.stringify({
+          properties: { title: 'Planilha Mestre Teste' },
+          sheets: MASTER_SHEET_TABS.map((title) => ({ properties: { title } })),
+        }),
+        { status: 200 }
+      );
+    }
+    if (url.includes('/values:batchGet')) {
+      const qs = new URL(url).searchParams;
+      const requestedRanges = qs.getAll('ranges');
+      const valueRanges = requestedRanges.map((r) => {
+        const cleanTab = r.replace(/^'|'$/g, '').replace(/''/g, "'") as keyof typeof matrices;
+        return { range: r, values: matrices[cleanTab] || [] };
+      });
+      return new Response(JSON.stringify({ valueRanges }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ ok: true, replies: [] }), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const pushRes = await pushMasterDatabaseToSheet('fake-token', '1MASTER_MOCK_ID_1234', INITIAL_STATE);
+    assert.equal(pushRes.tabsWritten, 38);
+
+    // Garante que nenhuma requisição usou !A:AZ
+    assert.equal(
+      recordedCalls.some((c) => c.url.includes('A:AZ') || JSON.stringify(c.body || {}).includes('A:AZ')),
+      false,
+      'Nenhuma chamada deve enviar !A:AZ'
+    );
+
+    // Garante resize da aba 20_MAPA_Respostas_Form (42 colunas) ANTES do batchClear
+    const structCallIdx = recordedCalls.findIndex(
+      (c) => c.url.includes(':batchUpdate') && JSON.stringify(c.body || {}).includes('updateSheetProperties')
+    );
+    const clearCallIdx = recordedCalls.findIndex((c) => c.url.includes('/values:batchClear'));
+    assert.ok(structCallIdx >= 0 && clearCallIdx > structCallIdx, 'Deve expandir colunas para 42 antes do batchClear');
+    assert.ok(
+      JSON.stringify(recordedCalls[structCallIdx].body).includes('"columnCount":42'),
+      'Aba 20_MAPA_Respostas_Form deve ser redimensionada para 42 colunas'
+    );
+
+    // Garante fórmulas adaptadas para pt_BR (;) nos lotes values:batchUpdate
+    const writeCalls = recordedCalls.filter((c) => c.url.includes('/values:batchUpdate'));
+    assert.equal(writeCalls.length, 4, '38 abas devem ser gravadas em 4 lotes seguros');
+    assert.ok(
+      JSON.stringify(writeCalls[0].body).includes(`=COUNTIF('10_CAD_Docentes'!G2:G;\\"SIM\\")`),
+      'Fórmulas do Dashboard devem usar ; quando locale for pt_BR'
+    );
+
+    // Testa pullMasterDatabaseFromSheet sem !A:AZ
+    recordedCalls.length = 0;
+    const pullRes = await pullMasterDatabaseFromSheet('fake-token', '1MASTER_MOCK_ID_1234', INITIAL_STATE);
+    assert.equal(pullRes.tabsReadCount, 38);
+    assert.equal(
+      recordedCalls.some((c) => decodeURIComponent(c.url).includes('A:AZ')),
+      false,
+      'Leitura da Planilha Mestre não deve usar !A:AZ'
+    );
+    assert.equal(pullRes.nextState.alocacoesGrade.length, INITIAL_STATE.alocacoesGrade.length);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // 4. Consolidação unificada (mergeLinkedSpreadsheetsIntoState) e fluxo completo integrate/distribute
+  const mergedFromLinked = mergeLinkedSpreadsheetsIntoState(
+    INITIAL_STATE,
+    {
+      seiId: {
+        Página1: [
+          ['Número', 'Interessado', 'Tipo', 'Assunto', 'Situação'],
+          ['23069.999999/2026-01', 'Departamento SSN', 'Memorando', 'Integração Teste', 'Em análise'],
+        ],
+      },
+    },
+    'chefia@id.uff.br'
+  );
+  assert.equal(mergedFromLinked.nextState.sei[0].numero, '23069.999999/2026-01');
+  assert.ok(mergedFromLinked.importedSummaries.some((s) => s.includes('SEI')));
+
+  // Verifica que integrateAllProjectSheetsWithMaster e distributeMasterToLinkedSheets estão exportados e utilizáveis,
+  // e que MasterCode.gs inclui as rotinas bidirecionais
+  assert.equal(typeof integrateAllProjectSheetsWithMaster, 'function');
+  assert.equal(typeof distributeMasterToLinkedSheets, 'function');
+  const masterScript = buildMasterAppsScriptCode(INITIAL_STATE);
+  assert.ok(masterScript.includes('sincronizarTodasPlanilhasParaMestre'));
+  assert.ok(masterScript.includes('propagarMestreParaPlanilhasVinculadas'));
+  assert.ok(masterScript.includes("action === 'syncFromLinkedSheets'"));
+  assert.ok(masterScript.includes("action === 'pushToLinkedSheets'"));
+});
 

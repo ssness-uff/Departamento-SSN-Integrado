@@ -12,7 +12,11 @@ import {
   UnifiedOperationsState,
 } from './types';
 import { chaveNormalizada, toCodCompleto } from './normalization';
-import { canonicalizarNomeCadastro } from './unification';
+import {
+  allocateUniqueDocenteId,
+  canonicalizarNomeCadastro,
+  ensureUniqueDocentes,
+} from './unification';
 
 const MAPA_ABAS_ALIASES: Record<string, string[]> = {
   Identificacao: ['Identificacao', '03_IDENTIFICACAO', 'Identificação'],
@@ -292,25 +296,18 @@ export function parseMapaSpreadsheetTabs(
     (currentState.disciplinasExcluidas || []).map((x) => toCodCompleto(x)).filter(Boolean)
   );
 
-  // Mescla Docentes oficiais da aba Docentes sem expor SIAPE/Email (preservando cargos, exclusões e inativos locais)
+  // Mescla Docentes oficiais da aba Docentes sem expor SIAPE/Email (preservando cargos, exclusões, inativos locais e IDs únicos)
   const docMap = new Map<string, DocenteRegistro>();
-  for (const d of currentState.docentes) {
-    const canon = canonicalizarNomeCadastro(d.nome, aliases);
-    const key = chaveNormalizada(canon);
-    if (!key || excludedDocKeys.has(key)) continue;
-    const prev = docMap.get(key);
-    if (!prev) {
-      docMap.set(key, { ...d, nome: canon });
-    } else {
-      const keepInactive = prev.ativo === false || d.ativo === false;
-      docMap.set(key, {
-        ...prev,
-        nome: canon,
-        ativo: keepInactive ? false : prev.ativo && d.ativo,
-        inativoEm: prev.inativoEm || d.inativoEm,
-        motivoInativacao: prev.motivoInativacao || d.motivoInativacao,
-      });
-    }
+  const usedDocIds = new Set<string>();
+  for (const d of ensureUniqueDocentes(
+    currentState.docentes,
+    aliases,
+    currentState.docentesExcluidos
+  )) {
+    const key = chaveNormalizada(d.nome);
+    if (!key) continue;
+    docMap.set(key, d);
+    usedDocIds.add(d.id);
   }
   let docentesSheetCount = 0;
   for (const r of docRows) {
@@ -333,8 +330,9 @@ export function parseMapaSpreadsheetTabs(
         ativo: finalAtivo,
       });
     } else {
+      const prefix = isSub ? 'SUB-MAPA' : 'DOC-MAPA';
       docMap.set(key, {
-        id: `${isSub ? 'SUB' : 'DOC'}-MAPA-${docMap.size + 1}`,
+        id: allocateUniqueDocenteId(prefix, usedDocIds),
         nome: canonName,
         vinculo: isSub ? 'substituto' : 'efetivo',
         depto: 'Serviço Social - SSN',
@@ -343,8 +341,10 @@ export function parseMapaSpreadsheetTabs(
       });
     }
   }
-  const nextDocentes = Array.from(docMap.values()).sort((a, b) =>
-    a.nome.localeCompare(b.nome, 'pt-BR')
+  const nextDocentes = ensureUniqueDocentes(
+    Array.from(docMap.values()),
+    aliases,
+    currentState.docentesExcluidos
   );
 
   // Mescla catálogo de disciplinas da aba DisciplinasCatalogo (respeitando exclusões locais)

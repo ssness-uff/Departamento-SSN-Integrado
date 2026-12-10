@@ -130,6 +130,89 @@ export interface CadastrosUnificationSummary {
   detalhes: string[];
 }
 
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Aloca um ID único garantido para o prefixo informado (ex.: 'DOC-WS', 'SUB-WS', 'DOC-MAPA'),
+ * continuando sempre após o maior sufixo numérico já em uso no conjunto e pulando colisões.
+ */
+export function allocateUniqueDocenteId(prefix: string, usedIds: Set<string>): string {
+  const re = new RegExp(`^${escapeRegExp(prefix)}-(\\d+)$`);
+  let maxNum = 0;
+  for (const id of usedIds) {
+    const m = String(id || '').match(re);
+    if (m) {
+      const n = Number.parseInt(m[1], 10);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  let seq = maxNum + 1;
+  let candidate = `${prefix}-${seq}`;
+  while (usedIds.has(candidate)) {
+    seq += 1;
+    candidate = `${prefix}-${seq}`;
+  }
+  usedIds.add(candidate);
+  return candidate;
+}
+
+/**
+ * Deduplica docentes por nome canônico e garante que nenhum docente compartilhe o mesmo ID,
+ * reparando automaticamente registros legados com IDs colididos (ex.: DOC-WS-62..72).
+ */
+export function ensureUniqueDocentes(
+  docentes: DocenteRegistro[],
+  aliasMap?: Record<string, string>,
+  excludedDocentes?: string[]
+): DocenteRegistro[] {
+  const excludedDocSet = new Set(
+    (excludedDocentes || []).map((x) => chaveNormalizada(x)).filter(Boolean)
+  );
+  const dedupByName = new Map<string, DocenteRegistro>();
+
+  for (const d of docentes || []) {
+    const canon = canonicalizarNomeCadastro(d.nome, aliasMap);
+    const key = chaveNormalizada(canon);
+    if (!key || excludedDocSet.has(key) || excludedDocSet.has(chaveNormalizada(d.nome))) continue;
+    const prev = dedupByName.get(key);
+    if (!prev) {
+      dedupByName.set(key, { ...d, nome: canon });
+    } else {
+      const keepInactive =
+        prev.ativo === false ||
+        d.ativo === false ||
+        Boolean(prev.inativoEm || prev.motivoInativacao || d.inativoEm || d.motivoInativacao);
+      dedupByName.set(key, {
+        ...prev,
+        nome: canon,
+        ativo: keepInactive ? false : prev.ativo && d.ativo,
+        inativoEm: prev.inativoEm || d.inativoEm,
+        motivoInativacao: prev.motivoInativacao || d.motivoInativacao,
+        cargoDescricao: prev.cargoDescricao || d.cargoDescricao,
+        cargoGestao: prev.cargoGestao !== 'nenhum' ? prev.cargoGestao : d.cargoGestao,
+      });
+    }
+  }
+
+  const usedIds = new Set<string>();
+  const uniqueList: DocenteRegistro[] = [];
+  for (const d of dedupByName.values()) {
+    const rawId = String(d.id || '').trim();
+    if (rawId && !usedIds.has(rawId)) {
+      usedIds.add(rawId);
+      uniqueList.push(d);
+    } else {
+      const prefix = d.vinculo === 'substituto' ? 'SUB-WS' : 'DOC-WS';
+      const nextId = allocateUniqueDocenteId(prefix, usedIds);
+      uniqueList.push({ ...d, id: nextId });
+    }
+  }
+
+  return uniqueList.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
 /**
  * Unifica e deduplica APENAS os cadastros mestres (docentes, salas, disciplinas)
  * provenientes do Google Drive / Google Sheets / Google Docs, preservando integralmente
@@ -146,23 +229,14 @@ export function unifyCadastrosFromWorkspace(
   const excludedSalaKeys = new Set((state.salasExcluidas || []).map(normalizeSalaCode));
   const excludedDiscKeys = new Set((state.disciplinasExcluidas || []).map(toCodCompleto));
 
-  // 1. Docentes (deduplica por chave normalizada + aliases sem nunca importar PII/SIAPE e preservando inativos/excluídos)
+  // 1. Docentes (deduplica por chave normalizada + aliases sem nunca importar PII/SIAPE e garantindo IDs únicos)
   const docMap = new Map<string, DocenteRegistro>();
-  for (const d of state.docentes) {
-    const canon = canonicalizarNomeCadastro(d.nome, aliases);
-    const key = chaveNormalizada(canon);
+  const usedDocIds = new Set<string>();
+  for (const d of ensureUniqueDocentes(state.docentes, aliases)) {
+    const key = chaveNormalizada(d.nome);
     if (!key) continue;
-    const prev = docMap.get(key);
-    if (!prev) {
-      docMap.set(key, { ...d, nome: canon });
-    } else {
-      docMap.set(key, {
-        ...prev,
-        ativo: prev.ativo && d.ativo,
-        inativoEm: prev.inativoEm || d.inativoEm,
-        motivoInativacao: prev.motivoInativacao || d.motivoInativacao,
-      });
-    }
+    docMap.set(key, d);
+    usedDocIds.add(d.id);
   }
 
   let docentesAdicionados = 0;
@@ -209,8 +283,9 @@ export function unifyCadastrosFromWorkspace(
         docentesAtualizados += 1;
       }
     } else {
+      const prefix = vinculo === 'substituto' ? 'SUB-WS' : 'DOC-WS';
       docMap.set(key, {
-        id: `${vinculo === 'substituto' ? 'SUB' : 'DOC'}-WS-${docMap.size + 1}`,
+        id: allocateUniqueDocenteId(prefix, usedDocIds),
         nome: nomeCanon,
         vinculo,
         depto: 'Serviço Social - SSN',

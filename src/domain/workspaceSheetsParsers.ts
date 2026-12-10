@@ -27,7 +27,11 @@ import {
   chaveNormalizada,
   toCodCompleto,
 } from './normalization';
-import { canonicalizarNomeCadastro, normalizeSalaCode } from './unification';
+import {
+  allocateUniqueDocenteId,
+  canonicalizarNomeCadastro,
+  normalizeSalaCode,
+} from './unification';
 
 /**
  * Extrai o ID limpo de URLs do Google Sheets, Google Docs, Google Drive Folders ou query ?id=...
@@ -305,6 +309,8 @@ export function parseFilaOptativasMatrix(
 
   const out: FilaOptativaItem[] = [];
   const seen = new Set<string>();
+  const usedFilaIds = new Set<string>();
+  const usedDocIds = new Set<string>(currentState.docentes.map((d) => d.id).filter(Boolean));
 
   for (const r of dataRows) {
     const rawName = stripSiapeSuffix(String(r?.[0] || '').trim());
@@ -324,10 +330,23 @@ export function parseFilaOptativasMatrix(
     const codeMatch = obs.match(/SSN0*\d{3}/i);
     const cod = codeMatch ? toCodCompleto(codeMatch[0]) : prevItem?.disciplinaCodigo || 'OPT';
 
+    let filaId = prevItem?.id && !usedFilaIds.has(prevItem.id) ? prevItem.id : '';
+    if (!filaId) {
+      filaId = allocateUniqueDocenteId('FILA-WS', usedFilaIds);
+    } else {
+      usedFilaIds.add(filaId);
+    }
+
+    const fallbackDocId =
+      docMatch?.id ||
+      prevItem?.docenteId ||
+      allocateUniqueDocenteId('DOC-EXT', usedDocIds);
+    usedDocIds.add(fallbackDocId);
+
     out.push({
-      id: prevItem?.id || `FILA-WS-${out.length + 1}`,
+      id: filaId,
       ordem: out.length + 1,
-      docenteId: docMatch?.id || prevItem?.docenteId || `DOC-WS-${out.length + 1}`,
+      docenteId: fallbackDocId,
       docenteNome: docMatch?.nome || canonName,
       disciplinaCodigo: cod,
       disciplinaNome: obs || prevItem?.disciplinaNome || 'Optativa a definir',
@@ -530,11 +549,12 @@ export function parsePlanejamentoBaseTabs(
       const salaMatch = currentState.salas.find(
         (s) => s.codigo.toUpperCase() === salaNorm.toUpperCase() || s.id === salaRaw
       );
+      const docFallbackId = docMatch?.id || `DOC-EXT-${chaveNormalizada(docenteNome).slice(0, 12) || i}`;
 
       alocacoesGrade.push({
         id: `AL-WS-${sem}-${i}`,
         semestre: sem,
-        docenteId: docMatch?.id || `DOC-WS-${i}`,
+        docenteId: docFallbackId,
         docenteNome: docMatch?.nome || docenteNome,
         disciplinaCodigo: cod,
         disciplinaNome: discMatch?.nome || cod,

@@ -378,21 +378,47 @@ service cloud.firestore {
         isAllowedDomainId(domainId) &&
         isSignedIn() &&
         isValidSsnDomainSnapshot(incoming(), domainId) &&
-        isValidTimestampOnUpdate(incoming(), existing()) &&
-        incoming().domainId == existing().domainId &&
-        incoming().version == existing().version + 1 &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'version',
-          'payload',
-          'payloadSizeBytes',
-          'updatedByUid',
-          'updatedByLabel',
-          'updatedAt'
-        ]) &&
         (
-          isAdmin() ||
-          (isActiveComissao() && domainId in ['planejamento_grade', 'mapa_producao']) ||
-          (isActiveBanca() && domainId in ['concursos_selecoes', 'gedoc_patrimonio'])
+          (
+            ('createdAt' in existing()) &&
+            existing().createdAt is timestamp &&
+            ('domainId' in existing()) &&
+            isValidTimestampOnUpdate(incoming(), existing()) &&
+            incoming().domainId == existing().domainId &&
+            incoming().version == existing().version + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'version',
+              'payload',
+              'payloadSizeBytes',
+              'updatedByUid',
+              'updatedByLabel',
+              'updatedAt'
+            ]) &&
+            (
+              isAdmin() ||
+              (isActiveComissao() && domainId in ['planejamento_grade', 'mapa_producao']) ||
+              (isActiveBanca() && domainId in ['concursos_selecoes', 'gedoc_patrimonio'])
+            )
+          ) ||
+          (
+            isAdmin() &&
+            (
+              !('createdAt' in existing()) ||
+              !(existing().createdAt is timestamp) ||
+              !('domainId' in existing())
+            ) &&
+            isValidTimestampOnCreate(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'domainId',
+              'version',
+              'payload',
+              'payloadSizeBytes',
+              'updatedByUid',
+              'updatedByLabel',
+              'createdAt',
+              'updatedAt'
+            ])
+          )
         );
 
       allow delete: if isValidId(domainId) && isAdmin();

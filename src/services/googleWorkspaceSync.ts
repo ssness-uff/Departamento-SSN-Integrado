@@ -12,15 +12,78 @@ import {
   SheetIdsConfig,
   UnifiedOperationsState,
 } from '../domain/types';
-import { getMapaSheetTabNamesToFetch } from '../domain/mapaSheetsParser';
+import {
+  getMapaSheetTabNamesToFetch,
+  parseMapaSpreadsheetTabs,
+} from '../domain/mapaSheetsParser';
 import {
   extractGoogleResourceId,
+  parseAfastamentosSheetTabs,
+  parseCadastroDocentesRows,
+  parseDtsSheetTabs,
+  parseEmentasSheetTabs,
+  parseFilaOptativasMatrix,
+  parseFuncionalSheetMatrix,
+  parsePatrimonioSheetRows,
+  parsePlanejamentoBaseTabs,
+  parsePlenariasSheetTabs,
+  parseScdpSheetTabs,
+  parseSeiSheetMatrix,
   serializeDtsToMatrix,
   serializeFilaOptativasMatrix,
   serializePatrimonioToMatrix,
   serializePlanejamentoBaseTabs,
   serializeSeiToMatrix,
 } from '../domain/workspaceSheetsParsers';
+import {
+  buildMasterSpreadsheetFormattingRequests,
+  MASTER_SCHEMA_DICTIONARY,
+  MASTER_SHEET_TABS,
+  MasterSheetTabName,
+  parseMasterDatabaseTabs,
+  sanitizeCellForSheetsUserEntered,
+  serializeMasterDatabaseTabs,
+} from '../domain/masterSpreadsheet';
+import { ensureUniqueDocentes, unifyCadastrosFromWorkspace } from '../domain/unification';
+import { chaveNormalizada } from '../domain/normalization';
+import { syncEmentasFromGrade } from '../domain/integration';
+
+async function parseGoogleApiError(res: Response, actionLabel: string): Promise<Error> {
+  const errText = await res.text().catch(() => '');
+  let detail = errText;
+  try {
+    const parsed = JSON.parse(errText) as { error?: { message?: string } };
+    if (parsed?.error?.message) {
+      detail = parsed.error.message;
+    }
+  } catch {
+    // keep raw text
+  }
+  if (res.status === 401) {
+    return new Error(
+      `Sessão Google OAuth expirada (401) ao ${actionLabel}. Clique em "Conectar Google" novamente para renovar a autorização.`
+    );
+  }
+  if (res.status === 403) {
+    return new Error(
+      `Permissão negada no Google Drive/Sheets (403) ao ${actionLabel}: ${detail || 'verifique acesso de edição/escopo OAuth da conta @id.uff.br.'}`
+    );
+  }
+  return new Error(
+    `Erro ao ${actionLabel} (${res.status})${detail ? `: ${detail.slice(0, 240)}` : '.'}`
+  );
+}
+
+export function columnIndexToLetter(colCount: number): string {
+  let n = Math.max(1, Math.floor(colCount));
+  let letters = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    letters = String.fromCharCode(65 + rem) + letters;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letters;
+}
 
 function classifyDriveMime(mimeType: string): string {
   if (mimeType === 'application/vnd.google-apps.spreadsheet') return 'Google Sheets';
@@ -91,8 +154,7 @@ export async function fetchSpreadsheetTabs(
     }
   );
   if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`Não foi possível ler metadados da planilha (${res.status})${errText ? `: ${errText.slice(0, 120)}` : '.'}`);
+    throw await parseGoogleApiError(res, 'ler metadados da planilha');
   }
   const json = (await res.json()) as {
     properties?: { title?: string };
@@ -110,7 +172,8 @@ export async function readSheetRange(
   tabName: string
 ): Promise<string[][]> {
   const cleanId = extractGoogleResourceId(spreadsheetId);
-  const range = `'${tabName.replace(/'/g, "''")}'!A:Z`;
+  // Usa o nome da aba sem !A:Z para evitar erro de limite de grade (<26 cols) ou corte em abas >26 cols
+  const range = `'${tabName.replace(/'/g, "''")}'`;
   const res = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
       cleanId
@@ -120,7 +183,7 @@ export async function readSheetRange(
     }
   );
   if (!res.ok) {
-    throw new Error(`Falha ao ler aba "${tabName}" (${res.status}).`);
+    throw await parseGoogleApiError(res, `ler aba "${tabName}"`);
   }
   const json = (await res.json()) as { values?: string[][] };
   return json.values || [];
@@ -285,33 +348,66 @@ export async function syncLinkedSpreadsheets(
   return { syncedCount, details, report, rawByKey, titlesByKey };
 }
 
-async function ensureSheetTabExists(
-  accessToken: string,
-  spreadsheetId: string,
-  tabName: string
-): Promise<string[]> {
-  const cleanId = extractGoogleResourceId(spreadsheetId);
-  const meta = await fetchSpreadsheetTabs(accessToken, cleanId);
-  if (meta.tabs.includes(tabName)) return meta.tabs;
+interface SheetTabGridMeta {
+  sheetId: number;
+  title: string;
+  rowCount: number;
+  columnCount: number;
+}
 
-  const addRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(cleanId)}:batchUpdate`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        requests: [{ addSheet: { properties: { title: tabName } } }],
-      }),
-    }
+async function fetchSpreadsheetGridMeta(
+  accessToken: string,
+  cleanId: string
+): Promise<{
+  title: string;
+  locale: string;
+  tabs: SheetTabGridMeta[];
+  protectedSheetIds: Set<number>;
+}> {
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+      cleanId
+    )}?fields=properties(title,locale),sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)),protectedRanges(range(sheetId)))`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
   );
-  if (!addRes.ok) {
-    const errText = await addRes.text().catch(() => '');
-    throw new Error(`Não foi possível criar a aba "${tabName}" (${addRes.status}): ${errText}`);
+  if (!res.ok) {
+    throw await parseGoogleApiError(res, 'abrir estrutura da planilha');
   }
-  return [...meta.tabs, tabName];
+  const json = (await res.json()) as {
+    properties?: { title?: string; locale?: string };
+    sheets?: Array<{
+      properties?: {
+        sheetId?: number;
+        title?: string;
+        gridProperties?: { rowCount?: number; columnCount?: number };
+      };
+      protectedRanges?: Array<{ range?: { sheetId?: number } }>;
+    }>;
+  };
+  const protectedSheetIds = new Set<number>();
+  const tabs: SheetTabGridMeta[] = [];
+  for (const s of json.sheets || []) {
+    const props = s.properties;
+    if (props?.title && props.sheetId !== undefined) {
+      tabs.push({
+        sheetId: props.sheetId,
+        title: props.title,
+        rowCount: props.gridProperties?.rowCount || 1000,
+        columnCount: props.gridProperties?.columnCount || 26,
+      });
+    }
+    for (const pr of s.protectedRanges || []) {
+      if (pr.range?.sheetId !== undefined) {
+        protectedSheetIds.add(pr.range.sheetId);
+      }
+    }
+  }
+  return {
+    title: json.properties?.title || 'Planilha Google Sheets',
+    locale: json.properties?.locale || 'pt_BR',
+    tabs,
+    protectedSheetIds,
+  };
 }
 
 export async function writeSheetMatrix(
@@ -324,12 +420,65 @@ export async function writeSheetMatrix(
   const cleanId = extractGoogleResourceId(spreadsheetId);
   if (!cleanId) throw new Error('ID da planilha destino não configurado.');
 
-  if (createIfMissing) {
-    await ensureSheetTabExists(accessToken, cleanId, tabName);
+  const neededRows = Math.max(100, matrix.length + 20);
+  const neededCols = Math.max(
+    1,
+    matrix.reduce((max, row) => Math.max(max, row.length), 1)
+  );
+
+  const meta = await fetchSpreadsheetGridMeta(accessToken, cleanId);
+  const existing = meta.tabs.find((t) => t.title === tabName);
+  const structRequests: Array<Record<string, unknown>> = [];
+
+  if (!existing) {
+    if (!createIfMissing) {
+      throw new Error(`Aba "${tabName}" não encontrada na planilha ${cleanId}.`);
+    }
+    structRequests.push({
+      addSheet: {
+        properties: {
+          title: tabName,
+          gridProperties: {
+            rowCount: Math.max(1000, neededRows),
+            columnCount: Math.max(26, neededCols),
+          },
+        },
+      },
+    });
+  } else if (existing.rowCount < neededRows || existing.columnCount < neededCols) {
+    structRequests.push({
+      updateSheetProperties: {
+        properties: {
+          sheetId: existing.sheetId,
+          gridProperties: {
+            rowCount: Math.max(existing.rowCount, neededRows),
+            columnCount: Math.max(existing.columnCount, neededCols),
+          },
+        },
+        fields: 'gridProperties(rowCount,columnCount)',
+      },
+    });
   }
 
-  const clearRange = `'${tabName.replace(/'/g, "''")}'!A:Z`;
-  await fetch(
+  if (structRequests.length > 0) {
+    const structRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(cleanId)}:batchUpdate`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ requests: structRequests }),
+      }
+    );
+    if (!structRes.ok) {
+      throw await parseGoogleApiError(structRes, `preparar aba "${tabName}"`);
+    }
+  }
+
+  const clearRange = `'${tabName.replace(/'/g, "''")}'`;
+  const clearRes = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
       cleanId
     )}/values/${encodeURIComponent(clearRange)}:clear`,
@@ -337,6 +486,13 @@ export async function writeSheetMatrix(
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
     }
+  );
+  if (!clearRes.ok) {
+    throw await parseGoogleApiError(clearRes, `limpar aba "${tabName}"`);
+  }
+
+  const sanitizedMatrix = matrix.map((row) =>
+    row.map((cell) => sanitizeCellForSheetsUserEntered(cell, false, meta.locale))
   );
 
   const putRange = `'${tabName.replace(/'/g, "''")}'!A1`;
@@ -350,13 +506,12 @@ export async function writeSheetMatrix(
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ values: matrix }),
+      body: JSON.stringify({ values: sanitizedMatrix }),
     }
   );
 
   if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`Erro ao gravar aba "${tabName}" (${res.status}): ${errText}`);
+    throw await parseGoogleApiError(res, `gravar aba "${tabName}"`);
   }
 }
 
@@ -512,6 +667,857 @@ export async function pushMapaValidacoesToSheet(
     ]),
   ];
   await writeSheetMatrix(accessToken, cleanId, targetTab, matrix, true);
+}
+
+// ---------------------------------------------------------------------------
+// Planilha Google Mestre Única (38 Abas Relacionais · Criação, Push & Pull)
+// ---------------------------------------------------------------------------
+
+function buildUserEnteredMasterMatrix(
+  tabName: MasterSheetTabName,
+  matrix: string[][],
+  locale = 'pt_BR'
+): (string | number | boolean)[][] {
+  return matrix.map((row, rowIdx) =>
+    row.map((cell, colIdx) => {
+      if (rowIdx === 0) return sanitizeCellForSheetsUserEntered(cell, false, locale);
+      const isIntentionalFormula =
+        (tabName === '00_DASHBOARD_MESTRE' && colIdx === 3) ||
+        (tabName === '15_PLAN_Projecoes' && (colIdx === 7 || colIdx === 8)) ||
+        (tabName === '34_CONC_Candidatos_Barema' && colIdx === 13);
+      return sanitizeCellForSheetsUserEntered(cell, isIntentionalFormula, locale);
+    })
+  );
+}
+
+export interface MasterPushPreResolvedMeta {
+  locale: string;
+  sheetIdByTitle: Record<string, number>;
+  sheetGridByTitle: Record<string, { rowCount: number; columnCount: number }>;
+  existingProtectedSheetIds: Set<number>;
+}
+
+export async function createMasterDatabaseSpreadsheet(
+  accessToken: string,
+  state: UnifiedOperationsState,
+  onCreated?: (spreadsheetId: string) => void
+): Promise<{ spreadsheetId: string; spreadsheetUrl: string; title: string; tabsCount: number }> {
+  const title = `Departamento SSN Integrado — Planilha Mestre Única (${state.semestreAtivo})`;
+  const previewMatrices = serializeMasterDatabaseTabs(state);
+
+  const createRes = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      properties: {
+        title,
+        locale: 'pt_BR',
+      },
+      sheets: MASTER_SCHEMA_DICTIONARY.map((spec, index) => {
+        const rows = previewMatrices[spec.tabName] || [spec.colunas];
+        const colCount = Math.max(26, spec.colunas.length, rows[0]?.length || 1);
+        const rowCount = Math.max(1000, rows.length + 100);
+        return {
+          properties: {
+            title: spec.tabName,
+            index,
+            gridProperties: {
+              frozenRowCount: 1,
+              rowCount,
+              columnCount: colCount,
+            },
+          },
+        };
+      }),
+    }),
+  });
+
+  if (!createRes.ok) {
+    throw await parseGoogleApiError(createRes, 'criar Planilha Mestre no Google Drive');
+  }
+
+  const created = (await createRes.json()) as {
+    spreadsheetId: string;
+    spreadsheetUrl: string;
+    properties?: { title?: string; locale?: string };
+    sheets?: Array<{
+      properties?: {
+        sheetId?: number;
+        title?: string;
+        gridProperties?: { rowCount?: number; columnCount?: number };
+      };
+    }>;
+  };
+
+  onCreated?.(created.spreadsheetId);
+
+  const sheetIdByTitle: Record<string, number> = {};
+  const sheetGridByTitle: Record<string, { rowCount: number; columnCount: number }> = {};
+  for (const s of created.sheets || []) {
+    const props = s.properties;
+    if (props?.title && props.sheetId !== undefined) {
+      sheetIdByTitle[props.title] = props.sheetId;
+      sheetGridByTitle[props.title] = {
+        rowCount: props.gridProperties?.rowCount || 1000,
+        columnCount: props.gridProperties?.columnCount || 26,
+      };
+    }
+  }
+
+  const stateWithMasterId: UnifiedOperationsState = {
+    ...state,
+    sheetIds: {
+      ...state.sheetIds,
+      masterId: created.spreadsheetId,
+    },
+  };
+
+  await pushMasterDatabaseToSheet(accessToken, created.spreadsheetId, stateWithMasterId, {
+    locale: created.properties?.locale || 'pt_BR',
+    sheetIdByTitle,
+    sheetGridByTitle,
+    existingProtectedSheetIds: new Set<number>(),
+  });
+
+  return {
+    spreadsheetId: created.spreadsheetId,
+    spreadsheetUrl:
+      created.spreadsheetUrl ||
+      `https://docs.google.com/spreadsheets/d/${encodeURIComponent(created.spreadsheetId)}/edit`,
+    title: created.properties?.title || title,
+    tabsCount: MASTER_SHEET_TABS.length,
+  };
+}
+
+export async function pushMasterDatabaseToSheet(
+  accessToken: string,
+  masterSpreadsheetId: string,
+  state: UnifiedOperationsState,
+  preResolvedMeta?: MasterPushPreResolvedMeta
+): Promise<{ spreadsheetId: string; tabsWritten: number }> {
+  const cleanId = extractGoogleResourceId(masterSpreadsheetId);
+  if (!cleanId) {
+    throw new Error('Informe o ID da Planilha Google Mestre ou crie uma nova no Google Drive.');
+  }
+
+  const stateAligned: UnifiedOperationsState = {
+    ...state,
+    sheetIds: {
+      ...state.sheetIds,
+      masterId: cleanId,
+    },
+  };
+  const matrices = serializeMasterDatabaseTabs(stateAligned);
+
+  let locale = preResolvedMeta?.locale || 'pt_BR';
+  const sheetIdByTitle: Record<string, number> = preResolvedMeta
+    ? { ...preResolvedMeta.sheetIdByTitle }
+    : {};
+  const sheetGridByTitle: Record<string, { rowCount: number; columnCount: number }> = preResolvedMeta
+    ? { ...preResolvedMeta.sheetGridByTitle }
+    : {};
+  let existingProtectedSheetIds = preResolvedMeta?.existingProtectedSheetIds || new Set<number>();
+
+  if (!preResolvedMeta) {
+    const meta = await fetchSpreadsheetGridMeta(accessToken, cleanId);
+    locale = meta.locale || 'pt_BR';
+    existingProtectedSheetIds = meta.protectedSheetIds;
+    for (const tab of meta.tabs) {
+      sheetIdByTitle[tab.title] = tab.sheetId;
+      sheetGridByTitle[tab.title] = {
+        rowCount: tab.rowCount,
+        columnCount: tab.columnCount,
+      };
+    }
+  }
+
+  // 1. Garante existência e dimensões mínimas (ex.: 42 cols em 20_MAPA_Respostas_Form) ANTES de limpar/gravar
+  const structRequests: Array<Record<string, unknown>> = [];
+  const resizeTargets: Array<{ tabName: MasterSheetTabName; rowCount: number; columnCount: number }> = [];
+
+  for (const spec of MASTER_SCHEMA_DICTIONARY) {
+    const rows = matrices[spec.tabName] || [spec.colunas];
+    const neededCols = Math.max(26, spec.colunas.length, rows[0]?.length || 1);
+    const neededRows = Math.max(100, rows.length + 50);
+    const currentId = sheetIdByTitle[spec.tabName];
+
+    if (currentId === undefined) {
+      structRequests.push({
+        addSheet: {
+          properties: {
+            title: spec.tabName,
+            gridProperties: {
+              frozenRowCount: 1,
+              rowCount: Math.max(1000, neededRows),
+              columnCount: neededCols,
+            },
+          },
+        },
+      });
+      sheetGridByTitle[spec.tabName] = {
+        rowCount: Math.max(1000, neededRows),
+        columnCount: neededCols,
+      };
+    } else {
+      const currGrid = sheetGridByTitle[spec.tabName] || { rowCount: 1000, columnCount: 26 };
+      if (currGrid.rowCount < neededRows || currGrid.columnCount < neededCols) {
+        const nextRows = Math.max(currGrid.rowCount, neededRows);
+        const nextCols = Math.max(currGrid.columnCount, neededCols);
+        structRequests.push({
+          updateSheetProperties: {
+            properties: {
+              sheetId: currentId,
+              gridProperties: {
+                frozenRowCount: 1,
+                rowCount: nextRows,
+                columnCount: nextCols,
+              },
+            },
+            fields: 'gridProperties(frozenRowCount,rowCount,columnCount)',
+          },
+        });
+        resizeTargets.push({ tabName: spec.tabName, rowCount: nextRows, columnCount: nextCols });
+      }
+    }
+  }
+
+  if (structRequests.length > 0) {
+    const structRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(cleanId)}:batchUpdate`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ requests: structRequests }),
+      }
+    );
+    if (!structRes.ok) {
+      throw await parseGoogleApiError(structRes, 'ajustar abas e colunas da Planilha Mestre');
+    }
+    const structJson = (await structRes.json().catch(() => ({}))) as {
+      replies?: Array<{ addSheet?: { properties?: { sheetId?: number; title?: string } } }>;
+    };
+    for (const rep of structJson.replies || []) {
+      const props = rep.addSheet?.properties;
+      if (props?.title && props.sheetId !== undefined) {
+        sheetIdByTitle[props.title] = props.sheetId;
+      }
+    }
+    for (const rt of resizeTargets) {
+      sheetGridByTitle[rt.tabName] = { rowCount: rt.rowCount, columnCount: rt.columnCount };
+    }
+  }
+
+  // 2. Limpar conteúdo das 38 abas usando o nome exato da aba (sem !A:AZ para nunca violar limite de 26 cols)
+  const rangesToClear = MASTER_SHEET_TABS.map((t) => `'${t.replace(/'/g, "''")}'`);
+  const clearRes = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(cleanId)}/values:batchClear`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ranges: rangesToClear }),
+    }
+  );
+  if (!clearRes.ok) {
+    throw await parseGoogleApiError(clearRes, 'limpar abas da Planilha Mestre');
+  }
+
+  // 3. Gravar as 38 matrizes em lotes seguros (10 abas/chamada) com fórmulas adaptadas ao locale da planilha
+  const writeChunkSize = 10;
+  for (let i = 0; i < MASTER_SHEET_TABS.length; i += writeChunkSize) {
+    const chunk = MASTER_SHEET_TABS.slice(i, i + writeChunkSize);
+    const valueData = chunk.map((tabName) => ({
+      range: `'${tabName.replace(/'/g, "''")}'!A1`,
+      values: buildUserEnteredMasterMatrix(tabName, matrices[tabName], locale),
+    }));
+
+    const writeRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(cleanId)}/values:batchUpdate`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          valueInputOption: 'USER_ENTERED',
+          data: valueData,
+        }),
+      }
+    );
+    if (!writeRes.ok) {
+      throw await parseGoogleApiError(
+        writeRes,
+        `gravar dados na Planilha Mestre (lote ${Math.floor(i / writeChunkSize) + 1})`
+      );
+    }
+  }
+
+  // 4. Aplicar formatação institucional, dropdowns de enum e proteções não duplicadas
+  const formatRequests = buildMasterSpreadsheetFormattingRequests(sheetIdByTitle, matrices, {
+    existingProtectedSheetIds,
+    sheetGridByTitle,
+  });
+  if (formatRequests.length > 0) {
+    const fmtRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(cleanId)}:batchUpdate`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ requests: formatRequests }),
+      }
+    );
+    if (!fmtRes.ok && (fmtRes.status === 401 || fmtRes.status === 403)) {
+      throw await parseGoogleApiError(fmtRes, 'aplicar formatação da Planilha Mestre');
+    }
+  }
+
+  return { spreadsheetId: cleanId, tabsWritten: MASTER_SHEET_TABS.length };
+}
+
+export async function pullMasterDatabaseFromSheet(
+  accessToken: string,
+  masterSpreadsheetId: string,
+  currentState: UnifiedOperationsState
+): Promise<{
+  nextState: UnifiedOperationsState;
+  title: string;
+  tabsReadCount: number;
+}> {
+  const cleanId = extractGoogleResourceId(masterSpreadsheetId);
+  if (!cleanId) {
+    throw new Error('Informe o ID da Planilha Google Mestre antes de restaurar.');
+  }
+  const meta = await fetchSpreadsheetTabs(accessToken, cleanId);
+  const existingMasterTabs = MASTER_SHEET_TABS.filter((tab) => meta.tabs.includes(tab));
+  if (existingMasterTabs.length === 0) {
+    throw new Error(
+      `A planilha "${meta.title}" não possui abas no padrão da Planilha Mestre (00_DASHBOARD_MESTRE .. 37_PAT_Lista_Compras).`
+    );
+  }
+
+  const rawTabs: Record<string, string[][]> = {};
+  const chunkSize = 10;
+  for (let i = 0; i < existingMasterTabs.length; i += chunkSize) {
+    const chunk = existingMasterTabs.slice(i, i + chunkSize);
+    // Usa o nome da aba sem !A:AZ para ler qualquer largura de colunas (26, 42 ou mais) sem erro de grid
+    const params = chunk
+      .map((t) => `ranges=${encodeURIComponent(`'${t.replace(/'/g, "''")}'`)}`)
+      .join('&');
+    const res = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+        cleanId
+      )}/values:batchGet?${params}`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+    if (!res.ok) {
+      throw await parseGoogleApiError(res, 'ler abas da Planilha Mestre');
+    }
+    const json = (await res.json()) as {
+      valueRanges?: Array<{ range?: string; values?: string[][] }>;
+    };
+    chunk.forEach((tabName, idx) => {
+      rawTabs[tabName] = json.valueRanges?.[idx]?.values || [];
+    });
+  }
+
+  const parsedState = parseMasterDatabaseTabs(rawTabs, {
+    ...currentState,
+    sheetIds: {
+      ...currentState.sheetIds,
+      masterId: cleanId,
+    },
+  });
+  const nextState: UnifiedOperationsState = {
+    ...parsedState,
+    docentes: ensureUniqueDocentes(
+      parsedState.docentes,
+      parsedState.docenteAliasMap,
+      parsedState.docentesExcluidos
+    ),
+  };
+
+  return {
+    nextState,
+    title: meta.title,
+    tabsReadCount: existingMasterTabs.length,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Integração Unificada: Planilhas do Projeto <-> Plataforma <-> Planilha Mestre
+// ---------------------------------------------------------------------------
+
+export function mergeLinkedSpreadsheetsIntoState(
+  currentState: UnifiedOperationsState,
+  rawByKey: FullWorkspacePullResult['rawByKey'],
+  actorEmail?: string | null
+): {
+  nextState: UnifiedOperationsState;
+  importedSummaries: string[];
+} {
+  let next: UnifiedOperationsState = { ...currentState };
+  const importedSummaries: string[] = [];
+
+  // 1. Mapa de Produção
+  const mapaRaw = rawByKey.mapaId;
+  if (mapaRaw && Object.keys(mapaRaw).length > 0) {
+    const parsedMapa = parseMapaSpreadsheetTabs(mapaRaw, next);
+    if (parsedMapa.abasLidas.length > 0) {
+      next = { ...next, ...parsedMapa.patch };
+      importedSummaries.push(
+        `Mapa (${parsedMapa.counts.respostas} resp., ${parsedMapa.semestreRecomendado || next.semestreAtivo})`
+      );
+    }
+  }
+
+  // 2. Cadastro de Docentes Planejamento (Zero-PII)
+  const cadRaw = rawByKey.cadId;
+  if (cadRaw) {
+    const firstRows = Object.values(cadRaw)[0] || [];
+    const docsCad = parseCadastroDocentesRows(firstRows, next.docenteAliasMap);
+    if (docsCad.length > 0) {
+      const unified = unifyCadastrosFromWorkspace(next, {
+        origem: 'Google Sheets',
+        docentes: docsCad,
+      });
+      next = unified.nextState;
+      importedSummaries.push(`Cadastro (${docsCad.length} doc.)`);
+    }
+  }
+
+  // 2b. Cadastro Auxiliar GEDOC (Zero-PII)
+  const gedocRaw = rawByKey.gedocDocentesId;
+  if (gedocRaw) {
+    const firstRows = Object.values(gedocRaw)[0] || [];
+    const docsGedoc = parseCadastroDocentesRows(firstRows, next.docenteAliasMap);
+    if (docsGedoc.length > 0) {
+      const unified = unifyCadastrosFromWorkspace(next, {
+        origem: 'Google Sheets',
+        docentes: docsGedoc,
+      });
+      next = unified.nextState;
+      importedSummaries.push(`GEDOC Docentes (${docsGedoc.length} doc.)`);
+    }
+  }
+
+  // 3. Base Integrada do Planejamento
+  const baseRaw = rawByKey.baseId;
+  if (baseRaw && Object.keys(baseRaw).length > 0) {
+    const parsedBase = parsePlanejamentoBaseTabs(baseRaw, next);
+    next = {
+      ...next,
+      semestreStatus: parsedBase.semestreStatus,
+      salas: parsedBase.salas,
+      ...(parsedBase.hasAulasTab && parsedBase.alocacoesGrade.length > 0
+        ? { alocacoesGrade: parsedBase.alocacoesGrade }
+        : {}),
+    };
+    if (parsedBase.alocacoesGrade.length > 0) {
+      importedSummaries.push(`Grade Base (${parsedBase.alocacoesGrade.length} aulas)`);
+    }
+  }
+
+  // 4. Fila de Optativas
+  const filaRaw = rawByKey.filaId;
+  if (filaRaw) {
+    const firstRows = Object.values(filaRaw)[0] || [];
+    const parsedFila = parseFilaOptativasMatrix(firstRows, next);
+    if (parsedFila.length > 0) {
+      next = { ...next, filaOptativas: parsedFila };
+      importedSummaries.push(`Fila Optativas (${parsedFila.length})`);
+    }
+  }
+
+  // 5. Afastamentos
+  const afastRaw = rawByKey.afastId;
+  if (afastRaw && Object.keys(afastRaw).length > 0) {
+    const parsedAfast = parseAfastamentosSheetTabs(afastRaw, next.docenteAliasMap);
+    if (parsedAfast.length > 0) {
+      next = { ...next, afastamentos: parsedAfast };
+      importedSummaries.push(`Afastamentos (${parsedAfast.length})`);
+    }
+  }
+
+  // 6. Patrimônio & Compras
+  const patRaw = rawByKey.patrimonioId;
+  if (patRaw) {
+    const firstRows = Object.values(patRaw)[0] || [];
+    const parsedPat = parsePatrimonioSheetRows(firstRows);
+    if (parsedPat.bens.length > 0 || parsedPat.compras.length > 0) {
+      next = {
+        ...next,
+        ...(parsedPat.bens.length > 0 ? { patrimonioBens: parsedPat.bens } : {}),
+        ...(parsedPat.compras.length > 0 ? { patrimonioCompras: parsedPat.compras } : {}),
+      };
+      importedSummaries.push(
+        `Patrimônio (${parsedPat.bens.length} bens, ${parsedPat.compras.length} compras)`
+      );
+    }
+  }
+
+  // 7. SEI & SCDP
+  const seiRaw = rawByKey.seiId;
+  if (seiRaw) {
+    const firstRows = Object.values(seiRaw)[0] || [];
+    const parsedSei = parseSeiSheetMatrix(firstRows);
+    if (parsedSei.length > 0) {
+      next = { ...next, sei: parsedSei };
+      importedSummaries.push(`SEI (${parsedSei.length})`);
+    }
+  }
+  const scdpRaw = rawByKey.scdpId;
+  if (scdpRaw && Object.keys(scdpRaw).length > 0) {
+    const parsedScdp = parseScdpSheetTabs(scdpRaw, next.docenteAliasMap);
+    if (parsedScdp.length > 0) {
+      next = { ...next, scdp: parsedScdp };
+      importedSummaries.push(`SCDP (${parsedScdp.length})`);
+    }
+  }
+
+  // 8. DTS
+  const dtsRaw = rawByKey.dtsId;
+  if (dtsRaw && Object.keys(dtsRaw).length > 0) {
+    const parsedDts = parseDtsSheetTabs(dtsRaw);
+    if (parsedDts.length > 0) {
+      next = { ...next, dtsPublicacoes: parsedDts };
+      importedSummaries.push(`DTS (${parsedDts.length})`);
+    }
+  }
+
+  // 9. Plenárias (preserva metadados locais de desligamento/inativação)
+  const plenRaw = rawByKey.plenariasId;
+  if (plenRaw && Object.keys(plenRaw).length > 0) {
+    const parsedPlen = parsePlenariasSheetTabs(plenRaw, next.docenteAliasMap);
+    if (Object.keys(parsedPlen).length > 0) {
+      const mergedPlen = { ...next.plenarias };
+      for (const [yrKey, incomingPlen] of Object.entries(parsedPlen)) {
+        const prevYear = next.plenarias[yrKey];
+        if (!prevYear) {
+          mergedPlen[yrKey] = incomingPlen;
+        } else {
+          const prevByDoc = new Map(
+            prevYear.docentes.map((pd) => [chaveNormalizada(pd.nome), pd])
+          );
+          mergedPlen[yrKey] = {
+            ...incomingPlen,
+            docentes: incomingPlen.docentes.map((pd) => {
+              const prevDoc = prevByDoc.get(chaveNormalizada(pd.nome));
+              return prevDoc
+                ? {
+                    ...pd,
+                    inativoEm: prevDoc.inativoEm,
+                    inativoDesdeData: prevDoc.inativoDesdeData,
+                    motivoInativacao: prevDoc.motivoInativacao,
+                    presencas: { ...pd.presencas, ...prevDoc.presencas },
+                  }
+                : pd;
+            }),
+          };
+        }
+      }
+      next = { ...next, plenarias: mergedPlen };
+      importedSummaries.push(`Plenárias (${Object.keys(parsedPlen).length} anos)`);
+    }
+  }
+
+  // 10. Ementas & Funcional
+  const emRaw = rawByKey.ementasId;
+  if (emRaw && Object.keys(emRaw).length > 0) {
+    const parsedEm = parseEmentasSheetTabs(emRaw, next.ementas, next.docenteAliasMap);
+    if (parsedEm.length > 0) {
+      next = { ...next, ementas: parsedEm };
+      importedSummaries.push(`Ementas (${parsedEm.length})`);
+    }
+  }
+  const syncedEm = syncEmentasFromGrade(
+    next.ementas,
+    next.alocacoesGrade,
+    next.semestreAtivo,
+    next.docenteAliasMap
+  );
+  if (syncedEm.adicionadas > 0) {
+    next = { ...next, ementas: syncedEm.nextEmentas };
+  }
+
+  const funcRaw = rawByKey.funcionalId;
+  if (funcRaw) {
+    const firstRows = Object.values(funcRaw)[0] || [];
+    const parsedFunc = parseFuncionalSheetMatrix(firstRows, next.docenteAliasMap);
+    if (parsedFunc.length > 0) {
+      next = { ...next, funcional: parsedFunc };
+      importedSummaries.push(`Funcional (${parsedFunc.length})`);
+    }
+  }
+
+  next = {
+    ...next,
+    docentes: ensureUniqueDocentes(next.docentes, next.docenteAliasMap, next.docentesExcluidos),
+    atividadesRecentes: [
+      {
+        id: `ACT-SYNC-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        regra: 'Sincronização Real · Google Sheets',
+        detalhe:
+          importedSummaries.length > 0
+            ? `Hidratados: ${importedSummaries.join(' · ')}`
+            : 'Planilhas vinculadas lidas sem novos registros tabulares.',
+        ator: actorEmail || 'ssn.ess@id.uff.br',
+        modulo: 'workspace',
+      },
+      ...next.atividadesRecentes.slice(0, 19),
+    ],
+  };
+
+  return { nextState: next, importedSummaries };
+}
+
+export async function integrateAllProjectSheetsWithMaster(
+  accessToken: string,
+  currentState: UnifiedOperationsState,
+  actorEmail?: string | null,
+  onMasterCreated?: (spreadsheetId: string) => void
+): Promise<{
+  nextState: UnifiedOperationsState;
+  syncResult: FullWorkspacePullResult;
+  importedSummaries: string[];
+  masterSpreadsheetId: string;
+  masterCreated: boolean;
+  tabsWritten: number;
+}> {
+  const syncResult = await syncLinkedSpreadsheets(accessToken, currentState.sheetIds);
+  const { nextState: consolidatedState, importedSummaries } = mergeLinkedSpreadsheetsIntoState(
+    currentState,
+    syncResult.rawByKey,
+    actorEmail
+  );
+
+  const existingMasterId = extractGoogleResourceId(consolidatedState.sheetIds.masterId || '');
+  let masterSpreadsheetId = existingMasterId;
+  let masterCreated = false;
+  let tabsWritten: number = MASTER_SHEET_TABS.length;
+
+  if (existingMasterId) {
+    const pushed = await pushMasterDatabaseToSheet(
+      accessToken,
+      existingMasterId,
+      consolidatedState
+    );
+    masterSpreadsheetId = pushed.spreadsheetId;
+    tabsWritten = pushed.tabsWritten;
+  } else {
+    const created = await createMasterDatabaseSpreadsheet(
+      accessToken,
+      consolidatedState,
+      onMasterCreated
+    );
+    masterSpreadsheetId = created.spreadsheetId;
+    tabsWritten = created.tabsCount;
+    masterCreated = true;
+  }
+
+  const finalState: UnifiedOperationsState = {
+    ...consolidatedState,
+    sheetIds: {
+      ...consolidatedState.sheetIds,
+      masterId: masterSpreadsheetId,
+    },
+    atividadesRecentes: [
+      {
+        id: `ACT-INT-MASTER-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        regra: 'Integração Completa · Planilhas ↔ Planilha Mestre',
+        detalhe: `${syncResult.syncedCount}/${syncResult.report.length} planilhas consolidadas e ${tabsWritten} abas atualizadas na Planilha Mestre (${masterSpreadsheetId}).`,
+        ator: actorEmail || 'ssn.ess@id.uff.br',
+        modulo: 'workspace',
+      },
+      ...consolidatedState.atividadesRecentes.slice(0, 19),
+    ],
+  };
+
+  return {
+    nextState: finalState,
+    syncResult,
+    importedSummaries,
+    masterSpreadsheetId,
+    masterCreated,
+    tabsWritten,
+  };
+}
+
+export interface MasterDistributionItemResult {
+  key: keyof SheetIdsConfig;
+  label: string;
+  spreadsheetId: string;
+  ok: boolean;
+  detail: string;
+}
+
+export async function distributeMasterToLinkedSheets(
+  accessToken: string,
+  state: UnifiedOperationsState
+): Promise<{
+  results: MasterDistributionItemResult[];
+  createdBaseId?: string;
+}> {
+  const results: MasterDistributionItemResult[] = [];
+  let createdBaseId: string | undefined;
+
+  const baseId = extractGoogleResourceId(state.sheetIds.baseId || '');
+  try {
+    const baseRes = await pushPlanejamentoBaseToSheet(accessToken, baseId, state);
+    if (baseRes.created) createdBaseId = baseRes.spreadsheetId;
+    results.push({
+      key: 'baseId',
+      label: 'Planejamento Base (Aulas, Semestres, Salas, Checklist)',
+      spreadsheetId: baseRes.spreadsheetId,
+      ok: true,
+      detail: `${state.alocacoesGrade.length} aulas gravadas`,
+    });
+  } catch (err) {
+    results.push({
+      key: 'baseId',
+      label: 'Planejamento Base',
+      spreadsheetId: baseId,
+      ok: false,
+      detail: err instanceof Error ? err.message : 'Falha ao gravar Base',
+    });
+  }
+
+  const filaId = extractGoogleResourceId(state.sheetIds.filaId || '');
+  if (filaId) {
+    try {
+      await pushFilaOptativasToSheet(accessToken, filaId, state.filaOptativas);
+      results.push({
+        key: 'filaId',
+        label: 'Fila de Optativas',
+        spreadsheetId: filaId,
+        ok: true,
+        detail: `${state.filaOptativas.length} docentes gravados`,
+      });
+    } catch (err) {
+      results.push({
+        key: 'filaId',
+        label: 'Fila de Optativas',
+        spreadsheetId: filaId,
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Falha ao gravar Fila',
+      });
+    }
+  }
+
+  const mapaId = extractGoogleResourceId(state.sheetIds.mapaId || '');
+  if (mapaId) {
+    try {
+      await pushMapaValidacoesToSheet(
+        accessToken,
+        mapaId,
+        state.mapaEntregas || [],
+        state.semestreAtivo
+      );
+      results.push({
+        key: 'mapaId',
+        label: 'Mapa de Produção (Validações)',
+        spreadsheetId: mapaId,
+        ok: true,
+        detail: 'Validações atualizadas (Zero-PII)',
+      });
+    } catch (err) {
+      results.push({
+        key: 'mapaId',
+        label: 'Mapa de Produção (Validações)',
+        spreadsheetId: mapaId,
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Falha ao gravar Mapa',
+      });
+    }
+  }
+
+  const patrimonioId = extractGoogleResourceId(state.sheetIds.patrimonioId || '');
+  if (patrimonioId) {
+    try {
+      await pushPatrimonioToSheet(
+        accessToken,
+        patrimonioId,
+        state.patrimonioBens || [],
+        state.patrimonioCompras || []
+      );
+      results.push({
+        key: 'patrimonioId',
+        label: 'Patrimônio & Compras',
+        spreadsheetId: patrimonioId,
+        ok: true,
+        detail: `${(state.patrimonioBens || []).length} bens / ${(state.patrimonioCompras || []).length} compras`,
+      });
+    } catch (err) {
+      results.push({
+        key: 'patrimonioId',
+        label: 'Patrimônio & Compras',
+        spreadsheetId: patrimonioId,
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Falha ao gravar Patrimônio',
+      });
+    }
+  }
+
+  const seiId = extractGoogleResourceId(state.sheetIds.seiId || '');
+  if (seiId) {
+    try {
+      await pushSeiToSheet(accessToken, seiId, state.sei);
+      results.push({
+        key: 'seiId',
+        label: 'Processos SEI',
+        spreadsheetId: seiId,
+        ok: true,
+        detail: `${state.sei.length} processos gravados`,
+      });
+    } catch (err) {
+      results.push({
+        key: 'seiId',
+        label: 'Processos SEI',
+        spreadsheetId: seiId,
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Falha ao gravar SEI',
+      });
+    }
+  }
+
+  const dtsId = extractGoogleResourceId(state.sheetIds.dtsId || '');
+  if (dtsId) {
+    try {
+      await pushDtsToSheet(accessToken, dtsId, state.dtsPublicacoes || []);
+      results.push({
+        key: 'dtsId',
+        label: 'DTSs & Comissões',
+        spreadsheetId: dtsId,
+        ok: true,
+        detail: `${(state.dtsPublicacoes || []).length} DTSs gravadas`,
+      });
+    } catch (err) {
+      results.push({
+        key: 'dtsId',
+        label: 'DTSs & Comissões',
+        spreadsheetId: dtsId,
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Falha ao gravar DTS',
+      });
+    }
+  }
+
+  return { results, createdBaseId };
 }
 
 export async function writeChecklistsToSpreadsheet(

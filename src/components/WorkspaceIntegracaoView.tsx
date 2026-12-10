@@ -6,6 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   Copy,
+  Database,
   Download,
   ExternalLink,
   FilePlus2,
@@ -15,6 +16,7 @@ import {
   GitMerge,
   RefreshCw,
   ShieldCheck,
+  Table,
   UploadCloud,
 } from 'lucide-react';
 import JSZip from 'jszip';
@@ -28,7 +30,17 @@ import {
   SheetIdsConfig,
   UnifiedOperationsState,
 } from '../domain/types';
-import { UNIFIED_APPS_SCRIPT_CODE } from '../domain/appsScriptTemplates';
+import {
+  buildMasterAppsScriptCode,
+  UNIFIED_APPS_SCRIPT_CODE,
+} from '../domain/appsScriptTemplates';
+import {
+  buildMasterSpreadsheetSchemaExport,
+  MASTER_SCHEMA_DICTIONARY,
+  MASTER_SHEET_TABS,
+  serializeMasterDatabaseTabs,
+  SYSTEM_DECISIONS_CATALOG,
+} from '../domain/masterSpreadsheet';
 import { APPS_SCRIPT_REGISTRY } from '../domain/legacyModules';
 import {
   buildGoogleResourceUrl,
@@ -37,7 +49,7 @@ import {
   WorkspaceResourceKind,
 } from '../domain/workspaceSheetsParsers';
 import { LinkedSheetSyncReportItem } from '../services/googleWorkspaceSync';
-import { sanitizeHttpUrl } from '../utils/security';
+import { escapeCsvCell, sanitizeHttpUrl } from '../utils/security';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { ManuaisVivosView } from './ManuaisVivosView';
 
@@ -67,6 +79,11 @@ interface WorkspaceIntegracaoViewProps {
   onRequestPushSei?: () => void;
   onRequestPushDts?: () => void;
   onRequestPushMapa?: () => void;
+  onRequestCreateMasterSheet?: () => void;
+  onRequestPushMasterSheet?: () => void;
+  onRequestPullMasterSheet?: () => void;
+  onRequestIntegrateAllToMaster?: () => void;
+  onRequestDistributeMasterToLinked?: () => void;
   onReadGoogleDoc: (documentId: string) => void;
   onRequestCreateGoogleDoc: (title: string, bodyText: string) => void;
   onRequestAppendGoogleDoc: (documentId: string, docTitle: string, textToAppend: string) => void;
@@ -91,6 +108,7 @@ const SHEET_FIELDS: Array<{
   desc: string;
   kind: WorkspaceResourceKind;
 }> = [
+  { key: 'masterId', label: 'Planilha Google Mestre Única (38 Abas · Centro SSN)', desc: 'Banco de dados relacional completo, regras/decisões, backup integral e backend Apps Script', kind: 'sheet' },
   { key: 'mapaId', label: 'Mapa de Produção Docente (Projeto 1)', desc: 'Respostas do formulário (46 entregues / pendentes), disciplinas, optativas e extensão', kind: 'sheet' },
   { key: 'baseId', label: 'Base Integrada do Planejamento (Projeto 2)', desc: 'Grade horária (Aulas), Semestres, Salas e ChecklistOperacional', kind: 'sheet' },
   { key: 'filaId', label: 'Fila de Interesse em Optativas (Planejamento)', desc: 'Ordem da fila rotativa de optativas e histórico por docente', kind: 'sheet' },
@@ -136,6 +154,11 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
   onRequestPushSei,
   onRequestPushDts,
   onRequestPushMapa,
+  onRequestCreateMasterSheet,
+  onRequestPushMasterSheet,
+  onRequestPullMasterSheet,
+  onRequestIntegrateAllToMaster,
+  onRequestDistributeMasterToLinked,
   onReadGoogleDoc,
   onRequestCreateGoogleDoc,
   onRequestAppendGoogleDoc,
@@ -159,9 +182,10 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
     setInternalSubTab(t);
     onSubTabChange?.(t);
   };
-  const [linkTargetKey, setLinkTargetKey] = useState<keyof SheetIdsConfig>('baseId');
+  const [linkTargetKey, setLinkTargetKey] = useState<keyof SheetIdsConfig>('masterId');
   const [docIdInput, setDocIdInput] = useState('');
   const [appendText, setAppendText] = useState('');
+  const [showMasterSchema, setShowMasterSchema] = useState(false);
 
   const appOrigin =
     typeof window !== 'undefined' && window.location?.origin
@@ -169,6 +193,8 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
       : 'https://departamento-ssn-integrado.uff.br';
 
   const targetKind = getWorkspaceResourceKind(linkTargetKey);
+  const masterCodeGs = React.useMemo(() => buildMasterAppsScriptCode(state), [state]);
+  const masterMatrices = React.useMemo(() => serializeMasterDatabaseTabs(state), [state]);
 
   const handleCopyAppsScript = async () => {
     try {
@@ -179,18 +205,39 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
     }
   };
 
+  const handleCopyMasterAppsScript = async () => {
+    try {
+      await navigator.clipboard.writeText(masterCodeGs);
+      onNotify('Backend Apps Script Mestre (MasterCode.gs) copiado para a área de transferência.');
+    } catch {
+      onNotify('Não foi possível copiar automaticamente.');
+    }
+  };
+
   const handleExportBundleZip = async () => {
     const zip = new JSZip();
     zip.file('Code.gs', UNIFIED_APPS_SCRIPT_CODE);
+    zip.file('MasterCode.gs', masterCodeGs);
+    zip.file('schema_planilha_mestre.json', JSON.stringify(buildMasterSpreadsheetSchemaExport(state), null, 2));
     zip.file('departamento_ssn_estado.json', JSON.stringify(state, null, 2));
+    const folder = zip.folder('planilha_mestre_abas');
+    if (folder) {
+      for (const tabName of MASTER_SHEET_TABS) {
+        const rows = masterMatrices[tabName] || [];
+        const csvBody = rows
+          .map((row) => row.map((cell) => escapeCsvCell(cell)).join(';'))
+          .join('\r\n');
+        folder.file(`${tabName}.csv`, `\uFEFF${csvBody}`);
+      }
+    }
     const blob = await zip.generateAsync({ type: 'blob' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `departamento_ssn_workspace_${state.semestreAtivo}.zip`;
+    a.download = `departamento_ssn_planilha_mestre_${state.semestreAtivo}.zip`;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify('Pacote ZIP com Code.gs e estado da plataforma exportado.');
+    onNotify(`Pacote Mestre exportado com ${MASTER_SHEET_TABS.length} abas CSV, MasterCode.gs e schema JSON.`);
   };
 
   const handleCreateOperationalSummaryDoc = () => {
@@ -234,6 +281,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
 
   const formatFieldLabelShort = (key: keyof SheetIdsConfig): string => {
     const map: Partial<Record<keyof SheetIdsConfig, string>> = {
+      masterId: 'Planilha Mestre (38 Abas)',
       mapaId: 'Planilha Mapa',
       baseId: 'Planilha Base',
       filaId: 'Planilha Fila Optativas',
@@ -312,8 +360,18 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   Conecte sua conta institucional <span className="font-semibold">@id.uff.br</span> para importar dados reais de todas as planilhas vinculadas e gravar alterações de volta no Google Sheets com confirmação prévia.
                 </p>
                 {syncStatusMessage && (
-                  <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#245A1F] dark:text-[#A9C78B]">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <div
+                    className={`mt-2 inline-flex items-center gap-1.5 text-xs font-semibold ${
+                      /^erro/i.test(syncStatusMessage.trim())
+                        ? 'text-red-700 dark:text-red-300'
+                        : 'text-[#245A1F] dark:text-[#A9C78B]'
+                    }`}
+                  >
+                    {/^erro/i.test(syncStatusMessage.trim()) ? (
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    )}
                     <span>{syncStatusMessage}</span>
                   </div>
                 )}
@@ -517,6 +575,191 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
               )}
             </div>
           </div>
+
+          {/* Planilha Google Mestre Única (38 Abas Relacionais · Centro de Informações SSN & Apps Script) */}
+          <div className="rounded-xl border-2 border-[#245A1F]/40 bg-[var(--paper-1)] p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">
+                  <Database className="w-3.5 h-3.5" />
+                  <span>Banco de Dados Relacional Único · Zero Perda de Dados · Zero-PII</span>
+                </div>
+                <h3 className="font-serif-editorial text-lg font-semibold text-[var(--ink-0)]">
+                  Planilha Google Mestre do Projeto ({MASTER_SHEET_TABS.length} Abas &amp; {SYSTEM_DECISIONS_CATALOG.length} Regras de Sistema)
+                </h3>
+                <p className="text-xs text-[var(--ink-2)] max-w-3xl">
+                  Consolida todas as abas, decisões arquiteturais, chaves RBAC (SHA-256), aliases/exclusões, cadastros mestres, grade, Mapa, SEI, SCDP, DTS, Plenárias, Concursos (8 fases / 55 itens), GEDOC (18 espécies) e Patrimônio (Sala 516 / Chefia) em uma única Planilha Google integrável via Apps Script (<code className="font-mono-code">MasterCode.gs</code>) e pronta como backup integral ou base de novos projetos.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCopyMasterAppsScript}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copiar MasterCode.gs</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportBundleZip}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[#111D13] text-white hover:opacity-90 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Exportar Pacote Mestre (.zip)</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center">
+              <input
+                type="text"
+                aria-label="ID ou URL da Planilha Google Mestre"
+                value={state.sheetIds.masterId || ''}
+                onChange={(e) => onUpdateSheetId('masterId', e.target.value)}
+                placeholder="Cole aqui o ID ou URL da Planilha Mestre Única ou crie automaticamente no seu Drive..."
+                className="flex-1 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 text-xs font-mono-code text-[var(--ink-0)]"
+              />
+              {extractGoogleResourceId(state.sheetIds.masterId || '') && (
+                <a
+                  href={sanitizeHttpUrl(
+                    buildGoogleResourceUrl('masterId', state.sheetIds.masterId || ''),
+                    '#'
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[#245A1F]/40 bg-[#EBF0E8]/70 dark:bg-[#193B16]/40 text-[#111D13] dark:text-[#DCE9DC] hover:underline whitespace-nowrap"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Abrir Planilha Mestre</span>
+                </a>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {onRequestIntegrateAllToMaster && (
+                  <button
+                    type="button"
+                    onClick={onRequestIntegrateAllToMaster}
+                    disabled={!hasToken || isSyncingSheets}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#0F2E12] text-[#F7ECC8] border border-[#D4A017]/60 hover:bg-[#193B16] disabled:opacity-50 cursor-pointer"
+                  >
+                    <GitMerge className="w-3.5 h-3.5 text-[#D4A017]" />
+                    <span>Integrar Todas as Planilhas → Planilha Mestre</span>
+                  </button>
+                )}
+                {onRequestDistributeMasterToLinked && (
+                  <button
+                    type="button"
+                    onClick={onRequestDistributeMasterToLinked}
+                    disabled={!hasToken || isSyncingSheets}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-[#245A1F] bg-[var(--paper-0)] text-[#245A1F] dark:text-[#A9C78B] hover:bg-[var(--paper-2)] disabled:opacity-50 cursor-pointer"
+                  >
+                    <ArrowUpFromLine className="w-3.5 h-3.5" />
+                    <span>Propagar Mestre → Planilhas do Projeto</span>
+                  </button>
+                )}
+                {onRequestCreateMasterSheet && (
+                  <button
+                    type="button"
+                    onClick={onRequestCreateMasterSheet}
+                    disabled={!hasToken}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-50 cursor-pointer"
+                  >
+                    <FilePlus2 className="w-3.5 h-3.5" />
+                    <span>Criar Planilha Mestre no Drive (38 Abas)</span>
+                  </button>
+                )}
+                {onRequestPushMasterSheet && (
+                  <button
+                    type="button"
+                    onClick={onRequestPushMasterSheet}
+                    disabled={!hasToken || !extractGoogleResourceId(state.sheetIds.masterId || '')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] disabled:opacity-50 cursor-pointer"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    <span>Atualizar Planilha Mestre</span>
+                  </button>
+                )}
+                {onRequestPullMasterSheet && (
+                  <button
+                    type="button"
+                    onClick={onRequestPullMasterSheet}
+                    disabled={!hasToken || !extractGoogleResourceId(state.sheetIds.masterId || '')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] disabled:opacity-50 cursor-pointer"
+                  >
+                    <ArrowDownToLine className="w-3.5 h-3.5" />
+                    <span>Restaurar da Planilha Mestre</span>
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowMasterSchema((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--paper-2)] cursor-pointer"
+              >
+                <Table className="w-3.5 h-3.5" />
+                <span>
+                  {showMasterSchema
+                    ? 'Ocultar Dicionário das 38 Abas'
+                    : `Inspecionar Esquema Relacional (${MASTER_SCHEMA_DICTIONARY.length} Abas)`}
+                </span>
+              </button>
+            </div>
+
+            {showMasterSchema && (
+              <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3 space-y-2">
+                <div className="text-[11px] font-semibold text-[var(--ink-1)]">
+                  Mapa Linha por Linha &amp; Coluna por Coluna · 1 Entidade por Aba ({MASTER_SCHEMA_DICTIONARY.length} Tabelas)
+                </div>
+                <div className="max-h-72 overflow-y-auto">
+                  <table className="w-full text-left text-[11px] tabular-nums">
+                    <thead>
+                      <tr className="border-b border-[var(--hairline)] text-[var(--ink-2)]">
+                        <th className="py-1.5 pr-2 font-semibold">Aba Google Sheets</th>
+                        <th className="py-1.5 pr-2 font-semibold">PK / FKs</th>
+                        <th className="py-1.5 pr-2 font-semibold">Domínio Firestore</th>
+                        <th className="py-1.5 pr-2 font-semibold text-right">Cols</th>
+                        <th className="py-1.5 font-semibold text-right">Registros</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--hairline)]">
+                      {MASTER_SCHEMA_DICTIONARY.map((spec) => {
+                        const rowCount = Math.max(0, (masterMatrices[spec.tabName]?.length || 1) - 1);
+                        return (
+                          <tr key={spec.tabName} className="hover:bg-[var(--paper-1)]">
+                            <td className="py-1.5 pr-2 font-mono-code font-semibold text-[var(--ink-0)]">
+                              {spec.tabName}
+                              <div className="font-sans font-normal text-[10px] text-[var(--ink-2)] truncate max-w-xs">
+                                {spec.entidadeTs}
+                              </div>
+                            </td>
+                            <td className="py-1.5 pr-2 text-[var(--ink-2)]">
+                              <span className="font-mono-code text-[10px] text-[var(--ink-0)]">PK: {spec.chavePrimaria}</span>
+                              {spec.chavesEstrangeiras !== '—' && (
+                                <div className="text-[10px] truncate max-w-[220px]" title={spec.chavesEstrangeiras}>
+                                  FK: {spec.chavesEstrangeiras}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-1.5 pr-2 font-mono-code text-[10px] text-[#245A1F] dark:text-[#A9C78B]">
+                              {spec.dominioFirestore}
+                            </td>
+                            <td className="py-1.5 pr-2 text-right font-mono-code">{spec.colunas.length}</td>
+                            <td className="py-1.5 text-right font-mono-code font-semibold">{rowCount}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+
 
           {/* Bidirectional Workspace Sync Protection Summary */}
           <div className="rounded-xl border border-[#3F7A2E]/35 bg-[#EBF0E8]/60 dark:bg-[#193B16]/45 p-4 flex flex-col sm:flex-row sm:items-start gap-3 text-xs">

@@ -803,6 +803,7 @@ export const INITIAL_STATE: UnifiedOperationsState = {
     { id: 'ACT-03', timestamp: '2026-11-29T15:10:00Z', regra: 'Manual Vivo · Checklist', detalhe: 'Checklist CHK-09 concluído após fechamento da ata da Plenária de Novembro.', ator: 'Secretaria SSN', modulo: 'workspace' },
   ],
   sheetIds: {
+    masterId: '',
     mapaId: '1-ULd2TdpL9HvHGBjFxXqLpX24g937_KvAe_0D4q1KKE',
     filaId: '1L_toe7u8uQ0WOJdlBlW0a7rjc1Z-WFXhlG0T5X3ABOo',
     afastId: '1w8u73hRY5AENtAqACp_PnP95goT8CTQYhBE5EHKQ9aE',
