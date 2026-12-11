@@ -20,6 +20,11 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import JSZip from 'jszip';
+import geminiMdRaw from '../../GEMINI.md?raw';
+import modulosDadosMdRaw from '../../MODULOS_E_DADOS.md?raw';
+import designUxMdRaw from '../../DESIGN_UX.md?raw';
+import agentsMdRaw from '../../AGENTS.md?raw';
+import envExampleRaw from '../../.env.example?raw';
 import {
   ChecklistItem,
   DriveWorkspaceFile,
@@ -214,6 +219,21 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
     }
   };
 
+  const triggerZipBlobDownload = (blob: Blob, filename: string) => {
+    const zipBlob = new Blob([blob], { type: 'application/zip' });
+    const url = URL.createObjectURL(zipBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    window.setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 2000);
+  };
+
   const handleExportBundleZip = async () => {
     const zip = new JSZip();
     zip.file('Code.gs', UNIFIED_APPS_SCRIPT_CODE);
@@ -230,14 +250,37 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
         folder.file(`${tabName}.csv`, `\uFEFF${csvBody}`);
       }
     }
-    const blob = await zip.generateAsync({ type: 'blob' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `departamento_ssn_planilha_mestre_${state.semestreAtivo}.zip`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const blob = await zip.generateAsync({
+      type: 'blob',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 9 },
+    });
+    triggerZipBlobDownload(blob, `departamento_ssn_planilha_mestre_${state.semestreAtivo}.zip`);
     onNotify(`Pacote Mestre exportado com ${MASTER_SHEET_TABS.length} abas CSV, MasterCode.gs e schema JSON.`);
+  };
+
+  const handleExportAntigravityDocsZip = async () => {
+    try {
+      const zip = new JSZip();
+      zip.file('GEMINI.md', geminiMdRaw);
+      zip.file('MODULOS_E_DADOS.md', modulosDadosMdRaw);
+      zip.file('DESIGN_UX.md', designUxMdRaw);
+      zip.file('AGENTS.md', agentsMdRaw);
+      zip.file('.env.example', envExampleRaw);
+      const blob = await zip.generateAsync({
+        type: 'blob',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 9 },
+      });
+      triggerZipBlobDownload(blob, 'antigravity_migracao_ssn.zip');
+      onNotify('Pacote antigravity_migracao_ssn.zip (5 documentos) baixado com sucesso.');
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? `Falha ao gerar ZIP: ${err.message}`
+          : 'Falha ao gerar o arquivo ZIP dos documentos Antigravity.'
+      );
+    }
   };
 
   const handleCreateOperationalSummaryDoc = () => {
@@ -608,6 +651,14 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Exportar Pacote Mestre (.zip)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportAntigravityDocsZip}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Docs Antigravity (.zip)</span>
                 </button>
               </div>
             </div>
