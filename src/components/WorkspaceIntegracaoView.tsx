@@ -20,11 +20,15 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import JSZip from 'jszip';
+import promptHydrogenMdRaw from '../../PROMPT_MESTRE_HYDROGEN.md?raw';
 import geminiMdRaw from '../../GEMINI.md?raw';
 import modulosDadosMdRaw from '../../MODULOS_E_DADOS.md?raw';
 import designUxMdRaw from '../../DESIGN_UX.md?raw';
 import agentsMdRaw from '../../AGENTS.md?raw';
 import envExampleRaw from '../../.env.example?raw';
+import firestoreRulesRaw from '../../firestore.rules?raw';
+import firebaseBlueprintRaw from '../../firebase-blueprint.json?raw';
+import firebaseConfigRaw from '../../firebase-applet-config.json?raw';
 import {
   ChecklistItem,
   DriveWorkspaceFile,
@@ -236,10 +240,25 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
 
   const handleExportBundleZip = async () => {
     const zip = new JSZip();
+    zip.file('PROMPT_MESTRE_HYDROGEN.md', promptHydrogenMdRaw);
     zip.file('Code.gs', UNIFIED_APPS_SCRIPT_CODE);
     zip.file('MasterCode.gs', masterCodeGs);
     zip.file('schema_planilha_mestre.json', JSON.stringify(buildMasterSpreadsheetSchemaExport(state), null, 2));
     zip.file('departamento_ssn_estado.json', JSON.stringify(state, null, 2));
+    const docsFolder = zip.folder('documentacao_transposicao');
+    if (docsFolder) {
+      docsFolder.file('GEMINI.md', geminiMdRaw);
+      docsFolder.file('MODULOS_E_DADOS.md', modulosDadosMdRaw);
+      docsFolder.file('DESIGN_UX.md', designUxMdRaw);
+      docsFolder.file('AGENTS.md', agentsMdRaw);
+      docsFolder.file('.env.example', envExampleRaw);
+    }
+    const cloudFolder = zip.folder('firestore_nuvem_compartilhada');
+    if (cloudFolder) {
+      cloudFolder.file('firestore.rules', firestoreRulesRaw);
+      cloudFolder.file('firebase-blueprint.json', firebaseBlueprintRaw);
+      cloudFolder.file('firebase-applet-config.json', firebaseConfigRaw);
+    }
     const folder = zip.folder('planilha_mestre_abas');
     if (folder) {
       for (const tabName of MASTER_SHEET_TABS) {
@@ -256,24 +275,27 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
       compressionOptions: { level: 9 },
     });
     triggerZipBlobDownload(blob, `departamento_ssn_planilha_mestre_${state.semestreAtivo}.zip`);
-    onNotify(`Pacote Mestre exportado com ${MASTER_SHEET_TABS.length} abas CSV, MasterCode.gs e schema JSON.`);
+    onNotify(`Pacote Mestre Hydrogen exportado (${MASTER_SHEET_TABS.length} abas CSV, MasterCode.gs, Firestore e Prompt Mestre).`);
   };
 
   const handleExportAntigravityDocsZip = async () => {
     try {
       const zip = new JSZip();
+      zip.file('PROMPT_MESTRE_HYDROGEN.md', promptHydrogenMdRaw);
       zip.file('GEMINI.md', geminiMdRaw);
       zip.file('MODULOS_E_DADOS.md', modulosDadosMdRaw);
       zip.file('DESIGN_UX.md', designUxMdRaw);
       zip.file('AGENTS.md', agentsMdRaw);
       zip.file('.env.example', envExampleRaw);
+      zip.file('firestore.rules', firestoreRulesRaw);
+      zip.file('firebase-blueprint.json', firebaseBlueprintRaw);
       const blob = await zip.generateAsync({
         type: 'blob',
         compression: 'DEFLATE',
         compressionOptions: { level: 9 },
       });
       triggerZipBlobDownload(blob, 'antigravity_migracao_ssn.zip');
-      onNotify('Pacote antigravity_migracao_ssn.zip (5 documentos) baixado com sucesso.');
+      onNotify('Pacote antigravity_migracao_ssn.zip (Prompt Hydrogen + Docs + Firestore) baixado com sucesso.');
     } catch (err) {
       onNotify(
         err instanceof Error

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <base target="_top" />
+  <title>Departamento SSN Integrado · UFF / ESS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Source+Serif+4:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: ['selector', '[data-theme="dark"]'],
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+            serif: ['Source Serif 4', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --deep-moss: #0F2E12;
+      --hunter-green: #245A1F;
+      --forest-green: #3F7A2E;
+      --leaf-green: #6E9A47;
+      --tea-green: #A9C78B;
+      --gold: #D4A017;
+      --gold-soft: #F7ECC8;
+
+      --paper-0: #F3F6F1;
+      --paper-1: #FFFFFF;
+      --paper-2: #EBF0E8;
+      --ink-0: #111D13;
+      --ink-1: #2F4032;
+      --ink-2: #586A5B;
+      --hairline: rgba(15, 46, 18, 0.09);
+
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    [data-theme="dark"] {
+      --paper-0: #0D1510;
+      --paper-1: #142018;
+      --paper-2: #1A291F;
+      --ink-0: #EEF4EE;
+      --ink-1: #C7D7C9;
+      --ink-2: #92A896;
+      --hairline: rgba(169, 199, 139, 0.14);
+      --gold-soft: rgba(212, 160, 23, 0.18);
+    }
+
+    html {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--paper-0);
+      color: var(--ink-0);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--paper-0);
+      color: var(--ink-0);
+      overflow-x: hidden;
+    }
+
+    h1, h2, .font-serif-editorial {
+      font-family: 'Source Serif 4', Georgia, serif;
+      text-wrap: balance;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Botanical Dark Rail & Curved Active Cutout */
+    .botanical-rail {
+      background: linear-gradient(180deg, #0F2E12 0%, #194219 52%, #133516 100%);
+      color: #ECF3EC;
+    }
+
+    .nav-item {
+      position: relative;
+      transition: transform 180ms var(--ease-out), background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .nav-item:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    @media (min-width: 1024px) {
+      .nav-item.on {
+        background-color: var(--paper-0);
+        color: var(--ink-0);
+        border-top-left-radius: 9999px;
+        border-bottom-left-radius: 9999px;
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+        margin-right: -1px;
+      }
+
+      .nav-item.on::before,
+      .nav-item.on::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        width: 18px;
+        height: 18px;
+        pointer-events: none;
+      }
+
+      .nav-item.on::before {
+        top: -18px;
+        background: radial-gradient(circle at 0 0, transparent 18px, var(--paper-0) 18.5px);
+      }
+
+      .nav-item.on::after {
+        bottom: -18px;
+        background: radial-gradient(circle at 0 18px, transparent 18px, var(--paper-0) 18.5px);
+      }
+    }
+
+    /* Motion & Accessibility */
+    @keyframes modalSettle {
+      from { opacity: 0; transform: scale(0.96) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes toastEnter {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .animate-modal-settle {
+      animation: modalSettle 190ms var(--ease-out) both;
+    }
+
+    .animate-toast-enter {
+      animation: toastEnter 200ms var(--ease-out) both;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    /* Concursos Explainer & Amber Card */
+    .conc-explainer {
+      background: linear-gradient(135deg, rgba(212, 160, 23, 0.12), rgba(36, 90, 31, 0.05));
+      border: 1px solid rgba(212, 160, 23, 0.35);
+      border-left: 4px solid #D4A017;
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    /* A4 Print Preview Sheet (.ssn-pp) */
+    #ssn-print-stage {
+      display: none;
+    }
+
+    .ssn-pp-h {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      border-bottom: 2px solid #173D2B;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+
+    .ssn-pp-t {
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #173D2B;
+    }
+
+    .ssn-pp-s {
+      font-size: 10px;
+      color: #4A5D4D;
+      margin-top: 2px;
+    }
+
+    .ssn-pp-m {
+      font-size: 9.5px;
+      color: #4A5D4D;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .ssn-pp-sec-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #173D2B;
+      border-bottom: 1.5px solid #D4A017;
+      padding-bottom: 3px;
+      margin: 12px 0 6px;
+    }
+
+    .ssn-pp table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+      font-size: 10px;
+    }
+
+    .ssn-pp th,
+    .ssn-pp td {
+      border: 1px solid #CFD8CC;
+      padding: 5px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .ssn-pp th {
+      background: #173D2B;
+      color: #FFFFFF;
+      font-weight: 600;
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      border-color: #122F21;
+    }
+
+    .ssn-pp td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ssn-pp-f {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 8px;
+      border-top: 2px solid #D4A017;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: #4A5D4D;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #111d13 !important;
+      }
+      .no-print, #app, #modal-root, #toast-root {
+        display: none !important;
+      }
+      #ssn-print-stage {
+        display: block !important;
+        padding: 0;
+        margin: 0;
+      }
+    }
+
+    /* Scrollbar refinada */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(15, 46, 18, 0.2); border-radius: 999px; }
+    [data-theme="dark"] ::-webkit-scrollbar-thumb { background: rgba(169, 199, 139, 0.25); }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <div id="app"
+       data-mode="<?= typeof INITIAL_MODE !== 'undefined' ? INITIAL_MODE : 'hub' ?>"
+       data-role="<?= typeof INITIAL_ROLE !== 'undefined' ? INITIAL_ROLE : 'departamento' ?>">
+    <div class="min-h-screen flex items-center justify-center p-6">
+      <div class="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] px-8 py-6 text-center shadow-sm max-w-md">
+        <div class="text-xs font-bold uppercase tracking-widest text-[var(--forest-green)]">UFF / ESS · SSN Integrado</div>
+        <div class="mt-2 font-serif-editorial text-xl font-bold text-[var(--ink-0)]">Conectando aos 12 Bancos de Dados…</div>
+        <p class="mt-1 text-xs text-[var(--ink-2)]">Carregando estado institucional na Planilha Google Mestre.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="ssn-print-stage" class="ssn-pp"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 max-w-md no-print"></div>
+
+  <script type="application/json" id="ssn-gas-session"><?!= typeof SESSION_JSON !== 'undefined' ? SESSION_JSON : '{}' ?></script>
+  <script type="application/json" id="ssn-gas-bootstrap"><?!= typeof BOOTSTRAP_JSON !== 'undefined' ? BOOTSTRAP_JSON : 'null' ?></script>
+
+  <?!= include('JavaScript'); ?>
+</body>
+</html>
