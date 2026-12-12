@@ -14,6 +14,28 @@ function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
+function autorizarPermissoesSSN() {
+  var email = '';
+  try {
+    email = Session.getActiveUser().getEmail() || '';
+  } catch (e) {}
+  var rootName = DriveApp.getRootFolder().getName();
+  var ss = getOrCreateMasterSpreadsheet_();
+  var docsReady = typeof DocumentApp !== 'undefined';
+  var fetchReady = typeof UrlFetchApp !== 'undefined';
+  var res = {
+    ok: true,
+    email: email,
+    spreadsheetId: ss.getId(),
+    spreadsheetUrl: ss.getUrl(),
+    driveRoot: rootName,
+    docsReady: docsReady,
+    urlFetchReady: fetchReady
+  };
+  Logger.log('Permissões SSN verificadas: ' + JSON.stringify(res));
+  return res;
+}
+
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('🏛️ Departamento SSN (12 Bancos)')
@@ -42,12 +64,16 @@ function abrirPainelGestaoUi() {
   abrirHtmlDialog_('gestao-manual', 'departamento', 'Painel de Gestão & Manuais Vivos · SSN/UFF');
 }
 
+function safeJsonForHtml_(obj) {
+  return JSON.stringify(obj).replace(/<\//g, '<\\/');
+}
+
 function abrirHtmlDialog_(mode, role, title) {
   var tmpl = HtmlService.createTemplateFromFile('Index');
   tmpl.INITIAL_MODE = mode || 'hub';
   tmpl.INITIAL_ROLE = role || 'departamento';
-  tmpl.SESSION_JSON = JSON.stringify(getSessionContext());
-  tmpl.BOOTSTRAP_JSON = JSON.stringify(dbReadAll12Databases());
+  tmpl.SESSION_JSON = safeJsonForHtml_(getSessionContext());
+  tmpl.BOOTSTRAP_JSON = safeJsonForHtml_(dbReadAll12Databases());
   var output = tmpl.evaluate().setWidth(1440).setHeight(900);
   SpreadsheetApp.getUi().showModalDialog(output, title);
 }
@@ -146,8 +172,8 @@ function doGet(e) {
     var tmpl = HtmlService.createTemplateFromFile('Index');
     tmpl.INITIAL_MODE = mode;
     tmpl.INITIAL_ROLE = role;
-    tmpl.SESSION_JSON = JSON.stringify(getSessionContext());
-    tmpl.BOOTSTRAP_JSON = JSON.stringify(dbReadAll12Databases());
+    tmpl.SESSION_JSON = safeJsonForHtml_(getSessionContext());
+    tmpl.BOOTSTRAP_JSON = safeJsonForHtml_(dbReadAll12Databases());
 
     return tmpl.evaluate()
       .setTitle('Departamento SSN Integrado · UFF / ESS')
@@ -287,7 +313,7 @@ function submitFormularioDocente(payload) {
       enviadoEm: now
     };
 
-    dbCreate('DB05', db5Record);
+    dbCreate('DB05', db5Record, true);
     dbCreate('DB05', {
       id: generateUniqueRecordId_('ENT'),
       tipo_registro: 'ENTREGA_VALIDACAO',
@@ -299,7 +325,7 @@ function submitFormularioDocente(payload) {
       cargoOutro: String(data.cargoOutro || ''),
       licencaProxSem: String(data.licencaProxSem || 'Não'),
       enviadoEm: now
-    });
+    }, true);
     dbCreate('DB06', {
       tipo_registro: 'AUDIT_LOG',
       semestre: sem,
@@ -308,7 +334,8 @@ function submitFormularioDocente(payload) {
       subtipo_ou_aba: 'DB05_Mapa_Formularios',
       turno_ou_operacao: 'INSERT',
       detalhe_ou_obs: 'Resposta registrada com Zero-PII' + (isSegSem ? ' e regra .2 ativa' : '')
-    });
+    }, true);
+    SpreadsheetApp.flush();
 
     return { ok: true, id: respId, savedAt: now, isSegundoSemestre: isSegSem };
   } finally {

@@ -17,7 +17,28 @@ function getMasterSpreadsheet_() {
       return SpreadsheetApp.openById(SSN_BOOTSTRAP_CONFIG.MASTER_SHEET_ID);
     } catch (e) {}
   }
-  return SpreadsheetApp.getActiveSpreadsheet();
+  try {
+    var savedId = PropertiesService.getScriptProperties().getProperty('SSN_MASTER_SPREADSHEET_ID');
+    if (savedId) {
+      return SpreadsheetApp.openById(savedId);
+    }
+  } catch (e2) {}
+  try {
+    var active = SpreadsheetApp.getActiveSpreadsheet();
+    if (active) return active;
+  } catch (e3) {}
+  return null;
+}
+
+function getOrCreateMasterSpreadsheet_() {
+  var existing = getMasterSpreadsheet_();
+  if (existing) return existing;
+  var created = SpreadsheetApp.create('Departamento SSN Integrado — 12 Bancos de Dados');
+  try {
+    PropertiesService.getScriptProperties().setProperty('SSN_MASTER_SPREADSHEET_ID', created.getId());
+  } catch (e) {}
+  Logger.log('Nova Planilha Mestre criada automaticamente (script standalone): ' + created.getUrl());
+  return created;
 }
 
 function getDbSpecByKeyOrName_(dbKeyOrName) {
@@ -131,9 +152,9 @@ function dbRead(dbKeyOrName, filterObj) {
   return { ok: true, dbKey: spec.key, tabName: spec.tabName, columns: headers, rows: rows };
 }
 
-function dbCreate(dbKeyOrName, recordObj) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+function dbCreate(dbKeyOrName, recordObj, skipLock) {
+  var lock = skipLock ? null : LockService.getScriptLock();
+  if (lock) lock.waitLock(20000);
   try {
     var ss = getMasterSpreadsheet_();
     var spec = getDbSpecByKeyOrName_(dbKeyOrName);
@@ -157,11 +178,11 @@ function dbCreate(dbKeyOrName, recordObj) {
 
     var targetRow = Math.max(2, sh.getLastRow() + 1);
     sh.getRange(targetRow, 1, 1, spec.columns.length).setValues([rowArr]);
-    SpreadsheetApp.flush();
+    if (!skipLock) SpreadsheetApp.flush();
 
     return { ok: true, dbKey: spec.key, tabName: spec.tabName, id: input.id, row: targetRow, record: input };
   } finally {
-    lock.releaseLock();
+    if (lock) lock.releaseLock();
   }
 }
 
@@ -232,7 +253,7 @@ function dbDelete(dbKeyOrName, recordId, logicalOnly) {
       if (String(ids[i][0] || '').trim() === pk) {
         if (logicalOnly && spec.key === 'DB07') {
           sh.getRange(i + 2, 13, 1, 1).setValue('SIM');
-          sh.getRange(i + 2, 16, 1, 1).setValue(new Date().toISOString());
+          sh.getRange(i + 2, 17, 1, 1).setValue(new Date().toISOString());
           SpreadsheetApp.flush();
           return { ok: true, mode: 'logical_archive', id: pk };
         }

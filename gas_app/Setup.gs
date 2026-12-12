@@ -258,54 +258,91 @@ function localizeFormula_(formula, locale) {
 function inicializarBancosDeDados() {
   var lock = LockService.getScriptLock();
   lock.waitLock(28000);
+  var step = 'inicio';
   try {
-    var ss = getMasterSpreadsheet_();
-    if (!ss) throw new Error('Planilha Google Mestre não encontrada.');
+    step = 'obter_planilha_mestre';
+    var ss = getOrCreateMasterSpreadsheet_();
+    if (!ss) throw new Error('Planilha Google Mestre não encontrada ou inacessível.');
     var locale = ss.getSpreadsheetLocale() || 'pt_BR';
     var created = [];
     var existing = [];
 
     for (var i = 0; i < SSN_12_DATABASES_SCHEMA.length; i++) {
       var spec = SSN_12_DATABASES_SCHEMA[i];
+      step = 'criar_aba_' + spec.tabName;
       var sh = ss.getSheetByName(spec.tabName);
       if (!sh) {
-        sh = ss.insertSheet(spec.tabName, i);
+        try {
+          sh = ss.insertSheet(spec.tabName, Math.min(i, ss.getSheets().length));
+        } catch (insertErr) {
+          sh = ss.insertSheet(spec.tabName);
+        }
         created.push(spec.tabName);
       } else {
         existing.push(spec.tabName);
       }
 
-      if (sh.getLastRow() === 0) {
+      step = 'cabecalho_' + spec.tabName;
+      if (sh.getLastRow() <= 1) {
         sh.getRange(1, 1, 1, spec.columns.length).setValues([spec.columns]);
       }
 
-      sh.setFrozenRows(1);
-      var headerRange = sh.getRange(1, 1, 1, spec.columns.length);
-      headerRange
-        .setBackground(spec.headerColor)
-        .setFontColor(spec.headerFont)
-        .setFontWeight('bold')
-        .setHorizontalAlignment('left');
+      step = 'formatar_' + spec.tabName;
+      try {
+        sh.setFrozenRows(1);
+        sh.getRange(1, 1, 1, spec.columns.length)
+          .setBackground(spec.headerColor)
+          .setFontColor(spec.headerFont)
+          .setFontWeight('bold')
+          .setHorizontalAlignment('left');
 
-      for (var c = 1; c <= spec.columns.length; c++) {
-        sh.setColumnWidth(c, c === 1 ? 140 : (c >= spec.columns.length - 1 ? 165 : 185));
+        if (typeof sh.setColumnWidths === 'function') {
+          sh.setColumnWidths(1, spec.columns.length, 180);
+        } else {
+          for (var c = 1; c <= spec.columns.length; c++) {
+            sh.setColumnWidth(c, 180);
+          }
+        }
+      } catch (fmtErr) {
+        Logger.log('Aviso de formatação em ' + spec.tabName + ': ' + fmtErr);
       }
 
-      var enums = spec.enums || [];
-      for (var e = 0; e < enums.length; e++) {
-        var dv = enums[e];
-        var rule = SpreadsheetApp.newDataValidation()
-          .requireValueInList(dv.values, true)
-          .setAllowInvalid(true)
-          .build();
-        sh.getRange(2, dv.col, 300, 1).setDataValidation(rule);
+      step = 'validacao_' + spec.tabName;
+      try {
+        var enums = spec.enums || [];
+        var maxRows = Math.min(300, Math.max(10, sh.getMaxRows() - 1));
+        for (var e = 0; e < enums.length; e++) {
+          var dv = enums[e];
+          var rule = SpreadsheetApp.newDataValidation()
+            .requireValueInList(dv.values, true)
+            .setAllowInvalid(true)
+            .build();
+          sh.getRange(2, dv.col, maxRows, 1).setDataValidation(rule);
+        }
+      } catch (dvErr) {
+        Logger.log('Aviso de validação em ' + spec.tabName + ': ' + dvErr);
       }
     }
 
+    step = 'popular_seeds_12_bancos';
     popularSeedsIniciais12Bancos_(ss, locale);
+
+    step = 'limpar_aba_padrao_vazia';
+    try {
+      if (ss.getSheets().length > SSN_12_DATABASES_SCHEMA.length) {
+        ['Página1', 'Sheet1', 'Planilha1'].forEach(function (defName) {
+          var defSh = ss.getSheetByName(defName);
+          if (defSh && defSh.getLastRow() === 0 && ss.getSheets().length > 1) {
+            ss.deleteSheet(defSh);
+          }
+        });
+      }
+    } catch (cleanErr) {}
+
+    step = 'flush_final';
     SpreadsheetApp.flush();
 
-    return {
+    var result = {
       ok: true,
       databasesCount: SSN_12_DATABASES_SCHEMA.length,
       created: created,
@@ -315,6 +352,12 @@ function inicializarBancosDeDados() {
       spreadsheetUrl: ss.getUrl(),
       initializedAt: new Date().toISOString()
     };
+    Logger.log('✅ Inicialização concluída: ' + JSON.stringify(result));
+    return result;
+  } catch (err) {
+    var msg = 'Falha na etapa [' + step + ']: ' + (err && err.message ? err.message : String(err));
+    Logger.log('❌ ' + msg);
+    throw new Error(msg);
   } finally {
     lock.releaseLock();
   }
@@ -396,6 +439,27 @@ function getDefaultConcursoFasesCompact_() {
   ];
 }
 
+function writeSeedIfEmpty_(ss, dbKey, rows) {
+  if (!rows || !rows.length) return 0;
+  var spec = getDbSpecByKeyOrName_(dbKey);
+  if (!spec) throw new Error('Schema não encontrado para seed: ' + dbKey);
+  var sh = ss.getSheetByName(spec.tabName);
+  if (!sh || sh.getLastRow() > 1) return 0;
+  var expectedCols = spec.columns.length;
+  var normalized = [];
+  for (var r = 0; r < rows.length; r++) {
+    var src = rows[r] || [];
+    var row = src.slice(0, expectedCols);
+    while (row.length < expectedCols) row.push('');
+    for (var c = 0; c < expectedCols; c++) {
+      if (row[c] === undefined || row[c] === null) row[c] = '';
+    }
+    normalized.push(row);
+  }
+  sh.getRange(2, 1, normalized.length, expectedCols).setValues(normalized);
+  return normalized.length;
+}
+
 function popularSeedsIniciais12Bancos_(ss, locale) {
   var now = new Date().toISOString();
 
@@ -429,7 +493,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
     aliases.forEach(function (a) {
       rows01.push([a[0], 'ALIAS_DOCENTE', a[1], a[2], 'canonical', '', '', '', '', '', 'NAO', now, now]);
     });
-    sh01.getRange(2, 1, rows01.length, 13).setValues(rows01);
+    writeSeedIfEmpty_(ss, 'DB01', rows01);
   }
 
   // DB02_Cadastros_Mestres (Todos os 59 Docentes Zero-PII, 41 Disciplinas, 18 Salas, 5 Regras CH, 4 Membros)
@@ -578,7 +642,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
     rows02.push(['MND-02', 'MEMBRO_NAO_DOCENTE', 'Carlos Eduardo Mendonça', 'Secretário de Comissão', 'Servidor', 'Secretaria Administrativa SSN/ESS', '', 'SIM', '', '', '{}', now, now]);
     rows02.push(['MND-03', 'MEMBRO_NAO_DOCENTE', 'Heloísa Martins', 'Membro Externo Titular', 'Externo', 'FSS/UERJ', '', 'SIM', '', '', '{}', now, now]);
     rows02.push(['MND-04', 'MEMBRO_NAO_DOCENTE', 'Luiz Antônio Valente Filho', 'Membro Titular (Servidor)', 'Servidor', 'ESS/UFF · Administração', '', 'SIM', '', '', '{}', now, now]);
-    sh02.getRange(2, 1, rows02.length, 13).setValues(rows02);
+    writeSeedIfEmpty_(ss, 'DB02', rows02);
   }
 
   // DB03_Planejamento_Grade (Quadro 2026.2 + Projeções com fórmulas vivas)
@@ -603,7 +667,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['PRJ-01', 'PROJECAO', '2026.2', '', '', 'SSN00298', 'Introdução ao Serviço Social-A', '', '', '', 'Noite', '4', '', 72, 1, localizeFormula_('=ROUND(N17/MAX(1,O17),0)', locale), localizeFormula_('=IF(P17>65,"CRITICO >65/TURMA",IF(P17>=60,"ATENCAO >=60","OK"))', locale), 'NAO', '1N', '', now, now],
       ['PRJ-02', 'PROJECAO', '2026.2', '', '', 'SSN00321', 'Universidade e Produção do Conhecimento', '', '', '', 'Tarde', '4', '', 61, 1, localizeFormula_('=ROUND(N18/MAX(1,O18),0)', locale), localizeFormula_('=IF(P18>65,"CRITICO >65/TURMA",IF(P18>=60,"ATENCAO >=60","OK"))', locale), 'NAO', '1V', '', now, now]
     ];
-    sh03.getRange(2, 1, rows03.length, 22).setValues(rows03);
+    writeSeedIfEmpty_(ss, 'DB03', rows03);
   }
 
   // DB04_Optativas_Afastamentos
@@ -620,7 +684,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['AF-02', 'AFASTAMENTO', '2026', 'Valeria Rosa Bicudo', 'Licença Capacitação', '2026-08-01', '2026-11-30', 'FIOCRUZ', 'Ativo', 'Plenária 04/2026', '', 'SIM', now, now],
       ['AF-03', 'AFASTAMENTO', '2026', 'Maria Cristina Paulo Rodrigues', 'Pós-Doutorado', '2026-03-01', '2027-02-28', 'UFRJ', 'Ativo', 'Plenária 11/2025', '', 'SIM', now, now]
     ];
-    sh04.getRange(2, 1, rows04.length, 14).setValues(rows04);
+    writeSeedIfEmpty_(ss, 'DB04', rows04);
   }
 
   // DB05_Mapa_Formularios
@@ -633,7 +697,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['MEN-02', 'ENTREGA_VALIDACAO', '2026.2', 'DOC-004', 'Ana Cristina Oliveira de Oliveira', '', 'Formulario', 'NAO', '', 'Não exercendo cargo', '', '', 'Não', '', '[]', '[]', 'NAO', '{}', '{}', '{}', '{}', '{}', '', '', '2026-11-20', now, now],
       ['MEN-03', 'ENTREGA_VALIDACAO', '2026.2', 'DOC-040', 'Marco Marques Pestana de Aguiar Guedes', '', 'Formulario', 'NAO', '', 'Chefe de Departamento', 'Chefia SSN', '', 'Não', '', '[]', '[]', 'NAO', '{}', '{}', '{}', '{}', '{}', '', '', '2026-11-25', now, now]
     ];
-    sh05.getRange(2, 1, rows05.length, 27).setValues(rows05);
+    writeSeedIfEmpty_(ss, 'DB05', rows05);
   }
 
   // DB06_Mapa_Producao_Logs
@@ -655,7 +719,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['AUD-01', 'AUDIT_LOG', '2026.2', 'ssn.ess@id.uff.br', 'Monica de Castro Maia Senna', 'Disciplinas', 'INSERT', '', JSON.stringify({ campo: 'Código / Turma', valorAntigo: '—' }), 'SSN00308 · M2', now, now],
       ['ACT-01', 'ACTIVITY_LOG', '2026.2', 'ssn.ess@id.uff.br', 'Sincronização 12 Bancos', 'workspace', 'SETUP', '', '{}', 'Estrutura relacional de 12 bancos inicializada na Planilha Mestre.', now, now]
     ];
-    sh06.getRange(2, 1, rows06.length, 12).setValues(rows06);
+    writeSeedIfEmpty_(ss, 'DB06', rows06);
   }
 
   // DB07_SEI_SCDP
@@ -667,7 +731,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['SC-01', 'SCDP', '000263/26', 'afastamento', 'Lenaura de Vasconcelos Costa Lobato', 'Brasília/DF', '2026-11-10', '2026-11-14', 'CNPq', 'Pendente', 'Comprovante de embarque e relatório técnico', JSON.stringify({ enviarDoc: true, docForaPadrao: false, prazo: '2026-12-20' }), 'NAO', '', '[]', now, now],
       ['SC-02', 'SCDP', '000825/25', 'afastamento', 'Andre Augusto Pereira Brandao', 'Lisboa/Portugal', '2025-11-02', '2025-11-09', 'ISCTE', 'Pendente', 'Validar prestação de contas internacional', JSON.stringify({ enviarDoc: true, docForaPadrao: true, prazo: '2026-12-07' }), 'NAO', '', '[]', now, now]
     ];
-    sh07.getRange(2, 1, rows07.length, 16).setValues(rows07);
+    writeSeedIfEmpty_(ss, 'DB07', rows07);
   }
 
   // DB08_DTS_Comissoes
@@ -678,7 +742,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['DTS-02', 'DTS SSN Nº 15/2026', 'Designa Banca Examinadora — Edital nº 86/2026', 'Departamento de Serviço Social de Niterói (SSN)', 'Monica de Castro Maia Senna (Presidente)\nAna Cristina Oliveira de Oliveira (Titular)\nRobson Roberto da Silva (Titular)', 'ENVIADA', 'comissao', '15/2026', '2026-11-26', 2, now, now],
       ['DTS-03', 'DTS SSN Nº 16/2026', 'Designa Comissão de Progressão Funcional — Associado IV', 'Adrianyce Angelica Silva de Sousa', 'Andre Augusto Pereira Brandao (Presidente)\nJoao Bosco Hora Gois (Titular)\nLarissa Dahmer Pereira (Titular)', 'EM CONSTRUÇÃO', 'docente', '16/2026', '2026-12-01', 1, now, now]
     ];
-    sh08.getRange(2, 1, rows08.length, 12).setValues(rows08);
+    writeSeedIfEmpty_(ss, 'DB08', rows08);
   }
 
   // DB09_Plenarias_Colegiado
@@ -700,7 +764,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['FUN-02', 'FUNCIONAL', '2026', 'Adrianyce Angelica Silva de Sousa', '', 'Associado III', 'Associado IV', '06/2024', '06/2026', 'VENCIDA', '{}', '', now, now],
       ['FUN-03', 'FUNCIONAL', '2026', 'Katia Regina de Souza Lima', '', 'Titular', 'Titular (Teto)', '11/2022', '—', 'TETO', '{}', '', now, now]
     ];
-    sh09.getRange(2, 1, rows09.length, 14).setValues(rows09);
+    writeSeedIfEmpty_(ss, 'DB09', rows09);
   }
 
   // DB10_Concursos_Selecoes (Certame + Todas as 8 Fases / 55 Tarefas + Candidatos + Barema com fórmulas)
@@ -725,7 +789,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       var media = Math.round(((cd[4] * 4 + cd[5] * 3 + cd[6] * 3) / 10) * 100) / 100;
       rows10.push([cd[0], certId, 'CANDIDATO_BAREMA', cd[1], cd[2], cd[3], String(media), cd[7], cd[8], cd[9], cd[10], localizeFormula_('=ROUND((' + cd[4] + '*4+' + cd[5] + '*3+' + cd[6] + '*3)/10,2)', locale), cd[3], JSON.stringify({ nPe: cd[4], nDi: cd[5], nTi: cd[6], g1: cd[7], g2: cd[8], g3: cd[9], g4: cd[10] }), now, now]);
     });
-    sh10.getRange(2, 1, rows10.length, 16).setValues(rows10);
+    writeSeedIfEmpty_(ss, 'DB10', rows10);
   }
 
   // DB11_Gedoc_Patrimonio
@@ -742,7 +806,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['CMP-03', 'PATRIMONIO_COMPRA', '2026', 'Microfone sem fio duplo para Plenárias e Concursos', 'Kit', 'Sala 516', 'Pendente', 2, 0, '', JSON.stringify({ observacao: 'Em cotação na PROAD' }), now, now],
       ['GDOC-01', 'GEDOC_DOC', 'oficio', '042/2026/SSN/ESS', '2026-12-01', 'Encaminha solicitação de manutenção da Sala 303 e Espaço Avançado', 'Salvo', 0, 0, 'portrait', JSON.stringify({ campos: { destinatario: 'Direção da ESS/UFF', vocativo: 'Senhor(a) Diretor(a),', corpo: '1. Encaminhamos o levantamento atualizado de ocupação das 18 salas do Bloco E para 2026.2.\n\n2. Solicitamos confirmação da modulação do Espaço Avançado para 60 lugares.', fecho: 'Atenciosamente,', signatario: 'Marco Marques Pestana de Aguiar Guedes', cargoSignatario: 'Chefe do Departamento SSN/ESS/UFF', seiReferencia: '23069.170368/2025-83' } }), now, now]
     ];
-    sh11.getRange(2, 1, rows11.length, 13).setValues(rows11);
+    writeSeedIfEmpty_(ss, 'DB11', rows11);
   }
 
   // DB12_Gov_Manuais_Links (KPIs, 11 Checklists, 4 Automações, 13 Apps Scripts, 10 Sistemas UFF, 10 Manuais Vivos)
@@ -826,7 +890,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
     manuaisSeed.forEach(function (mv) {
       rows12.push([mv[0], 'MANUAL_VIVO', mv[1], mv[2], mv[3], 'Gestão & Docentes', 'SSN/ESS', '', '2026.2', 'ATIVO', '0', JSON.stringify({ resumo: mv[4], passos: [mv[4]] }), now, now]);
     });
-    sh12.getRange(2, 1, rows12.length, 14).setValues(rows12);
+    writeSeedIfEmpty_(ss, 'DB12', rows12);
   }
 }
 

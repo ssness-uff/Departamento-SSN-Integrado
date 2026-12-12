@@ -305,6 +305,24 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
     }
   };
 
+  const handleDownloadGas12BancosZip = async () => {
+    try {
+      const resp = await fetch('/gas_app_12bancos_ssn.zip');
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const blob = await resp.blob();
+      triggerZipBlobDownload(blob, 'gas_app_12bancos_ssn.zip');
+      onNotify('Pacote gas_app_12bancos_ssn.zip (Código.gs, Setup.gs, Database.gs, Index.html, JavaScript.html) baixado com sucesso.');
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? `Falha ao baixar Web App GAS 12 Bancos (.zip): ${err.message}`
+          : 'Falha ao baixar gas_app_12bancos_ssn.zip.'
+      );
+    }
+  };
+
   const handleCreateOperationalSummaryDoc = () => {
     const pendentes = state.checklists.filter((c) => !c.concluido);
     const seiAbertos = state.sei.filter((s) => s.situacao !== 'Concluído' && !s.arquivado);
@@ -681,6 +699,14 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Docs Antigravity (.zip)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadGas12BancosZip}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:opacity-90 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Web App GAS 12 Bancos (.zip)</span>
                 </button>
               </div>
             </div>
