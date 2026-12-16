@@ -13,6 +13,28 @@ var SSN_BOOTSTRAP_CONFIG = {
   MASTER_SHEET_ID: '', // Vazio = usa automaticamente a planilha vinculada (getActiveSpreadsheet)
   SEMESTRE_ATIVO: '2026.2',
   QTD_OPTATIVAS_PLANEJADA: 7,
+  ADMIN_EMAILS: [
+    'ssn.ess@id.uff.br',
+    'fabio.simas@id.uff.br',
+    'andrea.vale@id.uff.br',
+    'robson.silva@id.uff.br',
+    'larissa.pereira@id.uff.br'
+  ],
+  APPS_SCRIPT_DEFAULTS: {
+    'AS-01': 'https://script.google.com/macros/s/AKfycbz480BkE8YNXIRKhUxm0VmKl7Rf5mtpxrZxgKCeR4U8_pNd-DyQRxSSbG9-CesxMHA/exec',
+    'AS-02': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyDJFk9hfyC7jpjhzvYgZH53a7DhB46oU7gFu3yo3PyRsvdEeG1yerLJ88U9u0Ey0Tc/exec',
+    'AS-03': 'https://script.google.com/a/macros/id.uff.br/s/AKfycby-VIr76aDGJhnvKyGLqvQrTcA-nwLrJHCREwcHybuI-uto2XEI0NOrm7YN14ddgyA/exec',
+    'AS-04': 'https://script.google.com/macros/s/AKfycbwTTWizk4SbZvzvsW3gsxb_-AkU1GGgmaVIgGrvcJ_peDOf7L0nsEF3mLVQ0UBXzA4/exec',
+    'AS-05': 'https://script.google.com/macros/s/AKfycbxhf9zwpyozMSjp7g2S6rK3s1N3rzAhBaZYnPCHVvpBuWANMMcKdn7TlUfpuG8D9to/exec',
+    'AS-06': 'https://script.google.com/macros/s/AKfycbz1D8Mnath8Wm7Vcz__thArFCmn3X3BtuwxmKOo9Rf0hQ42Hb-XuDtGN_mEvZOebk0/exec',
+    'AS-07': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbzWrJpNp0e2QtSLN6UI-Ckg_nTNcmpTrErDLVozKv2gBK662AMRxs7nBGnbfsE2cE1N/exec',
+    'AS-08': 'https://script.google.com/macros/s/AKfycbzjlIP-6zA95m1himIWUD-W1KZ8y3ZIr_P40Xg4IHxvl7Q4086JQMaxt0f9R9A4bfs/exec',
+    'AS-09': 'https://script.google.com/macros/s/AKfycbyCOk-xYLGXGnl0q-3amyGBhLhv7gDxKv9hm08sUnLVOTmHeCr8cqqy5tlMJtP9gmk/exec',
+    'AS-10': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbwWWph7k-YFvtm_f2XK7_IOwXm7QsFHsiREQtABOBSprTsUbYe4neLsgekLmlZvSHA/exec',
+    'AS-11': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbwHdaQ5iXTI6ty717XfILHQAd46l96bqrIR5-v9tu5KxBRko-cU26pp-OhT9h-aOEQ_/exec',
+    'AS-12': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyazuoYa6eDacIIAhxhrxvH0c9HbrXyZJJ3btB6oIQqXGE9q42JdOMLj8KSuOZG6G0/exec',
+    'AS-13': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbzjlIP-6zA95m1himIWUD-W1KZ8y3ZIr_P40Xg4IHxvl7Q4086JQMaxt0f9R9A4bfs/exec?page=dashboard'
+  },
   LINKED_IDS: {
     masterId: '',
     mapaId: '1-ULd2TdpL9HvHGBjFxXqLpX24g937_KvAe_0D4q1KKE',
@@ -41,14 +63,14 @@ var SSN_12_DATABASES_SCHEMA = [
     tabName: 'DB01_Config_Acessos',
     headerColor: '#111D13',
     headerFont: '#FFFFFF',
-    purpose: 'Parâmetros globais (semestreAtivo), 18 Workspace IDs, aliases/exclusões permanentes e chaves RBAC (SHA-256).',
+    purpose: 'Parâmetros globais (semestreAtivo), 18 Workspace IDs, Admins, Endpoints AS-01..AS-13, aliases/exclusões permanentes e chaves RBAC (SHA-256).',
     columns: [
       'id', 'tipo_registro', 'chave', 'valor', 'role_ou_tipo',
       'salt', 'hashHex', 'certameId', 'validFrom', 'validTo',
       'revoked', 'createdAt', 'updatedAt'
     ],
     enums: [
-      { col: 2, values: ['CONFIG', 'SHEET_ID', 'ALIAS_DOCENTE', 'EXCLUSAO_DOCENTE', 'EXCLUSAO_SALA', 'EXCLUSAO_DISC', 'RBAC_KEY', 'SEMESTRE_STATUS', 'DOC_OCULTO_SEM'] }
+      { col: 2, values: ['CONFIG', 'SHEET_ID', 'ADMIN_EMAIL', 'APPS_SCRIPT_URL', 'ALIAS_DOCENTE', 'EXCLUSAO_DOCENTE', 'EXCLUSAO_SALA', 'EXCLUSAO_DISC', 'RBAC_KEY', 'SEMESTRE_STATUS', 'DOC_OCULTO_SEM', 'ALERTA_CONFERIDO'] }
     ]
   },
   {
@@ -341,6 +363,9 @@ function inicializarBancosDeDados() {
 
     step = 'flush_final';
     SpreadsheetApp.flush();
+    if (typeof invalidateBootCache_ === 'function') {
+      try { invalidateBootCache_(); } catch (cacheErr) {}
+    }
 
     var result = {
       ok: true,
@@ -470,6 +495,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['CFG-SEMESTRE', 'CONFIG', 'semestreAtivo', SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO, 'string', '', '', '', '', '', 'NAO', now, now],
       ['CFG-QTD-OPT', 'CONFIG', 'qtdOptativasPlanejada', String(SSN_BOOTSTRAP_CONFIG.QTD_OPTATIVAS_PLANEJADA), 'number', '', '', '', '', '', 'NAO', now, now],
       ['CFG-ROLE', 'CONFIG', 'accessControl_activeRole', 'departamento', 'string', '', '', '', '', '', 'NAO', now, now],
+      ['CFG-ROLE-LBL', 'CONFIG', 'accessControl_activeLabel', 'Departamento SSN (Acesso Pleno)', 'string', '', '', '', '', '', 'NAO', now, now],
       ['SS-262', 'SEMESTRE_STATUS', '2026.2', 'confirmado', 'status', '', '', '', '', '', 'NAO', now, now],
       ['SS-271', 'SEMESTRE_STATUS', '2027.1', 'rascunho', 'status', '', '', '', '', '', 'NAO', now, now]
     ];
@@ -492,6 +518,9 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
     ];
     aliases.forEach(function (a) {
       rows01.push([a[0], 'ALIAS_DOCENTE', a[1], a[2], 'canonical', '', '', '', '', '', 'NAO', now, now]);
+    });
+    (SSN_BOOTSTRAP_CONFIG.ADMIN_EMAILS || []).forEach(function (adm, idx) {
+      rows01.push(['ADM-' + (idx + 1), 'ADMIN_EMAIL', String(adm).toLowerCase(), 'departamento', 'master', '', '', '', '', '', 'NAO', now, now]);
     });
     writeSeedIfEmpty_(ss, 'DB01', rows01);
   }
@@ -928,12 +957,36 @@ function auditar12BancosDeDados() {
     }
   }
 
+  var sala303Ok = false;
+  var patrimonioViolations = [];
+  var sh02 = ss.getSheetByName('DB02_Cadastros_Mestres');
+  if (sh02 && sh02.getLastRow() > 1) {
+    sh02.getDataRange().getDisplayValues().slice(1).forEach(function (row) {
+      if (row[1] === 'SALA' && (row[0] === 'SALA-303' || String(row[2]) === '303')) {
+        sala303Ok = true;
+      }
+    });
+  }
+  var sh11 = ss.getSheetByName('DB11_Gedoc_Patrimonio');
+  if (sh11 && sh11.getLastRow() > 1) {
+    sh11.getDataRange().getDisplayValues().slice(1).forEach(function (row) {
+      if (row[1] === 'PATRIMONIO_BEM') {
+        var loc = String(row[5] || '').trim();
+        if (loc !== 'Sala 516' && loc !== 'Sala da Chefia SSN') {
+          patrimonioViolations.push(row[0] + ' (' + loc + ')');
+        }
+      }
+    });
+  }
+
   return {
-    ok: missing.length === 0 && duplicates.length === 0 && piiAlerts.length === 0,
+    ok: missing.length === 0 && duplicates.length === 0 && piiAlerts.length === 0 && patrimonioViolations.length === 0,
     databasesChecked: SSN_12_DATABASES_SCHEMA.length,
     missing: missing,
     duplicates: duplicates,
     piiAlerts: piiAlerts,
+    patrimonioViolations: patrimonioViolations,
+    sala303Ok: sala303Ok,
     counts: counts,
     auditedAt: new Date().toISOString()
   };
