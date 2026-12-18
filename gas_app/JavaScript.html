@@ -239,6 +239,8 @@
     activeCertameScopeId: '',
     activeTab: 'overview',
     theme: 'light',
+    designVariant: 'botanico',
+    printSettings: { paperSize: 'A4', orientation: 'portrait', margin: 'standard', scalePct: 100, colorMode: 'color', repeatHeaders: true, includeFooter: true },
     session: { email: '', isInstitutional: false, isMasterAdmin: false, webAppUrl: '' },
     dbMeta: { spreadsheetId: '', spreadsheetName: 'Planilha Mestre 12 Bancos', spreadsheetUrl: '', locale: 'pt_BR', counts: {}, loadedAt: '' },
     syncStatus: 'idle',
@@ -1839,13 +1841,13 @@
       const active = APP.activeTab === item.id;
       const badgeVal = item.badgeKey ? badges[item.badgeKey] : 0;
       const badgeHtml = badgeVal > 0
-        ? '<span class="ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ' + (active ? 'bg-[#0F2E12] text-white' : 'bg-white/12 text-[#DCE9DD]') + '">' + badgeVal + '</span>'
+        ? '<span class="ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums" style="' + (active ? 'background:var(--accent);color:var(--accent-contrast);' : 'background:var(--rail-item-hover);color:var(--rail-ink);') + '">' + badgeVal + '</span>'
         : '';
       return (
         '<button type="button" data-action="nav-tab" data-tab="' + item.id + '" ' +
         'class="nav-item w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-semibold whitespace-nowrap ' +
-        (active ? 'on shadow-sm' : 'text-[#DCE9DD]/90 hover:bg-white/10 rounded-xl') + '">' +
-          '<i data-lucide="' + item.icon + '" class="w-4 h-4 shrink-0"></i>' +
+        (active ? 'on' : '') + '">' +
+          '<i data-lucide="' + item.icon + '" class="nav-item-icon w-4 h-4 shrink-0"></i>' +
           '<span class="truncate">' + escHtml(item.label) + '</span>' +
           badgeHtml +
         '</button>'
@@ -1901,6 +1903,14 @@
         '<button type="button" data-action="open-rbac" title="Trocar Perfil / Chave de Acesso RBAC" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">' +
           '<i data-lucide="key-round" class="w-3.5 h-3.5 text-[#245A1F] dark:text-[#A9C78B]"></i><span>' + escHtml(policy.short) + '</span>' +
         '</button>' +
+        '<div class="flex items-center gap-1 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 shrink-0" title="Comparar versões visuais (Botânico UFF, Papel Oficial, Grade Técnica)">' +
+          '<i data-lucide="palette" class="w-3.5 h-3.5 text-[var(--accent-text)]"></i>' +
+          '<select data-action="set-design-variant" aria-label="Versão visual" class="bg-transparent text-xs font-semibold text-[var(--ink-0)] focus:outline-none cursor-pointer">' +
+            '<option value="botanico"' + (APP.designVariant === 'botanico' ? ' selected' : '') + '>Botânico UFF</option>' +
+            '<option value="papel"' + (APP.designVariant === 'papel' ? ' selected' : '') + '>Papel Oficial</option>' +
+            '<option value="grade"' + (APP.designVariant === 'grade' ? ' selected' : '') + '>Grade Técnica</option>' +
+          '</select>' +
+        '</div>' +
         '<button type="button" data-action="toggle-theme" title="Alternar tema claro/escuro" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] p-1.5 shrink-0">' +
           '<i data-lucide="' + (APP.theme === 'dark' ? 'sun' : 'moon') + '" class="w-4 h-4"></i>' +
         '</button>' +
@@ -1918,12 +1928,12 @@
             '<i data-lucide="undo-2" class="w-3.5 h-3.5"></i>' +
           '</button>' +
           '<button type="button" data-action="open-unify" title="Unificar Nomes (Jaccard)" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] p-1.5 text-xs font-semibold shrink-0">' +
-            '<i data-lucide="sparkles" class="w-3.5 h-3.5 text-[var(--gold)]"></i>' +
+            '<i data-lucide="git-merge" class="w-3.5 h-3.5 text-[var(--gold)]"></i>' +
           '</button>' +
           '<button type="button" data-action="force-refresh-boot" title="Atualizar Cache dos 12 Bancos" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] p-1.5 text-xs font-semibold shrink-0">' +
             '<i data-lucide="download-cloud" class="w-3.5 h-3.5"></i>' +
           '</button>' +
-          '<button type="button" data-action="force-sync" title="Gravar Delta na Planilha Mestre" class="rounded-lg bg-[#0F2E12] hover:bg-[#245A1F] text-white px-2.5 py-1.5 text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0">' +
+          '<button type="button" data-action="force-sync" title="Gravar Delta na Planilha Mestre" style="background:var(--accent);color:var(--accent-contrast);" class="rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0">' +
             '<i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span class="hidden 2xl:inline">Gravar</span>' +
           '</button>' +
         '</div>' +
@@ -1989,7 +1999,7 @@
         if (backdrop) backdrop.classList.toggle('hidden', !APP.ui.mobileNavOpen);
         railNav.innerHTML = buildHubNavHtml();
         topbarSlot.innerHTML = buildHubTopbarHtml();
-        mainSlot.innerHTML = buildHubMainHtml();
+        mainSlot.innerHTML = '<div class="animate-view-enter">' + buildHubMainHtml() + '</div>';
         if (APP.activeTab === 'overview') setTimeout(renderOverviewCharts, 20);
         if (window.lucide && window.lucide.createIcons) window.lucide.createIcons({ root: existingShell });
         updateSyncBadge();
@@ -2019,18 +2029,18 @@
         '<div id="ssn-mobile-backdrop" data-action="toggle-mobile-nav" class="' + (navOpen ? '' : 'hidden ') + 'fixed inset-0 z-40 bg-black/45 lg:hidden no-print"></div>' +
         '<aside id="ssn-rail-aside" class="botanical-rail fixed inset-y-0 left-0 z-50 w-64 shrink-0 flex flex-col justify-between p-4 lg:pr-0 select-none no-print transition-transform duration-200 lg:static lg:translate-x-0 ' + (navOpen ? 'translate-x-0' : '-translate-x-full') + '">' +
           '<div class="min-h-0 flex-1 flex flex-col">' +
-            '<div class="px-2 pb-4 border-b border-white/15 mr-0 lg:mr-4">' +
+            '<div class="px-2 pb-4 mr-0 lg:mr-4" style="border-bottom:1px solid var(--rail-border);">' +
               '<div class="flex items-center justify-between gap-2">' +
                 '<div class="flex items-center gap-2.5">' +
-                  '<div class="h-9 w-9 rounded-lg bg-[#D4A017] text-[#0F2E12] flex items-center justify-center font-extrabold text-sm">SSN</div>' +
+                  '<div class="h-9 w-9 rounded-lg flex items-center justify-center font-extrabold text-sm" style="background:#D4A017;color:#0F2E12;">SSN</div>' +
                   '<div>' +
-                    '<div class="font-serif-editorial text-sm font-bold leading-tight text-white">Departamento SSN</div>' +
-                    '<div class="text-[10px] uppercase tracking-wider text-[#A9C78B]">UFF / ESS · 12 Bancos GAS</div>' +
+                    '<div class="font-serif-editorial text-sm font-bold leading-tight" style="color:var(--rail-ink);">Departamento SSN</div>' +
+                    '<div class="text-[10px] uppercase tracking-wider" style="color:var(--rail-muted);">UFF / ESS · 12 Bancos GAS</div>' +
                   '</div>' +
                 '</div>' +
-                '<button type="button" data-action="toggle-mobile-nav" class="lg:hidden rounded-lg p-1 text-white/80 hover:bg-white/10"><i data-lucide="x" class="w-4 h-4"></i></button>' +
+                '<button type="button" data-action="toggle-mobile-nav" class="lg:hidden rounded-lg p-1" style="color:var(--rail-ink);"><i data-lucide="x" class="w-4 h-4"></i></button>' +
               '</div>' +
-              '<div class="mt-3 flex items-center gap-1.5 text-[11px] text-[#DCE9DD]">' +
+              '<div class="mt-3 flex items-center gap-1.5 text-[11px]" style="color:var(--rail-muted);">' +
                 '<span id="ssn-sync-badge" class="inline-flex items-center gap-1.5">Conectado</span>' +
               '</div>' +
             '</div>' +
@@ -2038,16 +2048,16 @@
               navHtml +
             '</nav>' +
           '</div>' +
-          '<div class="mt-4 mr-0 lg:mr-4 pt-4 border-t border-white/15 space-y-2 text-xs">' +
-            '<div class="rounded-xl bg-white/10 p-3">' +
-              '<div class="text-[10px] uppercase tracking-wider text-[#A9C78B]">Perfil Ativo (RBAC)</div>' +
-              '<div class="mt-0.5 font-bold text-white">' + escHtml(policy.short) + '</div>' +
+          '<div class="mt-4 mr-0 lg:mr-4 pt-4 space-y-2 text-xs" style="border-top:1px solid var(--rail-border);">' +
+            '<div class="rounded-xl p-3" style="background:var(--rail-item-hover);">' +
+              '<div class="text-[10px] uppercase tracking-wider" style="color:var(--rail-muted);">Perfil Ativo (RBAC)</div>' +
+              '<div class="mt-0.5 font-bold" style="color:var(--rail-ink);">' + escHtml(policy.short) + '</div>' +
               '<div class="mt-2 flex flex-wrap gap-1.5">' +
-                '<button type="button" data-action="open-rbac" class="rounded-lg bg-white/15 hover:bg-white/25 px-2 py-1 text-[10px] font-semibold">Trocar Perfil</button>' +
-                '<button type="button" data-action="switch-mode" data-mode="form" class="rounded-lg bg-[#D4A017] text-[#0F2E12] px-2 py-1 text-[10px] font-bold">Form Público</button>' +
+                '<button type="button" data-action="open-rbac" class="rounded-lg px-2 py-1 text-[10px] font-semibold" style="border:1px solid var(--rail-border);color:var(--rail-ink);">Trocar Perfil</button>' +
+                '<button type="button" data-action="switch-mode" data-mode="form" class="rounded-lg px-2 py-1 text-[10px] font-bold" style="background:#D4A017;color:#0F2E12;">Form Público</button>' +
               '</div>' +
             '</div>' +
-            '<button type="button" data-action="switch-mode" data-mode="gestao-manual" class="w-full rounded-xl border border-white/20 hover:bg-white/10 px-3 py-2 text-left text-[11px] font-semibold flex items-center justify-between">' +
+            '<button type="button" data-action="switch-mode" data-mode="gestao-manual" class="w-full rounded-xl px-3 py-2 text-left text-[11px] font-semibold flex items-center justify-between" style="border:1px solid var(--rail-border);color:var(--rail-ink);">' +
               '<span>Painel & Manuais Vivos</span><i data-lucide="book-open" class="w-3.5 h-3.5"></i>' +
             '</button>' +
           '</div>' +
@@ -2059,7 +2069,7 @@
           '</header>' +
 
           '<main id="ssn-main-slot" class="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">' +
-            mainHtml +
+            '<div class="animate-view-enter">' + mainHtml + '</div>' +
           '</main>' +
         '</div>' +
       '</div>'
@@ -4011,19 +4021,19 @@
           '<div class="text-[var(--ink-0)]"><strong>Objetivo:</strong> Delimitar com clareza as competências da Chefia, Secretaria, Fiscais e Banca Examinadora. <strong>Como opera:</strong> Use o filtro de papel no topo para destacar apenas os itens do seu perfil nas etapas e checklists consolidados.</div>' +
         '</div>' +
         '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">' +
-          '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2 border-l-4 border-l-[#245A1F]">' +
-            '<div class="font-semibold text-sm text-[#245A1F] dark:text-[#A9C78B]">Chefia do Departamento (SSN)</div>' +
+          '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2">' +
+            '<div class="font-semibold text-sm text-[var(--accent-text)]">Chefia do Departamento (SSN)</div>' +
             '<ul class="list-disc pl-4 space-y-1 text-[var(--ink-1)]"><li>Emissão de Portarias/DTS de designação da Banca Examinadora.</li><li>Aprovação do cronograma, abertura do Processo SEI e conferência no PASUFF.</li><li>Análise preliminar de impedimentos ou suspeições dos membros.</li><li>Organização final da árvore do Processo SEI e Despacho à DGLD/PROGEPE.</li></ul>' +
           '</div>' +
-          '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2 border-l-4 border-l-[#3F7A2E]">' +
-            '<div class="font-semibold text-sm text-[#245A1F] dark:text-[#A9C78B]">Secretaria do Certame</div>' +
+          '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2">' +
+            '<div class="font-semibold text-sm text-[var(--accent-text)]">Secretaria do Certame</div>' +
             '<ul class="list-disc pl-4 space-y-1 text-[var(--ink-1)]"><li>Preparação da logística do Dia 0 (impressos, caixas-arquivo, sinalização).</li><li>Operação do sistema CPD (lançamento e conferência de notas).</li><li>Digitalização integral do acervo em PDF para o SEI e Google Drive.</li><li>Intermediação de vistas de prova, publicação e organização da Caixa-Arquivo.</li></ul>' +
           '</div>' +
-          '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2 border-l-4 border-l-[#D4A017]">' +
+          '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2">' +
             '<div class="font-semibold text-sm text-[#9A6E00] dark:text-[#F4CB56]">Fiscal de Prova</div>' +
             '<ul class="list-disc pl-4 space-y-1 text-[var(--ink-1)]"><li>Controle rígido de horários, acessos à sala de prova e uso de sanitários.</li><li>Identificação presencial dos candidatos mediante documento original com foto.</li><li>Apoio e fiscalização do procedimento de desidentificação das provas escritas.</li><li>Lavratura e assinatura da Ficha de Ocorrências em caso de incidentes.</li></ul>' +
           '</div>' +
-          '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2 border-l-4 border-l-[#0F2E12]">' +
+          '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2">' +
             '<div class="font-semibold text-sm text-[var(--ink-0)]">Banca Examinadora</div>' +
             '<ul class="list-disc pl-4 space-y-1 text-[var(--ink-1)]"><li><strong>3 membros</strong> — Seleção Simplificada (Docente Substituto).</li><li><strong>5 membros</strong> — Concurso Público (Professor Efetivo).</li><li>Elaboração das questões, correção cega e aplicação do Barema.</li><li>Condução da Prova Didática e julgamento técnico de recursos.</li></ul>' +
           '</div>' +
@@ -6588,54 +6598,147 @@
   // 20. MOTOR DE IMPRESSÃO A4 (#ssn-print-stage + Orientação + Fallback HTML)
   // =========================================================================
 
-  function setDynamicPrintOrientation(orientation) {
+  function sanitizeHtmlForPrint(rawHtml) {
+    try {
+      const tpl = document.createElement('template');
+      tpl.innerHTML = String(rawHtml || '');
+      tpl.content.querySelectorAll('script,iframe,object,embed,link,meta,base,form').forEach(function (n) { n.remove(); });
+      tpl.content.querySelectorAll('*').forEach(function (el) {
+        Array.from(el.attributes).forEach(function (attr) {
+          const name = attr.name.toLowerCase();
+          const val = String(attr.value || '').trim().toLowerCase();
+          if (name.indexOf('on') === 0 || ((name === 'href' || name === 'src' || name === 'xlink:href') && (val.indexOf('javascript:') === 0 || val.indexOf('vbscript:') === 0 || val.indexOf('data:text/html') === 0))) {
+            el.removeAttribute(attr.name);
+          }
+        });
+      });
+      return tpl.innerHTML;
+    } catch (e) {
+      return escHtml(String(rawHtml || ''));
+    }
+  }
+
+  function getPrintMarginMm(margin) {
+    if (margin === 'compact') return 8;
+    if (margin === 'wide') return 18;
+    return 12;
+  }
+
+  function clampPrintScale(val) {
+    const n = Number(val);
+    if (!isFinite(n)) return 100;
+    return Math.min(115, Math.max(70, Math.round(n)));
+  }
+
+  function setDynamicPrintOrientation(orientation, opts) {
+    const p = opts || APP.printSettings || {};
     let styleEl = document.getElementById('ssn-print-orientation-style');
     if (!styleEl) {
       styleEl = document.createElement('style');
       styleEl.id = 'ssn-print-orientation-style';
       document.head.appendChild(styleEl);
     }
-    const orient = orientation === 'landscape' ? 'landscape' : 'portrait';
-    styleEl.textContent = '@page { size: A4 ' + orient + '; margin: 12mm 14mm; }';
+    const paper = p.paperSize === 'Letter' ? 'letter' : 'A4';
+    const orient = (orientation || p.orientation) === 'landscape' ? 'landscape' : 'portrait';
+    const m = getPrintMarginMm(p.margin);
+    const scale = clampPrintScale(p.scalePct);
+    const repeatCss = p.repeatHeaders === false ? 'thead { display: table-row-group !important; }' : 'thead { display: table-header-group !important; }';
+    const grayCss = p.colorMode === 'grayscale' ? '#ssn-print-stage, #ssn-print-stage * { filter: grayscale(100%) !important; color: #111 !important; }' : '';
+    const scaleCss = scale !== 100 ? '#ssn-print-stage { font-size: ' + scale + '%; }' : '';
+    styleEl.textContent = '@page { size: ' + paper + ' ' + orient + '; margin: ' + m + 'mm ' + (m + 2) + 'mm; } ' + repeatCss + ' ' + grayCss + ' ' + scaleCss;
   }
 
-  function executeElementPrint(elementId, title, orientation) {
+  function executeElementPrint(elementId, title, orientation, opts) {
     const srcEl = document.getElementById(elementId);
     const stage = document.getElementById('ssn-print-stage');
     if (!srcEl || !stage) {
       window.print();
       return;
     }
-    setDynamicPrintOrientation(orientation || 'portrait');
-    stage.innerHTML = srcEl.innerHTML;
+    const p = opts || APP.printSettings || {};
+    setDynamicPrintOrientation(orientation || p.orientation || 'portrait', p);
+    const safeHtml = sanitizeHtmlForPrint(srcEl.innerHTML);
+    stage.innerHTML = safeHtml;
+    stage.classList.toggle('is-grayscale', p.colorMode === 'grayscale');
+    stage.classList.toggle('ssn-no-repeat', p.repeatHeaders === false);
     try {
       window.print();
     } catch (e) {
-      downloadPrintableHtml(title || 'Documento_SSN', stage.innerHTML, orientation || 'portrait');
+      downloadPrintableHtml(title || 'Documento_SSN', safeHtml, orientation || p.orientation || 'portrait', p);
     }
   }
 
-  function downloadPrintableHtml(filenameBase, innerHtml, orientation) {
+  function downloadPrintableHtml(filenameBase, innerHtml, orientation, opts) {
+    const p = opts || APP.printSettings || {};
     const safeName = String(filenameBase || 'Relatorio_SSN').replace(/[^\w-]+/g, '_') + '.html';
-    const orient = orientation === 'landscape' ? 'landscape' : 'portrait';
-    const css = '@page{size:A4 ' + orient + ';margin:14mm;}body{font-family:"Plus Jakarta Sans",Arial,sans-serif;color:#111D13;margin:0;padding:18px;}.ssn-pp-h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #173D2B;padding-bottom:8px;margin-bottom:12px;}.ssn-pp-t{font-family:"Source Serif 4",Georgia,serif;font-size:16px;font-weight:700;color:#173D2B;}.ssn-pp-s,.ssn-pp-m{font-size:10px;color:#4A5D4D;}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:10px;}th,td{border:1px solid #CFD8CC;padding:5px 8px;text-align:left;vertical-align:top;}th{background:#173D2B;color:#fff;font-size:9px;text-transform:uppercase;}td.dn{font-weight:700;color:#173D2B;border-right:2px solid #DFC67A;background:#FAFBF9;}tr.ssn-pp-tot td{background:#F5DF95;font-weight:700;border-top:2px solid #D4A017;border-bottom:2px solid #D4A017;}.ssn-pp-f{display:flex;justify-content:space-between;margin-top:14px;padding-top:8px;border-top:2px solid #D4A017;font-size:9.5px;color:#4A5D4D;}';
-    const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + escHtml(filenameBase || 'SSN A4') + '</title><style>' + css + '</style></head><body class="ssn-pp">' + innerHtml + '</body></html>';
+    const paper = p.paperSize === 'Letter' ? 'letter' : 'A4';
+    const orient = (orientation || p.orientation) === 'landscape' ? 'landscape' : 'portrait';
+    const m = getPrintMarginMm(p.margin);
+    const gray = p.colorMode === 'grayscale' ? 'body{filter:grayscale(100%);}' : '';
+    const repeat = p.repeatHeaders === false ? 'thead{display:table-row-group;}' : 'thead{display:table-header-group;}';
+    const css = '@page{size:' + paper + ' ' + orient + ';margin:' + m + 'mm;}body{font-family:"Plus Jakarta Sans",Arial,sans-serif;color:#111D13;margin:0;padding:18px;}' + gray + repeat + '.ssn-pp-h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #173D2B;padding-bottom:8px;margin-bottom:12px;}.ssn-pp-t{font-family:"Source Serif 4",Georgia,serif;font-size:16px;font-weight:700;color:#173D2B;}.ssn-pp-s,.ssn-pp-m{font-size:10px;color:#4A5D4D;}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:10px;}th,td{border:1px solid #CFD8CC;padding:5px 8px;text-align:left;vertical-align:top;}th{background:#173D2B;color:#fff;font-size:9px;text-transform:uppercase;}td.dn{font-weight:700;color:#173D2B;border-right:2px solid #DFC67A;background:#FAFBF9;}tr.ssn-pp-tot td{background:#F5DF95;font-weight:700;border-top:2px solid #D4A017;border-bottom:2px solid #D4A017;}.ssn-pp-f{display:flex;justify-content:space-between;margin-top:14px;padding-top:8px;border-top:2px solid #D4A017;font-size:9.5px;color:#4A5D4D;}';
+    const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + escHtml(filenameBase || 'SSN A4') + '</title><style>' + css + '</style></head><body class="ssn-pp">' + sanitizeHtmlForPrint(innerHtml) + '</body></html>';
     downloadFile(safeName, html, 'text/html;charset=utf-8');
-    toast('HTML A4 baixado: ' + safeName, 'ok');
+    toast('HTML baixado: ' + safeName, 'ok');
   }
 
-  function triggerPrintPreview(title, subtitle, sectionsHtml, orientation) {
+  function triggerPrintPreview(title, subtitle, sectionsHtml, orientation, opts) {
     const stage = document.getElementById('ssn-print-stage');
     if (!stage) return;
-    setDynamicPrintOrientation(orientation || 'portrait');
+    const p = opts || APP.printSettings || {};
+    setDynamicPrintOrientation(orientation || p.orientation || 'portrait', p);
+    const footerHtml = p.includeFooter === false ? '' : '<div class="ssn-pp-f"><span>Departamento de Serviço Social de Niterói (SSN/ESS/UFF)</span><span>Emitido via Plataforma Integrada (12 Bancos GAS)</span></div>';
     stage.innerHTML =
       '<div class="ssn-pp-h">' +
         '<div><div class="ssn-pp-t">' + escHtml(title) + '</div><div class="ssn-pp-s">' + escHtml(subtitle) + '</div></div>' +
         '<div class="ssn-pp-m">UFF / ESS · Departamento SSN<br/>Emitido em ' + new Date().toLocaleDateString('pt-BR') + '</div>' +
       '</div>' +
-      sectionsHtml +
-      '<div class="ssn-pp-f"><span>Departamento de Serviço Social de Niterói (SSN/ESS/UFF)</span><span>Documento gerado via Plataforma Integrada (12 Bancos GAS)</span></div>';
+      sanitizeHtmlForPrint(sectionsHtml) +
+      footerHtml;
+    stage.classList.toggle('is-grayscale', p.colorMode === 'grayscale');
+    stage.classList.toggle('ssn-no-repeat', p.repeatHeaders === false);
     window.print();
+  }
+
+  function openFlexiblePrintModal(title, subtitle, bodyHtml) {
+    const p = APP.printSettings || { paperSize: 'A4', orientation: 'portrait', margin: 'standard', scalePct: 100, colorMode: 'color', repeatHeaders: true, includeFooter: true };
+    const safeBody = sanitizeHtmlForPrint(bodyHtml);
+    const fullSheet =
+      '<div id="flex-print-sheet" class="ssn-pp bg-white text-[#111D13] rounded-lg border border-[var(--hairline)] p-6 space-y-3 ' + (p.colorMode === 'grayscale' ? 'is-grayscale' : '') + '">' +
+        '<div class="ssn-pp-h">' +
+          '<div><div class="ssn-pp-t">' + escHtml(title) + '</div><div class="ssn-pp-s">' + escHtml(subtitle) + '</div></div>' +
+          '<div class="ssn-pp-m">UFF / ESS · Departamento SSN<br/>Emitido em ' + new Date().toLocaleDateString('pt-BR') + '</div>' +
+        '</div>' +
+        safeBody +
+        '<div id="flex-print-footer" class="ssn-pp-f' + (p.includeFooter === false ? ' hidden' : '') + '"><span>Departamento de Serviço Social de Niterói (SSN/ESS/UFF)</span><span>Emitido via Plataforma Integrada (12 Bancos GAS)</span></div>' +
+      '</div>';
+    const html =
+      '<div class="space-y-4">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="flex flex-wrap gap-2">' +
+            '<button type="button" data-action="flex-print-exec" data-title="' + escHtml(title) + '" class="rounded-lg px-3.5 py-2 text-xs font-bold flex items-center gap-1.5" style="background:var(--accent);color:var(--accent-contrast);"><i data-lucide="printer" class="w-4 h-4"></i>Imprimir Agora</button>' +
+            '<button type="button" data-action="flex-print-html" data-title="' + escHtml(title) + '" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] px-3 py-2 text-xs font-semibold flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i>Baixar HTML</button>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1.5 text-[11px]">' +
+            '<button type="button" data-action="flex-print-preset" data-preset="default" class="rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 font-semibold">A4 Retrato</button>' +
+            '<button type="button" data-action="flex-print-preset" data-preset="landscape" class="rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 font-semibold">Paisagem</button>' +
+            '<button type="button" data-action="flex-print-preset" data-preset="pb" class="rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 font-semibold">P&amp;B econômico</button>' +
+          '</div>' +
+        '</div>' +
+        '<details class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 text-xs">' +
+          '<summary class="cursor-pointer font-semibold text-[var(--ink-0)]">Opções avançadas de impressão</summary>' +
+          '<div class="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5">' +
+            '<label class="space-y-1"><span class="block text-[10px] uppercase text-[var(--ink-2)] font-semibold">Papel</span><select data-action="flex-print-opt" data-field="paperSize" class="w-full rounded border border-[var(--hairline)] bg-[var(--paper-1)] px-2 py-1"><option value="A4"' + (p.paperSize === 'A4' ? ' selected' : '') + '>A4</option><option value="Letter"' + (p.paperSize === 'Letter' ? ' selected' : '') + '>Letter</option></select></label>' +
+            '<label class="space-y-1"><span class="block text-[10px] uppercase text-[var(--ink-2)] font-semibold">Orientação</span><select data-action="flex-print-opt" data-field="orientation" class="w-full rounded border border-[var(--hairline)] bg-[var(--paper-1)] px-2 py-1"><option value="portrait"' + (p.orientation === 'portrait' ? ' selected' : '') + '>Retrato</option><option value="landscape"' + (p.orientation === 'landscape' ? ' selected' : '') + '>Paisagem</option></select></label>' +
+            '<label class="space-y-1"><span class="block text-[10px] uppercase text-[var(--ink-2)] font-semibold">Margem</span><select data-action="flex-print-opt" data-field="margin" class="w-full rounded border border-[var(--hairline)] bg-[var(--paper-1)] px-2 py-1"><option value="compact"' + (p.margin === 'compact' ? ' selected' : '') + '>Compacta</option><option value="standard"' + (p.margin === 'standard' ? ' selected' : '') + '>Padrão</option><option value="wide"' + (p.margin === 'wide' ? ' selected' : '') + '>Ampla</option></select></label>' +
+            '<label class="space-y-1"><span class="block text-[10px] uppercase text-[var(--ink-2)] font-semibold">Cor</span><select data-action="flex-print-opt" data-field="colorMode" class="w-full rounded border border-[var(--hairline)] bg-[var(--paper-1)] px-2 py-1"><option value="color"' + (p.colorMode === 'color' ? ' selected' : '') + '>Colorido</option><option value="grayscale"' + (p.colorMode === 'grayscale' ? ' selected' : '') + '>Preto e Branco</option></select></label>' +
+            '<label class="space-y-1"><span class="block text-[10px] uppercase text-[var(--ink-2)] font-semibold">Escala (%)</span><input type="number" min="70" max="115" step="5" value="' + clampPrintScale(p.scalePct) + '" data-action="flex-print-opt" data-field="scalePct" class="w-full rounded border border-[var(--hairline)] bg-[var(--paper-1)] px-2 py-1 tabular-nums" /></label>' +
+            '<label class="flex items-center gap-1.5 pt-4 text-[11px] font-medium"><input type="checkbox" data-action="flex-print-opt" data-field="includeFooter"' + (p.includeFooter !== false ? ' checked' : '') + ' />Rodapé oficial</label>' +
+          '</div>' +
+        '</details>' +
+        '<div class="max-h-[55vh] overflow-y-auto bg-[var(--paper-2)] p-3 rounded-lg border border-[var(--hairline)]">' + fullSheet + '</div>' +
+      '</div>';
+    openModal('Estúdio de Impressão · ' + title, html, 'max-w-4xl');
   }
 
   // =========================================================================
@@ -7182,8 +7285,41 @@
         } else if (action === 'gedoc-print') {
           openGedocPrintModal();
         } else {
-          triggerPrintPreview('Relatório Departamental Consolidado · ' + s.semestreAtivo, 'Departamento de Serviço Social de Niterói (SSN/ESS/UFF)', '<div class="ssn-pp-sec-title">Resumo Executivo</div><p>Docentes ativos: ' + getVisibleDocentes().length + ' · Alocações: ' + getAlocacoesSemestre(s.semestreAtivo).length + ' · Processos SEI ativos: ' + (s.sei || []).filter(function (p) { return !p.arquivado; }).length + '.</p>');
+          const ovHtml =
+            '<div class="rel-sum"><strong>Síntese Executiva:</strong> Docentes ativos: ' + getVisibleDocentes().length + ' · Alocações no semestre: ' + getAlocacoesSemestre(s.semestreAtivo).length + ' · Processos SEI ativos: ' + (s.sei || []).filter(function (p) { return !p.arquivado; }).length + ' · Entregas no Mapa: ' + (s.mapaEntregas || []).filter(function (e) { return e.semestre === s.semestreAtivo; }).length + '.</div>' +
+            '<table><thead><tr><th>Indicador</th><th>Quantidade</th></tr></thead><tbody>' +
+            '<tr><td>Docentes ativos (Zero-PII)</td><td class="tabular-nums">' + getVisibleDocentes().length + '</td></tr>' +
+            '<tr><td>Alocações na grade (' + escHtml(s.semestreAtivo) + ')</td><td class="tabular-nums">' + getAlocacoesSemestre(s.semestreAtivo).length + '</td></tr>' +
+            '<tr><td>Processos SEI em tramitação</td><td class="tabular-nums">' + (s.sei || []).filter(function (p) { return !p.arquivado; }).length + '</td></tr>' +
+            '<tr><td>Checklists concluídos</td><td class="tabular-nums">' + (s.checklists || []).filter(function (c) { return c.concluido; }).length + ' / ' + (s.checklists || []).length + '</td></tr>' +
+            '</tbody></table>';
+          openFlexiblePrintModal('Relatório Departamental Consolidado · ' + s.semestreAtivo, 'Departamento de Serviço Social de Niterói (SSN/ESS/UFF)', ovHtml);
         }
+        return;
+      }
+
+      if (action === 'flex-print-exec') {
+        executeElementPrint('flex-print-sheet', btn.getAttribute('data-title') || 'Relatorio_SSN', APP.printSettings.orientation, APP.printSettings);
+        return;
+      }
+      if (action === 'flex-print-html') {
+        const sheet = document.getElementById('flex-print-sheet');
+        if (sheet) downloadPrintableHtml(btn.getAttribute('data-title') || 'Relatorio_SSN', sheet.innerHTML, APP.printSettings.orientation, APP.printSettings);
+        return;
+      }
+      if (action === 'flex-print-preset') {
+        const pr = btn.getAttribute('data-preset');
+        if (pr === 'landscape') APP.printSettings = { paperSize: 'A4', orientation: 'landscape', margin: 'compact', scalePct: 95, colorMode: 'color', repeatHeaders: true, includeFooter: true };
+        else if (pr === 'pb') APP.printSettings = { paperSize: 'A4', orientation: 'portrait', margin: 'standard', scalePct: 100, colorMode: 'grayscale', repeatHeaders: true, includeFooter: true };
+        else APP.printSettings = { paperSize: 'A4', orientation: 'portrait', margin: 'standard', scalePct: 100, colorMode: 'color', repeatHeaders: true, includeFooter: true };
+        const sh = document.getElementById('flex-print-sheet');
+        if (sh) sh.classList.toggle('is-grayscale', APP.printSettings.colorMode === 'grayscale');
+        document.querySelectorAll('[data-action="flex-print-opt"]').forEach(function (inp) {
+          const f = inp.getAttribute('data-field');
+          if (inp.type === 'checkbox') inp.checked = Boolean(APP.printSettings[f]);
+          else if (f && APP.printSettings[f] !== undefined) inp.value = String(APP.printSettings[f]);
+        });
+        toast('Predefinição de impressão aplicada.', 'info');
         return;
       }
 
@@ -8444,7 +8580,24 @@
       if (!action) return;
       const s = APP.state;
 
-      if (action === 'change-semestre') {
+      if (action === 'set-design-variant') {
+        const nextVar = (el.value === 'papel' || el.value === 'grade') ? el.value : 'botanico';
+        APP.designVariant = nextVar;
+        document.documentElement.setAttribute('data-design-variant', nextVar);
+        try { localStorage.setItem('ssn_design_variant_v1', nextVar); } catch (er) {}
+        renderApp();
+        return;
+      } else if (action === 'flex-print-opt') {
+        const field = el.getAttribute('data-field');
+        if (field) {
+          APP.printSettings[field] = el.type === 'checkbox' ? Boolean(el.checked) : (field === 'scalePct' ? clampPrintScale(el.value) : el.value);
+          const sh = document.getElementById('flex-print-sheet');
+          if (sh) sh.classList.toggle('is-grayscale', APP.printSettings.colorMode === 'grayscale');
+          const ft = document.getElementById('flex-print-footer');
+          if (ft) ft.classList.toggle('hidden', APP.printSettings.includeFooter === false);
+        }
+        return;
+      } else if (action === 'change-semestre') {
         s.semestreAtivo = el.value;
         scheduleSaveTo12Dbs('Semestre ativo alterado para ' + el.value);
         renderApp();
@@ -9279,6 +9432,11 @@
         APP.theme = savedTheme;
         document.documentElement.setAttribute('data-theme', savedTheme);
       }
+      const savedVariant = localStorage.getItem('ssn_design_variant_v1');
+      if (savedVariant === 'botanico' || savedVariant === 'papel' || savedVariant === 'grade') {
+        APP.designVariant = savedVariant;
+      }
+      document.documentElement.setAttribute('data-design-variant', APP.designVariant || 'botanico');
     } catch (e) {}
 
     const appEl = document.getElementById('app');

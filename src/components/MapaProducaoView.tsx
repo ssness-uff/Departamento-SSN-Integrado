@@ -88,7 +88,6 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
 }) => {
   const canEditBaseDocentes = roleCapabilities?.canEditBaseDocentes ?? true;
   const [activeSection, setActiveSection] = useState<MapaSectionId>('disciplinas');
-  const [localDocFilter, setLocalDocFilter] = useState(docenteFilter);
   const [searchQuery, setSearchQuery] = useState('');
   const [compareSemestre, setCompareSemestre] = useState(
     state.semestreAtivo === '2026.2' ? '2027.1' : '2026.2'
@@ -114,7 +113,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
   });
 
   const sem = state.semestreAtivo;
-  const effectiveDocFilter = localDocFilter || docenteFilter;
+  const effectiveDocFilter = docenteFilter;
 
   const availableSemestres = useMemo(() => {
     const set = new Set<string>(['2026.2', '2027.1', sem]);
@@ -663,22 +662,10 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
               </select>
             </div>
 
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--ink-2)] mb-1">
-                Docente
-              </label>
-              <select
-                value={localDocFilter}
-                onChange={(e) => setLocalDocFilter(e.target.value)}
-                className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 text-xs"
-              >
-                <option value="">Todos os docentes</option>
-                {state.docentes.map((d) => (
-                  <option key={d.id} value={d.nome}>
-                    {d.nome}
-                  </option>
-                ))}
-              </select>
+            <div className="flex flex-col justify-end">
+              <div className="rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 text-xs text-[var(--ink-2)] truncate">
+                Filtro docente: <strong className="text-[var(--ink-0)]">{docenteFilter || 'Todos (barra superior)'}</strong>
+              </div>
             </div>
 
             <div>

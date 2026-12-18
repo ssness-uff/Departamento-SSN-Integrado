@@ -477,7 +477,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                       disabled={isSyncingSheets}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer"
                     >
-                      <ArrowDownToLine className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-pulse' : ''}`} />
+                      <ArrowDownToLine className="w-3.5 h-3.5" />
                       <span>{isSyncingSheets ? 'Lendo Planilhas...' : '1. Receber Tudo das Planilhas'}</span>
                     </button>
                     <button
@@ -641,7 +641,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   disabled={isCloudSyncing || !hasCloudAuth}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-50 cursor-pointer"
                 >
-                  <UploadCloud className={`w-3.5 h-3.5 ${isCloudSyncing ? 'animate-pulse' : ''}`} />
+                  <UploadCloud className="w-3.5 h-3.5" />
                   <span>{isCloudSyncing ? 'Sincronizando...' : 'Publicar Base no Firestore'}</span>
                 </button>
               )}

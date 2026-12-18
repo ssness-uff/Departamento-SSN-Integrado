@@ -122,7 +122,22 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
   const [novaOcorrenciaFase, setNovaOcorrenciaFase] = useState('Prova Escrita');
   const [novaOcorrenciaResp, setNovaOcorrenciaResp] = useState('Secretaria / Banca SSN');
 
-  const [docMatrixChecks, setDocMatrixChecks] = useState<Record<string, boolean>>({});
+  const docMatrixChecks = useMemo(
+    () => certame?.docMatrixChecks || {},
+    [certame?.docMatrixChecks]
+  );
+
+  const toggleDocMatrixCheck = (key: string, checked: boolean) => {
+    if (!certame) return;
+    if (!onCommitState) return;
+    updateCertame((c) => ({
+      ...c,
+      docMatrixChecks: {
+        ...(c.docMatrixChecks || {}),
+        [key]: checked,
+      },
+    }));
+  };
 
   const handleCreateNewCertame = () => {
     if (!onCommitState) return;
@@ -1086,8 +1101,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2 border-l-4 border-l-[#245A1F]">
-                  <div className="font-semibold text-sm text-[#245A1F] dark:text-[#A9C78B]">
+                <div className="rounded-[var(--radius-card)] border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2">
+                  <div className="font-semibold text-sm text-[var(--accent-text)]">
                     Chefia do Departamento (SSN)
                   </div>
                   <ul className="list-disc pl-4 space-y-1 text-[var(--ink-1)]">
@@ -1098,8 +1113,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   </ul>
                 </div>
 
-                <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2 border-l-4 border-l-[#3F7A2E]">
-                  <div className="font-semibold text-sm text-[#245A1F] dark:text-[#A9C78B]">
+                <div className="rounded-[var(--radius-card)] border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2">
+                  <div className="font-semibold text-sm text-[var(--accent-text)]">
                     Secretaria do Certame
                   </div>
                   <ul className="list-disc pl-4 space-y-1 text-[var(--ink-1)]">
@@ -1110,7 +1125,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   </ul>
                 </div>
 
-                <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2 border-l-4 border-l-[#D4A017]">
+                <div className="rounded-[var(--radius-card)] border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2">
                   <div className="font-semibold text-sm text-[#9A6E00] dark:text-[#F4CB56]">
                     Fiscal de Prova
                   </div>
@@ -1122,7 +1137,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   </ul>
                 </div>
 
-                <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2 border-l-4 border-l-[#0F2E12]">
+                <div className="rounded-[var(--radius-card)] border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2">
                   <div className="font-semibold text-sm text-[var(--ink-0)]">
                     Banca Examinadora
                   </div>
@@ -1508,12 +1523,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                                 type="checkbox"
                                 aria-label={`${docLabel} - ${st.label}`}
                                 checked={Boolean(docMatrixChecks[key])}
-                                onChange={(e) =>
-                                  setDocMatrixChecks((prev) => ({
-                                    ...prev,
-                                    [key]: e.target.checked,
-                                  }))
-                                }
+                                onChange={(e) => toggleDocMatrixCheck(key, e.target.checked)}
                                 className="cursor-pointer"
                               />
                             </td>

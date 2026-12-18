@@ -648,6 +648,7 @@ export interface ConcursoCertame {
   candidatos: ConcursoCandidato[];
   barema: ConcursoBaremaRow[];
   ocorrencias: ConcursoOcorrencia[];
+  docMatrixChecks?: Record<string, boolean>;
   atualizadoEm: string;
 }
 

@@ -14,6 +14,7 @@ import {
   UnifiedOperationsState,
 } from '../domain/types';
 import { computeChecklistDashboardStats } from '../domain/integration';
+import { computeOverviewBarSeries } from '../utils/designAndPrint';
 
 interface OverviewDashboardViewProps {
   state: UnifiedOperationsState;
@@ -48,24 +49,10 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
   const ementasSemestre = state.ementas.filter((e) => e.semestre === state.semestreAtivo);
   const ementasOk = ementasSemestre.filter((e) => e.enviou === 'Sim' && e.modelo === 'Sim').length;
 
-  const barData =
-    chartHorizon === 'semestral'
-      ? [
-          { label: 'Jul', planejado: 18, executado: 16 },
-          { label: 'Ago', planejado: 24, executado: 21 },
-          { label: 'Set', planejado: 20, executado: 19 },
-          { label: 'Out', planejado: 28, executado: 24 },
-          { label: 'Nov', planejado: 32, executado: 27 },
-          { label: 'Dez', planejado: 22, executado: 15 },
-        ]
-      : [
-          { label: '2024.1', planejado: 42, executado: 40 },
-          { label: '2024.2', planejado: 46, executado: 44 },
-          { label: '2025.1', planejado: 50, executado: 48 },
-          { label: '2025.2', planejado: 54, executado: 51 },
-          { label: '2026.1', planejado: 58, executado: 53 },
-          { label: '2026.2', planejado: 62, executado: 47 },
-        ];
+  const barData = useMemo(
+    () => computeOverviewBarSeries(state, chartHorizon),
+    [state, chartHorizon]
+  );
 
   const maxBar = Math.max(...barData.map((d) => Math.max(d.planejado, d.executado)), 1);
 
@@ -289,34 +276,34 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                   <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
-                    Produtividade Operacional · Fluxos & Entregas
+                    Andamento Real por Frente · {state.semestreAtivo}
                   </h3>
                   <div className="text-xs text-[var(--ink-2)]">
-                    Planejado (Verde Botânico) · Executado / Tramitado (Dourado UFF)
+                    Total previsto (verde) · Concluído ou encaminhado (dourado)
                   </div>
                 </div>
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--paper-0)] border border-[var(--hairline)]">
+                <div className="flex items-center gap-1 p-1 rounded-[var(--radius-control)] bg-[var(--paper-0)] border border-[var(--hairline)]">
                   <button
                     type="button"
                     onClick={() => setChartHorizon('semestral')}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 text-xs font-medium rounded-[var(--radius-control)] cursor-pointer transition-colors ${
                       chartHorizon === 'semestral'
                         ? 'bg-[var(--paper-1)] text-[var(--ink-0)] shadow-xs'
                         : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
                     }`}
                   >
-                    Semestral
+                    Por frente
                   </button>
                   <button
                     type="button"
                     onClick={() => setChartHorizon('anual')}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 text-xs font-medium rounded-[var(--radius-control)] cursor-pointer transition-colors ${
                       chartHorizon === 'anual'
                         ? 'bg-[var(--paper-1)] text-[var(--ink-0)] shadow-xs'
                         : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
                     }`}
                   >
-                    Plurianual
+                    Por semestre
                   </button>
                 </div>
               </div>
@@ -330,16 +317,20 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
                   const hPlan = Math.round((item.planejado / maxBar) * 116);
                   const hExec = Math.round((item.executado / maxBar) * 116);
                   return (
-                    <div key={item.label} className="relative z-10 flex flex-col items-center gap-1.5">
+                    <div
+                      key={item.label}
+                      title={item.detalhe}
+                      className="relative z-10 flex flex-col items-center gap-1.5"
+                    >
                       <div className="flex items-end gap-1.5 h-36">
                         <div className="flex flex-col items-center gap-0.5">
                           <span className="text-[10px] font-medium text-[var(--ink-2)] tabular-nums">
                             {item.planejado}
                           </span>
                           <div
-                            className="w-3.5 rounded-t bg-[#3F7A2E] transition-all"
+                            className="w-3.5 rounded-t bg-[var(--accent)] transition-all"
                             style={{ height: `${hPlan}px` }}
-                            title={`Planejado: ${item.planejado}`}
+                            title={`Previsto: ${item.planejado} (${item.detalhe})`}
                           />
                         </div>
                         <div className="flex flex-col items-center gap-0.5">
@@ -347,27 +338,27 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
                             {item.executado}
                           </span>
                           <div
-                            className="w-3.5 rounded-t bg-[#D4A017] transition-all"
+                            className="w-3.5 rounded-t bg-[var(--gold)] transition-all"
                             style={{ height: `${hExec}px` }}
-                            title={`Executado: ${item.executado}`}
+                            title={`Concluído: ${item.executado} (${item.detalhe})`}
                           />
                         </div>
                       </div>
-                      <span className="text-[11px] text-[var(--ink-2)] tabular-nums">
+                      <span className="text-[11px] text-[var(--ink-2)] tabular-nums truncate max-w-full">
                         {item.label}
                       </span>
                     </div>
                   );
                 })}
               </div>
-              <div className="mt-3 flex items-center justify-between text-xs text-[var(--ink-2)]">
-                <span>Totais sincronizados com SEI, SCDP e Grade</span>
+              <div className="mt-3 flex items-center justify-between gap-3 text-xs text-[var(--ink-2)]">
+                <span className="truncate">Dados reais do estado atual</span>
                 <button
                   type="button"
                   onClick={onPrintSummary}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#245A1F] dark:text-[#A9C78B] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Printer className="w-3.5 h-3.5" />
+                  <Printer className="w-3.5 h-3.5 shrink-0" />
                   <span>Imprimir Relatório A4</span>
                 </button>
               </div>

@@ -123,6 +123,11 @@ import {
 } from './services/googleWorkspaceSync';
 import { MASTER_SHEET_TABS } from './domain/masterSpreadsheet';
 import { executeElementPrint } from './utils/printSheet';
+import {
+  DESIGN_VARIANT_STORAGE_KEY,
+  DesignVariantId,
+  resolveDesignVariant,
+} from './utils/designAndPrint';
 import { safeJsonParse } from './utils/security';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { ConfirmMutationDialog } from './components/ConfirmMutationDialog';
@@ -143,8 +148,44 @@ import { PrototypeTestLabModal } from './components/PrototypeTestLabModal';
 import { GedocView } from './components/GedocView';
 import { PatrimonioView } from './components/PatrimonioView';
 import { SistemasUffView } from './components/SistemasUffView';
+import { DesignVariantSwitcher } from './components/shared/DesignVariantSwitcher';
+import { FlexiblePrintModal } from './components/shared/FlexiblePrintModal';
 
 const STORAGE_KEY = 'ssn_operacoes_state_v2';
+
+const VALID_MODULES: ReadonlySet<ModuloHubId> = new Set<ModuloHubId>([
+  'overview',
+  'planejamento',
+  'mapa-form',
+  'sei-scdp',
+  'dts',
+  'plenarias',
+  'concursos',
+  'colegiado',
+  'gedoc',
+  'patrimonio',
+  'sistemas-uff',
+  'workspace',
+]);
+
+const MODULES_WITH_GLOBAL_FILTER: ReadonlySet<ModuloHubId> = new Set<ModuloHubId>([
+  'planejamento',
+  'mapa-form',
+  'sei-scdp',
+  'dts',
+  'plenarias',
+  'colegiado',
+]);
+
+function getInitialActiveModule(): ModuloHubId {
+  try {
+    const mod = new URLSearchParams(window.location.search).get('modulo') as ModuloHubId | null;
+    if (mod && VALID_MODULES.has(mod)) return mod;
+  } catch {
+    // Fallback seguro
+  }
+  return 'overview';
+}
 
 interface ToastMessage {
   id: string;
@@ -276,12 +317,20 @@ function loadPersistedState(): UnifiedOperationsState {
 export default function App() {
   const [routeMode, setRouteMode] = useState<RouteMode>(getInitialRouteMode);
   const [isRespondentUrl, setIsRespondentUrl] = useState<boolean>(getIsRespondentUrl);
-  const [activeModule, setActiveModule] = useState<ModuloHubId>('overview');
+  const [activeModule, setActiveModule] = useState<ModuloHubId>(getInitialActiveModule);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('ssn_theme');
     return saved === 'dark' ? 'dark' : 'light';
   });
+  const [designVariant, setDesignVariant] = useState<DesignVariantId>(() => {
+    try {
+      return resolveDesignVariant(localStorage.getItem(DESIGN_VARIANT_STORAGE_KEY));
+    } catch {
+      return 'botanico';
+    }
+  });
+  const [overviewPrintOpen, setOverviewPrintOpen] = useState(false);
 
   const [state, setState] = useState<UnifiedOperationsState>(loadPersistedState);
   const [pastStates, setPastStates] = useState<UnifiedOperationsState[]>([]);
@@ -429,11 +478,36 @@ export default function App() {
     }
   }, [state]);
 
-  // Sync theme attribute
+  // Sync theme & design variant attributes
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('ssn_theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-design-variant', designVariant);
+    try {
+      localStorage.setItem(DESIGN_VARIANT_STORAGE_KEY, designVariant);
+    } catch {
+      // Ignora erro de cota localStorage
+    }
+  }, [designVariant]);
+
+  // Sync activeModule to URL ?modulo=... without polluting history stack
+  useEffect(() => {
+    if (routeMode !== 'hub') return;
+    const url = new URL(window.location.href);
+    if (activeModule === 'overview') {
+      url.searchParams.delete('modulo');
+    } else {
+      url.searchParams.set('modulo', activeModule);
+    }
+    window.history.replaceState(
+      { mode: routeMode, modulo: activeModule },
+      '',
+      url.toString()
+    );
+  }, [activeModule, routeMode]);
 
   // Sync URL ?mode=... via History API
   const switchRouteMode = useCallback((nextMode: RouteMode, options?: { respondent?: boolean }) => {
@@ -460,6 +534,7 @@ export default function App() {
     const onPopState = () => {
       setRouteMode(getInitialRouteMode());
       setIsRespondentUrl(getIsRespondentUrl());
+      setActiveModule(getInitialActiveModule());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -1854,7 +1929,7 @@ export default function App() {
         />
       )}
 
-      {/* Botanical Dark Left Rail */}
+      {/* Adaptable Left Rail (Botânico UFF / Papel Oficial / Grade Técnica) */}
       <aside
         className={`botanical-rail fixed inset-y-0 left-0 z-50 w-64 shrink-0 flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
@@ -1863,10 +1938,10 @@ export default function App() {
         <div>
           <div className="px-5 pt-6 pb-5 flex items-center justify-between">
             <div>
-              <div className="text-[11px] font-semibold tracking-wide text-[#A9C78B]">
+              <div className="text-[11px] font-semibold tracking-wide text-[var(--rail-muted)]">
                 SSN · ESS · UFF
               </div>
-              <div className="font-serif-editorial text-lg font-semibold text-white leading-tight">
+              <div className="font-serif-editorial text-lg font-semibold leading-tight text-[var(--rail-ink)]">
                 Departamento SSN Integrado
               </div>
             </div>
@@ -1874,7 +1949,7 @@ export default function App() {
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Fechar menu lateral"
-              className="lg:hidden rounded-lg p-1.5 text-[#A9C78B] hover:bg-white/10 cursor-pointer"
+              className="lg:hidden rounded-[var(--radius-control)] p-1.5 text-[var(--rail-muted)] hover:opacity-80 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1884,9 +1959,9 @@ export default function App() {
           <div className="px-5 pb-4">
             <label
               htmlFor="semestre-ativo-select"
-              className="block text-[11px] text-[#A9C78B] mb-1"
+              className="block text-[11px] text-[var(--rail-muted)] mb-1"
             >
-              Semestre Ativo
+              Semestre ativo
             </label>
             <select
               id="semestre-ativo-select"
@@ -1897,10 +1972,10 @@ export default function App() {
                   `Semestre ativo alterado para ${e.target.value}.`
                 )
               }
-              className="w-full rounded-lg bg-white/10 border border-white/15 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none"
+              className="rail-select w-full rounded-[var(--radius-control)] px-3 py-1.5 text-xs font-semibold focus:outline-none"
             >
               {availableSemestres.map((semCode) => (
-                <option key={semCode} value={semCode} className="text-[#111D13]">
+                <option key={semCode} value={semCode} className="text-[#111D13] bg-white">
                   {semCode} ({semCode.endsWith('.2') ? '2º Semestre' : '1º Semestre'})
                 </option>
               ))}
@@ -1908,7 +1983,7 @@ export default function App() {
           </div>
 
           {/* Main Navigation Links */}
-          <nav aria-label="Navegação principal" className="pl-3 space-y-1">
+          <nav aria-label="Navegação principal" className="px-3 space-y-0.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isOn = activeModule === item.id;
@@ -1920,17 +1995,12 @@ export default function App() {
                     setActiveModule(item.id);
                     setMobileNavOpen(false);
                   }}
-                  className={`nav-item w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold cursor-pointer ${
-                    isOn
-                      ? 'on text-[var(--ink-0)]'
-                      : 'text-[#DCE9DC] hover:bg-white/10 rounded-l-full'
+                  aria-current={isOn ? 'page' : undefined}
+                  className={`nav-item w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold cursor-pointer ${
+                    isOn ? 'on' : ''
                   }`}
                 >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      isOn ? 'text-[#245A1F] dark:text-[#A9C78B]' : 'text-[#A9C78B]'
-                    }`}
-                  />
+                  <Icon className="nav-item-icon w-4 h-4 shrink-0" />
                   <span className="truncate">{item.label}</span>
                 </button>
               );
@@ -1939,19 +2009,22 @@ export default function App() {
         </div>
 
         {/* Separated Links Shortcut Footer inside Rail */}
-        <div className="p-4 space-y-2 border-t border-white/10">
+        <div
+          className="p-4 space-y-2 border-t"
+          style={{ borderColor: 'var(--rail-border)' }}
+        >
           <button
             type="button"
             onClick={() => switchRouteMode('form')}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium text-white cursor-pointer"
+            className="rail-footer-secondary w-full flex items-center justify-between px-3 py-2 rounded-[var(--radius-control)] text-xs font-medium cursor-pointer transition-colors"
           >
             <span>Link do Formulário</span>
-            <FileSpreadsheet className="w-3.5 h-3.5 text-[#A9C78B]" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--rail-muted)]" />
           </button>
           <button
             type="button"
             onClick={() => switchRouteMode('gestao-manual')}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-xs font-semibold text-[#111D13] cursor-pointer"
+            className="rail-footer-primary w-full flex items-center justify-between px-3 py-2 rounded-[var(--radius-control)] text-xs font-semibold cursor-pointer transition-colors"
           >
             <span>Dashboard Gestores</span>
             <BookOpen className="w-3.5 h-3.5" />
@@ -1996,29 +2069,45 @@ export default function App() {
                 type="button"
                 onClick={() => setTestLabOpen(true)}
                 aria-label="Testar Protótipo"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap min-h-[38px]"
               >
-                <FlaskConical className="w-3.5 h-3.5 text-[#D4A017]" />
-                <span className="hidden md:inline">Testar Protótipo</span>
+                <FlaskConical className="w-3.5 h-3.5 text-[var(--gold)]" />
+                <span className="hidden xl:inline">Testar</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setAccessModalOpen(true)}
                 aria-label="Perfil e Chave de Acesso"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap min-h-[38px]"
               >
-                <KeyRound className="w-3.5 h-3.5 text-[#245A1F]" />
+                <KeyRound className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                 <span className="hidden md:inline">
                   {ACCESS_ROLE_LABELS[roleCapabilities.role]}
                 </span>
               </button>
 
+              <DesignVariantSwitcher
+                value={designVariant}
+                onChange={(next) => {
+                  setDesignVariant(next);
+                  pushToast(
+                    `Versão visual alterada para ${
+                      next === 'botanico'
+                        ? 'Botânico UFF'
+                        : next === 'papel'
+                        ? 'Papel Oficial'
+                        : 'Grade Técnica'
+                    }.`
+                  );
+                }}
+              />
+
               <button
                 type="button"
                 onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
                 aria-label="Alternar tema claro ou escuro"
-                className="p-2 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--paper-2)] cursor-pointer"
+                className="p-2 rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--paper-2)] cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center"
               >
                 {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
               </button>
@@ -2036,63 +2125,76 @@ export default function App() {
           </div>
         </header>
 
-        {/* Contextual Global Filter Bar */}
-        <div className="border-b border-[var(--hairline)] bg-[var(--paper-0)] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Filtrar plataforma por docente"
-              value={docenteFilter}
-              onChange={(e) => setDocenteFilter(e.target.value)}
-              className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5 text-xs text-[var(--ink-0)] max-w-[230px]"
-            >
-              <option value="">Todos os docentes ({state.docentes.length})</option>
-              {state.docentes.map((d) => (
-                <option key={d.id} value={d.nome}>
-                  {d.nome}
-                </option>
-              ))}
-            </select>
+        {/* Contextual Global Filter Bar — shown only on modules that consume it or when Undo is available */}
+        {(MODULES_WITH_GLOBAL_FILTER.has(activeModule) || pastStates.length > 0) && (
+          <div className="border-b border-[var(--hairline)] bg-[var(--paper-0)] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {MODULES_WITH_GLOBAL_FILTER.has(activeModule) ? (
+                <>
+                  <select
+                    aria-label="Filtrar plataforma por docente"
+                    value={docenteFilter}
+                    onChange={(e) => setDocenteFilter(e.target.value)}
+                    className="rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5 text-xs text-[var(--ink-0)] max-w-[230px]"
+                  >
+                    <option value="">Todos os docentes ({state.docentes.length})</option>
+                    {state.docentes.map((d) => (
+                      <option key={d.id} value={d.nome}>
+                        {d.nome}
+                      </option>
+                    ))}
+                  </select>
 
-            <select
-              aria-label="Filtrar plataforma por turno"
-              value={turnoFilter}
-              onChange={(e) => setTurnoFilter(e.target.value)}
-              className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5 text-xs text-[var(--ink-0)]"
-            >
-              <option value="">Todos os turnos</option>
-              <option value="Tarde">Vespertino</option>
-              <option value="Noite">Noturno</option>
-            </select>
+                  {activeModule === 'planejamento' && (
+                    <select
+                      aria-label="Filtrar plataforma por turno"
+                      value={turnoFilter}
+                      onChange={(e) => setTurnoFilter(e.target.value)}
+                      className="rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5 text-xs text-[var(--ink-0)]"
+                    >
+                      <option value="">Todos os turnos</option>
+                      <option value="Tarde">Vespertino</option>
+                      <option value="Noite">Noturno</option>
+                    </select>
+                  )}
 
-            {(docenteFilter || turnoFilter) && (
+                  {(docenteFilter || turnoFilter) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDocenteFilter('');
+                        setTurnoFilter('');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--paper-2)] text-[var(--ink-0)] hover:opacity-80 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                      <span>Limpar filtros</span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <span className="text-xs text-[var(--ink-2)]">
+                  Alterações recentes disponíveis para desfazer.
+                </span>
+              )}
+            </div>
+
+            {pastStates.length > 0 && (
               <button
                 type="button"
-                onClick={() => {
-                  setDocenteFilter('');
-                  setTurnoFilter('');
-                }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--paper-2)] text-[var(--ink-0)] hover:opacity-80 cursor-pointer"
+                onClick={handleUndo}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
               >
-                <X className="w-3 h-3" />
-                <span>Limpar filtros</span>
+                <Undo2 className="w-3.5 h-3.5" />
+                <span>Desfazer (Ctrl+Z)</span>
               </button>
             )}
           </div>
-
-          {pastStates.length > 0 && (
-            <button
-              type="button"
-              onClick={handleUndo}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#245A1F] dark:text-[#A9C78B] hover:underline cursor-pointer"
-            >
-              <Undo2 className="w-3.5 h-3.5" />
-              <span>Desfazer (Ctrl+Z)</span>
-            </button>
-          )}
-        </div>
+        )}
 
         {/* Active Module Viewport */}
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+          <div key={activeModule} className="animate-view-enter">
           {activeModule === 'overview' && (
             <OverviewDashboardView
               state={stateWithLivingManuals}
@@ -2102,13 +2204,7 @@ export default function App() {
               onToggleAutomation={handleToggleAutomation}
               onSwitchRouteMode={switchRouteMode}
               onCopyShareLink={handleCopyShareLink}
-              onPrintSummary={() =>
-                executeElementPrint(
-                  'ssn-overview-print',
-                  `Relatório Executivo — Departamento SSN Integrado · ${state.semestreAtivo}`,
-                  'landscape'
-                )
-              }
+              onPrintSummary={() => setOverviewPrintOpen(true)}
             />
           )}
 
@@ -2204,9 +2300,8 @@ export default function App() {
               onCommitState={commitState}
               onExportPlenariaAtaDoc={(plenaria) => {
                 if (!hasToken) {
-                  setWorkspaceSubTab('workspace');
-                  setActiveModule('workspace');
-                  pushToast('Conecte sua conta Google Workspace para gerar a ata no Google Docs.');
+                  void handleGoogleSignIn();
+                  pushToast('Conecte sua conta Google na janela aberta para gerar a ata sem sair desta tela.');
                   return;
                 }
                 const ataText = buildPlenariaAtaGoogleDocText(
@@ -2222,9 +2317,8 @@ export default function App() {
               }}
               onCreateGoogleDoc={(title, bodyText) => {
                 if (!hasToken) {
-                  setWorkspaceSubTab('workspace');
-                  setActiveModule('workspace');
-                  pushToast('Conecte sua conta Google Workspace para gerar documentos no Google Docs.');
+                  void handleGoogleSignIn();
+                  pushToast('Conecte sua conta Google na janela aberta para gerar o documento sem perder o contexto.');
                   return;
                 }
                 handleRequestCreateGoogleDoc(title, bodyText);
@@ -2272,9 +2366,8 @@ export default function App() {
               onCommitState={commitState}
               onCreateGoogleDoc={(title, bodyText) => {
                 if (!hasToken) {
-                  setWorkspaceSubTab('workspace');
-                  setActiveModule('workspace');
-                  pushToast('Conecte sua conta Google Workspace para exportar ao Google Docs.');
+                  void handleGoogleSignIn();
+                  pushToast('Conecte sua conta Google na janela aberta para exportar ao Google Docs sem sair do GEDOC.');
                   return;
                 }
                 handleRequestCreateGoogleDoc(title, bodyText);
@@ -2396,6 +2489,7 @@ export default function App() {
               onNotify={(msg) => pushToast(msg)}
             />
           )}
+          </div>
         </main>
       </div>
 
@@ -2720,6 +2814,15 @@ export default function App() {
         </div>
       )}
 
+      <FlexiblePrintModal
+        open={overviewPrintOpen}
+        onClose={() => setOverviewPrintOpen(false)}
+        title={`Relatório Executivo — Departamento SSN Integrado · ${state.semestreAtivo}`}
+        targetElementId="ssn-overview-print"
+        initialOrientation="landscape"
+        onNotify={(msg) => pushToast(msg)}
+      />
+
       <ToastStack toasts={toasts} onUndo={handleUndo} />
     </div>
   );
@@ -2738,17 +2841,17 @@ const ToastStack: React.FC<{ toasts: ToastMessage[]; onUndo: () => void }> = ({
       {toasts.map((t) => (
         <div
           key={t.id}
-          className="animate-toast-enter flex items-center justify-between gap-3 rounded-xl border border-[var(--hairline)] bg-[#0F2E12] text-white px-4 py-3 text-xs shadow-lg"
+          className="animate-toast-enter flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-white/10 bg-[var(--deep-moss)] text-white px-4 py-3 text-xs shadow-lg"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <CheckCircle2 className="w-4 h-4 text-[#A9C78B] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[var(--tea-green)] shrink-0" />
             <span className="truncate">{t.text}</span>
           </div>
           {t.canUndo && (
             <button
               type="button"
               onClick={onUndo}
-              className="shrink-0 font-semibold text-[#D4A017] hover:underline cursor-pointer"
+              className="shrink-0 font-semibold text-[#F4CB56] hover:underline cursor-pointer"
             >
               Desfazer
             </button>

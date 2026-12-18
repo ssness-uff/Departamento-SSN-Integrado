@@ -1,4 +1,9 @@
 import { escapeHtml, sanitizeHtmlFragment } from './security';
+import {
+  DEFAULT_PRINT_SETTINGS,
+  FlexiblePrintSettings,
+  PRINT_MARGIN_MM,
+} from './designAndPrint';
 
 export const SSN_PRINT_BASE_CSS = `
   @page {
@@ -30,15 +35,14 @@ export const SSN_PRINT_BASE_CSS = `
     justify-content: space-between;
     align-items: flex-end;
     gap: 12px;
-    border-bottom: 2px solid #173D2B;
+    border-bottom: 1.5px solid #173D2B;
     padding-bottom: 8px;
     margin-bottom: 12px;
   }
   .ssn-pp .ph-kicker {
     font-size: 9px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0.04em;
     color: #245A1F;
     margin-bottom: 2px;
   }
@@ -64,10 +68,9 @@ export const SSN_PRINT_BASE_CSS = `
   .ssn-pp .sec-title, .ssn-pp-sec-title {
     font-size: 11px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
     color: #173D2B;
-    border-bottom: 1.5px solid #D4A017;
+    border-bottom: 1px solid #C29216;
     padding-bottom: 3px;
     margin: 12px 0 6px;
   }
@@ -79,14 +82,13 @@ export const SSN_PRINT_BASE_CSS = `
   }
   .ssn-pp .rel-kpi {
     border: 1px solid #CFD8CC;
-    border-radius: 6px;
+    border-radius: 4px;
     padding: 6px 8px;
     background: #F9FBF9;
     break-inside: avoid;
   }
   .ssn-pp .rel-kpi-l {
     font-size: 8.5px;
-    text-transform: uppercase;
     color: #586A5B;
     font-weight: 600;
   }
@@ -119,14 +121,13 @@ export const SSN_PRINT_BASE_CSS = `
     color: #FFFFFF;
     font-weight: 600;
     font-size: 9.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
     border-color: #122F21;
   }
   .ssn-pp td.dn, td.dn {
     font-weight: 700;
     color: #173D2B;
-    border-right: 2px solid #DFC67A;
+    border-right: 1px solid #DFC67A;
     background: #FAFBF9;
   }
   .ssn-pp td.num, td.num {
@@ -135,15 +136,15 @@ export const SSN_PRINT_BASE_CSS = `
   }
   tr.ev-cell, .ev-card {
     background: #F7ECC8 !important;
-    border-color: #D4A017 !important;
+    border-color: #C29216 !important;
   }
   tfoot tr.total-row td, tr.total-row td,
   tfoot tr.ssn-pp-tot td, tr.ssn-pp-tot td {
     background: #F5DF95 !important;
     color: #111D13 !important;
     font-weight: 700;
-    border-top: 2px solid #D4A017;
-    border-bottom: 2px solid #D4A017;
+    border-top: 1.5px solid #C29216;
+    border-bottom: 1.5px solid #C29216;
   }
   .ssn-pp-f {
     display: flex;
@@ -152,7 +153,7 @@ export const SSN_PRINT_BASE_CSS = `
     gap: 12px;
     margin-top: 14px;
     padding-top: 8px;
-    border-top: 2px solid #D4A017;
+    border-top: 1.5px solid #C29216;
     font-size: 9.5px;
     font-weight: 600;
     color: #4A5D4D;
@@ -160,7 +161,6 @@ export const SSN_PRINT_BASE_CSS = `
   .rel-sum {
     background: #F8FAF7;
     border: 1px solid #CFD8CC;
-    border-left: 3px solid #D4A017;
     border-radius: 4px;
     padding: 8px 10px;
     font-size: 10px;
@@ -176,16 +176,38 @@ export const SSN_PRINT_BASE_CSS = `
     page-break-before: always;
     break-before: page;
   }
+  .ssn-pp.is-grayscale {
+    filter: grayscale(100%);
+  }
+  .ssn-no-repeat thead {
+    display: table-row-group !important;
+  }
 `;
 
 export function buildPrintableHtmlDocument(
   title: string,
   bodyHtml: string,
   orientation: 'portrait' | 'landscape' = 'portrait',
-  includeHeader: boolean = false
+  includeHeader: boolean = false,
+  options?: Partial<FlexiblePrintSettings>
 ): string {
+  const opts: FlexiblePrintSettings = {
+    ...DEFAULT_PRINT_SETTINGS,
+    orientation,
+    includeHeader,
+    ...options,
+  };
   const sanitized = sanitizeHtmlFragment(bodyHtml);
   const safeTitle = escapeHtml(title);
+  const marginCss = PRINT_MARGIN_MM[opts.margin];
+  const paperCss = opts.paperSize === 'Letter' ? 'letter' : 'A4';
+  const bodyClasses = [
+    'ssn-pp',
+    opts.colorMode === 'grayscale' ? 'is-grayscale' : '',
+    opts.repeatHeaders ? '' : 'ssn-no-repeat',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return `<!doctype html>
 <html lang="pt-BR">
@@ -194,15 +216,18 @@ export function buildPrintableHtmlDocument(
   <title>${safeTitle}</title>
   <style>
     @page {
-      size: A4 ${orientation};
-      margin: 12mm;
+      size: ${paperCss} ${opts.orientation};
+      margin: ${marginCss};
     }
     ${SSN_PRINT_BASE_CSS}
+    body.ssn-pp {
+      font-size: ${(10.5 * (opts.scalePct / 100)).toFixed(2)}px;
+    }
   </style>
 </head>
-<body class="ssn-pp">
+<body class="${bodyClasses}">
   ${
-    includeHeader
+    opts.includeHeader
       ? `<div class="ph">
           <div>
             <div class="ph-kicker">Universidade Federal Fluminense · Escola de Serviço Social · SSN</div>
@@ -213,6 +238,11 @@ export function buildPrintableHtmlDocument(
       : ''
   }
   ${sanitized}
+  ${
+    opts.includeFooter
+      ? `<div class="ssn-pp-f"><span>Departamento de Serviço Social de Niterói · SSN/ESS/UFF</span><span>Emitido sem dados pessoais sensíveis</span></div>`
+      : ''
+  }
 </body>
 </html>`;
 }
@@ -221,7 +251,7 @@ const PRINT_STAGE_ID = 'ssn-print-stage';
 const PRINT_STYLE_ID = 'ssn-print-stage-style';
 const DANGEROUS_URI_RE = /^\s*(javascript|vbscript|data\s*:\s*text\/html):/i;
 
-function sanitizeClonedNodeTree(root: HTMLElement): void {
+export function sanitizeClonedNodeTree(root: HTMLElement): void {
   root.querySelectorAll('script, iframe, object, embed, applet, base, link, meta, noscript').forEach((el) => {
     el.remove();
   });
@@ -333,7 +363,8 @@ export function executeElementPrint(
   elementId: string,
   title: string,
   orientation: 'portrait' | 'landscape' = 'portrait',
-  includeDefaultHeader: boolean = false
+  includeDefaultHeader: boolean = false,
+  options?: Partial<FlexiblePrintSettings>
 ): boolean {
   const sourceEl = document.getElementById(elementId);
   if (!sourceEl) return false;
@@ -342,21 +373,47 @@ export function executeElementPrint(
     activePrintCleanup();
   }
 
+  const opts: FlexiblePrintSettings = {
+    ...DEFAULT_PRINT_SETTINGS,
+    orientation,
+    includeHeader: includeDefaultHeader,
+    ...options,
+  };
+  const marginCss = PRINT_MARGIN_MM[opts.margin];
+  const paperCss = opts.paperSize === 'Letter' ? 'letter' : 'A4';
+
   const prevTitle = document.title;
-  const stage = prepareClonedPrintContent(sourceEl, title, includeDefaultHeader);
+  const stage = prepareClonedPrintContent(sourceEl, title, opts.includeHeader);
+  if (opts.colorMode === 'grayscale') {
+    stage.classList.add('is-grayscale');
+  }
+  if (!opts.repeatHeaders) {
+    stage.classList.add('ssn-no-repeat');
+  }
+  if (opts.includeFooter) {
+    const footer = document.createElement('div');
+    footer.className = 'ssn-pp-f';
+    const left = document.createElement('span');
+    left.textContent = 'Departamento de Serviço Social de Niterói · SSN/ESS/UFF';
+    const right = document.createElement('span');
+    right.textContent = 'Emitido sem dados pessoais sensíveis';
+    footer.appendChild(left);
+    footer.appendChild(right);
+    stage.appendChild(footer);
+  }
 
   const styleEl = document.createElement('style');
   styleEl.id = PRINT_STYLE_ID;
   styleEl.textContent = `
     @page {
-      size: A4 ${orientation};
-      margin: 12mm;
+      size: ${paperCss} ${opts.orientation};
+      margin: ${marginCss};
     }
     #${PRINT_STAGE_ID} {
       position: fixed;
       left: -200vw;
       top: 0;
-      width: 210mm;
+      width: ${opts.orientation === 'landscape' ? '297mm' : '210mm'};
       height: auto;
       overflow: hidden;
       opacity: 0;
@@ -390,6 +447,7 @@ export function executeElementPrint(
         pointer-events: auto !important;
         z-index: auto !important;
         background: #ffffff !important;
+        font-size: ${(10.5 * (opts.scalePct / 100)).toFixed(2)}px !important;
       }
       ${SSN_PRINT_BASE_CSS}
     }
@@ -464,12 +522,19 @@ export function downloadPrintableHtml(
   elementId: string,
   title: string,
   orientation: 'portrait' | 'landscape' = 'portrait',
-  includeDefaultHeader: boolean = false
+  includeDefaultHeader: boolean = false,
+  options?: Partial<FlexiblePrintSettings>
 ): boolean {
   const sourceEl = document.getElementById(elementId);
   if (!sourceEl) return false;
 
-  const html = buildPrintableHtmlDocument(title, sourceEl.innerHTML, orientation, includeDefaultHeader);
+  const html = buildPrintableHtmlDocument(
+    title,
+    sourceEl.innerHTML,
+    orientation,
+    includeDefaultHeader,
+    options
+  );
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const safeName = title
