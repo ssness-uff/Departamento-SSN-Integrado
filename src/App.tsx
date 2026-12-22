@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
   Award,
   BookOpen,
   Building2,
@@ -2068,18 +2070,19 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setTestLabOpen(true)}
-                aria-label="Testar Protótipo"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap min-h-[38px]"
+                aria-label="Auditoria e Diagnóstico do Sistema Integrado"
+                title="Auditoria e Diagnóstico do Sistema Integrado SSN"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap min-h-[38px]"
               >
                 <FlaskConical className="w-3.5 h-3.5 text-[var(--gold)]" />
-                <span className="hidden xl:inline">Testar</span>
+                <span className="hidden xl:inline">Diagnóstico</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setAccessModalOpen(true)}
                 aria-label="Perfil e Chave de Acesso"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap min-h-[38px]"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap min-h-[38px]"
               >
                 <KeyRound className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                 <span className="hidden md:inline">
@@ -2125,72 +2128,108 @@ export default function App() {
           </div>
         </header>
 
-        {/* Contextual Global Filter Bar — shown only on modules that consume it or when Undo is available */}
-        {(MODULES_WITH_GLOBAL_FILTER.has(activeModule) || pastStates.length > 0) && (
-          <div className="border-b border-[var(--hairline)] bg-[var(--paper-0)] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              {MODULES_WITH_GLOBAL_FILTER.has(activeModule) ? (
-                <>
+        {/* Contextual Sync & Filter Bar — always visible for 1-click bidirectional sheet sync */}
+        <div className="border-b border-[var(--hairline)] bg-[var(--paper-0)] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {MODULES_WITH_GLOBAL_FILTER.has(activeModule) ? (
+              <>
+                <select
+                  aria-label="Filtrar plataforma por docente"
+                  value={docenteFilter}
+                  onChange={(e) => setDocenteFilter(e.target.value)}
+                  className="rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5 text-xs text-[var(--ink-0)] max-w-[230px]"
+                >
+                  <option value="">Todos os docentes ({state.docentes.length})</option>
+                  {state.docentes.map((d) => (
+                    <option key={d.id} value={d.nome}>
+                      {d.nome}
+                    </option>
+                  ))}
+                </select>
+
+                {activeModule === 'planejamento' && (
                   <select
-                    aria-label="Filtrar plataforma por docente"
-                    value={docenteFilter}
-                    onChange={(e) => setDocenteFilter(e.target.value)}
-                    className="rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5 text-xs text-[var(--ink-0)] max-w-[230px]"
+                    aria-label="Filtrar plataforma por turno"
+                    value={turnoFilter}
+                    onChange={(e) => setTurnoFilter(e.target.value)}
+                    className="rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5 text-xs text-[var(--ink-0)]"
                   >
-                    <option value="">Todos os docentes ({state.docentes.length})</option>
-                    {state.docentes.map((d) => (
-                      <option key={d.id} value={d.nome}>
-                        {d.nome}
-                      </option>
-                    ))}
+                    <option value="">Todos os turnos</option>
+                    <option value="Tarde">Vespertino</option>
+                    <option value="Noite">Noturno</option>
                   </select>
+                )}
 
-                  {activeModule === 'planejamento' && (
-                    <select
-                      aria-label="Filtrar plataforma por turno"
-                      value={turnoFilter}
-                      onChange={(e) => setTurnoFilter(e.target.value)}
-                      className="rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5 text-xs text-[var(--ink-0)]"
-                    >
-                      <option value="">Todos os turnos</option>
-                      <option value="Tarde">Vespertino</option>
-                      <option value="Noite">Noturno</option>
-                    </select>
-                  )}
+                {(docenteFilter || turnoFilter) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDocenteFilter('');
+                      setTurnoFilter('');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--paper-2)] text-[var(--ink-0)] hover:opacity-80 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Limpar filtros</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <span className="text-xs font-medium text-[var(--ink-2)]">
+                Sistema Integrado SSN · Sincronização bidirecional com Planilha Mestre
+              </span>
+            )}
+          </div>
 
-                  {(docenteFilter || turnoFilter) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDocenteFilter('');
-                        setTurnoFilter('');
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--paper-2)] text-[var(--ink-0)] hover:opacity-80 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                      <span>Limpar filtros</span>
-                    </button>
-                  )}
-                </>
-              ) : (
-                <span className="text-xs text-[var(--ink-2)]">
-                  Alterações recentes disponíveis para desfazer.
-                </span>
-              )}
-            </div>
-
+          <div className="flex flex-wrap items-center gap-2">
             {pastStates.length > 0 && (
               <button
                 type="button"
                 onClick={handleUndo}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
               >
                 <Undo2 className="w-3.5 h-3.5" />
-                <span>Desfazer (Ctrl+Z)</span>
+                <span>Desfazer</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!hasToken) {
+                  void handleGoogleSignIn();
+                  return;
+                }
+                handleRequestIntegrateAllToMaster();
+              }}
+              disabled={isSyncingSheets}
+              aria-label="Planilha para Sistema (Dashboard e Planilha Mestre)"
+              title="Importar dados reais (ex.: 2027.1, sem testes) das planilhas vinculadas para o Dashboard e Planilha Mestre"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            >
+              <ArrowDownToLine className="w-3.5 h-3.5" />
+              <span>{isSyncingSheets ? 'Sincronizando...' : 'Planilha → Sistema'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!hasToken) {
+                  void handleGoogleSignIn();
+                  return;
+                }
+                handleRequestDistributeMasterToLinked();
+              }}
+              disabled={isSyncingSheets}
+              aria-label="Dashboard para Planilhas"
+              title="Enviar dados do Dashboard e Planilha Mestre de volta para as planilhas vinculadas (com confirmação)"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[#D4A017]/70 bg-[#F7ECC8]/60 dark:bg-amber-950/30 text-[#111D13] dark:text-[#F4CB56] hover:bg-[#F7ECC8] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            >
+              <ArrowUpFromLine className="w-3.5 h-3.5" />
+              <span>Dashboard → Planilha</span>
+            </button>
           </div>
-        )}
+        </div>
 
         {/* Active Module Viewport */}
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
@@ -2601,7 +2640,7 @@ export default function App() {
                 !accessControl.keys.some((k) => !k.revoked && k.role === 'departamento')) && (
                 <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-2">
                   <div className="font-semibold text-[var(--ink-0)]">
-                    Alternância de Perfil (Avaliação do Protótipo)
+                    Alternância de Perfil (Acesso do Sistema Integrado)
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {(

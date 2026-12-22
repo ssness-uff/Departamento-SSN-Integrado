@@ -179,3 +179,55 @@ export function sortRecords<T>(
     return String(va ?? '').localeCompare(String(vb ?? ''), 'pt-BR', { sensitivity: 'base' }) * mult;
   });
 }
+
+const TEST_IDENTITY_RE =
+  /(?:^|[\s[\](){}<>,.;:/\\|_\-])(teste|testes|test|demo|mock|dummy|fulano|beltrano|sicrano|fictici[oa]|prot[oó]tipo|sandbox|lorem\s+ipsum|apagar\s+depois|registro\s+de\s+teste|envio\s+de\s+teste|simula[cç][aã]o\s+prot[oó]tipo|simulador[-_\s]interno|exemplo\s+de\s+teste|docente\s+exemplo|aluno\s+exemplo)(?:$|[\s[\](){}<>,.;:/\\|_\-])/i;
+
+const TEST_EMAIL_RE =
+  /\b(teste?|test|demo|mock|fake|dummy|noreply|no-reply|exemplo|example)@|@example\.(com|org|net)|@mailinator\.com|@teste?\./i;
+
+const TEST_FREETEXT_RE =
+  /(\[\s*(?:teste|test|tst|demo|mock)\s*\]|simula[cç][aã]o\s+prot[oó]tipo|envio\s+simulado\s+pelo\s+laborat[oó]rio|simulador[-_\s]interno|registro\s+de\s+teste|envio\s+de\s+teste|processo\s+teste|apagar\s+depois|lorem\s+ipsum|\b(?:fulano|beltrano|sicrano)\b)/i;
+
+const TEST_DUMMY_RE = /^\s*(aaa+|xxx+|zzz+|asdf+|qwerty+|123456+|000000+)\s*$/i;
+
+const TEST_IDENTITY_HEADER_RE =
+  /(docente|nome|professor|interessado|solicitante|servidor|autor|email|e-mail|origem|numero|n[uú]mero|processo|sei|codigo|c[oó]digo|tombamento|item|disciplina\s+proposta|optativa)/i;
+
+export function isTestIdentityOrEmail(value: unknown): boolean {
+  const s = String(value ?? '').trim();
+  if (!s) return false;
+  if (TEST_DUMMY_RE.test(s)) return true;
+  if (TEST_EMAIL_RE.test(s)) return true;
+  return TEST_IDENTITY_RE.test(s);
+}
+
+export function isTestFreeText(value: unknown): boolean {
+  const s = String(value ?? '').trim();
+  if (!s) return false;
+  if (TEST_DUMMY_RE.test(s)) return true;
+  if (TEST_EMAIL_RE.test(s)) return true;
+  return TEST_FREETEXT_RE.test(s);
+}
+
+/**
+ * Detecta linhas de teste/simulação diretamente da matriz bruta da planilha
+ * (incluindo colunas de e-mail que são posteriormente descartadas por Zero-PII).
+ * Retorna true apenas para marcadores inequívocos, evitando falsos positivos
+ * em palavras como "atestado", "contestação", "protesto" ou "testemunha".
+ */
+export function isTestRowForSheet(headers: string[], row: unknown[]): boolean {
+  if (!Array.isArray(row) || row.length === 0) return false;
+  for (let c = 0; c < row.length; c++) {
+    const val = String(row[c] ?? '').trim();
+    if (!val) continue;
+    const hdr = String(headers[c] ?? '').trim();
+    if (TEST_IDENTITY_HEADER_RE.test(hdr) || !hdr) {
+      if (isTestIdentityOrEmail(val)) return true;
+    } else if (isTestFreeText(val)) {
+      return true;
+    }
+  }
+  return false;
+}
+

@@ -58,6 +58,12 @@ import {
   WorkspaceResourceKind,
 } from '../domain/workspaceSheetsParsers';
 import { LinkedSheetSyncReportItem } from '../services/googleWorkspaceSync';
+import {
+  buildSatelliteWebhookClientSnippet,
+  evaluateSheetConnectivityChecklist,
+  RECOMMENDED_PENDING_SHEET_KEYS,
+  STANDARD_SHEET_SPECS,
+} from '../domain/connectivityGuide';
 import { escapeCsvCell, sanitizeHttpUrl } from '../utils/security';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { ManuaisVivosView } from './ManuaisVivosView';
@@ -195,6 +201,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
   const [docIdInput, setDocIdInput] = useState('');
   const [appendText, setAppendText] = useState('');
   const [showMasterSchema, setShowMasterSchema] = useState(false);
+  const [showStdHeaders, setShowStdHeaders] = useState(false);
 
   const appOrigin =
     typeof window !== 'undefined' && window.location?.origin
@@ -204,6 +211,24 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
   const targetKind = getWorkspaceResourceKind(linkTargetKey);
   const masterCodeGs = React.useMemo(() => buildMasterAppsScriptCode(state), [state]);
   const masterMatrices = React.useMemo(() => serializeMasterDatabaseTabs(state), [state]);
+  const connectivityChecklist = React.useMemo(
+    () => evaluateSheetConnectivityChecklist(state.sheetIds),
+    [state.sheetIds]
+  );
+  const masterWebAppUrl =
+    APPS_SCRIPT_REGISTRY.find((a) => a.id === 'AS-01')?.execUrl || '';
+  const webhookClientSnippet = React.useMemo(
+    () => buildSatelliteWebhookClientSnippet(masterWebAppUrl),
+    [masterWebAppUrl]
+  );
+  const handleCopyWebhookClient = async () => {
+    try {
+      await navigator.clipboard.writeText(webhookClientSnippet);
+      onNotify('WebhookClient.gs copiado! Configure SSN_MASTER_WEBAPP_URL e SSN_WEBHOOK_TOKEN em ScriptProperties nos satélites AS-01–AS-13.');
+    } catch {
+      onNotify('Não foi possível copiar automaticamente. Selecione o bloco abaixo.');
+    }
+  };
 
   const handleCopyAppsScript = async () => {
     try {
@@ -473,12 +498,12 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   <>
                     <button
                       type="button"
-                      onClick={onSyncSheets}
+                      onClick={onRequestIntegrateAllToMaster || onSyncSheets}
                       disabled={isSyncingSheets}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer"
                     >
                       <ArrowDownToLine className="w-3.5 h-3.5" />
-                      <span>{isSyncingSheets ? 'Lendo Planilhas...' : '1. Receber Tudo das Planilhas'}</span>
+                      <span>{isSyncingSheets ? 'Lendo Planilhas...' : 'Planilha → Sistema'}</span>
                     </button>
                     <button
                       type="button"
@@ -508,7 +533,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
                   >
                     <FlaskConical className="w-3.5 h-3.5 text-[#D4A017]" />
-                    <span>Testar Protótipo</span>
+                    <span>Diagnóstico</span>
                   </button>
                 )}
               </div>
@@ -746,7 +771,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#0F2E12] text-[#F7ECC8] border border-[#D4A017]/60 hover:bg-[#193B16] disabled:opacity-50 cursor-pointer"
                   >
                     <GitMerge className="w-3.5 h-3.5 text-[#D4A017]" />
-                    <span>Integrar Todas as Planilhas → Planilha Mestre</span>
+                    <span>Planilha → Sistema &amp; Mestre (sem testes)</span>
                   </button>
                 )}
                 {onRequestDistributeMasterToLinked && (
@@ -757,7 +782,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-[#245A1F] bg-[var(--paper-0)] text-[#245A1F] dark:text-[#A9C78B] hover:bg-[var(--paper-2)] disabled:opacity-50 cursor-pointer"
                   >
                     <ArrowUpFromLine className="w-3.5 h-3.5" />
-                    <span>Propagar Mestre → Planilhas do Projeto</span>
+                    <span>Dashboard → Planilhas do Projeto</span>
                   </button>
                 )}
                 {onRequestCreateMasterSheet && (
@@ -881,6 +906,142 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
             </div>
           </div>
 
+          {/* Checklist de Conectividade: 5 IDs pendentes, Trigger 30 min, Cabeçalhos Padrão & Webhook AS-01–AS-13 */}
+          <div className="rounded-xl border border-[#D4A017]/45 bg-[var(--paper-1)] p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>
+                    Conectividade &amp; Padronização · {connectivityChecklist.connectedCount}/{connectivityChecklist.total} Planilhas Vinculadas
+                  </span>
+                </div>
+                <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                  Checklist dos 5 IDs Pendentes, Trigger Automático &amp; Webhook (AS-01–AS-13)
+                </h3>
+                <p className="text-xs text-[var(--ink-2)] max-w-3xl">
+                  Na Web App Apps Script (pacote <code className="font-mono-code">gas_app_12bancos_ssn.zip</code>), você conta com criação em 1 clique das planilhas ausentes no Drive, trigger automático (<strong>30 min / 1h / 6h</strong>), diagnóstico de permissões de edição (<code className="font-mono-code">ssn.ess@id.uff.br</code>) e webhook autenticado <code className="font-mono-code">doPost</code>.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowStdHeaders((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--paper-2)] cursor-pointer"
+                >
+                  <Table className="w-3.5 h-3.5" />
+                  <span>{showStdHeaders ? 'Ocultar Cabeçalhos Padrão' : 'Ver Cabeçalhos Padrão (13)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyWebhookClient}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copiar WebhookClient.gs</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[var(--ink-0)]">
+                  5 planilhas recomendadas ({connectivityChecklist.recommendedConnectedCount}/{connectivityChecklist.recommendedTotal} conectadas)
+                </span>
+                {connectivityChecklist.recommendedPendingKeys.length > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-[#F4CB56]">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>{connectivityChecklist.recommendedPendingKeys.length} pendente(s) — clique para vincular</span>
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {RECOMMENDED_PENDING_SHEET_KEYS.map((recKey) => {
+                  const item = connectivityChecklist.items.find((i) => i.key === recKey);
+                  const connected = Boolean(item?.connected);
+                  const shortLabel = (item?.label || recKey).replace(/\s*\([^)]*\)/g, '');
+                  return (
+                    <button
+                      key={recKey}
+                      type="button"
+                      onClick={() => {
+                        setLinkTargetKey(recKey);
+                        const el = document.getElementById(`sheet-${recKey}`);
+                        if (el) {
+                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          el.focus();
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors ${
+                        connected
+                          ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300'
+                          : 'border-amber-300 bg-[#F7ECC8]/60 dark:bg-amber-950/30 text-[#111D13] dark:text-[#F4CB56] hover:bg-[#F7ECC8]'
+                      }`}
+                    >
+                      <span>{shortLabel}</span>
+                      <span className="font-mono-code text-[10px]">
+                        · {connected ? 'Conectado' : 'Falta vincular'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {showStdHeaders && (
+              <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3 overflow-x-auto">
+                <table className="w-full text-left text-[11px]">
+                  <thead>
+                    <tr className="border-b border-[var(--hairline)] text-[var(--ink-2)]">
+                      <th className="py-1.5 pr-3 font-semibold">Planilha</th>
+                      <th className="py-1.5 pr-3 font-semibold">Status</th>
+                      <th className="py-1.5 pr-3 font-semibold">Abas Esperadas</th>
+                      <th className="py-1.5 font-semibold">Cabeçalhos Padrão (Linha 1)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--hairline)]">
+                    {STANDARD_SHEET_SPECS.map((spec) => {
+                      const linked = Boolean((state.sheetIds[spec.key] || '').trim());
+                      return (
+                        <tr key={spec.key}>
+                          <td className="py-1.5 pr-3 font-semibold text-[var(--ink-0)] whitespace-nowrap">
+                            {spec.label}
+                          </td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap">
+                            <span
+                              className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                linked
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                                  : 'bg-[var(--paper-2)] text-[var(--ink-2)]'
+                              }`}
+                            >
+                              {linked ? 'Conectado' : 'Falta vincular'}
+                            </span>
+                          </td>
+                          <td className="py-1.5 pr-3 font-mono-code text-[10px] text-[var(--ink-1)]">
+                            {spec.tabs.join(', ')}
+                          </td>
+                          <td className="py-1.5 font-mono-code text-[10px] text-[var(--ink-2)]">
+                            {spec.headers.join(' | ')}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="space-y-1.5 pt-1 border-t border-[var(--hairline)]">
+              <div className="text-[11px] font-semibold text-[var(--ink-1)]">
+                Snippet <code className="font-mono-code">WebhookClient.gs</code> para projetos satélites (<code className="font-mono-code">AS-01–AS-13</code>) · Zero segredos no código (lê <code className="font-mono-code">SSN_WEBHOOK_TOKEN</code> de <code className="font-mono-code">ScriptProperties</code>)
+              </div>
+              <pre className="max-h-44 overflow-auto rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3 text-[10px] font-mono-code text-[var(--ink-1)] leading-relaxed">
+                {webhookClientSnippet}
+              </pre>
+            </div>
+          </div>
+
           {/* Drive Explorer + Linked Spreadsheet IDs */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
             <div className="xl:col-span-6 rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4">
@@ -917,9 +1078,22 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                         >
                           {field.label}
                         </label>
-                        <span className="text-[10px] font-mono-code uppercase text-[var(--ink-2)]">
-                          {field.kind === 'folder' ? 'Pasta Drive' : field.kind === 'doc' ? 'Google Docs' : 'Google Sheets'}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              currentVal.trim()
+                                ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                                : (RECOMMENDED_PENDING_SHEET_KEYS as readonly string[]).includes(field.key)
+                                ? 'bg-[#F7ECC8] dark:bg-amber-950/40 text-[#111D13] dark:text-[#F4CB56]'
+                                : 'bg-[var(--paper-2)] text-[var(--ink-2)]'
+                            }`}
+                          >
+                            {currentVal.trim() ? 'Conectado' : 'Falta vincular'}
+                          </span>
+                          <span className="text-[10px] font-mono-code uppercase text-[var(--ink-2)]">
+                            {field.kind === 'folder' ? 'Pasta Drive' : field.kind === 'doc' ? 'Google Docs' : 'Google Sheets'}
+                          </span>
+                        </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <input

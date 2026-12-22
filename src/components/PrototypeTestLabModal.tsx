@@ -101,7 +101,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Laboratório de Testes do Protótipo SSN"
+      aria-label="Auditoria e Diagnóstico do Sistema Integrado SSN"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
     >
       <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
@@ -109,7 +109,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
           <div>
             <h3 className="font-serif-editorial text-base font-semibold flex items-center gap-2">
               <FlaskConical className="w-4 h-4 text-[#D4A017]" />
-              <span>Laboratório de Testes do Protótipo SSN</span>
+              <span>Auditoria &amp; Diagnóstico do Sistema Integrado SSN</span>
             </h3>
             <p className="text-[11px] text-[#DCE9DC] mt-0.5">
               Verifique regras de negócio (.1/.2, Sala 303, TCC oculto, Zero-PII, Unificação de Cadastros) e simule fluxos com segurança.
@@ -164,7 +164,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
           {/* Interactive Simulators */}
           <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-3">
             <div className="font-semibold text-[var(--ink-0)]">
-              Simuladores Interativos do Protótipo
+              Simuladores Controlados (Auditoria Interna)
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

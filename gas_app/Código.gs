@@ -49,8 +49,8 @@ function autorizarPermissoesSSN() {
 
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('🏛️ Departamento SSN (12 Bancos)')
-    .addItem('🚀 Abrir Plataforma SSN Completa', 'abrirPlataformaHubUi')
+    .createMenu('🏛️ Sistema Integrado SSN')
+    .addItem('🚀 Abrir Sistema Integrado Completo', 'abrirPlataformaHubUi')
     .addItem('📋 Abrir Formulário Semestral Docente', 'abrirFormularioDocenteUi')
     .addItem('📘 Abrir Painel de Gestão & Manuais', 'abrirPainelGestaoUi')
     .addSeparator()
@@ -58,8 +58,11 @@ function onOpen() {
     .addItem('2. Auditar Integridade & Zero-PII', 'executarAuditoria12BancosUi')
     .addItem('3. Gerar Backup Integral JSON no Drive', 'executarBackupDriveUi')
     .addSeparator()
-    .addItem('4. Sincronizar Planilhas Vinculadas -> 12 Bancos', 'executarSyncExternoParaMestreUi')
-    .addItem('5. Propagar 12 Bancos -> Planilhas do Projeto', 'executarPropagarMestreParaExternoUi')
+    .addItem('4. Planilha → Sistema (Dashboard & Mestre)', 'executarSyncExternoParaMestreUi')
+    .addItem('5. Dashboard → Planilhas (Espelho Seguro)', 'executarPropagarMestreParaExternoUi')
+    .addSeparator()
+    .addItem('6. Ativar Sincronização Automática (30 min)', 'ativarSyncAutomatico30MinUi')
+    .addItem('7. Desativar Sincronização Automática', 'desativarSyncAutomaticoUi')
     .addToUi();
 }
 
@@ -111,12 +114,24 @@ function executarBackupDriveUi() {
 
 function executarSyncExternoParaMestreUi() {
   var res = syncExternalSheetsTo12Dbs_();
-  SpreadsheetApp.getUi().alert('Sincronização Externa -> 12 Bancos:\n' + JSON.stringify(res.report, null, 2));
+  SpreadsheetApp.getUi().alert(
+    'Planilha → Sistema (Dashboard & Planilha Mestre)\n\n' +
+    'Semestre ativo: ' + (res.semestreAtivo || '-') + '\n' +
+    'Testes filtrados/ignorados: ' + (res.skippedTestRows || 0) + '\n' +
+    'Resumo: ' + ((res.importedSummaries || []).join(' | ') || 'Nenhum dado novo') + '\n\n' +
+    'Bancos atualizados na Mestre: ' + ((res.syncedDbs || []).join(', ') || '-')
+  );
 }
 
 function executarPropagarMestreParaExternoUi() {
   var res = push12DbsToExternalSheets_();
-  SpreadsheetApp.getUi().alert('Propagação 12 Bancos -> Externas:\n' + JSON.stringify(res.results, null, 2));
+  var okCount = (res.results || []).filter(function (r) { return r.ok; }).length;
+  var failCount = (res.results || []).filter(function (r) { return r.ok === false; }).length;
+  SpreadsheetApp.getUi().alert(
+    'Dashboard → Planilhas Vinculadas (Espelho Seguro)\n\n' +
+    'Atualizadas: ' + okCount + ' · Falhas: ' + failCount + '\n\n' +
+    JSON.stringify(res.results, null, 2)
+  );
 }
 
 function getSessionContext() {
@@ -226,6 +241,27 @@ function doPost(e) {
     if (action === 'syncDomains') return jsonOut_(dbSyncDomains(body.state || {}, body.dirtyDbs || []));
     if (action === 'syncFullState') return jsonOut_(dbSyncFullState(body.state || {}));
 
+    // Rotas autenticadas via Webhook Token (AS-01..AS-13 -> Planilha Mestre)
+    if (action === 'webhook_sync' || action === 'webhook_ingest') {
+      var supplied = String((body && body.token) || (e && e.parameter && e.parameter.token) || '').trim();
+      var expected = PropertiesService.getScriptProperties().getProperty('SSN_WEBHOOK_TOKEN') || '';
+      if (!expected || !constantTimeEquals_(supplied, expected)) {
+        return jsonOut_({ ok: false, error: 'Token de webhook inválido ou não configurado em ScriptProperties (SSN_WEBHOOK_TOKEN).' });
+      }
+      if (action === 'webhook_sync') {
+        var sRes = syncExternalSheetsTo12Dbs_();
+        return jsonOut_({
+          ok: true,
+          semestreAtivo: sRes.semestreAtivo,
+          importedSummaries: sRes.importedSummaries,
+          skippedTestRows: sRes.skippedTestRows,
+          syncedDbs: sRes.syncedDbs,
+          syncedAt: sRes.syncedAt
+        });
+      }
+      return jsonOut_(ingestWebhookRecordZeroPii_(body));
+    }
+
     return jsonOut_({ ok: false, error: 'Ação desconhecida: ' + action });
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err) });
@@ -312,11 +348,33 @@ function submitFormularioDocente(payload) {
 
     // Regra de negócio: remove TCC oculto (303/304/305) mantendo Sala 303 preservada
     var hiddenTcc = { SSN00303: true, SSN00304: true, SSN00305: true, '303': true, '304': true, '305': true };
-    var discs = (data.disciplinasSelecionadas || []).filter(function (d) {
-      return !hiddenTcc[String(d.codigo || '').toUpperCase().trim()];
+    var discsRaw = Array.isArray(data.disciplinasSelecionadas) ? data.disciplinasSelecionadas : [];
+    var discSeen = {};
+    var discs = [];
+    discsRaw.forEach(function (d) {
+      if (!d || !d.codigo) return;
+      var rawCod = String(d.codigo || '').toUpperCase().trim();
+      if (hiddenTcc[rawCod] || rawCod === 'DISPENSADO') return;
+      var fullCod = typeof toCodCompletoGas_ === 'function' ? toCodCompletoGas_(rawCod) : rawCod;
+      if (hiddenTcc[fullCod]) return;
+      var tn = d.turno === 'Noite' ? 'Noite' : 'Tarde';
+      var key = fullCod + '|' + tn;
+      if (discSeen[key]) return;
+      discSeen[key] = true;
+      discs.push({
+        codigo: fullCod,
+        nome: String(d.nome || fullCod).trim(),
+        turno: tn,
+        diaPreferido: typeof normDiaGas_ === 'function' ? (normDiaGas_(d.diaPreferido || 'Seg') || 'Seg') : (d.diaPreferido || 'Seg'),
+        horarioPreferido: d.horarioPreferido || (tn === 'Noite' ? '18:00–22:00' : '14:00–18:00')
+      });
     });
 
-    var respId = String(data.id || generateUniqueRecordId_('RESP'));
+    var canonDoc = typeof canonicalDocNameGas_ === 'function' ? canonicalDocNameGas_(data.docenteNome || '', {}) : String(data.docenteNome || '').trim();
+    var docKey = typeof normAlphaGas_ === 'function' ? normAlphaGas_(canonDoc) : canonDoc.toLowerCase();
+    var safeSlug = docKey.replace(/[^a-z0-9]+/g, '').slice(0, 18) || String(Date.now());
+    var respId = String(data.id || ('RESP-' + sem.replace('.', '') + '-' + safeSlug));
+    var entId = 'ENT-' + sem.replace('.', '') + '-' + safeSlug;
     var now = new Date().toISOString();
     var pesquisasArr = Array.isArray(data.pesquisas) ? data.pesquisas : (data.pesquisa ? [data.pesquisa] : []);
     var extensoesArr = Array.isArray(data.extensoes) ? data.extensoes : (data.extensaoTitulo ? [{
@@ -337,8 +395,8 @@ function submitFormularioDocente(payload) {
       tipo_registro: 'RESPOSTA_FORM',
       semestre: sem,
       docenteId: String(data.docenteId || ''),
-      docenteNome: String(data.docenteNome || ''),
-      emailInstitucional: String(data.emailInstitucional || ''),
+      docenteNome: canonDoc,
+      emailInstitucional: '',
       origem: String(data.origem || 'formulario-publico'),
       isSubstituto: data.isSubstituto ? 'SIM' : 'NAO',
       substitutoNome: String(data.substitutoNome || ''),
@@ -347,7 +405,7 @@ function submitFormularioDocente(payload) {
       cargoOutro: String(data.cargoOutro || ''),
       licencaProxSem: String(data.licencaProxSem || 'Não'),
       dispensaMotivo: String(data.dispensaMotivo || ''),
-      diasPreferenciais_json: JSON.stringify(data.diasPreferenciais || []),
+      diasPreferenciais_json: JSON.stringify((data.diasPreferenciais || []).map(function (d) { return typeof normDiaGas_ === 'function' ? normDiaGas_(d) : d; }).filter(Boolean)),
       disciplinasSelecionadas_json: JSON.stringify(discs),
       interesseOptativa: data.interesseOptativa ? 'SIM' : 'NAO',
       optativa_json: JSON.stringify({
@@ -389,19 +447,42 @@ function submitFormularioDocente(payload) {
       enviadoEm: now
     };
 
-    dbCreate('DB05', db5Record, true);
-    dbCreate('DB05', {
-      id: generateUniqueRecordId_('ENT'),
+    // Upsert estrito em DB05 (evita nomes duplicados em re-envio do formulário)
+    var existingDb5 = dbReadAll12Databases().state;
+    var matchedRespId = '';
+    var matchedEntId = '';
+    (existingDb5.respostasFormulario || []).forEach(function (rp) {
+      var rk = typeof normAlphaGas_ === 'function' ? normAlphaGas_(rp.docenteNome) : String(rp.docenteNome || '').toLowerCase();
+      if (rp.semestre === sem && rk === docKey && rp.id) matchedRespId = rp.id;
+    });
+    (existingDb5.mapaEntregas || []).forEach(function (en) {
+      var ek = typeof normAlphaGas_ === 'function' ? normAlphaGas_(en.docenteNome) : String(en.docenteNome || '').toLowerCase();
+      if (en.semestre === sem && ek === docKey && en.id) matchedEntId = en.id;
+    });
+
+    if (matchedRespId) {
+      db5Record.id = matchedRespId;
+      dbUpdate('DB05', matchedRespId, db5Record, true);
+    } else {
+      dbCreate('DB05', db5Record, true);
+    }
+    var entRecord = {
+      id: matchedEntId || entId,
       tipo_registro: 'ENTREGA_VALIDACAO',
       semestre: sem,
-      docenteNome: String(data.docenteNome || ''),
+      docenteNome: canonDoc,
       origem: 'Formulario',
       cargoTipo: String(data.cargoTipo || 'Nenhum'),
       cargoFuncao: String(data.cargoFuncao || ''),
       cargoOutro: String(data.cargoOutro || ''),
       licencaProxSem: String(data.licencaProxSem || 'Não'),
       enviadoEm: now
-    }, true);
+    };
+    if (matchedEntId) {
+      dbUpdate('DB05', matchedEntId, entRecord, true);
+    } else {
+      dbCreate('DB05', entRecord, true);
+    }
 
     if (data.interesseOptativa) {
       dbCreate('DB06', {
@@ -628,3 +709,129 @@ function chamarGeminiOpcional(promptText) {
     : '';
   return { ok: res.getResponseCode() === 200, text: text };
 }
+
+// ---------------------------------------------------------------------------
+// CONECTIVIDADE AVANÇADA: TRIGGER AUTOMÁTICO, WEBHOOK & PROVISIONAMENTO
+// ---------------------------------------------------------------------------
+
+function constantTimeEquals_(a, b) {
+  var sa = String(a || '');
+  var sb = String(b || '');
+  var maxLen = Math.max(sa.length, sb.length);
+  var diff = sa.length ^ sb.length;
+  for (var i = 0; i < maxLen; i++) {
+    var ca = i < sa.length ? sa.charCodeAt(i) : 0;
+    var cb = i < sb.length ? sb.charCodeAt(i) : 0;
+    diff |= (ca ^ cb);
+  }
+  return diff === 0 && maxLen > 0;
+}
+
+function getOrCreateWebhookToken_(rotate) {
+  var props = PropertiesService.getScriptProperties();
+  var tok = props.getProperty('SSN_WEBHOOK_TOKEN') || '';
+  if (!tok || rotate) {
+    tok = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+    props.setProperty('SSN_WEBHOOK_TOKEN', tok);
+  }
+  return tok;
+}
+
+function getWebhookStatusFromGas(includeSecret) {
+  var sess = getSessionContext();
+  var props = PropertiesService.getScriptProperties();
+  var tok = props.getProperty('SSN_WEBHOOK_TOKEN') || '';
+  var masked = tok ? (tok.slice(0, 6) + '••••••••' + tok.slice(-4)) : '';
+  return {
+    ok: true,
+    configured: Boolean(tok),
+    maskedToken: masked,
+    token: (includeSecret && sess.isMasterAdmin && tok) ? tok : '',
+    webAppUrl: getSafeWebAppUrl_(),
+    isMasterAdmin: sess.isMasterAdmin
+  };
+}
+
+function rotateWebhookTokenFromGas() {
+  var sess = getSessionContext();
+  if (!sess.isMasterAdmin) {
+    return { ok: false, error: 'Apenas administradores da chefia/secretaria podem gerar ou rotacionar o token do webhook.' };
+  }
+  var tok = getOrCreateWebhookToken_(true);
+  return {
+    ok: true,
+    configured: true,
+    maskedToken: tok.slice(0, 6) + '••••••••' + tok.slice(-4),
+    token: tok,
+    webAppUrl: getSafeWebAppUrl_()
+  };
+}
+
+function getAutoSyncTriggerStatus() {
+  var triggers = ScriptApp.getProjectTriggers();
+  var matched = triggers.filter(function (t) {
+    return t.getHandlerFunction() === 'syncLinkedSheetsToMaster';
+  });
+  var props = PropertiesService.getScriptProperties();
+  return {
+    ok: true,
+    active: matched.length > 0,
+    triggerCount: matched.length,
+    intervalMinutes: Number(props.getProperty('SSN_AUTO_SYNC_INTERVAL_MIN') || '0') || 0,
+    lastAutoSyncAt: props.getProperty('SSN_LAST_AUTO_SYNC_AT') || '',
+    lastAutoSyncSummary: props.getProperty('SSN_LAST_AUTO_SYNC_SUMMARY') || ''
+  };
+}
+
+function configureAutoSyncTrigger(intervalMinutes) {
+  var mins = Number(intervalMinutes) || 0;
+  var triggers = ScriptApp.getProjectTriggers();
+  triggers.forEach(function (t) {
+    if (t.getHandlerFunction() === 'syncLinkedSheetsToMaster') {
+      ScriptApp.deleteTrigger(t);
+    }
+  });
+  var props = PropertiesService.getScriptProperties();
+  if (mins <= 0) {
+    props.setProperty('SSN_AUTO_SYNC_INTERVAL_MIN', '0');
+    return getAutoSyncTriggerStatus();
+  }
+  var builder = ScriptApp.newTrigger('syncLinkedSheetsToMaster').timeBased();
+  if (mins <= 30) {
+    var allowed = mins <= 10 ? 10 : (mins <= 15 ? 15 : 30);
+    builder.everyMinutes(allowed).create();
+    props.setProperty('SSN_AUTO_SYNC_INTERVAL_MIN', String(allowed));
+  } else if (mins <= 60) {
+    builder.everyHours(1).create();
+    props.setProperty('SSN_AUTO_SYNC_INTERVAL_MIN', '60');
+  } else {
+    builder.everyHours(6).create();
+    props.setProperty('SSN_AUTO_SYNC_INTERVAL_MIN', '360');
+  }
+  return getAutoSyncTriggerStatus();
+}
+
+function ativarSyncAutomatico30MinUi() {
+  var res = configureAutoSyncTrigger(30);
+  SpreadsheetApp.getUi().alert(
+    'Sincronização Automática Ativada!\n\n' +
+    'Intervalo: ' + res.intervalMinutes + ' minutos\n' +
+    'Função executada: syncLinkedSheetsToMaster\n' +
+    'Os dados reais (sem testes) serão atualizados automaticamente na Planilha Mestre.'
+  );
+}
+
+function desativarSyncAutomaticoUi() {
+  configureAutoSyncTrigger(0);
+  SpreadsheetApp.getUi().alert('Sincronização automática desativada.');
+}
+
+function checkLinkedSheetsConnectivity() {
+  return checkLinkedSheetsConnectivity_();
+}
+
+function createMissingLinkedSheetsFromGas(keysJsonOrArr) {
+  var keys = typeof keysJsonOrArr === 'string' ? JSON.parse(keysJsonOrArr) : keysJsonOrArr;
+  return createMissingLinkedSheets_(keys);
+}
+

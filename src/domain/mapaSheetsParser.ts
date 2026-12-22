@@ -11,7 +11,7 @@ import {
   MapaSugestaoRegistro,
   UnifiedOperationsState,
 } from './types';
-import { chaveNormalizada, toCodCompleto } from './normalization';
+import { chaveNormalizada, isTestRowForSheet, toCodCompleto } from './normalization';
 import {
   allocateUniqueDocenteId,
   canonicalizarNomeCadastro,
@@ -198,8 +198,11 @@ function findMatchingTabKey(rawTabs: Record<string, string[][]>, canon: keyof ty
   return null;
 }
 
-function matrixToObjects(rows: string[][] | undefined): Record<string, string>[] {
-  if (!rows || rows.length < 2) return [];
+function matrixToObjectsWithStats(rows: string[][] | undefined): {
+  items: Record<string, string>[];
+  skippedTestRows: number;
+} {
+  if (!rows || rows.length < 2) return { items: [], skippedTestRows: 0 };
   const headers = rows[0] || [];
   const mappedHeaders = headers.map((h) => {
     const key = normalizeHeaderKey(h);
@@ -208,9 +211,15 @@ function matrixToObjects(rows: string[][] | undefined): Record<string, string>[]
   });
 
   const out: Record<string, string>[] = [];
+  let skippedTestRows = 0;
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i] || [];
     if (row.every((c) => !String(c || '').trim())) continue;
+    // Detecta linhas de teste/simulação na matriz bruta antes de descartar colunas PII
+    if (isTestRowForSheet(headers, row)) {
+      skippedTestRows += 1;
+      continue;
+    }
     const obj: Record<string, string> = {};
     for (let c = 0; c < mappedHeaders.length; c++) {
       const colName = mappedHeaders[c];
@@ -219,7 +228,7 @@ function matrixToObjects(rows: string[][] | undefined): Record<string, string>[]
     }
     out.push(obj);
   }
-  return out;
+  return { items: out, skippedTestRows };
 }
 
 export interface MapaSpreadsheetParseSummary {
@@ -236,6 +245,7 @@ export interface MapaSpreadsheetParseSummary {
     validacoes: number;
     docentes: number;
   };
+  skippedTestRows: number;
   semestresDetectados: string[];
   semestreRecomendado?: string;
   abasLidas: string[];
@@ -267,11 +277,14 @@ export function parseMapaSpreadsheetTabs(
   const hasCanonTab = (canon: keyof typeof MAPA_ABAS_ALIASES): boolean =>
     Boolean(findMatchingTabKey(rawTabs, canon));
 
+  let skippedTestRows = 0;
   const readCanon = (canon: keyof typeof MAPA_ABAS_ALIASES): Record<string, string>[] => {
     const key = findMatchingTabKey(rawTabs, canon);
     if (!key) return [];
     abasLidas.push(key);
-    return matrixToObjects(rawTabs[key]);
+    const parsed = matrixToObjectsWithStats(rawTabs[key]);
+    skippedTestRows += parsed.skippedTestRows;
+    return parsed.items;
   };
 
   const docRows = readCanon('Docentes');
@@ -697,6 +710,7 @@ export function parseMapaSpreadsheetTabs(
       validacoes: valRows.length,
       docentes: docentesSheetCount,
     },
+    skippedTestRows,
     semestresDetectados: Array.from(semSet).sort(),
     semestreRecomendado,
     abasLidas,

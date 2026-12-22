@@ -25,6 +25,7 @@ import {
 import {
   capitalizarPtBr,
   chaveNormalizada,
+  isTestRowForSheet,
   toCodCompleto,
 } from './normalization';
 import {
@@ -177,6 +178,7 @@ export function parsePatrimonioSheetRows(rows: string[][]): {
   for (let i = headerIdx + 1; i < rows.length; i++) {
     const r = rows[i] || [];
     if (r.every((c) => !String(c || '').trim())) continue;
+    if (isTestRowForSheet(rows[headerIdx] || [], r)) continue;
 
     const tipo = idxTipo >= 0 ? String(r[idxTipo] || '').trim() : '';
     const desc = idxDesc >= 0 ? String(r[idxDesc] || '').trim() : '';
@@ -434,6 +436,7 @@ export function parseAfastamentosSheetTabs(
 
     for (let r = headerIdx + 1; r < rows.length; r++) {
       const row = rows[r] || [];
+      if (isTestRowForSheet(rows[headerIdx] || [], row)) continue;
       const docRaw = stripSiapeSuffix(String(row[idxDoc] || '').trim());
       if (!docRaw) continue;
       const docCanon = canonicalizarNomeCadastro(docRaw, aliasMap);
@@ -483,6 +486,7 @@ export function parseCadastroDocentesRows(
   const out: Array<{ nome: string; vinculo: 'efetivo' | 'substituto'; ativo: boolean }> = [];
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i] || [];
+    if (isTestRowForSheet(rows[0] || [], row)) continue;
     const nomeRaw = stripSiapeSuffix(String(row[idxNome] || '').trim());
     if (!nomeRaw) continue;
     const vincRaw = idxVinculo >= 0 ? normTxt(row[idxVinculo]) : '';
@@ -764,6 +768,7 @@ export function parseSeiSheetMatrix(rows: string[][]): SeiProcesso[] {
   const out: SeiProcesso[] = [];
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i] || [];
+    if (isTestRowForSheet(rows[0] || [], r)) continue;
     const numero = String(r[idxNum >= 0 ? idxNum : 0] || '').trim();
     if (!numero) continue;
 
@@ -994,6 +999,7 @@ export function parseScdpSheetTabs(
     const out: ScdpRegistro[] = [];
     for (let i = headerIdx + 1; i < rows.length; i++) {
       const r = rows[i] || [];
+      if (isTestRowForSheet(rows[headerIdx] || [], r)) continue;
       const doc = canonicalizarNomeCadastro(stripSiapeSuffix(String(r[idxNome] || '').trim()), aliasMap);
       const pcdp = String(r[idxPcdp] || '').trim();
       if (!doc || !pcdp) continue;

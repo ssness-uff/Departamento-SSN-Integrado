@@ -638,7 +638,7 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
     } else if (tipo === 'DOC_OCULTO_SEM') {
       state.docentesOcultosSemestre[r[2]] = safeJsonParseGas_(r[3], []);
     } else if (tipo === 'ALERTA_CONFERIDO') {
-      state.alertasConferidos.push(r[2]);
+      if (r[2] && state.alertasConferidos.indexOf(r[2]) === -1) state.alertasConferidos.push(r[2]);
     } else if (tipo === 'RBAC_KEY') {
       state.accessControl.keys.push({
         id: r[0], label: r[2], role: r[4], salt: r[5], hashHex: r[6],
@@ -663,7 +663,14 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
         id: r[0], nome: r[2], cargoDescricao: r[3] || '',
         vinculo: r[4] === 'substituto' ? 'substituto' : 'efetivo',
         cargoGestao: r[5] || 'nenhum', depto: extra.depto || 'Serviço Social - SSN',
-        ativo: isTrue(r[7]), inativoEm: r[8] || '', motivoInativacao: r[9] || ''
+        ativo: isTrue(r[7]), inativoEm: r[8] || '', motivoInativacao: r[9] || '',
+        siape: extra.siape || '',
+        cpf: extra.cpf || '',
+        cress: extra.cress || '',
+        nivel: extra.nivel || '',
+        email: extra.email || '',
+        apelidos: Array.isArray(extra.apelidos) ? extra.apelidos : [],
+        cargoFuncao: extra.cargoFuncao || ''
       });
     } else if (ent === 'DISCIPLINA') {
       state.disciplinasCatalogo.push({
@@ -683,7 +690,12 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
     } else if (ent === 'REGRA_CH') {
       state.regrasCH.push({ id: r[0], cargo: r[2], chMaxima: Number(r[6]) || 12, descricao: r[7] });
     } else if (ent === 'MEMBRO_NAO_DOCENTE') {
-      state.membrosNaoDocentes.push({ id: r[0], nome: r[2], funcaoPadrao: r[3], categoria: r[4], orgao: r[5] });
+      state.membrosNaoDocentes.push({
+        id: r[0], nome: r[2], funcaoPadrao: r[3], categoria: r[4], orgao: r[5],
+        siape: extra.siape || '',
+        email: extra.email || '',
+        cargo: extra.cargo || r[3] || ''
+      });
     }
   });
 
@@ -731,9 +743,26 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
     }
   });
 
-  // DB05
+  // DB05 (com deduplicação estrita por semestre + docente canônico)
+  var docMapLoaded = {};
+  (state.docentes || []).forEach(function (d) {
+    var dk = normAlphaGas_(d.nome);
+    if (dk) docMapLoaded[dk] = d;
+  });
+  var excludedDocKeysLoaded = {};
+  (state.docentesExcluidos || []).forEach(function (x) {
+    var exk = normAlphaGas_(x);
+    if (exk) excludedDocKeysLoaded[exk] = true;
+  });
+  var respDedupMap = {};
+  var entDedupMap = {};
+
   (tabs.DB05 || []).slice(1).forEach(function (r) {
     if (r[1] === 'RESPOSTA_FORM') {
+      var semR = normalizeMapaSemestreGas_(r[2] || state.semestreAtivo);
+      var canonR = canonicalDocNameGas_(r[4], state.docenteAliasMap, docMapLoaded);
+      var docKeyR = normAlphaGas_(canonR);
+      if (!semR || !docKeyR || excludedDocKeysLoaded[docKeyR]) return;
       var opt = safeJsonParseGas_(r[17], {});
       var ori = safeJsonParseGas_(r[18], {});
       var lic = safeJsonParseGas_(r[19], {});
@@ -743,14 +772,34 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
       var pesList = pesRaw && Array.isArray(pesRaw.items) ? pesRaw.items : (pesPrimary ? [pesPrimary] : []);
       var extPrimary = extRaw && extRaw.primary ? extRaw.primary : extRaw;
       var extList = extRaw && Array.isArray(extRaw.items) ? extRaw.items : (extPrimary && extPrimary.titulo ? [extPrimary] : []);
-      state.respostasFormulario.push({
-        id: r[0], semestre: r[2], docenteId: r[3], docenteNome: r[4],
-        emailInstitucional: r[5], origem: r[6] || 'formulario-publico',
-        isSubstituto: isTrue(r[7]), substitutoNome: r[8],
+      var rawDiscs = safeJsonParseGas_(r[15], []);
+      var discDedup = {};
+      var discsNorm = [];
+      (Array.isArray(rawDiscs) ? rawDiscs : []).forEach(function (dc) {
+        if (!dc || !dc.codigo) return;
+        var fullCod = toCodCompletoGas_(dc.codigo);
+        if (!fullCod || fullCod === 'DISPENSADO') return;
+        var tn = normTurnoFormGas_(dc.turno || 'Tarde');
+        var dKey = fullCod + '|' + tn;
+        if (discDedup[dKey]) return;
+        discDedup[dKey] = true;
+        discsNorm.push({
+          codigo: fullCod,
+          nome: String(dc.nome || fullCod).trim(),
+          turno: tn,
+          diaPreferido: normDiaGas_(dc.diaPreferido || 'Seg'),
+          horarioPreferido: dc.horarioPreferido || (tn === 'Noite' ? '18:00–22:00' : '14:00–18:00')
+        });
+      });
+      var matchedDocR = docMapLoaded[docKeyR];
+      var candidateResp = {
+        id: r[0], semestre: semR, docenteId: (matchedDocR && matchedDocR.id) || r[3], docenteNome: canonR,
+        emailInstitucional: '', origem: r[6] || 'formulario-publico',
+        isSubstituto: isTrue(r[7]) || Boolean(matchedDocR && matchedDocR.vinculo === 'substituto'), substitutoNome: r[8],
         cargoTipo: r[9], cargoFuncao: r[10], cargoOutro: r[11],
         licencaProxSem: r[12], dispensaMotivo: r[13],
-        diasPreferenciais: safeJsonParseGas_(r[14], []),
-        disciplinasSelecionadas: safeJsonParseGas_(r[15], []),
+        diasPreferenciais: (safeJsonParseGas_(r[14], []) || []).map(normDiaGas_).filter(Boolean),
+        disciplinasSelecionadas: discsNorm,
         interesseOptativa: isTrue(r[16]),
         optativaNucleo: opt.nucleo || '', optativaOutro: opt.outro || '', optativaTema: opt.tema || '', optativaTurno: opt.turno || '',
         optDias: opt.optDias || [], optConfirmed: Boolean(opt.optConfirmed),
@@ -760,16 +809,47 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
         programacaoLicenca: lic.programacao || '', licencaModalidade: lic.modalidade || '', licencaAno: lic.ano || '', licencaEspecificacao: lic.especificacao || '',
         pesquisa: pesPrimary, pesquisas: pesList,
         extensaoTitulo: extPrimary.titulo || '', extensaoTipo: extPrimary.tipo || '', extensaoCoordenacao: extPrimary.coordenacao || [], extensaoPeriodo: extPrimary.periodo || '', extensaoExternos: extPrimary.externos || [], extensaoBolsistasQtd: extPrimary.bolsistasQtd || '0', extensaoBolsistasNomes: extPrimary.bolsistasNomes || '', extensaoNaoBolsistasQtd: extPrimary.naoBolsistasQtd || '0', extensaoNaoBolsistasNomes: extPrimary.naoBolsistasNomes || '', extensoes: extList,
-        sugestaoTexto: r[22], observacoes: r[23], enviadoEm: r[24]
-      });
+        sugestaoTexto: r[22], observacoes: r[23], enviadoEm: r[24] || r[25] || ''
+      };
+      var rKey = semR + '::' + docKeyR;
+      var prevR = respDedupMap[rKey];
+      if (!prevR) {
+        respDedupMap[rKey] = candidateResp;
+      } else {
+        var prevTs = String(prevR.enviadoEm || '');
+        var curTs = String(candidateResp.enviadoEm || '');
+        if (curTs >= prevTs) {
+          if (!candidateResp.disciplinasSelecionadas.length && prevR.disciplinasSelecionadas.length) {
+            candidateResp.disciplinasSelecionadas = prevR.disciplinasSelecionadas;
+          }
+          respDedupMap[rKey] = candidateResp;
+        }
+      }
     } else if (r[1] === 'ENTREGA_VALIDACAO') {
-      state.mapaEntregas.push({
-        id: r[0], semestre: r[2], docenteNome: r[4], origem: r[6] || 'Formulario',
+      var semE = normalizeMapaSemestreGas_(r[2] || state.semestreAtivo);
+      var canonE = canonicalDocNameGas_(r[4], state.docenteAliasMap, docMapLoaded);
+      var docKeyE = normAlphaGas_(canonE);
+      if (!semE || !docKeyE || excludedDocKeysLoaded[docKeyE]) return;
+      var candidateEnt = {
+        id: r[0], semestre: semE, docenteNome: canonE, origem: r[6] || 'Formulario',
         cargo: r[9] || 'Nenhum', cargoFuncao: r[10] || '', cargoOutro: r[11] || '',
-        licencaProxSemestre: r[12] || 'Não', dataRegistro: r[24] || r[25]
-      });
+        licencaProxSemestre: r[12] || 'Não', dataRegistro: r[24] || r[25] || ''
+      };
+      var eKey = semE + '::' + docKeyE;
+      var prevE = entDedupMap[eKey];
+      if (!prevE) {
+        entDedupMap[eKey] = candidateEnt;
+      } else {
+        var prevMan = /manual/i.test(String(prevE.origem || ''));
+        var curMan = /manual/i.test(String(candidateEnt.origem || ''));
+        if ((curMan && !prevMan) || (curMan === prevMan && String(candidateEnt.dataRegistro || '') >= String(prevE.dataRegistro || ''))) {
+          entDedupMap[eKey] = candidateEnt;
+        }
+      }
     }
   });
+  state.respostasFormulario = Object.keys(respDedupMap).map(function (k) { return respDedupMap[k]; });
+  state.mapaEntregas = Object.keys(entDedupMap).map(function (k) { return entDedupMap[k]; });
 
   // DB06
   (tabs.DB06 || []).slice(1).forEach(function (r) {
@@ -812,12 +892,27 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
   });
 
   // DB08
+  var docMapDb08 = {};
+  (state.docentes || []).forEach(function (d) {
+    var k = normAlphaGas_(d.nome);
+    if (k && !docMapDb08[k]) docMapDb08[k] = d;
+  });
   (tabs.DB08 || []).slice(1).forEach(function (r) {
     if (!r[0]) return;
+    var rawMembros = stripSiapeGas_(String(r[4] || ''));
+    var rawDts = String(r[1] || '').trim();
+    var metaDts = parseEpigrafeDtsMetaGas_(rawDts);
     state.dtsPublicacoes.push({
-      id: r[0], dts: r[1], assunto: r[2], interessado: r[3], membros: r[4],
-      controle: r[5] || 'EM CONSTRUÇÃO', tipo: r[6] || 'comissao', numero: r[7],
-      data: r[8], ordemRegistro: Number(r[9]) || 0
+      id: r[0],
+      dts: rawDts,
+      assunto: r[2],
+      interessado: r[3],
+      membros: rawMembros,
+      controle: normDtsControleGas_(r[5]),
+      tipo: r[6] || (rawMembros ? 'comissao' : 'docente'),
+      numero: String(r[7] || metaDts.numero || '').trim(),
+      data: normIsoDateGas_(r[8] || metaDts.data || ''),
+      ordemRegistro: Number(r[9]) || (state.dtsPublicacoes.length + 1)
     });
   });
 
@@ -840,14 +935,37 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
         documentosAnexos: safeJsonParseGas_(r[10], [])
       });
     } else if (t === 'EMENTA') {
-      state.ementas.push({
-        id: r[0], semestre: r[2], docente: r[3], turma: r[4], coddisc: r[5],
-        nomedisc: r[6], enviou: r[7] === 'Sim' ? 'Sim' : 'Não', modelo: r[8] === 'Sim' ? 'Sim' : 'Não'
+      var emCod = toCodCompletoGas_(r[5] || '');
+      var emDoc = canonicalDocNameGas_(r[3] || '', state.docenteAliasMap, docMapDb08);
+      var emSem = normalizeMapaSemestreGas_(r[2] || state.semestreAtivo);
+      var emTurma = String(r[4] || '').trim();
+      var emEnv = /^sim$/i.test(String(r[7] || '').trim()) ? 'Sim' : 'Não';
+      var emMod = emEnv === 'Sim' && /^sim$/i.test(String(r[8] || '').trim()) ? 'Sim' : 'Não';
+      var emKey = emSem + '|' + emTurma.toUpperCase() + '|' + normAlphaGas_(emDoc) + '|' + emCod;
+      var exEmIdx = state.ementas.findIndex(function (x) {
+        return (x.semestre + '|' + String(x.turma || '').toUpperCase() + '|' + normAlphaGas_(x.docente) + '|' + toCodCompletoGas_(x.coddisc)) === emKey;
       });
+      if (exEmIdx !== -1) {
+        if (emEnv === 'Sim') {
+          state.ementas[exEmIdx].enviou = 'Sim';
+          if (emMod === 'Sim') state.ementas[exEmIdx].modelo = 'Sim';
+        }
+      } else {
+        state.ementas.push({
+          id: r[0], semestre: emSem, docente: emDoc, turma: emTurma, coddisc: emCod,
+          nomedisc: String(r[6] || '').trim(), enviou: emEnv, modelo: emMod
+        });
+      }
     } else if (t === 'FUNCIONAL') {
+      var fnNome = canonicalDocNameGas_(r[3] || '', state.docenteAliasMap, docMapDb08);
       state.funcional.push({
-        id: r[0], nome: r[3], nivelAtual: r[5], proximoNivel: r[6],
-        ultimaProgr: r[7], proximaProgr: r[8], vencimento: r[9] || 'EM ANDAMENTO'
+        id: r[0],
+        nome: fnNome,
+        nivelAtual: String(r[5] || '').trim(),
+        proximoNivel: String(r[6] || '').trim(),
+        ultimaProgr: normalizarMesAnoGas_(r[7] || ''),
+        proximaProgr: normalizarMesAnoGas_(r[8] || ''),
+        vencimento: normFuncionalVencimentoGas_(r[9] || '', r[5] || '')
       });
     }
   });
@@ -933,6 +1051,50 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
     }
   });
 
+  // Normalização global de nomes completos de docentes em todo o estado carregado
+  var normGlobalName = function (nm) {
+    if (!nm) return nm;
+    var parts = String(nm).split(/\s*\/\s*/).map(function (p) {
+      return canonicalDocNameGas_(p, state.docenteAliasMap, docMapDb08);
+    }).filter(Boolean);
+    return parts.length ? parts.join(' / ') : String(nm).trim();
+  };
+  (state.docentes || []).forEach(function (d) {
+    if (d && d.nome) d.nome = canonicalDocNameGas_(d.nome, state.docenteAliasMap, null);
+  });
+  (state.alocacoesGrade || []).forEach(function (a) {
+    if (a && a.docenteNome && !/sem docente/i.test(a.docenteNome)) a.docenteNome = normGlobalName(a.docenteNome);
+  });
+  (state.filaOptativas || []).forEach(function (f) {
+    if (f && f.docenteNome) f.docenteNome = canonicalDocNameGas_(f.docenteNome, state.docenteAliasMap, docMapDb08);
+  });
+  (state.afastamentos || []).forEach(function (af) {
+    if (af && af.docenteNome) af.docenteNome = canonicalDocNameGas_(af.docenteNome, state.docenteAliasMap, docMapDb08);
+  });
+  (state.scdp || []).forEach(function (sc) {
+    if (sc && sc.docenteNome) sc.docenteNome = canonicalDocNameGas_(sc.docenteNome, state.docenteAliasMap, docMapDb08);
+  });
+  Object.keys(state.plenarias || {}).forEach(function (yr) {
+    var pl = state.plenarias[yr];
+    if (!pl || !Array.isArray(pl.docentes)) return;
+    pl.docentes.forEach(function (pd) {
+      if (pd && pd.nome) pd.nome = canonicalDocNameGas_(stripSiapeGas_(pd.nome), state.docenteAliasMap, docMapDb08);
+      if (pd) {
+        pd.presencas = pd.presencas || {};
+        if (pd.registros && typeof pd.registros === 'object') {
+          Object.keys(pd.registros).forEach(function (dt) {
+            if (!pd.presencas[dt]) {
+              var code = String(pd.registros[dt] || '').toUpperCase().trim();
+              if (code === 'P') pd.presencas[dt] = 'PRESENTE';
+              else if (code === 'F') pd.presencas[dt] = 'AUSENTE';
+              else if (code === 'J') pd.presencas[dt] = 'FALTA JUSTIFICADA POR EMAIL';
+            }
+          });
+        }
+      }
+    });
+  });
+
   return state;
 }
 
@@ -992,7 +1154,17 @@ function writeSingleDomainTab_(ss, s, dbKey, locale, now) {
     });
   } else if (dbKey === 'DB02') {
     (s.docentes || []).forEach(function (d) {
-      rows.push([d.id, 'DOCENTE', d.nome, d.cargoDescricao || '', d.vinculo || 'efetivo', d.cargoGestao || 'nenhum', d.chMaximaCustom || '', d.ativo === false ? 'NAO' : 'SIM', d.inativoEm || '', d.motivoInativacao || '', JSON.stringify({ depto: d.depto || 'Serviço Social - SSN' }), now, now]);
+      var docExtra = {
+        depto: d.depto || 'Serviço Social - SSN',
+        siape: d.siape || '',
+        cpf: d.cpf || '',
+        cress: d.cress || '',
+        nivel: d.nivel || '',
+        email: d.email || '',
+        apelidos: Array.isArray(d.apelidos) ? d.apelidos : [],
+        cargoFuncao: d.cargoFuncao || ''
+      };
+      rows.push([d.id, 'DOCENTE', d.nome, d.cargoDescricao || '', d.vinculo || 'efetivo', d.cargoGestao || 'nenhum', d.chMaximaCustom || '', d.ativo === false ? 'NAO' : 'SIM', d.inativoEm || '', d.motivoInativacao || '', JSON.stringify(docExtra), now, now]);
     });
     (s.disciplinasCatalogo || []).forEach(function (dc) {
       rows.push([dc.codigo, 'DISCIPLINA', dc.codigo, dc.nome, dc.tipo || 'obrigatoria', dc.periodoSugerido || '', dc.chSemanal || 4, 'SIM', '', '', '{}', now, now]);
@@ -1004,7 +1176,8 @@ function writeSingleDomainTab_(ss, s, dbKey, locale, now) {
       rows.push([rg.id, 'REGRA_CH', rg.cargo, rg.cargo, 'regra', rg.cargo, rg.chMaxima, rg.descricao, '', '', '{}', now, now]);
     });
     (s.membrosNaoDocentes || []).forEach(function (mb) {
-      rows.push([mb.id, 'MEMBRO_NAO_DOCENTE', mb.nome, mb.funcaoPadrao || '', mb.categoria || 'Servidor', mb.orgao || '', '', 'SIM', '', '', '{}', now, now]);
+      var mbExtra = { siape: mb.siape || '', email: mb.email || '', cargo: mb.cargo || mb.funcaoPadrao || '' };
+      rows.push([mb.id, 'MEMBRO_NAO_DOCENTE', mb.nome, mb.funcaoPadrao || '', mb.categoria || 'Servidor', mb.orgao || '', '', 'SIM', '', '', JSON.stringify(mbExtra), now, now]);
     });
   } else if (dbKey === 'DB03') {
     (s.alocacoesGrade || []).forEach(function (a) {
@@ -1210,65 +1383,1344 @@ function dbSyncFullState(stateObj) {
 // CONECTORES COM PLANILHAS EXTERNAS, GOOGLE DOCS & BACKUP DRIVE
 // ---------------------------------------------------------------------------
 
+var SSN_TEST_IDENTITY_RE_ =
+  /(?:^|[\s[\](){}<>,.;:/\\|_\-])(teste|testes|test|demo|mock|dummy|fulano|beltrano|sicrano|fictici[oa]|prot[oó]tipo|sandbox|lorem\s+ipsum|apagar\s+depois|registro\s+de\s+teste|envio\s+de\s+teste|simula[cç][aã]o\s+prot[oó]tipo|simulador[-_\s]interno|exemplo\s+de\s+teste|docente\s+exemplo|aluno\s+exemplo)(?:$|[\s[\](){}<>,.;:/\\|_\-])/i;
+var SSN_TEST_EMAIL_RE_ =
+  /\b(teste?|test|demo|mock|fake|dummy|noreply|no-reply|exemplo|example)@|@example\.(com|org|net)|@mailinator\.com|@teste?\./i;
+var SSN_TEST_FREETEXT_RE_ =
+  /(\[\s*(?:teste|test|tst|demo|mock)\s*\]|simula[cç][aã]o\s+prot[oó]tipo|envio\s+simulado\s+pelo\s+laborat[oó]rio|simulador[-_\s]interno|registro\s+de\s+teste|envio\s+de\s+teste|processo\s+teste|apagar\s+depois|lorem\s+ipsum|\b(?:fulano|beltrano|sicrano)\b)/i;
+var SSN_TEST_DUMMY_RE_ = /^\s*(aaa+|xxx+|zzz+|asdf+|qwerty+|123456+|000000+)\s*$/i;
+var SSN_TEST_IDENTITY_HDR_RE_ =
+  /(docente|nome|professor|interessado|solicitante|servidor|autor|email|e-mail|origem|numero|n[uú]mero|processo|sei|codigo|c[oó]digo|tombamento|item|disciplina\s+proposta|optativa)/i;
+
+var SSN_PII_BLOCKED_HEADERS_ = {
+  siape: true,
+  email: true,
+  'e-mail': true,
+  'e-mail institucional': true,
+  'e-mail pessoal': true,
+  'email institucional': true,
+  'email pessoal': true,
+  'substituto - siape': true,
+  'cress-rj': true,
+  cress: true,
+  cpf: true,
+  rg: true,
+  telefone: true,
+  celular: true
+};
+
+function normKeyGas_(raw) {
+  return String(raw === null || raw === undefined ? '' : raw)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normAlphaGas_(raw) {
+  return normKeyGas_(raw).replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function isTestRowForSheetGas_(headers, row) {
+  if (!Array.isArray(row) || !row.length) return false;
+  for (var c = 0; c < row.length; c++) {
+    var val = String(row[c] === null || row[c] === undefined ? '' : row[c]).trim();
+    if (!val) continue;
+    var hdr = String(headers[c] || '').trim();
+    if (SSN_TEST_DUMMY_RE_.test(val) || SSN_TEST_EMAIL_RE_.test(val)) return true;
+    if (SSN_TEST_IDENTITY_HDR_RE_.test(hdr) || !hdr) {
+      if (SSN_TEST_IDENTITY_RE_.test(val)) return true;
+    } else if (SSN_TEST_FREETEXT_RE_.test(val)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function normalizeMapaSemestreGas_(raw) {
+  var s = String(raw || '').trim().replace(/\//g, '.');
+  if (!s) return '';
+  var exact = s.match(/^(\d{4})[.\-_\s]?([12])$/);
+  if (exact) return exact[1] + '.' + exact[2];
+  var iso = s.match(/^(\d{4})-0?([12])-\d{2}$/);
+  if (iso) return iso[1] + '.' + iso[2];
+  var inline = s.match(/\b(\d{4})[.\-/]([12])\b/);
+  return inline ? (inline[1] + '.' + inline[2]) : s;
+}
+
+function stripSiapeSuffixGas_(raw) {
+  return String(raw || '').replace(/\s*\(?\s*SIAPE\s*[:\-]?\s*\d+\s*\)?/gi, '').trim();
+}
+
+function cleanDocenteNameGas_(raw) {
+  return stripSiapeSuffixGas_(String(raw || '').replace(/\s*\(substituto\/a\)\s*$/i, '').trim());
+}
+
+function toCodCompletoGas_(raw) {
+  var s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!s) return '';
+  if (s === 'DISPENSADO' || s === 'EVENTO' || s === 'ESPAVUFF') return s;
+  if (/^SSN\d{5}$/.test(s)) return s;
+  var mSsn = s.match(/^SSN(\d{1,5})$/);
+  if (mSsn) return 'SSN' + ('00000' + mSsn[1]).slice(-5);
+  if (/^\d{1,5}$/.test(s)) return 'SSN' + ('00000' + s).slice(-5);
+  return s;
+}
+
+function normDiaGas_(raw) {
+  var s = normAlphaGas_(raw);
+  if (!s) return '';
+  if (s.indexOf('seg') === 0 || s === '2' || s.indexOf('2a') === 0 || s.indexOf('2 feira') !== -1) return 'Seg';
+  if (s.indexOf('ter') === 0 || s === '3' || s.indexOf('3a') === 0 || s.indexOf('3 feira') !== -1) return 'Ter';
+  if (s.indexOf('qua') === 0 || s === '4' || s.indexOf('4a') === 0 || s.indexOf('4 feira') !== -1) return 'Qua';
+  if (s.indexOf('qui') === 0 || s === '5' || s.indexOf('5a') === 0 || s.indexOf('5 feira') !== -1) return 'Qui';
+  if (s.indexOf('sex') === 0 || s === '6' || s.indexOf('6a') === 0 || s.indexOf('6 feira') !== -1) return 'Sex';
+  return String(raw || '').trim();
+}
+
+function normalizeSalaIdGas_(raw, salas) {
+  var s = String(raw || '').trim();
+  if (!s) return 'SALA-201';
+  var upper = s.toUpperCase().replace(/\s+/g, ' ');
+  var cleanCode = upper.replace(/^SALA[\s\-]*/i, '').trim();
+  if (Array.isArray(salas)) {
+    for (var i = 0; i < salas.length; i++) {
+      var sl = salas[i];
+      if (!sl) continue;
+      if (String(sl.id || '').toUpperCase() === upper || String(sl.codigo || '').toUpperCase() === upper || String(sl.codigo || '').toUpperCase() === cleanCode) {
+        return sl.id;
+      }
+    }
+  }
+  if (/^\d{3}[A-Z]?$/.test(cleanCode)) return 'SALA-' + cleanCode;
+  if (cleanCode === 'AV' || upper.indexOf('AVANCAD') !== -1 || upper.indexOf('AVANÇAD') !== -1) return 'SALA-AV';
+  return s;
+}
+
+var SSN_DOCENTE_ALIASES_ = {
+  'lenaura de vasconcelos costa lobato': 'Lenaura de Vasconcelos Costa Lobato',
+  'lenaua de vasconcelos costa lobato': 'Lenaura de Vasconcelos Costa Lobato',
+  'jacqueline aline botelho lima barboza': 'Jacqueline Aline Botelho Lima',
+  'jaqueline botelho': 'Jacqueline Aline Botelho Lima',
+  'luzia helena galaxe de lima tavares': 'Luzia Helena Galaxe de Lima',
+  'luzia galaxe': 'Luzia Helena Galaxe de Lima',
+  'katia lima': 'Katia Regina de Souza Lima',
+  'fabio simas': 'Fabio do Nascimento Simas',
+  'monica senna': 'Monica de Castro Maia Senna',
+  'andrea vale': 'Andrea Araujo do Vale',
+  'angela vasconcelos': 'Angela Magalhaes Vasconcelos',
+  'ethiene santos': 'Ethiene da Purificacao dos Anjos Santos',
+  'henrique rozendo': 'Francisco Henrique da Costa Rozendo',
+  'ana carolina vazquez': 'Ana Carolina Brandao Vazquez',
+  'carol vazquez': 'Ana Carolina Brandao Vazquez',
+  'carol brandao vazquez': 'Ana Carolina Brandao Vazquez',
+  'ana carolina brandao vazquez': 'Ana Carolina Brandao Vazquez',
+  'ana cristina oliveira': 'Ana Cristina Oliveira de Oliveira',
+  'priscila keiko': 'Priscila Keiko Cossual Sakurada',
+  'keiko sakurada': 'Priscila Keiko Cossual Sakurada',
+  'juliano zancanelo': 'Juliano Zancanelo Rezende',
+  'jussara assis': 'Jussara Francisca de Assis dos Santos',
+  'tatiana reis': 'Tatiana Rangel Reis',
+  'tatiana dahmer': 'Tatiana Dahmer Pereira',
+  'adrianyce angelica': 'Adrianyce Angelica Silva de Sousa',
+  'douglas barboza': 'Douglas Ribeiro Barboza',
+  'gustavo gomes': 'Gustavo Franca Gomes',
+  'lucia soares': 'Lucia Maria da Silva Soares',
+  'lucilia carvalho': 'Lucilia Carvalho da Silva',
+  'luiz marcos': 'Luiz Marcos de Lima Jorge',
+  'paula kropf': 'Paula dos Santos Kropf',
+  'robson roberto': 'Robson Roberto da Silva',
+  'sandra vaz': 'Sandra Regina Vaz da Silva',
+  'sulamita bezerra': 'Sulamita Bezerra de Lima',
+  'valeria bicudo': 'Valeria Rosa Bicudo',
+  'aurea dias': 'Aurea Cristina Santos Dias',
+  'camila carduz': 'Camila Carduz Rocha',
+  'janaina camargo': 'Janaina Albuquerque de Camargo',
+  'julia de paula': 'Julia Aparecida Soares de Paula',
+  'luci faria': 'Luci Faria Pinheiro',
+  'ebe campinha': 'Ebe Campinha dos Santos',
+  'eliane guimaraes': 'Eliane Martins de Souza Guimaraes',
+  'francine helfreich': 'Francine Helfreich Coutinho dos Santos',
+  'leticia batista': 'Leticia Batista da Silva',
+  'joao bosco': 'Joao Bosco Hora Gois',
+  'cesar caldeira': 'Antonio Cesar Pimentel Caldeira'
+};
+
+function nextSemestreGas_(sem) {
+  var m = String(sem || '').match(/^(\d{4})\.([12])$/);
+  if (!m) return '2027.1';
+  var y = parseInt(m[1], 10);
+  var p = parseInt(m[2], 10);
+  return p === 1 ? (y + '.2') : ((y + 1) + '.1');
+}
+
+function detectSemestreFromContextGas_(texts, fallbackSem) {
+  for (var i = 0; i < texts.length; i++) {
+    var t = String(texts[i] || '');
+    var m = t.match(/\b(20\d{2})\s*[.\-\/]\s*([12])\b/);
+    if (m) return m[1] + '.' + m[2];
+  }
+  return fallbackSem || '2027.1';
+}
+
+function canonicalDocNameGas_(raw, aliasMap, docMap) {
+  var clean = cleanDocenteNameGas_(raw).replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  var norm = normAlphaGas_(clean);
+  if (aliasMap) {
+    var keys = Object.keys(aliasMap);
+    for (var i = 0; i < keys.length; i++) {
+      if (normAlphaGas_(keys[i]) === norm) return String(aliasMap[keys[i]] || clean).trim();
+    }
+  }
+  if (SSN_DOCENTE_ALIASES_[norm]) {
+    var mapped = SSN_DOCENTE_ALIASES_[norm];
+    var mappedNorm = normAlphaGas_(mapped);
+    if (docMap && docMap[mappedNorm] && docMap[mappedNorm].nome) return String(docMap[mappedNorm].nome).trim();
+    return mapped;
+  }
+  if (docMap && docMap[norm] && docMap[norm].nome) return String(docMap[norm].nome).trim();
+  return clean;
+}
+
+function findSheetByAliasesGas_(extSs, aliases) {
+  var sheets = extSs.getSheets();
+  for (var a = 0; a < aliases.length; a++) {
+    var target = normAlphaGas_(aliases[a]);
+    for (var i = 0; i < sheets.length; i++) {
+      if (normAlphaGas_(sheets[i].getName()) === target) return sheets[i];
+    }
+  }
+  for (var b = 0; b < aliases.length; b++) {
+    var sub = normAlphaGas_(aliases[b]);
+    for (var j = 0; j < sheets.length; j++) {
+      if (sub && normAlphaGas_(sheets[j].getName()).indexOf(sub) !== -1) return sheets[j];
+    }
+  }
+  return null;
+}
+
+function findHeaderRowGas_(rows, expectedKeys, maxScan) {
+  var limit = Math.min(maxScan || 10, rows.length);
+  var bestIdx = 0;
+  var bestScore = -1;
+  for (var i = 0; i < limit; i++) {
+    var row = rows[i] || [];
+    var score = 0;
+    for (var c = 0; c < row.length; c++) {
+      var k = normKeyGas_(row[c]);
+      if (k && expectedKeys[k]) score++;
+    }
+    if (score > bestScore) { bestScore = score; bestIdx = i; }
+  }
+  return bestScore > 0 ? bestIdx : 0;
+}
+
+function matrixToObjsZeroPiiGas_(rows, colAliases, smartHeader) {
+  if (!rows || rows.length < 2) return { items: [], skippedTestRows: 0, headerRow: [] };
+  var headerIdx = smartHeader && colAliases ? findHeaderRowGas_(rows, colAliases, 10) : 0;
+  var headers = rows[headerIdx] || [];
+  var mapped = headers.map(function (h) {
+    var k = normKeyGas_(h);
+    if (SSN_PII_BLOCKED_HEADERS_[k]) return '__PII__';
+    return (colAliases && colAliases[k]) || String(h || '').trim();
+  });
+  var items = [];
+  var skipped = 0;
+  for (var i = headerIdx + 1; i < rows.length; i++) {
+    var row = rows[i] || [];
+    var allEmpty = true;
+    for (var e = 0; e < row.length; e++) {
+      if (String(row[e] || '').trim()) { allEmpty = false; break; }
+    }
+    if (allEmpty) continue;
+    // Filtra linhas de teste antes de descartar colunas PII (e-mail de teste)
+    if (isTestRowForSheetGas_(headers, row)) {
+      skipped++;
+      continue;
+    }
+    var obj = {};
+    for (var c = 0; c < mapped.length; c++) {
+      if (!mapped[c] || mapped[c] === '__PII__') continue;
+      obj[mapped[c]] = String(row[c] === null || row[c] === undefined ? '' : row[c]).trim();
+    }
+    items.push(obj);
+  }
+  return { items: items, skippedTestRows: skipped, headerRow: headers, headerIdx: headerIdx };
+}
+
+function normTurnoFormGas_(raw) {
+  var n = normAlphaGas_(raw);
+  if (n.indexOf('noturn') !== -1 || n.indexOf('noit') !== -1) return 'Noite';
+  if (n.indexOf('ambas') !== -1) return 'Ambas';
+  if (n.indexOf('criterio') !== -1) return 'A critério da Comissão de Planejamento';
+  return 'Tarde';
+}
+
+function normTurnoOptGas_(raw) {
+  var n = normAlphaGas_(raw);
+  if (n.indexOf('noturn') !== -1 || n.indexOf('noit') !== -1) return 'Noturno';
+  if (n.indexOf('ambas') !== -1) return 'Ambas';
+  if (n.indexOf('criterio') !== -1) return 'A critério da Comissão de Planejamento';
+  return 'Vespertino';
+}
+
+function splitListGas_(raw) {
+  return String(raw || '').split(/[;\n,]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+}
+
+function normIsoDateGas_(raw) {
+  var s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  var br = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (br) return br[3] + '-' + ('0' + br[2]).slice(-2) + '-' + ('0' + br[1]).slice(-2);
+  return s;
+}
+
+function normalizarMesAnoGas_(raw) {
+  var clean = String(raw || '').trim();
+  if (!clean) return '';
+  var m = clean.match(/^(\d{1,2})\s*[\/\-]\s*(\d{2,4})$/);
+  if (m) {
+    var mes = Math.max(1, Math.min(12, parseInt(m[1], 10)));
+    var ano = parseInt(m[2], 10);
+    if (ano < 100) ano += 2000;
+    return ('0' + mes).slice(-2) + '/' + ano;
+  }
+  var iso = clean.match(/^(\d{4})-(\d{2})(?:-\d{2})?$/);
+  if (iso) return iso[2] + '/' + iso[1];
+  return clean;
+}
+
+function stripSiapeGas_(text) {
+  return String(text || '')
+    .replace(/\s*[-–]?\s*\b(?:siape|matr[ií]cula|cpf)\s*[:\-]?\s*[\d.\-]{4,14}/gi, '')
+    .replace(/\(\s*\d{6,11}\s*\)/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,;)])/g, '$1')
+    .trim();
+}
+
+function normDtsControleGas_(raw) {
+  var n = normAlphaGas_(raw);
+  if (n.indexOf('public') !== -1) return 'PUBLICADA';
+  if (n.indexOf('enviad') !== -1) return 'ENVIADA';
+  return 'EM CONSTRUÇÃO';
+}
+
+function normFuncionalVencimentoGas_(raw, nivelAtual) {
+  var n = String(raw || '').trim().toUpperCase();
+  if (n.indexOf('VENCID') !== -1) return 'VENCIDA';
+  if (n.indexOf('TETO') !== -1 || /TITULAR/i.test(String(nivelAtual || ''))) return 'TETO';
+  return 'EM ANDAMENTO';
+}
+
+function parseEpigrafeDtsMetaGas_(dtsStr) {
+  var s = String(dtsStr || '').trim();
+  var numMatch = s.match(/(?:n[º°o]?\s*)(\d{1,4})/i) || s.match(/\b(\d{1,4})\s*\/\s*\d{4}\b/);
+  var data = '';
+  var meses = {
+    janeiro: '01', fevereiro: '02', marco: '03', abril: '04', maio: '05', junho: '06',
+    julho: '07', agosto: '08', setembro: '09', outubro: '10', novembro: '11', dezembro: '12'
+  };
+  var mExt = s.match(/(\d{1,2})[º°]?\s+de\s+([a-zçã]+)\s+de\s+(\d{4})/i);
+  if (mExt) {
+    var mKey = normAlphaGas_(mExt[2]);
+    var mm = meses[mKey];
+    if (mm) data = mExt[3] + '-' + mm + '-' + ('0' + mExt[1]).slice(-2);
+  }
+  if (!data) {
+    var br = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (br) data = br[3] + '-' + ('0' + br[2]).slice(-2) + '-' + ('0' + br[1]).slice(-2);
+  }
+  return { numero: numMatch ? numMatch[1] : '', data: data };
+}
+
+function mergeDocenteZeroPiiGas_(docMap, rawName, tipoRaw, ativoRaw, aliasMap, excludedKeys) {
+  var canon = canonicalDocNameGas_(rawName, aliasMap);
+  var key = normAlphaGas_(canon);
+  if (!key || excludedKeys[key] || excludedKeys[normAlphaGas_(rawName)]) return false;
+  var isSub = /substit/i.test(String(tipoRaw || '')) || key.indexOf('ethienedapurificacao') === 0;
+  var sheetAtivo = !/^(nao|não|inativ|0|false)$/i.test(String(ativoRaw || 'Sim').trim());
+  var existing = docMap[key];
+  if (existing) {
+    existing.nome = canon;
+    existing.vinculo = isSub ? 'substituto' : 'efetivo';
+    // Preserva inativação manual local (ex.: aposentadoria/remoção/fim de contrato)
+    existing.ativo = existing.ativo === false ? false : sheetAtivo;
+  } else {
+    docMap[key] = {
+      id: (isSub ? 'SUB-SYNC-' : 'DOC-SYNC-') + key.replace(/\s+/g, '-').slice(0, 18),
+      nome: canon,
+      vinculo: isSub ? 'substituto' : 'efetivo',
+      depto: 'Serviço Social - SSN',
+      cargoGestao: 'nenhum',
+      ativo: sheetAtivo
+    };
+  }
+  return true;
+}
+
 function syncExternalSheetsTo12Dbs_() {
   var all = dbReadAll12Databases();
   var state = all.state;
   var ids = state.sheetIds || {};
+  var aliasMap = state.docenteAliasMap || {};
+  var excludedKeys = {};
+  (state.docentesExcluidos || []).forEach(function (x) {
+    var k = normAlphaGas_(x);
+    if (k) excludedKeys[k] = true;
+  });
+  var excludedDisc = {};
+  (state.disciplinasExcluidas || []).forEach(function (x) {
+    var c = String(x || '').trim().toUpperCase();
+    if (c) excludedDisc[c] = true;
+  });
+
+  var docMap = {};
+  (state.docentes || []).forEach(function (d) {
+    var k = normAlphaGas_(d.nome);
+    if (k) docMap[k] = Object.assign({}, d);
+  });
+
   var report = [];
+  var importedSummaries = [];
+  var dirtyDbs = {};
+  var skippedTestTotal = 0;
 
-  var mappings = [
-    { key: 'mapaId', label: 'Mapa de Produção Docente', cand: ['Respostas', 'Mapa'] },
-    { key: 'filaId', label: 'Planejamento & Fila de Optativas', cand: ['Fila', 'Grade'] },
-    { key: 'afastId', label: 'Afastamentos Docentes', cand: ['Afastamentos'] },
-    { key: 'cadId', label: 'Cadastros Mestres SSN', cand: ['Docentes', 'Cadastros'] },
-    { key: 'seiId', label: 'Processos SEI Externo', cand: ['Página1', 'Processos'] },
-    { key: 'dtsId', label: 'DTSs Externo', cand: ['DTS'] },
-    { key: 'patrimonioId', label: 'Patrimônio Externo', cand: ['Patrim', 'Página1'] }
-  ];
+  var MAPA_COLS = {
+    nome: 'Docente', docentes: 'Docente', 'nome do docente': 'Docente', 'nome completo': 'Docente', professor: 'Docente', 'professor(a)': 'Docente', docente: 'Docente',
+    periodo: 'Semestre', 'semestre letivo': 'Semestre', 'semestre referencia': 'Semestre', 'periodo letivo': 'Semestre', 'sem.': 'Semestre', semestre: 'Semestre',
+    codigo: 'Codigo', cod: 'Codigo', 'cod disciplina': 'Codigo', disciplina: 'Disciplina', turno: 'Turno',
+    nucleo: 'Nucleo', 'nucleo de fundamentacao': 'Nucleo', 'outro (especificacao)': 'Outro', outro: 'Outro',
+    'disciplina proposta': 'DisciplinaOptativa', 'disciplina optativa': 'DisciplinaOptativa', confirmado: 'Confirmado',
+    'possibilidades de orientacao': 'VagasProximoPeriodo', 'vagas no proximo periodo': 'VagasProximoPeriodo', 'vagas proximo periodo': 'VagasProximoPeriodo',
+    justificativa: 'Justificativa', orientandos: 'OrientandosGraduacao', 'orientandos (periodo corrente)': 'OrientandosGraduacao',
+    'orientandos graduacao (periodo corrente)': 'OrientandosGraduacao', 'orientandos pos-graduacao (periodo corrente)': 'OrientandosPosGraduacao',
+    'orientandos pos-graduacao': 'OrientandosPosGraduacao', temas: 'Temas', 'temas de interesse': 'Temas',
+    'nucleo/grupo': 'NucleoGrupo', 'nucleo / grupo': 'NucleoGrupo', 'nucleo de pesquisa': 'NucleoGrupo', 'grupo de pesquisa': 'NucleoGrupo',
+    pesquisadoras: 'Pesquisadores', 'pesquisadoras/es': 'Pesquisadores', 'pesquisadores/as': 'Pesquisadores', pesquisadores: 'Pesquisadores',
+    'docentes externos': 'DocentesExternos', externos: 'DocentesExternos', 'linha de pesquisa': 'LinhasPesquisa', 'linhas de pesquisa': 'LinhasPesquisa',
+    'possui bolsistas': 'PossuiBolsistas', 'tipo de bolsa': 'TipoBolsa', tipo: 'Tipo', ativo: 'Ativo', enfase: 'Enfase',
+    titulo: 'Titulo', 'titulo da acao': 'Titulo', 'acao de extensao': 'Titulo', 'titulo da acao de extensao': 'Titulo',
+    coordenacao: 'Coordenacao', 'coordenacao / equipe': 'Coordenacao', coordenadores: 'Coordenacao', coordenador: 'Coordenacao', equipe: 'Coordenacao',
+    'periodo da acao': 'PeriodoAcao', resposta: 'Modalidade', 'modalidade da licenca': 'Modalidade', modalidade: 'Modalidade',
+    ano: 'Ano', 'especificacao (outro)': 'Especificacao', especificacao: 'Especificacao', sugestao: 'Sugestao', sugestoes: 'Sugestao',
+    cargo: 'Cargo', 'cargo (outro)': 'CargoOutro', 'cargo/funcao': 'CargoFuncao',
+    'entrara em licenca no proximo semestre?': 'LicencaProxSemestre', 'licenca proximo semestre': 'LicencaProxSemestre', 'licenca prox. semestre': 'LicencaProxSemestre',
+    'substituto - nome': 'SubstitutoNome', nivel: 'Nivel', timestamp: 'Timestamp', chave: 'Chave'
+  };
 
-  mappings.forEach(function (m) {
-    var extId = ids[m.key];
-    if (!extId) {
-      report.push({ key: m.key, label: m.label, ok: false, skipped: true, detail: 'ID não configurado' });
+  function safeOpen(extId) {
+    if (!extId) return null;
+    var clean = String(extId).trim();
+    var m = clean.match(/\/d\/([a-zA-Z0-9_-]{12,})/);
+    if (m) clean = m[1];
+    return SpreadsheetApp.openById(clean);
+  }
+
+  // 1. MAPA DE PRODUÇÃO DOCENTE (inclui respostas reais de 2027.1 sem testes e sem PII)
+  if (ids.mapaId) {
+    try {
+      var mapaSs = safeOpen(ids.mapaId);
+      var readMapa = function (aliases) {
+        var sh = findSheetByAliasesGas_(mapaSs, aliases);
+        if (!sh) return { found: false, tab: '', items: [], skippedTestRows: 0 };
+        var parsed = matrixToObjsZeroPiiGas_(sh.getDataRange().getDisplayValues(), MAPA_COLS);
+        skippedTestTotal += parsed.skippedTestRows;
+        return { found: true, tab: sh.getName(), items: parsed.items, skippedTestRows: parsed.skippedTestRows };
+      };
+      var mDoc = readMapa(['Docentes', '01_CADASTRO_DOCENTES']);
+      var mIdent = readMapa(['Identificacao', '03_IDENTIFICACAO', 'Identificação']);
+      var mDisc = readMapa(['Disciplinas', '04_DISCIPLINAS', 'Disciplinas_Graduacao']);
+      var mOpt = readMapa(['Optativas', '05_OPTATIVAS', 'Interesse_Optativas']);
+      var mOri = readMapa(['Orientacao', '06_ORIENTACAO', 'Orientação']);
+      var mPesq = readMapa(['Pesquisa', '08_PESQUISA', '08 - PESQUISA', 'Projetos_Pesquisa']);
+      var mExt = readMapa(['Extensao', '09_EXTENSAO', '09 - EXTENSAO', 'Acoes_Extensao']);
+      var mLic = readMapa(['Licencas', '11_LICENCAS', 'Programacao_Licenca']);
+      var mSug = readMapa(['Sugestoes', '10_SUGESTOES', '10 - SUGESTOES']);
+      var mVal = readMapa(['Validações', '13_VALIDACOES', 'Validacoes']);
+      var mAlert = readMapa(['AlertasConferidos', 'Alertas_Conferidos', 'Alertas']);
+      var mSem = readMapa(['Semestres', '00_CONFIG']);
+
+      if (mDoc.items.length) {
+        mDoc.items.forEach(function (r) {
+          mergeDocenteZeroPiiGas_(docMap, r.Docente, r.Tipo, r.Ativo, aliasMap, excludedKeys);
+        });
+        dirtyDbs.DB02 = true;
+      }
+
+      if (mAlert.found && mAlert.items.length) {
+        var alSet = {};
+        (state.alertasConferidos || []).forEach(function (id) { if (id) alSet[String(id).trim()] = true; });
+        mAlert.items.forEach(function (r) {
+          var id = String(r.ID || r.Id || r.AlertaId || r.Chave || r['ID Alerta'] || '').trim();
+          var statusRaw = String(r.Status || r.Conferido || 'CONFERIDO').trim();
+          if (id && !/^(reabert|nao|não|false|0|pendent)/i.test(statusRaw)) {
+            alSet[id] = true;
+          }
+        });
+        state.alertasConferidos = Object.keys(alSet);
+        dirtyDbs.DB01 = true;
+      }
+
+      var semSet = {};
+      var semCounts = {};
+      var addSemCount = function (sm) {
+        if (/^\d{4}\.[12]$/.test(sm)) {
+          semSet[sm] = true;
+          semCounts[sm] = (semCounts[sm] || 0) + 1;
+        }
+      };
+      mSem.items.forEach(function (r) {
+        var sm = normalizeMapaSemestreGas_(r.Semestre);
+        if (/^\d{4}\.[12]$/.test(sm)) semSet[sm] = true;
+      });
+
+      var respMap = {};
+      var respDiscSeen = {};
+      var ensureResp = function (sem, docName, ts) {
+        var canon = canonicalDocNameGas_(docName, aliasMap, docMap);
+        var dk = normAlphaGas_(canon);
+        if (!sem || !dk || excludedKeys[dk]) return null;
+        var matched = docMap[dk];
+        var display = (matched && matched.nome) || canon;
+        var key = sem + '::' + normAlphaGas_(display);
+        if (!respMap[key]) {
+          respMap[key] = {
+            id: 'SHEET-RESP-' + sem + '-' + (Object.keys(respMap).length + 1),
+            semestre: sem,
+            docenteId: (matched && matched.id) || ('SHEET-' + normAlphaGas_(display).replace(/\s+/g, '').slice(0, 12)),
+            docenteNome: display,
+            isSubstituto: Boolean(matched && matched.vinculo === 'substituto'),
+            diasPreferenciais: [],
+            disciplinasSelecionadas: [],
+            interesseOptativa: false,
+            optativaNucleo: '',
+            optativaTurno: '',
+            optativaTema: '',
+            observacoes: '',
+            enviadoEm: ts || new Date().toISOString(),
+            origem: 'formulario-publico'
+          };
+          respDiscSeen[key] = {};
+          addSemCount(sem);
+        } else if (ts && String(ts) > String(respMap[key].enviadoEm || '')) {
+          respMap[key].enviadoEm = ts;
+        }
+        return respMap[key];
+      };
+
+      mIdent.items.forEach(function (r) {
+        var sem = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
+        var resp = ensureResp(sem, r.Docente, r.Timestamp);
+        if (!resp) return;
+        if (r.SubstitutoNome) { resp.isSubstituto = true; resp.substitutoNome = r.SubstitutoNome; }
+        if (r.CargoFuncao || r.Cargo) resp.cargoFuncao = r.CargoFuncao || r.Cargo;
+        if (r.CargoOutro) { resp.cargoOutro = r.CargoOutro; resp.observacoes = r.CargoOutro; }
+        if (r.LicencaProxSemestre && !/\.2$/.test(sem)) resp.programacaoLicenca = r.LicencaProxSemestre;
+        if (r.Nivel) resp.nivel = r.Nivel;
+      });
+
+      var hiddenTccMapa = { SSN00303: true, SSN00304: true, SSN00305: true };
+      mDisc.items.forEach(function (r) {
+        var sem = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
+        var cod = toCodCompletoGas_(r.Codigo || '');
+        if (!cod || cod === 'DISPENSADO' || hiddenTccMapa[cod] || excludedDisc[cod]) return;
+        var resp = ensureResp(sem, r.Docente, r.Timestamp);
+        if (!resp) return;
+        var tn = normTurnoFormGas_(r.Turno || 'Vespertino');
+        var respKey = sem + '::' + normAlphaGas_(resp.docenteNome);
+        var pairKey = cod + '|' + tn;
+        if (respDiscSeen[respKey] && respDiscSeen[respKey][pairKey]) return;
+        if (respDiscSeen[respKey]) respDiscSeen[respKey][pairKey] = true;
+        var diaPref = normDiaGas_(r.Dia || r.DiaPreferido || 'Seg') || 'Seg';
+        if (resp.diasPreferenciais.indexOf(diaPref) === -1 && /^(Seg|Ter|Qua|Qui|Sex)$/.test(diaPref)) {
+          resp.diasPreferenciais.push(diaPref);
+        }
+        resp.disciplinasSelecionadas.push({
+          codigo: cod,
+          nome: String(r.Disciplina || cod).trim(),
+          turno: tn,
+          diaPreferido: diaPref,
+          horarioPreferido: tn === 'Noite' ? '18:00–22:00' : '14:00–18:00'
+        });
+      });
+
+      var mapaOpt = [];
+      mOpt.items.forEach(function (r, idx) {
+        var sem = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
+        var doc = canonicalDocNameGas_(r.Docente, aliasMap, docMap);
+        if (!sem || !doc || excludedKeys[normAlphaGas_(doc)]) return;
+        semSet[sem] = true;
+        var rec = {
+          id: 'SHEET-MOP-' + (idx + 1),
+          semestre: sem,
+          docente: doc,
+          nucleo: r.Nucleo || 'Não tenho interesse',
+          outro: r.Outro || '',
+          disciplinaOptativa: r.DisciplinaOptativa || r.Disciplina || '',
+          turno: normTurnoOptGas_(r.Turno || 'Vespertino'),
+          confirmado: /^(sim|true|1)$/i.test(String(r.Confirmado || '').trim()) ? 'Sim' : 'Não'
+        };
+        mapaOpt.push(rec);
+        var resp = respMap[sem + '::' + normAlphaGas_(doc)];
+        if (resp && normAlphaGas_(rec.nucleo).indexOf('nao tenho interesse') === -1) {
+          resp.interesseOptativa = true;
+          resp.optativaNucleo = rec.nucleo;
+          resp.optativaTurno = rec.turno;
+          resp.optativaTema = rec.disciplinaOptativa || rec.nucleo;
+          resp.optativaOutro = rec.outro || '';
+        }
+      });
+
+      var mapaOri = [];
+      mOri.items.forEach(function (r, idx) {
+        var sem = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
+        var doc = canonicalDocNameGas_(r.Docente, aliasMap, docMap);
+        if (!sem || !doc || excludedKeys[normAlphaGas_(doc)]) return;
+        semSet[sem] = true;
+        mapaOri.push({
+          id: 'SHEET-MOR-' + (idx + 1),
+          semestre: sem,
+          docente: doc,
+          vagasProximoPeriodo: r.VagasProximoPeriodo || '0',
+          orientandosGraduacao: parseInt(r.OrientandosGraduacao || '0', 10) || 0,
+          orientandosPos: parseInt(r.OrientandosPosGraduacao || '0', 10) || 0,
+          temas: r.Temas || '',
+          justificativa: r.Justificativa || ''
+        });
+      });
+
+      var mapaPesq = [];
+      mPesq.items.forEach(function (r, idx) {
+        var sem = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
+        var doc = canonicalDocNameGas_(r.Docente, aliasMap, docMap);
+        if (!sem || (!doc && !r.NucleoGrupo)) return;
+        semSet[sem] = true;
+        var pesquisadores = splitListGas_(r.Pesquisadores || doc).map(function (p) { return canonicalDocNameGas_(p, aliasMap, docMap); });
+        mapaPesq.push({
+          id: 'SHEET-MPQ-' + (idx + 1),
+          semestre: sem,
+          nucleoGrupo: r.NucleoGrupo || 'Projeto de Pesquisa',
+          pesquisadores: pesquisadores.length ? pesquisadores : (doc ? [doc] : []),
+          docentesExternos: splitListGas_(r.DocentesExternos || ''),
+          linhasPesquisa: r.LinhasPesquisa || '',
+          possuiBolsistas: /^sim$/i.test(String(r.PossuiBolsistas || '').trim()) ? 'Sim' : 'Não',
+          tipoBolsa: r.TipoBolsa || ''
+        });
+      });
+
+      var mapaExt = [];
+      mExt.items.forEach(function (r, idx) {
+        var sem = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
+        var doc = canonicalDocNameGas_(r.Docente, aliasMap, docMap);
+        if (!sem || (!doc && !r.Titulo)) return;
+        semSet[sem] = true;
+        var tNorm = normAlphaGas_(r.Tipo || '');
+        var coord = splitListGas_(r.Coordenacao || doc).map(function (p) { return canonicalDocNameGas_(p, aliasMap, docMap); });
+        mapaExt.push({
+          id: 'SHEET-MEX-' + (idx + 1),
+          semestre: sem,
+          tipo: tNorm.indexOf('programa') !== -1 ? 'Programa' : (tNorm.indexOf('curso') !== -1 ? 'Curso' : 'Projeto'),
+          tituloAcao: r.Titulo || 'Ação de Extensão',
+          coordenacao: coord.length ? coord : (doc ? [doc] : []),
+          docentesExternos: splitListGas_(r.DocentesExternos || ''),
+          periodoAcao: r.PeriodoAcao || '',
+          possuiBolsistas: /^sim$/i.test(String(r.PossuiBolsistas || '').trim()) ? 'Sim' : 'Não',
+          tipoBolsa: r.TipoBolsa || ''
+        });
+      });
+
+      var mapaLic = [];
+      mLic.items.forEach(function (r, idx) {
+        var sem = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
+        var doc = canonicalDocNameGas_(r.Docente, aliasMap, docMap);
+        if (!sem || !doc || excludedKeys[normAlphaGas_(doc)]) return;
+        semSet[sem] = true;
+        mapaLic.push({
+          id: 'SHEET-MLI-' + (idx + 1),
+          semestre: sem,
+          docente: doc,
+          modalidade: r.Modalidade || 'Não informado',
+          ano: r.Ano || sem.slice(0, 4),
+          especificacao: r.Especificacao || ''
+        });
+      });
+
+      var mapaSug = [];
+      mSug.items.forEach(function (r, idx) {
+        var sem = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
+        var doc = canonicalDocNameGas_(r.Docente, aliasMap, docMap);
+        var txt = String(r.Sugestao || '').trim();
+        if (!sem || !doc || !txt || excludedKeys[normAlphaGas_(doc)]) return;
+        semSet[sem] = true;
+        mapaSug.push({ id: 'SHEET-MSU-' + (idx + 1), semestre: sem, docente: doc, sugestao: txt });
+      });
+
+      var entMap = {};
+      Object.keys(respMap).forEach(function (k) {
+        var rp = respMap[k];
+        entMap[k] = {
+          id: 'SHEET-ENT-F-' + (Object.keys(entMap).length + 1),
+          semestre: rp.semestre,
+          docenteNome: rp.docenteNome,
+          origem: 'Formulario',
+          cargo: rp.cargoFuncao || 'Não exercendo cargo',
+          cargoFuncao: rp.cargoFuncao || '',
+          licencaProxSemestre: rp.programacaoLicenca || 'Não',
+          dataRegistro: String(rp.enviadoEm || '').slice(0, 10)
+        };
+      });
+      mVal.items.forEach(function (r) {
+        var sem = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
+        var doc = canonicalDocNameGas_(r.Docente, aliasMap, docMap);
+        var dk = normAlphaGas_(doc);
+        if (!sem || !dk || excludedKeys[dk]) return;
+        addSemCount(sem);
+        var eKey = sem + '::' + dk;
+        var existingEnt = entMap[eKey];
+        entMap[eKey] = {
+          id: (existingEnt && existingEnt.id) || ('SHEET-ENT-V-' + (Object.keys(entMap).length + 1)),
+          semestre: sem,
+          docenteNome: doc,
+          origem: existingEnt && existingEnt.origem === 'Formulario' ? 'Formulario' : 'Validacao Manual',
+          cargo: r.Cargo || (existingEnt && existingEnt.cargo) || 'Validado manualmente',
+          cargoOutro: r.CargoOutro || (existingEnt && existingEnt.cargoOutro) || '',
+          cargoFuncao: r.CargoFuncao || (existingEnt && existingEnt.cargoFuncao) || '',
+          licencaProxSemestre: (existingEnt && existingEnt.licencaProxSemestre) || 'Não',
+          dataRegistro: (existingEnt && existingEnt.dataRegistro) || new Date().toISOString().slice(0, 10)
+        };
+      });
+
+      if (mIdent.found || mDisc.found) {
+        state.respostasFormulario = Object.keys(respMap).map(function (k) { return respMap[k]; });
+        dirtyDbs.DB05 = true;
+      }
+      if (mIdent.found || mVal.found) {
+        state.mapaEntregas = Object.keys(entMap).map(function (k) { return entMap[k]; });
+        dirtyDbs.DB05 = true;
+      }
+      if (mOpt.found) { state.mapaOptativas = mapaOpt; dirtyDbs.DB06 = true; }
+      if (mOri.found) { state.mapaOrientacoes = mapaOri; dirtyDbs.DB06 = true; }
+      if (mPesq.found) { state.mapaPesquisas = mapaPesq; dirtyDbs.DB06 = true; }
+      if (mExt.found) { state.mapaExtensoes = mapaExt; dirtyDbs.DB06 = true; }
+      if (mLic.found) { state.mapaLicencas = mapaLic; dirtyDbs.DB06 = true; }
+      if (mSug.found) { state.mapaSugestoes = mapaSug; dirtyDbs.DB06 = true; }
+
+      state.semestreStatus = state.semestreStatus || {};
+      Object.keys(semSet).forEach(function (sm) {
+        if (!state.semestreStatus[sm]) state.semestreStatus[sm] = 'rascunho';
+      });
+      var semsComEnvios = Object.keys(semCounts).sort();
+      if (semsComEnvios.length > 0) {
+        var semRec = semsComEnvios[semsComEnvios.length - 1];
+        state.semestreAtivo = semRec;
+        dirtyDbs.DB01 = true;
+      }
+
+      var respTotal = (state.respostasFormulario || []).length;
+      var skippedMapa = mDoc.skippedTestRows + mIdent.skippedTestRows + mDisc.skippedTestRows + mOpt.skippedTestRows + mOri.skippedTestRows + mPesq.skippedTestRows + mExt.skippedTestRows + mLic.skippedTestRows + mSug.skippedTestRows + mVal.skippedTestRows;
+      var mapaSum = 'Mapa (' + respTotal + ' resp., sem. ' + state.semestreAtivo + (skippedMapa ? ', ' + skippedMapa + ' teste(s) ignorado(s)' : '') + ')';
+      importedSummaries.push(mapaSum);
+      report.push({ key: 'mapaId', label: 'Mapa de Produção Docente', ok: true, rowsRead: respTotal, skippedTestRows: skippedMapa, semestreAtivo: state.semestreAtivo, source: mapaSs.getName(), url: mapaSs.getUrl() });
+    } catch (err) {
+      report.push({ key: 'mapaId', label: 'Mapa de Produção Docente', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'mapaId', label: 'Mapa de Produção Docente', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
+
+  // 2. CADASTROS MESTRES & GEDOC DOCENTES (Zero-PII)
+  [['cadId', 'Cadastros Mestres SSN'], ['gedocDocentesId', 'Docentes GEDOC']].forEach(function (pair) {
+    var key = pair[0];
+    var lbl = pair[1];
+    if (!ids[key]) {
+      report.push({ key: key, label: lbl, ok: false, skipped: true, detail: 'ID não configurado' });
       return;
     }
     try {
-      var extSs = SpreadsheetApp.openById(extId);
-      var extSh = extSs.getSheets()[0];
-      for (var c = 0; c < m.cand.length; c++) {
-        var found = extSs.getSheets().find(function (sh) {
-          return sh.getName().toLowerCase().indexOf(m.cand[c].toLowerCase()) !== -1;
-        });
-        if (found) { extSh = found; break; }
-      }
-      var rows = extSh ? extSh.getDataRange().getDisplayValues() : [];
-      var headers = rows.length > 0 ? rows[0].slice(0, 8) : [];
-      report.push({
-        key: m.key,
-        label: m.label,
-        ok: true,
-        tabUsed: extSh ? extSh.getName() : '',
-        headers: headers,
-        rowsRead: Math.max(0, rows.length - 1),
-        source: extSs.getName(),
-        url: extSs.getUrl()
+      var cSs = safeOpen(ids[key]);
+      var cSh = findSheetByAliasesGas_(cSs, ['Docentes', 'Cadastros', '01_CADASTRO_DOCENTES']) || cSs.getSheets()[0];
+      var cParsed = matrixToObjsZeroPiiGas_(cSh ? cSh.getDataRange().getDisplayValues() : [], MAPA_COLS);
+      skippedTestTotal += cParsed.skippedTestRows;
+      var added = 0;
+      cParsed.items.forEach(function (r) {
+        var nm = r.Docente || r.Nome || r.Professor || '';
+        if (mergeDocenteZeroPiiGas_(docMap, nm, r.Tipo || r.Vinculo, r.Ativo || r.Status, aliasMap, excludedKeys)) added++;
       });
+      if (added > 0) dirtyDbs.DB02 = true;
+      importedSummaries.push(lbl + ' (' + added + ' doc.)');
+      report.push({ key: key, label: lbl, ok: true, rowsRead: added, skippedTestRows: cParsed.skippedTestRows, source: cSs.getName(), url: cSs.getUrl() });
     } catch (err) {
-      report.push({ key: m.key, label: m.label, ok: false, detail: String(err) });
+      report.push({ key: key, label: lbl, ok: false, detail: String(err) });
     }
   });
+  if (dirtyDbs.DB02) {
+    state.docentes = Object.keys(docMap).map(function (k) { return docMap[k]; }).sort(function (a, b) {
+      return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+    });
+  }
 
-  dbCreate('DB06', {
-    tipo_registro: 'ACTIVITY_LOG',
-    semestre: state.semestreAtivo,
-    ator_ou_docente: 'Workspace Sync',
-    titulo_ou_nucleo: 'Sincronização Planilhas Vinculadas',
-    subtipo_ou_aba: 'workspace',
-    turno_ou_operacao: 'SYNC',
-    detalhe_ou_obs: JSON.stringify(report)
-  });
+  // 3. FILA DE OPTATIVAS & CRITÉRIOS
+  if (ids.filaId) {
+    try {
+      var fSs = safeOpen(ids.filaId);
+      var fSh = findSheetByAliasesGas_(fSs, ['Fila de Optativas', 'Fila_Optativas', 'Fila', 'Optativas', 'Lista', 'Página1', 'Pagina1']) || fSs.getSheets()[0];
+      var fRawVals = fSh ? fSh.getDataRange().getDisplayValues() : [];
+      var fColAliases = {
+        ordem: 'Ordem', posicao: 'Ordem', 'posição': 'Ordem', pos: 'Ordem', '#': 'Ordem', 'nº': 'Ordem',
+        docente: 'Docente', nome: 'Docente', 'nome do docente': 'Docente', professor: 'Docente', 'docente / nome': 'Docente',
+        disciplina: 'Disciplina', 'disciplina proposta': 'Disciplina', 'nome da disciplina': 'Disciplina', optativa: 'Disciplina', 'titulo': 'Disciplina', 'tema': 'Disciplina',
+        turno: 'Turno', 'turno preferencial': 'Turno',
+        semestre: 'Semestre', 'semestre alvo': 'Semestre', periodo: 'Semestre',
+        turma: 'Turma', codigo: 'Turma', 'código': 'Turma',
+        status: 'Status', situacao: 'Status', 'situação': 'Status',
+        observacao: 'Observacao', 'observação': 'Observacao', observacoes: 'Observacao', 'observações': 'Observacao', obs: 'Observacao',
+        historico: 'Historico', 'histórico': 'Historico', prioridade: 'Historico', 'historico / prioridade': 'Historico', 'histórico / prioridade': 'Historico'
+      };
+      var fParsed = matrixToObjsZeroPiiGas_(fRawVals, fColAliases, true);
+      skippedTestTotal += fParsed.skippedTestRows;
+      var semDefaultFila = detectSemestreFromContextGas_([fSs.getName(), fSh ? fSh.getName() : ''].concat(fRawVals[0] || []), nextSemestreGas_(state.semestreAtivo));
+      var filaClean = fParsed.items.filter(function (r) { return Boolean(r.Docente || r.Disciplina); }).map(function (r, idx) {
+        return {
+          id: 'FILA-WS-' + (idx + 1),
+          ordem: parseInt(String(r.Ordem || (idx + 1)).replace(/\D+/g, ''), 10) || (idx + 1),
+          docenteNome: canonicalDocNameGas_(r.Docente || '', aliasMap, docMap),
+          disciplinaNome: r.Disciplina || '',
+          turnoPreferencial: /noit|noturn/i.test(String(r.Turno || '')) ? 'Noite' : 'Tarde',
+          semestreAlvo: normalizeMapaSemestreGas_(r.Semestre || semDefaultFila),
+          turmaCodigo: r.Turma || '',
+          status: r.Status || 'na_fila',
+          historicoPrioridade: r.Historico || '',
+          observacao: r.Observacao || ''
+        };
+      });
+      if (filaClean.length) {
+        filaClean.sort(function (a, b) { return a.ordem - b.ordem; });
+        state.filaOptativas = filaClean;
+        dirtyDbs.DB04 = true;
+      }
+      var cShCrit = findSheetByAliasesGas_(fSs, ['Critérios', 'Criterios', 'Regras']);
+      var critCount = 0;
+      if (cShCrit) {
+        var cParsedCrit = matrixToObjsZeroPiiGas_(cShCrit.getDataRange().getDisplayValues(), {
+          codigo: 'Codigo', 'código': 'Codigo', ordem: 'Codigo',
+          titulo: 'Titulo', 'título': 'Titulo', regra: 'Titulo', criterio: 'Titulo', 'critério': 'Titulo',
+          categoria: 'Categoria', tipo: 'Categoria',
+          descricao: 'Descricao', 'descrição': 'Descricao', detalhe: 'Descricao',
+          ativo: 'Ativo', status: 'Ativo'
+        }, true);
+        var critList = cParsedCrit.items.filter(function (cr) { return Boolean(cr.Titulo || cr.Descricao); }).map(function (cr, idx) {
+          return {
+            id: 'CRIT-WS-' + (idx + 1),
+            codigo: cr.Codigo || ('C' + (idx + 1)),
+            titulo: cr.Titulo || ('Critério ' + (idx + 1)),
+            categoria: cr.Categoria || 'Vigente',
+            descricao: cr.Descricao || '',
+            ativo: !/^(nao|não|inativ|0|false)$/i.test(String(cr.Ativo || 'SIM').trim())
+          };
+        });
+        if (critList.length) { state.criteriosOptativas = critList; critCount = critList.length; dirtyDbs.DB04 = true; }
+      }
+      importedSummaries.push('Fila (' + filaClean.length + (critCount ? ', ' + critCount + ' crit.' : '') + ')');
+      report.push({ key: 'filaId', label: 'Fila de Optativas', ok: true, rowsRead: filaClean.length + critCount, skippedTestRows: fParsed.skippedTestRows, source: fSs.getName(), url: fSs.getUrl() });
+    } catch (err) {
+      report.push({ key: 'filaId', label: 'Fila de Optativas', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'filaId', label: 'Fila de Optativas', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
 
-  return { ok: true, report: report, syncedAt: new Date().toISOString() };
+  // 4. AFASTAMENTOS
+  if (ids.afastId) {
+    try {
+      var aSs = safeOpen(ids.afastId);
+      var aSh = findSheetByAliasesGas_(aSs, ['Afastamentos', 'Licencas', 'Licenças', 'Página1', 'Pagina1']) || aSs.getSheets()[0];
+      var aParsed = matrixToObjsZeroPiiGas_(aSh ? aSh.getDataRange().getDisplayValues() : [], {
+        docente: 'Docente', nome: 'Docente', 'nome do docente': 'Docente', professor: 'Docente',
+        ano: 'Ano', tipo: 'Tipo', modalidade: 'Tipo',
+        inicio: 'Inicio', 'início': 'Inicio', 'data inicio': 'Inicio', 'data de inicio': 'Inicio',
+        termino: 'Termino', 'término': 'Termino', fim: 'Termino', 'data fim': 'Termino', 'data de termino': 'Termino',
+        instituicao: 'Instituicao', 'instituição': 'Instituicao', status: 'Status', situacao: 'Status', plenaria: 'Plenaria', 'plenária': 'Plenaria'
+      }, true);
+      skippedTestTotal += aParsed.skippedTestRows;
+      var afastList = [];
+      aParsed.items.forEach(function (r, idx) {
+        var doc = canonicalDocNameGas_(r.Docente || '', aliasMap, docMap);
+        if (!doc) return;
+        var ini = normIsoDateGas_(r.Inicio || '');
+        var anoNum = parseInt(r.Ano || ini.slice(0, 4) || new Date().getFullYear(), 10) || new Date().getFullYear();
+        afastList.push({
+          id: 'AF-WS-' + (idx + 1),
+          docenteNome: doc,
+          ano: anoNum,
+          tipo: r.Tipo || 'Afastamento',
+          inicio: ini || (anoNum + '-03-01'),
+          termino: normIsoDateGas_(r.Termino || '') || (anoNum + '-12-31'),
+          instituicao: r.Instituicao || 'UFF / Externa',
+          status: r.Status || 'Ativo',
+          plenaria: r.Plenaria || ''
+        });
+      });
+      if (afastList.length) { state.afastamentos = afastList; dirtyDbs.DB04 = true; }
+      importedSummaries.push('Afastamentos (' + afastList.length + ')');
+      report.push({ key: 'afastId', label: 'Afastamentos Docentes', ok: true, rowsRead: afastList.length, skippedTestRows: aParsed.skippedTestRows, source: aSs.getName(), url: aSs.getUrl() });
+    } catch (err) {
+      report.push({ key: 'afastId', label: 'Afastamentos Docentes', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'afastId', label: 'Afastamentos Docentes', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
+
+  // 5. PROCESSOS SEI
+  if (ids.seiId) {
+    try {
+      var sSs = safeOpen(ids.seiId);
+      var sSh = findSheetByAliasesGas_(sSs, ['Processos', 'SEI', 'Página1', 'Pagina1']) || sSs.getSheets()[0];
+      var sParsed = matrixToObjsZeroPiiGas_(sSh ? sSh.getDataRange().getDisplayValues() : [], {
+        numero: 'Numero', processo: 'Numero', 'nº sei': 'Numero', 'numero sei': 'Numero',
+        assunto: 'Assunto', tipo: 'Assunto', interessado: 'Interessado', data: 'DataEntrada', dataentrada: 'DataEntrada',
+        'data entrada': 'DataEntrada', situacao: 'Situacao', status: 'Situacao', unidade: 'Unidade',
+        pendencia: 'Pendencia', observacoes: 'Observacoes', arquivado: 'Arquivado'
+      });
+      skippedTestTotal += sParsed.skippedTestRows;
+      var seiList = [];
+      sParsed.items.forEach(function (r, idx) {
+        var num = String(r.Numero || '').trim();
+        if (!num) return;
+        seiList.push({
+          id: idx + 1,
+          numero: num,
+          assunto: r.Assunto || 'Processo SEI',
+          interessado: r.Interessado || 'SSN',
+          dataEntrada: normIsoDateGas_(r.DataEntrada || ''),
+          unidade: r.Unidade || 'SSN',
+          situacao: r.Situacao || 'Em andamento',
+          pendencia: r.Pendencia || '',
+          observacoes: r.Observacoes || '',
+          arquivado: /^(sim|true|1|x)$/i.test(String(r.Arquivado || '').trim()),
+          historico: []
+        });
+      });
+      if (seiList.length) { state.sei = seiList; dirtyDbs.DB07 = true; }
+      importedSummaries.push('SEI (' + seiList.length + ')');
+      report.push({ key: 'seiId', label: 'Processos SEI', ok: true, rowsRead: seiList.length, skippedTestRows: sParsed.skippedTestRows, source: sSs.getName(), url: sSs.getUrl() });
+    } catch (err) {
+      report.push({ key: 'seiId', label: 'Processos SEI', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'seiId', label: 'Processos SEI', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
+
+  // 6. SCDP
+  if (ids.scdpId) {
+    try {
+      var scSs = safeOpen(ids.scdpId);
+      var scSh = findSheetByAliasesGas_(scSs, ['SCDP', 'Diarias', 'Passagens']) || scSs.getSheets()[0];
+      var scParsed = matrixToObjsZeroPiiGas_(scSh ? scSh.getDataRange().getDisplayValues() : [], {
+        pcdp: 'Pcdp', nome: 'Docente', docente: 'Docente', tipo: 'Tipo', local: 'Local',
+        instituicao: 'Instituicao', inicio: 'Inicio', termino: 'Termino', pendencia: 'Pendencia', status: 'Status'
+      });
+      skippedTestTotal += scParsed.skippedTestRows;
+      var scList = [];
+      scParsed.items.forEach(function (r, idx) {
+        var doc = canonicalDocNameGas_(r.Docente || '', aliasMap);
+        if (!doc || !r.Pcdp) return;
+        scList.push({
+          id: 'SCDP-WS-' + (idx + 1),
+          pcdp: r.Pcdp,
+          docenteNome: doc,
+          tipo: r.Tipo || 'Afastamento',
+          local: r.Local || '',
+          instituicao: r.Instituicao || '',
+          inicio: normIsoDateGas_(r.Inicio || ''),
+          termino: normIsoDateGas_(r.Termino || ''),
+          pendencia: r.Pendencia || '',
+          status: r.Status || 'Em análise'
+        });
+      });
+      if (scList.length) { state.scdp = scList; dirtyDbs.DB07 = true; }
+      importedSummaries.push('SCDP (' + scList.length + ')');
+      report.push({ key: 'scdpId', label: 'SCDP Diárias & Passagens', ok: true, rowsRead: scList.length, skippedTestRows: scParsed.skippedTestRows, source: scSs.getName(), url: scSs.getUrl() });
+    } catch (err) {
+      report.push({ key: 'scdpId', label: 'SCDP Diárias & Passagens', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'scdpId', label: 'SCDP Diárias & Passagens', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
+
+  // 7. DTS (suporta cabeçalho real DTS-SSN / ASSUNTO / INTERESSADO / MEMBROS / CONTROLE)
+  if (ids.dtsId) {
+    try {
+      var dSs = safeOpen(ids.dtsId);
+      var dSh = findSheetByAliasesGas_(dSs, ['DTS', 'Publicacoes', 'Página1', 'Pagina1']) || dSs.getSheets()[0];
+      var dRows = dSh ? dSh.getDataRange().getDisplayValues() : [];
+      var dHeaderIdx = -1;
+      for (var dh = 0; dh < Math.min(8, dRows.length); dh++) {
+        var hdrNorm = (dRows[dh] || []).map(normKeyGas_);
+        var hasDtsCol = hdrNorm.some(function (h) { return h.indexOf('dts') !== -1; });
+        var hasAssuntoCol = hdrNorm.some(function (h) { return h === 'assunto' || h.indexOf('assunto') !== -1; });
+        if (hasDtsCol && hasAssuntoCol) { dHeaderIdx = dh; break; }
+      }
+      var dList = [];
+      var dSkipped = 0;
+      if (dHeaderIdx >= 0) {
+        var dHdrRaw = dRows[dHeaderIdx] || [];
+        var dHdr = dHdrRaw.map(normKeyGas_);
+        var cDts = dHdr.findIndex(function (h) { return h.indexOf('dts') !== -1 && h.indexOf('ssn') !== -1; });
+        if (cDts < 0) cDts = dHdr.findIndex(function (h) { return h === 'dts' || h.indexOf('epigrafe') !== -1; });
+        var cNum = dHdr.findIndex(function (h) { return h === 'numero' || h === 'num'; });
+        var cAss = dHdr.findIndex(function (h) { return h === 'assunto' || h.indexOf('assunto') !== -1; });
+        var cInt = dHdr.findIndex(function (h) { return h.indexOf('interessado') !== -1; });
+        var cMem = dHdr.findIndex(function (h) { return h.indexOf('membro') !== -1 || h.indexOf('composic') !== -1; });
+        var cCtrl = dHdr.findIndex(function (h) { return h.indexOf('controle') !== -1 || h === 'status'; });
+        var cTipo = dHdr.findIndex(function (h) { return h === 'tipo'; });
+        var cData = dHdr.findIndex(function (h) { return h === 'data'; });
+        for (var di = dHeaderIdx + 1; di < dRows.length; di++) {
+          var dr = dRows[di] || [];
+          if (isTestRowForSheetGas_(dHdrRaw, dr)) { dSkipped++; continue; }
+          var dtsStr = cDts >= 0 ? String(dr[cDts] || '').trim() : '';
+          var assStr = cAss >= 0 ? String(dr[cAss] || '').trim() : '';
+          if (!dtsStr && !assStr) continue;
+          var memClean = stripSiapeGas_(cMem >= 0 ? String(dr[cMem] || '').trim() : '');
+          var metaD = parseEpigrafeDtsMetaGas_(dtsStr);
+          dList.push({
+            id: 'DTS-WS-' + (di + 1),
+            dts: dtsStr || ('DTS SSN Nº ' + (cNum >= 0 && dr[cNum] ? dr[cNum] : (dList.length + 1))),
+            numero: (cNum >= 0 && String(dr[cNum] || '').trim()) || metaD.numero || '',
+            assunto: assStr,
+            interessado: (cInt >= 0 && String(dr[cInt] || '').trim()) || 'Departamento de Serviço Social de Niterói (SSN)',
+            membros: memClean,
+            controle: normDtsControleGas_(cCtrl >= 0 ? dr[cCtrl] : ''),
+            tipo: (cTipo >= 0 && String(dr[cTipo] || '').trim()) || (memClean ? 'comissao' : 'docente'),
+            data: normIsoDateGas_((cData >= 0 && dr[cData]) || metaD.data || ''),
+            ordemRegistro: di
+          });
+        }
+      }
+      skippedTestTotal += dSkipped;
+      if (dList.length) { state.dtsPublicacoes = dList; dirtyDbs.DB08 = true; }
+      importedSummaries.push('DTS (' + dList.length + ')');
+      report.push({ key: 'dtsId', label: 'DTS & Comissões', ok: true, rowsRead: dList.length, skippedTestRows: dSkipped, source: dSs.getName(), url: dSs.getUrl() });
+    } catch (err) {
+      report.push({ key: 'dtsId', label: 'DTS & Comissões', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'dtsId', label: 'DTS & Comissões', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
+
+  // 8. PATRIMÔNIO & COMPRAS (restrito a Sala 516 e Sala da Chefia SSN)
+  if (ids.patrimonioId) {
+    try {
+      var pSs = safeOpen(ids.patrimonioId);
+      var pSh = findSheetByAliasesGas_(pSs, ['Patrim', 'Bens', 'Página1', 'Pagina1']) || pSs.getSheets()[0];
+      var pParsed = matrixToObjsZeroPiiGas_(pSh ? pSh.getDataRange().getDisplayValues() : [], {
+        tipo: 'Tipo', descricao: 'Descricao', item: 'Descricao', tombamento: 'Tombamento',
+        local: 'Local', sala: 'Local', ano: 'Ano', conservacao: 'Conservacao', status: 'Status',
+        entrega: 'Status', observacao: 'Observacao', quantidade: 'Qtd', qtd: 'Qtd'
+      });
+      skippedTestTotal += pParsed.skippedTestRows;
+      var bens = [];
+      var compras = [];
+      pParsed.items.forEach(function (r, idx) {
+        var isCompra = /compra/i.test(String(r.Tipo || '')) || (!r.Tombamento && !r.Local && r.Ano && r.Descricao);
+        if (isCompra) {
+          compras.push({
+            id: 'CMP-WS-' + (idx + 1),
+            ano: r.Ano || String(new Date().getFullYear()),
+            item: r.Descricao || 'Item',
+            unidade: 'Unid.',
+            qtdSolicitada: parseInt(r.Qtd || '1', 10) || 1,
+            qtdRecebida: 0,
+            statusEntrega: r.Status || 'Pendente',
+            observacao: r.Observacao || ''
+          });
+        } else if (r.Descricao || r.Tombamento) {
+          var loc = /chefia/i.test(String(r.Local || '')) ? 'Sala da Chefia SSN' : 'Sala 516';
+          bens.push({
+            id: 'PAT-WS-' + (idx + 1),
+            tombamento: r.Tombamento || ('S/T-' + (idx + 1)),
+            descricao: r.Descricao || 'Bem patrimonial',
+            local: loc,
+            estadoConservacao: r.Conservacao || 'Normal',
+            observacao: r.Observacao || ''
+          });
+        }
+      });
+      if (bens.length) { state.patrimonioBens = bens; dirtyDbs.DB11 = true; }
+      if (compras.length) { state.patrimonioCompras = compras; dirtyDbs.DB11 = true; }
+      importedSummaries.push('Patrimônio (' + bens.length + ' bens, ' + compras.length + ' compras)');
+      report.push({ key: 'patrimonioId', label: 'Patrimônio & Compras', ok: true, rowsRead: bens.length + compras.length, skippedTestRows: pParsed.skippedTestRows, source: pSs.getName(), url: pSs.getUrl() });
+    } catch (err) {
+      report.push({ key: 'patrimonioId', label: 'Patrimônio & Compras', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'patrimonioId', label: 'Patrimônio & Compras', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
+
+  // 9. BASE INTEGRADA (Aulas/Grade), EMENTAS, FUNCIONAL, PLENÁRIAS (somente quando IDs estiverem preenchidos)
+  if (ids.baseId) {
+    try {
+      var bSs = safeOpen(ids.baseId);
+      var bSh = findSheetByAliasesGas_(bSs, ['Aulas', 'Grade', 'Alocacoes']);
+      if (bSh) {
+        var bParsed = matrixToObjsZeroPiiGas_(bSh.getDataRange().getDisplayValues(), {
+          semestre: 'Semestre', docente: 'Docente', codigo: 'Codigo', disciplina: 'Disciplina',
+          turma: 'Turma', dia: 'Dia', horario: 'Horario', turno: 'Turno', sala: 'Sala', ch: 'Ch', alunos: 'Alunos'
+        });
+        skippedTestTotal += bParsed.skippedTestRows;
+        var gradeList = [];
+        var gradeSeen = {};
+        bParsed.items.forEach(function (r, idx) {
+          if (!r.Codigo && !r.Disciplina) return;
+          var semG = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
+          var codG = toCodCompletoGas_(r.Codigo || '');
+          var docCanonG = canonicalDocNameGas_(r.Docente || '', aliasMap, docMap);
+          var docKeyG = normAlphaGas_(docCanonG);
+          var matchedDocG = docMap[docKeyG];
+          var diaG = normDiaGas_(r.Dia || 'Seg') || 'Seg';
+          var turno = /noit|noturn/i.test(String(r.Turno || r.Horario || '')) ? 'Noite' : 'Tarde';
+          var horG = String(r.Horario || (turno === 'Noite' ? '18-22' : '14-18')).trim();
+          var turmaG = String(r.Turma || 'A1').trim();
+          var dedupKeyG = [semG, codG, turmaG, diaG, horG, docKeyG].join('|');
+          if (gradeSeen[dedupKeyG]) return;
+          gradeSeen[dedupKeyG] = true;
+          gradeList.push({
+            id: 'AL-WS-' + (idx + 1),
+            semestre: semG,
+            docenteId: (matchedDocG && matchedDocG.id) || '',
+            docenteNome: docCanonG,
+            disciplinaCodigo: codG || String(r.Codigo || '').toUpperCase(),
+            disciplinaNome: r.Disciplina || codG || r.Codigo,
+            turma: turmaG,
+            dia: diaG,
+            horario: horG,
+            turno: turno,
+            chSemanal: parseInt(r.Ch || '4', 10) || 4,
+            salaId: normalizeSalaIdGas_(r.Sala || '201', state.salas),
+            alunosPrevistos: parseInt(r.Alunos || '0', 10) || 0,
+            isOptativa: /^opt/i.test(String(r.Tipo || ''))
+          });
+        });
+        if (gradeList.length) { state.alocacoesGrade = gradeList; dirtyDbs.DB03 = true; }
+        importedSummaries.push('Base/Grade (' + gradeList.length + ' aulas)');
+        report.push({ key: 'baseId', label: 'Planejamento Base (Grade)', ok: true, rowsRead: gradeList.length, skippedTestRows: bParsed.skippedTestRows, source: bSs.getName(), url: bSs.getUrl() });
+      } else {
+        report.push({ key: 'baseId', label: 'Planejamento Base (Grade)', ok: true, rowsRead: 0, detail: 'Aba Aulas/Grade não encontrada', source: bSs.getName() });
+      }
+      // Projeção (auto-detecta semestre pelo nome da aba/cabeçalho ou próximo semestre)
+      var pShProj = findSheetByAliasesGas_(bSs, ['Projeção', 'Projecao', 'Projecoes', 'Projeções', 'Demanda']);
+      if (pShProj) {
+        var projVals = pShProj.getDataRange().getDisplayValues();
+        var semProjDef = detectSemestreFromContextGas_([pShProj.getName(), bSs.getName()].concat((projVals[0] || [])), nextSemestreGas_(state.semestreAtivo));
+        var prParsed = matrixToObjsZeroPiiGas_(projVals, {
+          semestre: 'Semestre', codigo: 'Codigo', 'código': 'Codigo', coddisc: 'Codigo',
+          disciplina: 'Disciplina', 'nome da disciplina': 'Disciplina',
+          turno: 'Turno', alunos: 'Alunos', 'alunos estimados': 'Alunos', demanda: 'Alunos',
+          turmas: 'Turmas', 'turmas planejadas': 'Turmas'
+        }, true);
+        var projList = prParsed.items.filter(function (r) { return Boolean(r.Codigo || r.Disciplina); }).map(function (r, idx) {
+          return {
+            id: 'PRJ-WS-' + (idx + 1),
+            semestre: normalizeMapaSemestreGas_(r.Semestre || semProjDef),
+            disciplinaCodigo: toCodCompletoGas_(r.Codigo || ''),
+            disciplinaNome: r.Disciplina || r.Codigo || '',
+            turno: /noit|noturn/i.test(String(r.Turno || '')) ? 'Noite' : 'Tarde',
+            alunosEstimados: parseInt(String(r.Alunos || '0').replace(/\D+/g, ''), 10) || 0,
+            turmasPlanejadas: parseInt(String(r.Turmas || '1').replace(/\D+/g, ''), 10) || 1
+          };
+        });
+        if (projList.length) {
+          var existingOtherSem = (state.projecoes || []).filter(function (ex) {
+            return !projList.some(function (np) { return np.semestre === ex.semestre; });
+          });
+          state.projecoes = existingOtherSem.concat(projList);
+          dirtyDbs.DB03 = true;
+          importedSummaries.push('Projeções ' + semProjDef + ' (' + projList.length + ')');
+        }
+      }
+    } catch (err) {
+      report.push({ key: 'baseId', label: 'Planejamento Base (Grade)', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'baseId', label: 'Planejamento Base (Grade)', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
+
+  if (ids.ementasId) {
+    try {
+      var emSs = safeOpen(ids.ementasId);
+      var emSh = findSheetByAliasesGas_(emSs, ['Ementas', 'Página1', 'Pagina1']) || emSs.getSheets()[0];
+      var emRows = emSh ? emSh.getDataRange().getDisplayValues() : [];
+      var deliveredSet = {};
+      (state.ementas || []).forEach(function (ex) {
+        if (ex.enviou === 'Sim') {
+          var exKey = normalizeMapaSemestreGas_(ex.semestre) + '|' + String(ex.turma || '').trim().toUpperCase() + '|' + normAlphaGas_(canonicalDocNameGas_(ex.docente, aliasMap, docMap)) + '|' + toCodCompletoGas_(ex.coddisc);
+          deliveredSet[exKey] = ex.modelo === 'Sim' ? 'Sim' : 'Não';
+        }
+      });
+      var emList = [];
+      var emSeen = {};
+      var emSkipped = 0;
+      if (emRows.length >= 2) {
+        var emHdrRaw = emRows[0] || [];
+        var emHdr = emHdrRaw.map(normKeyGas_);
+        var emColSem = emHdr.findIndex(function (h) { return h.indexOf('semestre') !== -1; });
+        var emColTurma = emHdr.findIndex(function (h) { return h.indexOf('turma') !== -1; });
+        var emColDoc = emHdr.findIndex(function (h) { return h.indexOf('docente') !== -1 || h === 'professor'; });
+        var emColCod = emHdr.findIndex(function (h) { return h.indexOf('cod') !== -1; });
+        var emColNome = emHdr.findIndex(function (h) { return h.indexOf('disciplina') !== -1 || h.indexOf('nomedisc') !== -1; });
+        var emColEnv = emHdr.findIndex(function (h) { return h.indexOf('envi') !== -1; });
+        var emColMod = emHdr.findIndex(function (h) { return h.indexOf('model') !== -1; });
+        // Fallback posicional oficial (Col 3 = SIAPE ignorado)
+        var usePos = (emColCod < 0 && emColNome < 0 && emHdrRaw.length >= 7);
+        for (var ei = 1; ei < emRows.length; ei++) {
+          var er = emRows[ei] || [];
+          if (isTestRowForSheetGas_(emHdrRaw, er)) { emSkipped++; continue; }
+          var eSem = normalizeMapaSemestreGas_(usePos ? er[0] : (emColSem >= 0 ? er[emColSem] : state.semestreAtivo));
+          var eTurma = String(usePos ? (er[1] || '') : (emColTurma >= 0 ? (er[emColTurma] || '') : '')).trim();
+          var eDoc = canonicalDocNameGas_(stripSiapeGas_(usePos ? er[2] : (emColDoc >= 0 ? er[emColDoc] : '')), aliasMap, docMap);
+          var eCod = toCodCompletoGas_(usePos ? er[4] : (emColCod >= 0 ? er[emColCod] : ''));
+          var eNome = String(usePos ? (er[5] || '') : (emColNome >= 0 ? (er[emColNome] || '') : '')).trim();
+          if (!eCod && !eNome) continue;
+          var eKey = eSem + '|' + eTurma.toUpperCase() + '|' + normAlphaGas_(eDoc) + '|' + eCod;
+          if (emSeen[eKey]) continue;
+          emSeen[eKey] = true;
+          var rawEnv = String(usePos ? (er[6] || '') : (emColEnv >= 0 ? (er[emColEnv] || '') : '')).trim();
+          var rawMod = String(usePos ? (er[7] || '') : (emColMod >= 0 ? (er[emColMod] || '') : '')).trim();
+          var envFinal = (/^sim$/i.test(rawEnv) || deliveredSet[eKey] !== undefined) ? 'Sim' : 'Não';
+          var modFinal = envFinal === 'Sim' && (/^sim$/i.test(rawMod) || deliveredSet[eKey] === 'Sim') ? 'Sim' : 'Não';
+          emList.push({
+            id: 'EM-WS-' + (ei + 1),
+            semestre: eSem,
+            docente: eDoc,
+            turma: eTurma || 'A1',
+            coddisc: eCod,
+            nomedisc: eNome || eCod,
+            enviou: envFinal,
+            modelo: modFinal
+          });
+        }
+      }
+      skippedTestTotal += emSkipped;
+      if (emList.length) { state.ementas = emList; dirtyDbs.DB09 = true; }
+      importedSummaries.push('Ementas (' + emList.length + ')');
+      report.push({ key: 'ementasId', label: 'Ementas & Planos', ok: true, rowsRead: emList.length, skippedTestRows: emSkipped, source: emSs.getName(), url: emSs.getUrl() });
+    } catch (err) {
+      report.push({ key: 'ementasId', label: 'Ementas & Planos', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'ementasId', label: 'Ementas & Planos', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
+
+  if (ids.funcionalId) {
+    try {
+      var fnSs = safeOpen(ids.funcionalId);
+      var fnSh = findSheetByAliasesGas_(fnSs, ['Funcional', 'Progressao', 'Página1', 'Pagina1']) || fnSs.getSheets()[0];
+      var fnRows = fnSh ? fnSh.getDataRange().getDisplayValues() : [];
+      var fnHeaderIdx = -1;
+      for (var fh = 0; fh < Math.min(6, fnRows.length); fh++) {
+        if ((fnRows[fh] || []).some(function (c) { return normAlphaGas_(c) === 'docente'; })) { fnHeaderIdx = fh; break; }
+      }
+      var fnList = [];
+      var fnSkipped = 0;
+      if (fnRows.length >= 2) {
+        var fStart = fnHeaderIdx >= 0 ? fnHeaderIdx + 1 : 1;
+        var fHdrRaw = fnRows[fnHeaderIdx >= 0 ? fnHeaderIdx : 0] || [];
+        var fHdr = fHdrRaw.map(normKeyGas_);
+        var cFnNome = fHdr.findIndex(function (h) { return h === 'docente' || h === 'nome'; });
+        var cFnNiv = fHdr.findIndex(function (h) { return h.indexOf('nivelatual') !== -1 || h === 'nivel' || h.indexOf('atual') !== -1; });
+        var cFnProxNiv = fHdr.findIndex(function (h) { return h.indexOf('proximonivel') !== -1 || h.indexOf('proxnivel') !== -1; });
+        var cFnUlt = fHdr.findIndex(function (h) { return h.indexOf('ultima') !== -1; });
+        var cFnProx = fHdr.findIndex(function (h) { return h.indexOf('proximaprog') !== -1 || h === 'proxima'; });
+        var cFnVenc = fHdr.findIndex(function (h) { return h.indexOf('venciment') !== -1 || h.indexOf('situac') !== -1 || h === 'status'; });
+        if (cFnNome < 0) cFnNome = 0;
+        if (cFnNiv < 0) cFnNiv = 1;
+        if (cFnProxNiv < 0) cFnProxNiv = 2;
+        if (cFnUlt < 0) cFnUlt = 3;
+        if (cFnProx < 0) cFnProx = 4;
+        if (cFnVenc < 0) cFnVenc = 5;
+        for (var fi = fStart; fi < fnRows.length; fi++) {
+          var fr = fnRows[fi] || [];
+          if (isTestRowForSheetGas_(fHdrRaw, fr)) { fnSkipped++; continue; }
+          var rawNomeFn = stripSiapeGas_(String(fr[cFnNome] || '').trim());
+          if (!rawNomeFn) continue;
+          var nivAtual = String(fr[cFnNiv] || '').trim();
+          fnList.push({
+            id: 'FN-WS-' + (fnList.length + 1),
+            nome: canonicalDocNameGas_(rawNomeFn, aliasMap, docMap),
+            nivelAtual: nivAtual,
+            proximoNivel: String(fr[cFnProxNiv] || '').trim(),
+            ultimaProgr: normalizarMesAnoGas_(fr[cFnUlt] || ''),
+            proximaProgr: normalizarMesAnoGas_(fr[cFnProx] || ''),
+            vencimento: normFuncionalVencimentoGas_(fr[cFnVenc] || '', nivAtual)
+          });
+        }
+      }
+      skippedTestTotal += fnSkipped;
+      if (fnList.length) { state.funcional = fnList; dirtyDbs.DB09 = true; }
+      importedSummaries.push('Funcional (' + fnList.length + ')');
+      report.push({ key: 'funcionalId', label: 'Funcional & Progressões', ok: true, rowsRead: fnList.length, skippedTestRows: fnSkipped, source: fnSs.getName(), url: fnSs.getUrl() });
+    } catch (err) {
+      report.push({ key: 'funcionalId', label: 'Funcional & Progressões', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'funcionalId', label: 'Funcional & Progressões', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
+
+  if (ids.plenariasId) {
+    try {
+      var plSs = safeOpen(ids.plenariasId);
+      report.push({ key: 'plenariasId', label: 'Plenárias Departamentais', ok: true, rowsRead: 0, detail: 'Conectada (' + plSs.getSheets().length + ' abas)', source: plSs.getName(), url: plSs.getUrl() });
+    } catch (err) {
+      report.push({ key: 'plenariasId', label: 'Plenárias Departamentais', ok: false, detail: String(err) });
+    }
+  } else {
+    report.push({ key: 'plenariasId', label: 'Plenárias Departamentais', ok: false, skipped: true, detail: 'ID não configurado' });
+  }
+
+  var nowIso = new Date().toISOString();
+  state.atividadesRecentes = [
+    {
+      id: 'ACT-SYNC-' + Date.now(),
+      timestamp: nowIso,
+      regra: 'Planilha → Sistema & Planilha Mestre',
+      detalhe: (importedSummaries.length ? importedSummaries.join(' · ') : 'Sem novos registros') + (skippedTestTotal ? (' · ' + skippedTestTotal + ' teste(s) filtrado(s)') : ''),
+      ator: 'Sistema Integrado SSN',
+      modulo: 'workspace'
+    }
+  ].concat((state.atividadesRecentes || []).slice(0, 29));
+  dirtyDbs.DB06 = true;
+
+  // Grava TODOS os domínios atualizados na Planilha Mestre (DB01..DB12)
+  var targetDbs = Object.keys(dirtyDbs);
+  var syncRes = dbSyncDomains(state, targetDbs);
+  var refreshed = dbReadAll12Databases();
+
+  try {
+    var propsSync = PropertiesService.getScriptProperties();
+    propsSync.setProperty('SSN_LAST_AUTO_SYNC_AT', nowIso);
+    propsSync.setProperty(
+      'SSN_LAST_AUTO_SYNC_SUMMARY',
+      (importedSummaries.length ? importedSummaries.join(' · ') : 'Sem novos registros') +
+      (skippedTestTotal ? (' · ' + skippedTestTotal + ' teste(s) ignorado(s)') : '')
+    );
+  } catch (propErr) {}
+
+  return {
+    ok: true,
+    report: report,
+    importedSummaries: importedSummaries,
+    skippedTestRows: skippedTestTotal,
+    semestreAtivo: state.semestreAtivo,
+    syncedDbs: targetDbs,
+    counts: refreshed.counts || syncRes.counts,
+    syncedAt: nowIso,
+    state: refreshed.state
+  };
 }
 
 function push12DbsToExternalSheets_() {
@@ -1277,35 +2729,66 @@ function push12DbsToExternalSheets_() {
   var ids = state.sheetIds || {};
   var results = [];
   var targets = [
-    { db: 'DB07', sheetId: ids.seiId, targetTab: 'SEI_Mestre_Sync' },
-    { db: 'DB08', sheetId: ids.dtsId, targetTab: 'DTS_Mestre_Sync' },
-    { db: 'DB11', sheetId: ids.patrimonioId, targetTab: 'Patrimonio_Mestre_Sync' },
-    { db: 'DB04', sheetId: ids.filaId, targetTab: 'Fila_Mestre_Sync' },
-    { db: 'DB02', sheetId: ids.cadId, targetTab: 'Cadastros_Mestre_Sync' },
-    { db: 'DB05', sheetId: ids.mapaId, targetTab: 'Mapa_Mestre_Sync' }
+    { db: 'DB02', sheetId: ids.cadId, targetTab: 'Cadastros_Mestre_Sync', label: 'Cadastros Mestres' },
+    { db: 'DB03', sheetId: ids.baseId, targetTab: 'Grade_Mestre_Sync', label: 'Planejamento Base (Grade)' },
+    { db: 'DB04', sheetId: ids.filaId, targetTab: 'Fila_Mestre_Sync', label: 'Fila de Optativas' },
+    { db: 'DB05', sheetId: ids.mapaId, targetTab: 'Mapa_Mestre_Sync', label: 'Mapa de Produção' },
+    { db: 'DB07', sheetId: ids.seiId, targetTab: 'SEI_Mestre_Sync', label: 'Processos SEI' },
+    { db: 'DB07', sheetId: ids.scdpId, targetTab: 'SCDP_Mestre_Sync', label: 'SCDP Diárias & Passagens' },
+    { db: 'DB08', sheetId: ids.dtsId, targetTab: 'DTS_Mestre_Sync', label: 'DTS & Comissões' },
+    { db: 'DB09', sheetId: ids.plenariasId, targetTab: 'Plenarias_Mestre_Sync', label: 'Plenárias' },
+    { db: 'DB09', sheetId: ids.ementasId, targetTab: 'Ementas_Mestre_Sync', label: 'Ementas' },
+    { db: 'DB09', sheetId: ids.funcionalId, targetTab: 'Funcional_Mestre_Sync', label: 'Funcional' },
+    { db: 'DB11', sheetId: ids.patrimonioId, targetTab: 'Patrimonio_Mestre_Sync', label: 'Patrimônio & Compras' }
   ];
 
   var ss = getMasterSpreadsheet_();
   targets.forEach(function (t) {
     if (!t.sheetId) {
-      results.push({ db: t.db, skipped: true });
+      results.push({ db: t.db, label: t.label, skipped: true });
       return;
     }
     try {
       var spec = getDbSpecByKeyOrName_(t.db);
       var srcSh = ss.getSheetByName(spec.tabName);
       var matrix = srcSh.getDataRange().getDisplayValues();
-      var destSs = SpreadsheetApp.openById(t.sheetId);
+      var destSs = SpreadsheetApp.openById(String(t.sheetId).trim());
       var destSh = destSs.getSheetByName(t.targetTab) || destSs.insertSheet(t.targetTab);
       destSh.clearContents();
       if (matrix.length > 0) {
         destSh.getRange(1, 1, matrix.length, matrix[0].length).setValues(matrix);
       }
-      results.push({ db: t.db, ok: true, target: destSs.getName(), tab: t.targetTab, rows: Math.max(0, matrix.length - 1) });
+      // Espelha AlertasConferidos no Mapa para que inconsistências conferidas persistam entre sincronizações
+      if (t.db === 'DB05' && ids.mapaId && String(t.sheetId).trim() === String(ids.mapaId).trim()) {
+        var alSh = destSs.getSheetByName('AlertasConferidos') || destSs.insertSheet('AlertasConferidos');
+        alSh.clearContents();
+        var alRows = [['ID', 'Status', 'AtualizadoEm']];
+        var stampPush = new Date().toISOString();
+        var alSeenPush = {};
+        (state.alertasConferidos || []).forEach(function (alId) {
+          var cleanId = String(alId || '').trim();
+          if (!cleanId || alSeenPush[cleanId]) return;
+          alSeenPush[cleanId] = true;
+          alRows.push([cleanId, 'CONFERIDO', stampPush]);
+        });
+        alSh.getRange(1, 1, alRows.length, 3).setValues(alRows);
+      }
+      results.push({ db: t.db, label: t.label, ok: true, target: destSs.getName(), tab: t.targetTab, rows: Math.max(0, matrix.length - 1) });
     } catch (err) {
-      results.push({ db: t.db, ok: false, error: String(err) });
+      results.push({ db: t.db, label: t.label, ok: false, error: String(err) });
     }
   });
+
+  dbCreate('DB06', {
+    tipo_registro: 'ACTIVITY_LOG',
+    semestre: state.semestreAtivo,
+    ator_ou_docente: 'Sistema Integrado SSN',
+    titulo_ou_nucleo: 'Dashboard → Planilhas Vinculadas',
+    subtipo_ou_aba: 'workspace',
+    turno_ou_operacao: 'PUSH',
+    detalhe_ou_obs: JSON.stringify(results)
+  });
+
   return { ok: true, results: results, pushedAt: new Date().toISOString() };
 }
 
@@ -1688,3 +3171,221 @@ function createPlenariaDossierInDrive_(prepInput) {
     pautaDocUrl: docUrl
   };
 }
+
+// ---------------------------------------------------------------------------
+// CONECTIVIDADE: DIAGNÓSTICO DE PERMISSÕES, CRIAÇÃO DE PLANILHAS & WEBHOOK
+// ---------------------------------------------------------------------------
+
+var SSN_LINKED_SHEET_SPECS_ = [
+  { key: 'mapaId', label: 'Mapa de Produção Docente', tabs: ['Identificacao', 'Disciplinas', 'Optativas', 'Orientacao', 'Pesquisa', 'Extensao', 'Licencas', 'Sugestoes', 'Validacoes'], headers: ['Timestamp', 'Semestre', 'Docente', 'Cargo', 'LicencaProxSemestre'] },
+  { key: 'cadId', label: 'Cadastros Mestres SSN', tabs: ['Docentes'], headers: ['Nome', 'Vinculo', 'Ativo', 'Observacao'] },
+  { key: 'gedocDocentesId', label: 'Docentes GEDOC', tabs: ['Docentes'], headers: ['Nome', 'Vinculo', 'Ativo'] },
+  { key: 'baseId', label: 'Planejamento Base (Grade)', tabs: ['Aulas', 'Salas', 'Semestres'], headers: ['Semestre', 'Docente', 'Codigo', 'Disciplina', 'Turma', 'Dia', 'Horario', 'Turno', 'Sala', 'Ch', 'Alunos'] },
+  { key: 'filaId', label: 'Fila de Optativas', tabs: ['Fila'], headers: ['Ordem', 'Docente', 'Disciplina', 'Turno', 'Semestre', 'Status', 'Historico', 'Observacao'] },
+  { key: 'afastId', label: 'Afastamentos Docentes', tabs: ['Afastamentos'], headers: ['Docente', 'Ano', 'Tipo', 'Inicio', 'Termino', 'Instituicao', 'Status', 'Plenaria'] },
+  { key: 'seiId', label: 'Processos SEI', tabs: ['Processos'], headers: ['Numero', 'Assunto', 'Interessado', 'DataEntrada', 'Unidade', 'Situacao', 'Pendencia', 'Observacoes', 'Arquivado'] },
+  { key: 'scdpId', label: 'SCDP Diárias & Passagens', tabs: ['SCDP'], headers: ['PCDP', 'Docente', 'Tipo', 'Local', 'Instituicao', 'Inicio', 'Termino', 'Pendencia', 'Status'] },
+  { key: 'dtsId', label: 'DTS & Comissões', tabs: ['DTS'], headers: ['DTS', 'Numero', 'Assunto', 'Interessado', 'Membros', 'Controle', 'Tipo', 'Data'] },
+  { key: 'patrimonioId', label: 'Patrimônio & Compras', tabs: ['Patrimonio'], headers: ['Tipo', 'Descricao', 'Tombamento', 'Local', 'Ano', 'Conservacao', 'Qtd', 'Status', 'Observacao'] },
+  { key: 'plenariasId', label: 'Plenárias Departamentais', tabs: ['Plenarias'], headers: ['Ano', 'Data', 'Tipo', 'Docente', 'Presenca', 'Observacao'] },
+  { key: 'ementasId', label: 'Ementas & Planos', tabs: ['Ementas'], headers: ['Semestre', 'Docente', 'Turma', 'Codigo', 'Disciplina', 'Enviou', 'Modelo'] },
+  { key: 'funcionalId', label: 'Funcional & Progressões', tabs: ['Funcional'], headers: ['Docente', 'NivelAtual', 'ProximoNivel', 'UltimaProgr', 'ProximaProgr', 'Vencimento'] }
+];
+
+function checkLinkedSheetsConnectivity_() {
+  var rt = getRuntimeConfig_();
+  var ids = rt.sheetIds || {};
+  var activeEmail = '';
+  try { activeEmail = Session.getActiveUser().getEmail() || ''; } catch (e) {}
+  var items = [];
+
+  SSN_LINKED_SHEET_SPECS_.forEach(function (spec) {
+    var rawId = String(ids[spec.key] || '').trim();
+    if (!rawId) {
+      items.push({
+        key: spec.key,
+        label: spec.label,
+        status: 'missing_id',
+        canRead: false,
+        canEdit: false,
+        expectedTabs: spec.tabs,
+        expectedHeaders: spec.headers,
+        matchedTabs: [],
+        skippedTestRowsPreview: 0,
+        detectedSemesters: [],
+        recommendation: 'ID vazio — cole o ID/URL ou clique em "Criar Planilhas Ausentes no Drive".'
+      });
+      return;
+    }
+    var cleanId = rawId;
+    var m = rawId.match(/\/d\/([a-zA-Z0-9_-]{12,})/);
+    if (m) cleanId = m[1];
+    try {
+      var ss = SpreadsheetApp.openById(cleanId);
+      var canEdit = false;
+      try {
+        var f = DriveApp.getFileById(cleanId);
+        var perm = activeEmail ? f.getAccess(activeEmail) : f.getSharingPermission();
+        canEdit = (perm === DriveApp.Access.EDIT || perm === DriveApp.Access.OWNER || f.getOwner().getEmail() === activeEmail);
+      } catch (permErr) {
+        canEdit = true; // fallback se não houver permissão de leitura de ACL
+      }
+      var sheets = ss.getSheets();
+      var tabNames = sheets.map(function (sh) { return sh.getName(); });
+      var matchedTabs = spec.tabs.filter(function (want) {
+        var wt = normAlphaGas_(want);
+        return tabNames.some(function (t) { return normAlphaGas_(t).indexOf(wt) !== -1; });
+      });
+      var skippedPreview = 0;
+      var semMap = {};
+      var firstSh = sheets[0];
+      if (firstSh && firstSh.getLastRow() > 1) {
+        var sampleRows = firstSh.getRange(1, 1, Math.min(firstSh.getLastRow(), 250), Math.max(1, firstSh.getLastColumn())).getDisplayValues();
+        var hdr = sampleRows[0] || [];
+        var semIdx = -1;
+        hdr.forEach(function (h, i) { if (normAlphaGas_(h).indexOf('semestr') !== -1 || normAlphaGas_(h) === 'periodo') semIdx = i; });
+        for (var r = 1; r < sampleRows.length; r++) {
+          if (isTestRowForSheetGas_(hdr, sampleRows[r])) { skippedPreview++; continue; }
+          if (semIdx >= 0 && sampleRows[r][semIdx]) {
+            var sm = normalizeMapaSemestreGas_(sampleRows[r][semIdx]);
+            if (/^\d{4}\.[12]$/.test(sm)) semMap[sm] = true;
+          }
+        }
+      }
+      items.push({
+        key: spec.key,
+        label: spec.label,
+        spreadsheetId: cleanId,
+        spreadsheetName: ss.getName(),
+        url: ss.getUrl(),
+        status: canEdit ? 'ok' : 'readonly',
+        canRead: true,
+        canEdit: canEdit,
+        expectedTabs: spec.tabs,
+        expectedHeaders: spec.headers,
+        matchedTabs: matchedTabs.length ? matchedTabs : tabNames.slice(0, 3),
+        skippedTestRowsPreview: skippedPreview,
+        detectedSemesters: Object.keys(semMap).sort(),
+        recommendation: canEdit
+          ? (matchedTabs.length ? 'OK — leitura e escrita liberadas.' : 'Acesso OK — verifique se os nomes das abas seguem o padrão.')
+          : 'Somente leitura — compartilhe como Editor com ssn.ess@id.uff.br para ativar abas *_Mestre_Sync.'
+      });
+    } catch (err) {
+      items.push({
+        key: spec.key,
+        label: spec.label,
+        spreadsheetId: cleanId,
+        status: 'error',
+        canRead: false,
+        canEdit: false,
+        expectedTabs: spec.tabs,
+        expectedHeaders: spec.headers,
+        matchedTabs: [],
+        skippedTestRowsPreview: 0,
+        detectedSemesters: [],
+        recommendation: 'Sem acesso ou ID inválido: ' + String(err)
+      });
+    }
+  });
+
+  var summary = {
+    total: items.length,
+    ok: items.filter(function (i) { return i.status === 'ok'; }).length,
+    readonly: items.filter(function (i) { return i.status === 'readonly'; }).length,
+    missingId: items.filter(function (i) { return i.status === 'missing_id'; }).length,
+    error: items.filter(function (i) { return i.status === 'error'; }).length
+  };
+  return { ok: true, checkedAt: new Date().toISOString(), activeEmail: activeEmail, summary: summary, items: items };
+}
+
+function createMissingLinkedSheets_(keys) {
+  var rt = getRuntimeConfig_();
+  var currentIds = Object.assign({}, rt.sheetIds || {});
+  var targets = Array.isArray(keys) && keys.length
+    ? keys
+    : ['baseId', 'scdpId', 'plenariasId', 'ementasId', 'funcionalId'];
+
+  var created = [];
+  var skipped = [];
+  targets.forEach(function (k) {
+    if (currentIds[k]) { skipped.push(k); return; }
+    var spec = SSN_LINKED_SHEET_SPECS_.find(function (s) { return s.key === k; });
+    if (!spec) { skipped.push(k); return; }
+    var newSs = SpreadsheetApp.create('SSN UFF — ' + spec.label);
+    var firstSh = newSs.getSheets()[0];
+    firstSh.setName(spec.tabs[0] || 'Dados');
+    if (spec.headers && spec.headers.length) {
+      firstSh.getRange(1, 1, 1, spec.headers.length).setValues([spec.headers]).setFontWeight('bold').setBackground('#173D2B').setFontColor('#FFFFFF');
+    }
+    for (var i = 1; i < spec.tabs.length; i++) {
+      if (!newSs.getSheetByName(spec.tabs[i])) newSs.insertSheet(spec.tabs[i]);
+    }
+    currentIds[k] = newSs.getId();
+    created.push({ key: k, label: spec.label, id: newSs.getId(), url: newSs.getUrl(), name: newSs.getName() });
+  });
+
+  if (created.length > 0) {
+    saveRuntimeConfig_({ sheetIds: currentIds });
+    dbCreate('DB06', {
+      tipo_registro: 'ACTIVITY_LOG',
+      semestre: rt.semestreAtivo || '2026.2',
+      ator_ou_docente: 'Sistema Integrado SSN',
+      titulo_ou_nucleo: 'Criação de Planilhas Ausentes',
+      subtipo_ou_aba: 'workspace',
+      turno_ou_operacao: 'PROVISION',
+      detalhe_ou_obs: JSON.stringify(created.map(function (c) { return c.key + ':' + c.id; }))
+    });
+    invalidateBootCache_();
+  }
+  return { ok: true, created: created, skipped: skipped, sheetIds: currentIds };
+}
+
+function ingestWebhookRecordZeroPii_(payload) {
+  var p = payload || {};
+  var source = String(p.source || 'AS-SATELITE').slice(0, 60);
+  var dbKey = String(p.dbKey || '').toUpperCase().trim();
+  var rawRecord = p.record && typeof p.record === 'object' ? p.record : {};
+
+  // Descarta automaticamente envios de teste vindos de satélites
+  var keys = Object.keys(rawRecord);
+  var vals = keys.map(function (k) { return rawRecord[k]; });
+  if (isTestRowForSheetGas_(keys, vals)) {
+    return { ok: true, ignored: true, reason: 'Registro classificado como teste/simulação e descartado automaticamente.' };
+  }
+
+  // Strip Zero-PII obrigatório antes de gravar na Planilha Mestre
+  var clean = {};
+  keys.forEach(function (k) {
+    if (SSN_PII_BLOCKED_HEADERS_[normKeyGas_(k)]) return;
+    clean[k] = rawRecord[k];
+  });
+
+  var allowedDbs = { DB02: true, DB03: true, DB04: true, DB05: true, DB06: true, DB07: true, DB08: true, DB09: true, DB10: true, DB11: true };
+  if (!allowedDbs[dbKey]) {
+    dbCreate('DB06', {
+      tipo_registro: 'ACTIVITY_LOG',
+      semestre: String(clean.semestre || getRuntimeConfig_().semestreAtivo || '2026.2'),
+      ator_ou_docente: source,
+      titulo_ou_nucleo: 'Webhook Recebido (Sem dbKey)',
+      subtipo_ou_aba: 'webhook',
+      turno_ou_operacao: 'INGEST',
+      detalhe_ou_obs: JSON.stringify(clean).slice(0, 2000)
+    });
+    invalidateBootCache_();
+    return { ok: true, storedIn: 'DB06', source: source };
+  }
+
+  var rec = dbCreate(dbKey, clean);
+  dbCreate('DB06', {
+    tipo_registro: 'ACTIVITY_LOG',
+    semestre: String(clean.semestre || getRuntimeConfig_().semestreAtivo || '2026.2'),
+    ator_ou_docente: source,
+    titulo_ou_nucleo: 'Webhook → ' + dbKey,
+    subtipo_ou_aba: 'webhook',
+    turno_ou_operacao: 'INGEST',
+    detalhe_ou_obs: 'Registro ingerido sem PII e sem dados de teste.'
+  });
+  invalidateBootCache_();
+  return { ok: true, storedIn: dbKey, source: source, record: rec };
+}
+

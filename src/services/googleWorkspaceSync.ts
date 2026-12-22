@@ -1074,12 +1074,16 @@ export function mergeLinkedSpreadsheetsIntoState(
 
   // 1. Mapa de Produção
   const mapaRaw = rawByKey.mapaId;
+  let skippedTestRowsTotal = 0;
   if (mapaRaw && Object.keys(mapaRaw).length > 0) {
     const parsedMapa = parseMapaSpreadsheetTabs(mapaRaw, next);
     if (parsedMapa.abasLidas.length > 0) {
       next = { ...next, ...parsedMapa.patch };
+      skippedTestRowsTotal += parsedMapa.skippedTestRows;
       importedSummaries.push(
-        `Mapa (${parsedMapa.counts.respostas} resp., ${parsedMapa.semestreRecomendado || next.semestreAtivo})`
+        `Mapa (${parsedMapa.counts.respostas} resp., ${parsedMapa.semestreRecomendado || next.semestreAtivo}${
+          parsedMapa.skippedTestRows > 0 ? `, ${parsedMapa.skippedTestRows} teste(s) ignorado(s)` : ''
+        })`
       );
     }
   }
@@ -1273,7 +1277,9 @@ export function mergeLinkedSpreadsheetsIntoState(
         regra: 'Sincronização Real · Google Sheets',
         detalhe:
           importedSummaries.length > 0
-            ? `Hidratados: ${importedSummaries.join(' · ')}`
+            ? `Hidratados: ${importedSummaries.join(' · ')}${
+                skippedTestRowsTotal > 0 ? ` · Testes ignorados: ${skippedTestRowsTotal}` : ''
+              }`
             : 'Planilhas vinculadas lidas sem novos registros tabulares.',
         ator: actorEmail || 'ssn.ess@id.uff.br',
         modulo: 'workspace',
