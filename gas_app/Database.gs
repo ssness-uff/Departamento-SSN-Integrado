@@ -192,9 +192,26 @@ function invalidateBootCache_() {
 
 function getDefaultRuntimeConfig_() {
   return {
-    semestreAtivo: SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO || '2026.2',
-    qtdOptativasPlanejada: Number(SSN_BOOTSTRAP_CONFIG.QTD_OPTATIVAS_PLANEJADA) || 7,
-    adminEmails: (SSN_BOOTSTRAP_CONFIG.ADMIN_EMAILS || []).map(function (e) { return String(e).toLowerCase().trim(); }),
+    semestreAtivo: SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO || '2027.1',
+    qtdOptativasPlanejada: Number(SSN_BOOTSTRAP_CONFIG.QTD_OPTATIVAS_PLANEJADA) || 11,
+    adminEmails: (SSN_BOOTSTRAP_CONFIG.ADMIN_EMAILS || []).slice(0, 5).map(function (e) { return String(e).toLowerCase().trim(); }),
+    comissaoEmails: [],
+    comissaoExtraMax: Number(SSN_BOOTSTRAP_CONFIG.COMISSAO_EXTRA_MAX) || 7,
+    gedocParams: {
+      unidade: 'Escola de Serviço Social de Niterói (ESS/UFF)',
+      departamento: 'Departamento de Serviço Social de Niterói (SSN)',
+      chefeNome: 'Marco Marques Pestana de Aguiar Guedes',
+      chefeSiape: '1747952',
+      subchefeNome: 'Sandra Regina Vaz da Silva',
+      subchefeSiape: '2251217',
+      municipioUf: 'Niterói/RJ',
+      emailInstitucional: 'ssn.ess@id.uff.br',
+      endereco: 'Rua Prof. Marcos Waldemar de Freitas Reis, s/nº, Bloco E, Campus do Gragoatá, São Domingos, Niterói/RJ — CEP 24210-201',
+      telefone: '(21) 2629-2750',
+      rodape: 'Documento oficial emitido pelo Departamento de Serviço Social de Niterói — ESS/UFF',
+      classificacaoPadrao: 'Público / Administrativo',
+      prefixoSei: '23069'
+    },
     sheetIds: Object.assign({}, SSN_BOOTSTRAP_CONFIG.LINKED_IDS || {}),
     appsScriptUrls: Object.assign({}, SSN_BOOTSTRAP_CONFIG.APPS_SCRIPT_DEFAULTS || {})
   };
@@ -210,7 +227,13 @@ function getRuntimeConfig_() {
         if (propObj.semestreAtivo) cfg.semestreAtivo = String(propObj.semestreAtivo).trim();
         if (propObj.qtdOptativasPlanejada) cfg.qtdOptativasPlanejada = Number(propObj.qtdOptativasPlanejada) || cfg.qtdOptativasPlanejada;
         if (Array.isArray(propObj.adminEmails) && propObj.adminEmails.length) {
-          cfg.adminEmails = propObj.adminEmails.map(function (x) { return String(x).toLowerCase().trim(); }).filter(Boolean);
+          cfg.adminEmails = propObj.adminEmails.map(function (x) { return String(x).toLowerCase().trim(); }).filter(Boolean).slice(0, 5);
+        }
+        if (Array.isArray(propObj.comissaoEmails)) {
+          cfg.comissaoEmails = propObj.comissaoEmails.map(function (x) { return String(x).toLowerCase().trim(); }).filter(Boolean).slice(0, cfg.comissaoExtraMax || 7);
+        }
+        if (propObj.gedocParams && typeof propObj.gedocParams === 'object') {
+          cfg.gedocParams = Object.assign({}, cfg.gedocParams, propObj.gedocParams);
         }
         if (propObj.sheetIds && typeof propObj.sheetIds === 'object') {
           cfg.sheetIds = Object.assign({}, cfg.sheetIds, propObj.sheetIds);
@@ -229,23 +252,72 @@ function getRuntimeConfig_() {
     if (sh01 && sh01.getLastRow() > 1) {
       var rows = sh01.getDataRange().getDisplayValues().slice(1);
       var admList = [];
+      var comList = [];
       rows.forEach(function (r) {
         if (r[1] === 'CONFIG') {
           if (r[2] === 'semestreAtivo' && r[3]) cfg.semestreAtivo = r[3];
           if (r[2] === 'qtdOptativasPlanejada' && r[3]) cfg.qtdOptativasPlanejada = Number(r[3]) || cfg.qtdOptativasPlanejada;
+          if (r[2] === 'gedocParams' && r[3]) {
+            var gp = safeJsonParseGas_(r[3], null);
+            if (gp && typeof gp === 'object') cfg.gedocParams = Object.assign({}, cfg.gedocParams, gp);
+          }
         } else if (r[1] === 'SHEET_ID' && r[2]) {
           cfg.sheetIds[r[2]] = r[3] || '';
         } else if (r[1] === 'ADMIN_EMAIL' && r[2] && String(r[10]).toUpperCase() !== 'SIM') {
-          admList.push(String(r[2]).toLowerCase().trim());
+          if (String(r[3] || '').trim() === 'comissao_planejamento') {
+            comList.push(String(r[2]).toLowerCase().trim());
+          } else {
+            admList.push(String(r[2]).toLowerCase().trim());
+          }
         } else if (r[1] === 'APPS_SCRIPT_URL' && r[2] && r[3]) {
           cfg.appsScriptUrls[r[2]] = r[3];
         }
       });
-      if (admList.length) cfg.adminEmails = admList;
+      if (admList.length) cfg.adminEmails = admList.slice(0, 5);
+      if (comList.length) cfg.comissaoEmails = comList.slice(0, cfg.comissaoExtraMax || 7);
     }
   } catch (e2) {}
 
   return cfg;
+}
+
+function evaluateGoogleLoginRole_(emailRaw, referenceIso) {
+  var email = String(emailRaw || '').toLowerCase().trim();
+  var cfg = getRuntimeConfig_();
+  var deptEmails = (cfg.adminEmails || []).map(function (x) { return String(x || '').toLowerCase().trim(); }).filter(Boolean).slice(0, 5);
+  var comExtra = (cfg.comissaoEmails || []).map(function (x) { return String(x || '').toLowerCase().trim(); }).filter(function (x) {
+    return x && deptEmails.indexOf(x) === -1;
+  }).slice(0, cfg.comissaoExtraMax || 7);
+
+  if (email && deptEmails.indexOf(email) !== -1) {
+    return { ok: true, email: email, role: 'departamento', label: 'Departamento SSN (Acesso Pleno)', allowedCertameIds: ['*'], matchedBy: 'dept_5' };
+  }
+  if (email && comExtra.indexOf(email) !== -1) {
+    return { ok: true, email: email, role: 'comissao_planejamento', label: 'Comissão de Planejamento', allowedCertameIds: [], matchedBy: 'comissao_extra_7' };
+  }
+
+  var today = String(referenceIso || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  var allowedCerts = [];
+  if (email) {
+    try {
+      var all = dbReadAll12Databases(false, false);
+      var certs = (all && all.state && Array.isArray(all.state.concursos)) ? all.state.concursos : [];
+      certs.forEach(function (c) {
+        if (!c || !Array.isArray(c.bancaEmails) || !c.bancaEmails.length) return;
+        var normEmails = c.bancaEmails.map(function (b) { return String(b || '').toLowerCase().trim(); }).filter(Boolean);
+        if (normEmails.length !== 3 && normEmails.length !== 5) return;
+        var startOk = !c.bancaDataInicio || today >= String(c.bancaDataInicio).slice(0, 10);
+        var endOk = !c.bancaDataFim || today <= String(c.bancaDataFim).slice(0, 10);
+        if (startOk && endOk && normEmails.indexOf(email) !== -1) {
+          allowedCerts.push(String(c.id || ''));
+        }
+      });
+    } catch (e3) {}
+  }
+  if (allowedCerts.length) {
+    return { ok: true, email: email, role: 'banca_temporaria', label: 'Banca Temporária (Concursos)', allowedCertameIds: allowedCerts, matchedBy: 'banca_window' };
+  }
+  return { ok: true, email: email, role: 'docente_respondente', label: 'Docente Respondente (Apenas Formulário)', allowedCertameIds: [], matchedBy: 'public_form' };
 }
 
 function saveRuntimeConfig_(patch) {
@@ -254,12 +326,32 @@ function saveRuntimeConfig_(patch) {
   try {
     var current = getRuntimeConfig_();
     var p = patch || {};
+    var defCfg = getDefaultRuntimeConfig_();
+    var nextAdmin = Array.isArray(p.adminEmails)
+      ? p.adminEmails.map(function (x) { return String(x).toLowerCase().trim(); }).filter(Boolean)
+      : current.adminEmails;
+    if (nextAdmin.length > 5) nextAdmin = nextAdmin.slice(0, 5);
+    if (!nextAdmin.length) nextAdmin = defCfg.adminEmails;
+
+    var seenAdmin = {};
+    nextAdmin = nextAdmin.filter(function (x) { if (seenAdmin[x]) return false; seenAdmin[x] = true; return true; });
+
+    var maxCom = Number(defCfg.comissaoExtraMax || 7);
+    var nextCom = Array.isArray(p.comissaoEmails)
+      ? p.comissaoEmails.map(function (x) { return String(x).toLowerCase().trim(); }).filter(function (x) { return x && !seenAdmin[x]; })
+      : (current.comissaoEmails || []).filter(function (x) { return x && !seenAdmin[x]; });
+    var seenCom = {};
+    nextCom = nextCom.filter(function (x) { if (seenCom[x]) return false; seenCom[x] = true; return true; }).slice(0, maxCom);
+
     var next = {
       semestreAtivo: p.semestreAtivo ? String(p.semestreAtivo).trim() : current.semestreAtivo,
-      qtdOptativasPlanejada: p.qtdOptativasPlanejada !== undefined ? (Number(p.qtdOptativasPlanejada) || 7) : current.qtdOptativasPlanejada,
-      adminEmails: Array.isArray(p.adminEmails)
-        ? p.adminEmails.map(function (x) { return String(x).toLowerCase().trim(); }).filter(Boolean)
-        : current.adminEmails,
+      qtdOptativasPlanejada: p.qtdOptativasPlanejada !== undefined ? (Number(p.qtdOptativasPlanejada) || 11) : current.qtdOptativasPlanejada,
+      adminEmails: nextAdmin,
+      comissaoEmails: nextCom,
+      comissaoExtraMax: maxCom,
+      gedocParams: p.gedocParams && typeof p.gedocParams === 'object'
+        ? Object.assign({}, current.gedocParams || defCfg.gedocParams, p.gedocParams)
+        : (current.gedocParams || defCfg.gedocParams),
       sheetIds: p.sheetIds && typeof p.sheetIds === 'object'
         ? Object.assign({}, current.sheetIds, p.sheetIds)
         : current.sheetIds,
@@ -267,7 +359,6 @@ function saveRuntimeConfig_(patch) {
         ? Object.assign({}, current.appsScriptUrls, p.appsScriptUrls)
         : current.appsScriptUrls
     };
-    if (!next.adminEmails.length) next.adminEmails = getDefaultRuntimeConfig_().adminEmails;
 
     PropertiesService.getScriptProperties().setProperty(SSN_RUNTIME_PROP_KEY, JSON.stringify(next));
 
@@ -280,19 +371,24 @@ function saveRuntimeConfig_(patch) {
       var preserved = existing01.slice(1).filter(function (r) {
         var t = r[1];
         var k = r[2];
-        if (t === 'CONFIG' && (k === 'semestreAtivo' || k === 'qtdOptativasPlanejada')) return false;
+        if (t === 'CONFIG' && (k === 'semestreAtivo' || k === 'qtdOptativasPlanejada' || k === 'gedocParams' || k === 'comissaoExtraMax')) return false;
         if (t === 'SHEET_ID' || t === 'ADMIN_EMAIL' || t === 'APPS_SCRIPT_URL') return false;
         return Boolean(r[0] || t);
       });
       var newRows01 = [
         ['CFG-SEMESTRE', 'CONFIG', 'semestreAtivo', next.semestreAtivo, 'string', '', '', '', '', '', 'NAO', now, now],
-        ['CFG-QTD-OPT', 'CONFIG', 'qtdOptativasPlanejada', String(next.qtdOptativasPlanejada), 'number', '', '', '', '', '', 'NAO', now, now]
+        ['CFG-QTD-OPT', 'CONFIG', 'qtdOptativasPlanejada', String(next.qtdOptativasPlanejada), 'number', '', '', '', '', '', 'NAO', now, now],
+        ['CFG-COM-MAX', 'CONFIG', 'comissaoExtraMax', String(maxCom), 'number', '', '', '', '', '', 'NAO', now, now],
+        ['CFG-GEDOC-PARAMS', 'CONFIG', 'gedocParams', JSON.stringify(next.gedocParams), 'json', '', '', '', '', '', 'NAO', now, now]
       ];
       Object.keys(next.sheetIds).forEach(function (k) {
         newRows01.push(['SID-' + k, 'SHEET_ID', k, String(next.sheetIds[k] || ''), 'string', '', '', '', '', '', 'NAO', now, now]);
       });
       next.adminEmails.forEach(function (adm, idx) {
         newRows01.push(['ADM-' + (idx + 1), 'ADMIN_EMAIL', adm, 'departamento', 'master', '', '', '', '', '', 'NAO', now, now]);
+      });
+      next.comissaoEmails.forEach(function (cm, idx) {
+        newRows01.push(['COM-' + (idx + 1), 'ADMIN_EMAIL', cm, 'comissao_planejamento', 'extra', '', '', '', '', '', 'NAO', now, now]);
       });
       Object.keys(next.appsScriptUrls).forEach(function (asId) {
         newRows01.push(['ASU-' + asId, 'APPS_SCRIPT_URL', asId, String(next.appsScriptUrls[asId] || ''), 'url', '', '', '', '', '', 'NAO', now, now]);
@@ -306,7 +402,6 @@ function saveRuntimeConfig_(patch) {
       sh01.clearContents();
       sh01.getRange(1, 1, final01.length, SSN_12_DATABASES_SCHEMA[0].columns.length).setValues(final01);
 
-      // Mantém DB12 APPS_SCRIPT alinhado com execUrl configurado
       var sh12 = ss.getSheetByName('DB12_Gov_Manuais_Links');
       if (sh12 && sh12.getLastRow() > 1) {
         var m12 = sh12.getDataRange().getValues();
@@ -1502,50 +1597,80 @@ function normalizeSalaIdGas_(raw, salas) {
 var SSN_DOCENTE_ALIASES_ = {
   'lenaura de vasconcelos costa lobato': 'Lenaura de Vasconcelos Costa Lobato',
   'lenaua de vasconcelos costa lobato': 'Lenaura de Vasconcelos Costa Lobato',
-  'jacqueline aline botelho lima barboza': 'Jacqueline Aline Botelho Lima',
-  'jaqueline botelho': 'Jacqueline Aline Botelho Lima',
-  'luzia helena galaxe de lima tavares': 'Luzia Helena Galaxe de Lima',
-  'luzia galaxe': 'Luzia Helena Galaxe de Lima',
-  'katia lima': 'Katia Regina de Souza Lima',
-  'fabio simas': 'Fabio do Nascimento Simas',
-  'monica senna': 'Monica de Castro Maia Senna',
-  'andrea vale': 'Andrea Araujo do Vale',
-  'angela vasconcelos': 'Angela Magalhaes Vasconcelos',
-  'ethiene santos': 'Ethiene da Purificacao dos Anjos Santos',
+  'jacqueline aline botelho lima': 'Jacqueline Aline Botelho Lima Barboza',
+  'jacqueline aline botelho lima barboza': 'Jacqueline Aline Botelho Lima Barboza',
+  'jacqueline botelho': 'Jacqueline Aline Botelho Lima Barboza',
+  'jaqueline botelho': 'Jacqueline Aline Botelho Lima Barboza',
+  'luzia helena galaxe de lima': 'Luzia Helena Galaxe de Lima Tavares',
+  'luzia helena galaxe de lima tavares': 'Luzia Helena Galaxe de Lima Tavares',
+  'luzia galaxe': 'Luzia Helena Galaxe de Lima Tavares',
+  'katia lima': 'Kátia Regina de Souza Lima',
+  'katia regina de souza lima': 'Kátia Regina de Souza Lima',
+  'fabio simas': 'Fábio do Nascimento Simas',
+  'fabio do nascimento simas': 'Fábio do Nascimento Simas',
+  'monica senna': 'Mônica de Castro Maia Senna',
+  'monica de castro maia senna': 'Mônica de Castro Maia Senna',
+  'andrea vale': 'Andréa Araújo do Vale',
+  'andrea araujo do vale': 'Andréa Araújo do Vale',
+  'andre augusto pereira brandao': 'André Augusto Pereira Brandão',
+  'angela vasconcelos': 'Ângela Magalhães Vasconcelos',
+  'angela magalhaes vasconcelos': 'Ângela Magalhães Vasconcelos',
+  'ethiene santos': 'Ethiene da Purificação dos Anjos Santos',
+  'ethiene da purificacao dos anjos santos': 'Ethiene da Purificação dos Anjos Santos',
   'henrique rozendo': 'Francisco Henrique da Costa Rozendo',
-  'ana carolina vazquez': 'Ana Carolina Brandao Vazquez',
-  'carol vazquez': 'Ana Carolina Brandao Vazquez',
-  'carol brandao vazquez': 'Ana Carolina Brandao Vazquez',
-  'ana carolina brandao vazquez': 'Ana Carolina Brandao Vazquez',
+  'ana carolina vazquez': 'Ana Carolina Brandão Vazquez',
+  'carol vazquez': 'Ana Carolina Brandão Vazquez',
+  'carol brandao vazquez': 'Ana Carolina Brandão Vazquez',
+  'ana carolina brandao vazquez': 'Ana Carolina Brandão Vazquez',
+  'ana cristina': 'Ana Cristina Oliveira de Oliveira',
   'ana cristina oliveira': 'Ana Cristina Oliveira de Oliveira',
+  'ana livia adriano': 'Ana Lívia Adriano',
   'priscila keiko': 'Priscila Keiko Cossual Sakurada',
   'keiko sakurada': 'Priscila Keiko Cossual Sakurada',
   'juliano zancanelo': 'Juliano Zancanelo Rezende',
   'jussara assis': 'Jussara Francisca de Assis dos Santos',
   'tatiana reis': 'Tatiana Rangel Reis',
   'tatiana dahmer': 'Tatiana Dahmer Pereira',
-  'adrianyce angelica': 'Adrianyce Angelica Silva de Sousa',
+  'adrianyce angelica': 'Adrianyce Angélica Silva de Sousa',
+  'adrianyce angelica silva de sousa': 'Adrianyce Angélica Silva de Sousa',
+  'adrianyce sousa': 'Adrianyce Angélica Silva de Sousa',
   'douglas barboza': 'Douglas Ribeiro Barboza',
-  'gustavo gomes': 'Gustavo Franca Gomes',
-  'lucia soares': 'Lucia Maria da Silva Soares',
-  'lucilia carvalho': 'Lucilia Carvalho da Silva',
+  'gustavo gomes': 'Gustavo França Gomes',
+  'gustavo franca gomes': 'Gustavo França Gomes',
+  'lucia soares': 'Lúcia Maria da Silva Soares',
+  'lucia maria da silva soares': 'Lúcia Maria da Silva Soares',
+  'lucilia carvalho': 'Lucília Carvalho da Silva',
+  'lucilia carvalho da silva': 'Lucília Carvalho da Silva',
   'luiz marcos': 'Luiz Marcos de Lima Jorge',
   'paula kropf': 'Paula dos Santos Kropf',
   'robson roberto': 'Robson Roberto da Silva',
   'sandra vaz': 'Sandra Regina Vaz da Silva',
   'sulamita bezerra': 'Sulamita Bezerra de Lima',
-  'valeria bicudo': 'Valeria Rosa Bicudo',
-  'aurea dias': 'Aurea Cristina Santos Dias',
+  'valeria bicudo': 'Valéria Rosa Bicudo',
+  'valeria rosa bicudo': 'Valéria Rosa Bicudo',
+  'aurea dias': 'Áurea Cristina Santos Dias',
+  'aurea cristina santos dias': 'Áurea Cristina Santos Dias',
   'camila carduz': 'Camila Carduz Rocha',
-  'janaina camargo': 'Janaina Albuquerque de Camargo',
-  'julia de paula': 'Julia Aparecida Soares de Paula',
+  'janaina camargo': 'Janaína Albuquerque de Camargo',
+  'janaina albuquerque de camargo': 'Janaína Albuquerque de Camargo',
+  'julia de paula': 'Júlia Aparecida Soares de Paula',
+  'julia aparecida soares de paula': 'Júlia Aparecida Soares de Paula',
   'luci faria': 'Luci Faria Pinheiro',
   'ebe campinha': 'Ebe Campinha dos Santos',
-  'eliane guimaraes': 'Eliane Martins de Souza Guimaraes',
+  'eliane guimaraes': 'Eliane Martins de Souza Guimarães',
+  'eliane guimares': 'Eliane Martins de Souza Guimarães',
+  'eliane martins de souza guimaraes': 'Eliane Martins de Souza Guimarães',
   'francine helfreich': 'Francine Helfreich Coutinho dos Santos',
-  'leticia batista': 'Leticia Batista da Silva',
-  'joao bosco': 'Joao Bosco Hora Gois',
-  'cesar caldeira': 'Antonio Cesar Pimentel Caldeira'
+  'leticia batista': 'Letícia Batista da Silva',
+  'leticia batista da silva': 'Letícia Batista da Silva',
+  'joao bosco': 'João Bosco Hora Gois',
+  'joao bosco hora gois': 'João Bosco Hora Gois',
+  'cesar caldeira': 'Antônio César Pimentel Caldeira',
+  'antonio cesar pimentel caldeira': 'Antônio César Pimentel Caldeira',
+  'marco marques': 'Marco Marques Pestana de Aguiar Guedes',
+  'larissa dahmer': 'Larissa Dahmer Pereira',
+  'gleyce lima': 'Gleyce Figueiredo de Lima',
+  'gleyce figueiredo': 'Gleyce Figueiredo de Lima'
 };
 
 function nextSemestreGas_(sem) {

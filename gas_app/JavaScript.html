@@ -8,17 +8,17 @@
 
   const NAV_ITEMS = [
     { id: 'overview', label: 'Visão Geral', short: 'Visão Geral', icon: 'layout-dashboard', badgeKey: null },
-    { id: 'planejamento', label: 'Planejamento & Grade', short: 'Grade & Salas', icon: 'calendar-range', badgeKey: 'gradeAlertas' },
-    { id: 'mapa-form', label: 'Mapa & Formulário', short: 'Mapa & Form', icon: 'clipboard-list', badgeKey: 'formEntregas' },
     { id: 'concursos', label: 'Concursos & Seleções', short: 'Concursos', icon: 'award', badgeKey: 'concursos' },
-    { id: 'sei-scdp', label: 'Processos SEI & SCDP', short: 'SEI & SCDP', icon: 'folder-kanban', badgeKey: 'seiPendentes' },
     { id: 'dts', label: 'DTS & Comissões', short: 'DTS', icon: 'scroll-text', badgeKey: 'dtsAbertas' },
     { id: 'colegiado', label: 'Ementas & Funcional', short: 'Ementas / Func.', icon: 'book-open-check', badgeKey: 'ementasPend' },
     { id: 'gedoc', label: 'Gerador de Docs (GEDOC)', short: 'GEDOC', icon: 'file-signature', badgeKey: null },
+    { id: 'mapa-form', label: 'Mapa & Formulário', short: 'Mapa & Form', icon: 'clipboard-list', badgeKey: 'formEntregas' },
     { id: 'patrimonio', label: 'Patrimônio & Compras', short: 'Patrimônio', icon: 'package-check', badgeKey: 'patrimPend' },
+    { id: 'planejamento', label: 'Planejamento & Grade', short: 'Grade & Salas', icon: 'calendar-range', badgeKey: 'gradeAlertas' },
     { id: 'plenarias', label: 'Plenárias & Pauta', short: 'Plenárias', icon: 'users', badgeKey: null },
+    { id: 'sei-scdp', label: 'Processos SEI & SCDP', short: 'SEI & SCDP', icon: 'folder-kanban', badgeKey: 'seiPendentes' },
     { id: 'sistemas-uff', label: 'Sistemas UFF', short: 'Sistemas UFF', icon: 'globe', badgeKey: null },
-    { id: 'workspace', label: '12 Bancos & Workspace', short: '12 Bancos', icon: 'database', badgeKey: 'checklistsPend' }
+    { id: 'workspace', label: 'Google Workspace', short: 'Workspace', icon: 'database', badgeKey: 'checklistsPend' }
   ];
 
   const HIDDEN_TCC_CODES = new Set(['SSN00303', 'SSN00304', 'SSN00305', '303', '304', '305']);
@@ -798,51 +798,164 @@
   const DOCENTE_ALIASES_FULL = {
     'lenaura de vasconcelos costa lobato': 'Lenaura de Vasconcelos Costa Lobato',
     'lenaua de vasconcelos costa lobato': 'Lenaura de Vasconcelos Costa Lobato',
-    'jacqueline aline botelho lima barboza': 'Jacqueline Aline Botelho Lima',
-    'jaqueline botelho': 'Jacqueline Aline Botelho Lima',
-    'luzia helena galaxe de lima tavares': 'Luzia Helena Galaxe de Lima',
-    'luzia galaxe': 'Luzia Helena Galaxe de Lima',
-    'katia lima': 'Katia Regina de Souza Lima',
-    'fabio simas': 'Fabio do Nascimento Simas',
-    'monica senna': 'Monica de Castro Maia Senna',
-    'andrea vale': 'Andrea Araujo do Vale',
-    'angela vasconcelos': 'Angela Magalhaes Vasconcelos',
-    'ethiene santos': 'Ethiene da Purificacao dos Anjos Santos',
+    'jacqueline aline botelho lima': 'Jacqueline Aline Botelho Lima Barboza',
+    'jacqueline aline botelho lima barboza': 'Jacqueline Aline Botelho Lima Barboza',
+    'jaqueline botelho': 'Jacqueline Aline Botelho Lima Barboza',
+    'luzia helena galaxe de lima': 'Luzia Helena Galaxe de Lima Tavares',
+    'luzia helena galaxe de lima tavares': 'Luzia Helena Galaxe de Lima Tavares',
+    'luzia galaxe': 'Luzia Helena Galaxe de Lima Tavares',
+    'katia lima': 'Kátia Regina de Souza Lima',
+    'katia regina de souza lima': 'Kátia Regina de Souza Lima',
+    'fabio simas': 'Fábio do Nascimento Simas',
+    'fabio do nascimento simas': 'Fábio do Nascimento Simas',
+    'monica senna': 'Mônica de Castro Maia Senna',
+    'monica de castro maia senna': 'Mônica de Castro Maia Senna',
+    'andrea vale': 'Andréa Araújo do Vale',
+    'andrea araujo do vale': 'Andréa Araújo do Vale',
+    'angela vasconcelos': 'Ângela Magalhães Vasconcelos',
+    'angela magalhaes vasconcelos': 'Ângela Magalhães Vasconcelos',
+    'ethiene santos': 'Ethiene da Purificação dos Anjos Santos',
+    'ethiene da purificacao dos anjos santos': 'Ethiene da Purificação dos Anjos Santos',
     'henrique rozendo': 'Francisco Henrique da Costa Rozendo',
-    'ana carolina vazquez': 'Ana Carolina Brandao Vazquez',
-    'carol vazquez': 'Ana Carolina Brandao Vazquez',
-    'carol brandao vazquez': 'Ana Carolina Brandao Vazquez',
-    'ana carolina brandao vazquez': 'Ana Carolina Brandao Vazquez',
+    'francisco henrique da costa rozendo': 'Francisco Henrique da Costa Rozendo',
+    'ana carolina vazquez': 'Ana Carolina Brandão Vazquez',
+    'carol vazquez': 'Ana Carolina Brandão Vazquez',
+    'carol brandao vazquez': 'Ana Carolina Brandão Vazquez',
+    'ana carolina brandao vazquez': 'Ana Carolina Brandão Vazquez',
     'ana cristina oliveira': 'Ana Cristina Oliveira de Oliveira',
+    'ana cristina oliveira de oliveira': 'Ana Cristina Oliveira de Oliveira',
     'priscila keiko': 'Priscila Keiko Cossual Sakurada',
     'keiko sakurada': 'Priscila Keiko Cossual Sakurada',
     'juliano zancanelo': 'Juliano Zancanelo Rezende',
     'jussara assis': 'Jussara Francisca de Assis dos Santos',
+    'jussara francisca de assis': 'Jussara Francisca de Assis dos Santos',
     'tatiana reis': 'Tatiana Rangel Reis',
     'tatiana dahmer': 'Tatiana Dahmer Pereira',
-    'adrianyce angelica': 'Adrianyce Angelica Silva de Sousa',
+    'adrianyce angelica': 'Adrianyce Angélica Silva de Sousa',
+    'adrianyce angelica silva de sousa': 'Adrianyce Angélica Silva de Sousa',
     'douglas barboza': 'Douglas Ribeiro Barboza',
-    'gustavo gomes': 'Gustavo Franca Gomes',
-    'lucia soares': 'Lucia Maria da Silva Soares',
-    'lucilia carvalho': 'Lucilia Carvalho da Silva',
+    'gustavo gomes': 'Gustavo França Gomes',
+    'gustavo franca gomes': 'Gustavo França Gomes',
+    'lucia soares': 'Lúcia Maria da Silva Soares',
+    'lucia maria da silva soares': 'Lúcia Maria da Silva Soares',
+    'lucilia carvalho': 'Lucília Carvalho da Silva',
+    'lucilia carvalho da silva': 'Lucília Carvalho da Silva',
     'luiz marcos': 'Luiz Marcos de Lima Jorge',
     'paula kropf': 'Paula dos Santos Kropf',
     'robson roberto': 'Robson Roberto da Silva',
     'sandra vaz': 'Sandra Regina Vaz da Silva',
     'sulamita bezerra': 'Sulamita Bezerra de Lima',
-    'valeria bicudo': 'Valeria Rosa Bicudo',
-    'aurea dias': 'Aurea Cristina Santos Dias',
+    'valeria bicudo': 'Valéria Rosa Bicudo',
+    'valeria rosa bicudo': 'Valéria Rosa Bicudo',
+    'aurea dias': 'Áurea Cristina Santos Dias',
+    'aurea cristina santos dias': 'Áurea Cristina Santos Dias',
     'camila carduz': 'Camila Carduz Rocha',
-    'janaina camargo': 'Janaina Albuquerque de Camargo',
-    'julia de paula': 'Julia Aparecida Soares de Paula',
+    'janaina camargo': 'Janaína Albuquerque de Camargo',
+    'janaina albuquerque de camargo': 'Janaína Albuquerque de Camargo',
+    'julia de paula': 'Júlia Aparecida Soares de Paula',
+    'julia aparecida soares de paula': 'Júlia Aparecida Soares de Paula',
     'luci faria': 'Luci Faria Pinheiro',
     'ebe campinha': 'Ebe Campinha dos Santos',
-    'eliane guimaraes': 'Eliane Martins de Souza Guimaraes',
+    'eliane guimaraes': 'Eliane Martins de Souza Guimarães',
+    'eliane martins de souza guimaraes': 'Eliane Martins de Souza Guimarães',
     'francine helfreich': 'Francine Helfreich Coutinho dos Santos',
-    'leticia batista': 'Leticia Batista da Silva',
-    'joao bosco': 'Joao Bosco Hora Gois',
-    'cesar caldeira': 'Antonio Cesar Pimentel Caldeira'
+    'leticia batista': 'Letícia Batista da Silva',
+    'leticia batista da silva': 'Letícia Batista da Silva',
+    'joao bosco': 'João Bosco Hora Gois',
+    'joao bosco hora gois': 'João Bosco Hora Gois',
+    'cesar caldeira': 'Antonio Cesar Pimentel Caldeira',
+    'marco marques': 'Marco Marques Pestana de Aguiar Guedes',
+    'marco guedes': 'Marco Marques Pestana de Aguiar Guedes',
+    'andre brandao': 'André Augusto Pereira Brandão',
+    'andre augusto pereira brandao': 'André Augusto Pereira Brandão',
+    'ana livia adriano': 'Ana Lívia Adriano',
+    'guilherme sousa': 'Guilherme de Oliveira Sousa',
+    'maria isabel': 'Maria Isabel Mendes de Almeida',
+    'marcio eduardo': 'Márcio Eduardo Brotto',
+    'marcio eduardo brotto': 'Márcio Eduardo Brotto',
+    'simone eliza': 'Simone Eliza do Carmo Oliveira',
+    'terezinha costa': 'Terezinha de Jesus Costa',
+    'wagner pereira': 'Wagner Pereira da Silva'
   };
+
+  const DEFAULT_GEDOC_PARAMS_CLIENT = {
+    unidade: 'Escola de Serviço Social de Niterói (ESS/UFF)',
+    departamento: 'Departamento de Serviço Social de Niterói (SSN)',
+    chefeNome: 'Marco Marques Pestana de Aguiar Guedes',
+    chefeSiape: '1747952',
+    subchefeNome: 'Sandra Regina Vaz da Silva',
+    subchefeSiape: '2251217',
+    municipioUf: 'Niterói/RJ',
+    emailInstitucional: 'ssn.ess@id.uff.br',
+    endereco: 'Rua Professor Marcos Waldemar de Freitas Reis, s/nº, Campus do Gragoatá, Bloco E, Sala 516 — São Domingos, Niterói/RJ — CEP 24210-201',
+    telefone: '(21) 2629-2800',
+    rodapeInstitucional: 'Departamento de Serviço Social de Niterói — SSN/ESS/UFF',
+    classificacaoPadrao: 'Público',
+    seiPrefixoPadrao: '23069.'
+  };
+
+  const FALLBACK_SISTEMAS_UFF_10 = [
+    { id: 'uff-01', cat: 'Sistemas UFF', fa: 'fa-folder-tree', titulo: 'Área de Trabalho Interno SSN', freq: 'Contínuo', desc: 'Pastas e documentos recebidos e produzidos pelo Departamento - Processos - Google Drive.', status: 'on', link: 'https://drive.google.com/drive/home' },
+    { id: 'uff-02', cat: 'Sistemas UFF', fa: 'fa-envelope-open', titulo: 'Caixa de Mensagens do Departamento', freq: 'Contínuo', desc: 'E-mail institucional do Departamento (ssn.ess@id.uff.br).', status: 'on', link: 'https://mail.google.com/a/id.uff.br/' },
+    { id: 'uff-03', cat: 'Sistemas UFF', fa: 'fa-newspaper', titulo: 'Boletim de Serviços UFF', freq: 'Contínuo', desc: 'Publicação oficial de atos, DTSs e serviços da UFF.', status: 'on', link: 'https://boletimdeservico.uff.br/' },
+    { id: 'uff-04', cat: 'Sistemas UFF', fa: 'fa-screwdriver-wrench', titulo: 'CITSmart', freq: 'Contínuo', desc: 'Sistema de abertura e acompanhamento de chamados de suporte/TI e infraestrutura.', status: 'on', link: 'https://citsmart.uff.br/citsmart/webmvc/login' },
+    { id: 'uff-05', cat: 'Sistemas UFF', fa: 'fa-id-card', titulo: 'STI-Id.UFF', freq: 'Contínuo', desc: 'Portal de identidade institucional da UFF (autenticação, vínculos e serviços).', status: 'on', link: 'https://app.uff.br/iduff' },
+    { id: 'uff-06', cat: 'Processos & Viagens', fa: 'fa-file-signature', titulo: 'SEI-UFF (Sistema Eletrônico de Informações)', freq: 'Contínuo', desc: 'Tramitação oficial de processos administrativos, afastamentos, progressões e memorandos.', status: 'on', link: 'https://sei.uff.br/' },
+    { id: 'uff-07', cat: 'Processos & Viagens', fa: 'fa-plane-departure', titulo: 'SCDP (Diárias e Passagens)', freq: 'Sob demanda', desc: 'Solicitação e prestação de contas de viagens acadêmicas e afastamentos do País.', status: 'on', link: 'https://www2.scdp.gov.br/' },
+    { id: 'uff-08', cat: 'Acadêmico & Ensino', fa: 'fa-graduation-cap', titulo: 'Portal Acadêmico UFF / Quadro de Horários', freq: 'Semestral', desc: 'Publicação e consulta de turmas, horários e oferta acadêmica de graduação.', status: 'on', link: 'https://app.uff.br/graduacao' },
+    { id: 'uff-09', cat: 'Acadêmico & Ensino', fa: 'fa-building-columns', titulo: 'Escola de Serviço Social (ESS/UFF)', freq: 'Contínuo', desc: 'Portal institucional da Escola de Serviço Social — Niterói.', status: 'on', link: 'https://ess.uff.br/' },
+    { id: 'uff-10', cat: 'Gestão de Pessoas', fa: 'fa-users-gear', titulo: 'Portal do Servidor / PROGEPE UFF', freq: 'Contínuo', desc: 'Normativas de carreira docente, licenças, progressões e certames.', status: 'on', link: 'https://www.uff.br/progepe' }
+  ];
+
+  function getGedocParams() {
+    const saved = (APP.state && APP.state.gedocParams) || (APP.session && APP.session.gedocParams) || {};
+    return Object.assign({}, DEFAULT_GEDOC_PARAMS_CLIENT, saved);
+  }
+
+  function getFormExternalUrl() {
+    const webUrl = (APP.session && APP.session.webAppUrl) || '';
+    if (webUrl) return webUrl + (webUrl.indexOf('?') === -1 ? '?' : '&') + 'mode=form&perfil=respondente';
+    const base = String((typeof window !== 'undefined' && window.location && window.location.href) || '').split('?')[0].split('#')[0];
+    return (base || '') + '?mode=form&perfil=respondente';
+  }
+
+  function openFormInNewTab() {
+    const url = getFormExternalUrl();
+    if (typeof window !== 'undefined' && window.open) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      toast('Formulário público aberto em nova aba.', 'info');
+    }
+    return url;
+  }
+
+  function parseDatePtBrToIso_(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const iso = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return iso[1] + '-' + iso[2] + '-' + iso[3];
+    const br = s.match(/(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{4})/);
+    if (br) return br[3] + '-' + String(br[2]).padStart(2, '0') + '-' + String(br[1]).padStart(2, '0');
+    return '';
+  }
+
+  function isAfastamentoAtivoNoSemestre_(af, sem) {
+    if (!af) return false;
+    const statusLow = String(af.status || '').toLowerCase();
+    if (/conclu|encerrad|cancelad|finaliz/.test(statusLow)) return false;
+    const m = String(sem || '2027.1').match(/^(\d{4})\.([12])$/);
+    if (!m) return true;
+    const yr = Number(m[1]);
+    const p = Number(m[2]);
+    const semStart = p === 1 ? (yr + '-01-01') : (yr + '-07-01');
+    const semEnd = p === 1 ? (yr + '-07-31') : (yr + '-12-31');
+    const ini = parseDatePtBrToIso_(af.inicio || af.dataInicio || '');
+    const fim = parseDatePtBrToIso_(af.termino || af.dataFim || '');
+    if (ini && fim) return ini <= semEnd && fim >= semStart;
+    if (ini && !fim) return ini <= semEnd;
+    if (!ini && fim) return fim >= semStart;
+    const rawYear = String((af.inicio || '') + ' ' + (af.termino || '') + ' ' + (af.plenaria || ''));
+    return rawYear.indexOf(String(yr)) !== -1;
+  }
 
   function nextSemestreCalc(sem) {
     const m = String(sem || '').match(/^(\d{4})\.([12])$/);
@@ -974,6 +1087,22 @@
       });
     });
     return changed;
+  }
+
+  const HIDDEN_EVENTO_CODES = new Set(['EV', 'EVENTO', 'ESPAVUFF', 'PLEN/COLEG', 'CIRCCULT', 'DISPENSADO']);
+
+  function isEventoNaoCurricularDisciplina(item) {
+    if (!item) return true;
+    const cod = String(item.codigo || item.disciplinaCodigo || '').toUpperCase().trim();
+    const per = String(item.periodoCodigo || '').toUpperCase().trim();
+    const tipo = String(item.tipo || '').toLowerCase().trim();
+    const nome = String(item.nome || item.disciplinaNome || '').toUpperCase();
+    if (item.isEvento === true) return true;
+    if (per === 'EV' || /^EV\b/.test(per)) return true;
+    if (HIDDEN_EVENTO_CODES.has(cod)) return true;
+    if (tipo === 'evento') return true;
+    if (/EVENTO|N[ÃA]O[\s\-]?CURRICULAR|PLEN[ÁA]RIA|COLEGIADO|CIRCUITO\s+CULTURAL/.test(cod + ' ' + nome)) return true;
+    return false;
   }
 
   function getVisibleDisciplinas(includeHiddenTcc) {
@@ -1460,12 +1589,12 @@
   function syncEmentasFromGrade(sem) {
     const s = APP.state || {};
     s.ementas = s.ementas || [];
-    const targetSem = sem || s.semestreAtivo || '2026.2';
+    const targetSem = sem || s.semestreAtivo || '2027.1';
     const alocs = getAlocacoesSemestre(targetSem);
     let added = 0;
     alocs.forEach(function (a, i) {
       const cod = toCodCompleto(a.disciplinaCodigo || '');
-      if (!cod || HIDDEN_TCC_CODES.has(cod) || /EVENTO/i.test(cod)) return;
+      if (!cod || HIDDEN_TCC_CODES.has(cod) || isEventoNaoCurricularDisciplina(a)) return;
       const docNome = normalizarDocenteNome(a.docenteNome || 'A definir');
       const turmaClean = String(a.turma || '').trim().toUpperCase();
       const exists = s.ementas.some(function (em) {
@@ -1561,17 +1690,168 @@
     return idx === FUNCIONAL_NIVEL_OPTIONS.length - 1 ? 'TETO DA CARREIRA' : '';
   }
 
-  function computeCrossProjectAlerts() {
+  function computeCrossProjectAlerts(refDateOpt) {
     const s = APP.state || {};
-    const sem = s.semestreAtivo || '2026.2';
+    const sem = s.semestreAtivo || '2027.1';
     const alerts = [];
     const conferidos = new Set(s.alertasConferidos || []);
+    const todayIso = refDateOpt ? String(refDateOpt).slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const todayMs = Date.parse(todayIso + 'T12:00:00Z');
 
+    // 1. Progressões / Promoções vencidas
+    const funcVenc = (s.funcional || []).filter(function (f) { return /vencid/i.test(String(f.vencimento || '')); });
+    if (funcVenc.length) {
+      alerts.push({
+        id: 'AL-FUNCIONAL-VENC',
+        key: 'funcional',
+        severity: 'alta',
+        modulo: 'colegiado',
+        subTab: 'funcional',
+        titulo: funcVenc.length + ' progressão/promoção funcional vencida',
+        detalhe: funcVenc.slice(0, 3).map(function (f) { return nomeVisivelDocente(f.nome); }).join(', ')
+      });
+    }
+
+    // 2. Ementas fora do modelo / pendentes
+    const emPend = (s.ementas || []).filter(function (em) { return em.semestre === sem && (em.enviou !== 'Sim' || em.modelo !== 'Sim'); });
+    if (emPend.length) {
+      alerts.push({
+        id: 'AL-EMENTAS-' + sem,
+        key: 'ementas',
+        severity: 'media',
+        modulo: 'colegiado',
+        subTab: 'ementas',
+        titulo: emPend.length + ' ementa(s) pendente(s) ou fora do modelo (' + sem + ')',
+        detalhe: 'Confira o envio e adequação ao modelo institucional.'
+      });
+    }
+
+    // 3. Pendência SCDP
+    const scdpPend = (s.scdp || []).filter(function (sc) { return !sc.usufruida && /pendente|atras|aguard|presta/i.test((sc.status || '') + ' ' + (sc.pendencia || '')); });
+    if (scdpPend.length) {
+      alerts.push({
+        id: 'AL-SCDP-PEND',
+        key: 'scdp',
+        severity: 'alta',
+        modulo: 'sei-scdp',
+        subTab: 'scdp',
+        titulo: scdpPend.length + ' PCDP(s) SCDP com pendência',
+        detalhe: (scdpPend[0].pcdp || 'PCDP') + ' · ' + nomeVisivelDocente(scdpPend[0].docenteNome || '')
+      });
+    }
+
+    // 4. SEI aguardando ciência / movimento da chefia
+    const seiSemCiencia = (s.sei || []).filter(function (p) { return !p.arquivado && (!p.cienciaChefia || /aguard|chefia|pendente/i.test(String(p.situacao || ''))); });
+    if (seiSemCiencia.length) {
+      alerts.push({
+        id: 'AL-SEI-CIENCIA',
+        key: 'sei',
+        severity: 'alta',
+        modulo: 'sei-scdp',
+        subTab: 'sei',
+        titulo: seiSemCiencia.length + ' processo(s) SEI aguardando ciência/movimento da chefia',
+        detalhe: seiSemCiencia.slice(0, 2).map(function (p) { return p.numero; }).join(', ')
+      });
+    }
+
+    // 5. Afastamentos ativos no semestre
+    const afastAtivos = (s.afastamentos || []).filter(function (af) { return isAfastamentoAtivoNoSemestre_(af, sem); });
+    if (afastAtivos.length) {
+      alerts.push({
+        id: 'AL-AFAST-ATIVOS-' + sem,
+        key: 'afastamentos',
+        severity: 'media',
+        modulo: 'planejamento',
+        subTab: 'afastamentos',
+        titulo: afastAtivos.length + ' afastamento(s) ativo(s) em ' + sem,
+        detalhe: afastAtivos.slice(0, 3).map(function (a) { return nomeVisivelDocente(a.docenteNome || ''); }).join(', ')
+      });
+    }
+
+    // 6. Pendência de entrega do formulário de planejamento (efetivo e substituto ativo)
+    const metMapa = computeMapaMetricas(sem);
+    const totalFormPend = (metMapa.pendentesEfetivos || []).length + (metMapa.pendentesSubstitutos || []).length;
+    if (totalFormPend > 0) {
+      alerts.push({
+        id: 'AL-FORM-PEND-' + sem,
+        key: 'formulario',
+        severity: 'alta',
+        modulo: 'mapa-form',
+        subTab: 'pendencias',
+        titulo: totalFormPend + ' docente(s) pendente(s) no Formulário ' + sem,
+        detalhe: (metMapa.pendentesEfetivos || []).length + ' efetivo(s) · ' + (metMapa.pendentesSubstitutos || []).length + ' substituto(s) ativo(s).'
+      });
+    }
+
+    // 7. Concurso ou Seleção ativos
+    const certsAtivos = (s.concursosCertames || []).filter(function (c) {
+      return !/encerrad|conclu[íi]d|homologad|arquivad|cancelad/i.test(String(c.status || ''));
+    });
+    if (certsAtivos.length) {
+      alerts.push({
+        id: 'AL-CONCURSO-ATIVO',
+        key: 'concursos',
+        severity: 'alta',
+        modulo: 'concursos',
+        subTab: 'dashboard',
+        titulo: certsAtivos.length + ' concurso(s)/seleção(ões) ativo(s)',
+        detalhe: certsAtivos.slice(0, 2).map(function (c) { return c.edital + ' (' + c.area + ')'; }).join(' · ')
+      });
+    }
+
+    // 8. DTSs não publicados
+    const dtsNaoPub = (s.dtsPublicacoes || []).filter(function (d) {
+      return !/publicad|conclu[íi]d|arquivad/i.test(String(d.controle || d.status || ''));
+    });
+    if (dtsNaoPub.length) {
+      alerts.push({
+        id: 'AL-DTS-NAO-PUB',
+        key: 'dts',
+        severity: 'media',
+        modulo: 'dts',
+        subTab: 'lista',
+        titulo: dtsNaoPub.length + ' DTS(s) aguardando publicação',
+        detalhe: dtsNaoPub.slice(0, 2).map(function (d) { return d.dts || d.numero; }).join(', ')
+      });
+    }
+
+    // 9. Reunião Plenária departamental (9 dias antes até 2 dias após a data)
+    const seenPlenDates = new Set();
+    const checkPlenDate = function (label, isoRaw) {
+      const iso = parseDatePtBrToIso_(isoRaw || label);
+      if (!iso || seenPlenDates.has(iso)) return;
+      const evMs = Date.parse(iso + 'T12:00:00Z');
+      if (isNaN(evMs) || isNaN(todayMs)) return;
+      const diffDays = Math.round((evMs - todayMs) / 86400000);
+      // Window: 9 days before (diffDays <= 9) through 2 days after (diffDays >= -2)
+      if (diffDays >= -2 && diffDays <= 9) {
+        seenPlenDates.add(iso);
+        const whenTxt = diffDays > 0 ? ('em ' + diffDays + ' dia(s)') : (diffDays === 0 ? 'HOJE' : ('há ' + Math.abs(diffDays) + ' dia(s)'));
+        alerts.push({
+          id: 'AL-PLENARIA-PROX-' + iso,
+          key: 'plenaria',
+          severity: diffDays >= 0 && diffDays <= 3 ? 'critico' : 'alta',
+          modulo: 'plenarias',
+          subTab: 'preparacao',
+          titulo: 'Reunião Plenária ' + whenTxt + ' (' + iso.split('-').reverse().join('/') + ')',
+          detalhe: String(label || 'Plenária Departamental SSN').trim() + ' · Janela ativa (-9d a +2d)'
+        });
+      }
+    };
+    Object.keys(s.plenarias || {}).forEach(function (yr) {
+      ((s.plenarias[yr] && s.plenarias[yr].datas) || []).forEach(function (lbl) { checkPlenDate(lbl, lbl); });
+    });
+    (s.plenariaPreparacoes || []).forEach(function (pr) {
+      if (pr && pr.dataIso) checkPlenDate((pr.tipo || 'Plenária') + ' ' + (pr.numero || ''), pr.dataIso);
+    });
+
+    // Alertas adicionais operacionais da Grade & Projeções
     const confs = computeGradeConflicts(sem);
     const hardConfs = confs.filter(function (c) { return c.tipo !== 'capacidade'; });
     if (hardConfs.length) {
       alerts.push({
         id: 'AL-GRADE-CONFLICTS-' + sem,
+        key: 'grade',
         severity: 'critico',
         modulo: 'planejamento',
         titulo: hardConfs.length + ' conflito(s) de sala/docente/período na Grade ' + sem,
@@ -1584,6 +1864,7 @@
       if (media > 65) {
         alerts.push({
           id: 'AL-PROJ-' + p.id,
+          key: 'projecao',
           severity: 'critico',
           modulo: 'planejamento',
           titulo: 'Projeção > 65 alunos/turma: ' + p.disciplinaCodigo + ' (' + media + '/turma)',
@@ -1591,50 +1872,6 @@
         });
       }
     });
-
-    const seiSemCiencia = (s.sei || []).filter(function (p) { return !p.arquivado && !p.cienciaChefia; });
-    if (seiSemCiencia.length) {
-      alerts.push({
-        id: 'AL-SEI-CIENCIA',
-        severity: 'alta',
-        modulo: 'sei-scdp',
-        titulo: seiSemCiencia.length + ' processo(s) SEI aguardando Ciência da Chefia',
-        detalhe: seiSemCiencia.slice(0, 2).map(function (p) { return p.numero; }).join(', ')
-      });
-    }
-
-    const scdpPend = (s.scdp || []).filter(function (sc) { return !sc.usufruida && /pendente|atras/i.test(sc.status + ' ' + sc.pendencia); });
-    if (scdpPend.length) {
-      alerts.push({
-        id: 'AL-SCDP-PEND',
-        severity: 'alta',
-        modulo: 'sei-scdp',
-        titulo: scdpPend.length + ' PCDP(s) SCDP com pendência documental',
-        detalhe: scdpPend[0].pcdp + ' · ' + scdpPend[0].docenteNome
-      });
-    }
-
-    const emPend = (s.ementas || []).filter(function (em) { return em.semestre === sem && (em.enviou !== 'Sim' || em.modelo !== 'Sim'); });
-    if (emPend.length) {
-      alerts.push({
-        id: 'AL-EMENTAS-' + sem,
-        severity: 'media',
-        modulo: 'colegiado',
-        titulo: emPend.length + ' ementa(s) pendentes ou fora do modelo em ' + sem,
-        detalhe: 'Verifique na aba Ementas & Funcional.'
-      });
-    }
-
-    const funcVenc = (s.funcional || []).filter(function (f) { return /vencid/i.test(f.vencimento); });
-    if (funcVenc.length) {
-      alerts.push({
-        id: 'AL-FUNCIONAL-VENC',
-        severity: 'alta',
-        modulo: 'colegiado',
-        titulo: funcVenc.length + ' docente(s) com progressão funcional vencida',
-        detalhe: funcVenc.slice(0, 3).map(function (f) { return f.nome; }).join(', ')
-      });
-    }
 
     return alerts.filter(function (a) { return !conferidos.has(a.id); });
   }
@@ -2629,7 +2866,7 @@
               '<div class="mt-0.5 font-bold" style="color:var(--rail-ink);">' + escHtml(policy.short) + '</div>' +
               '<div class="mt-2 flex flex-wrap gap-1.5">' +
                 '<button type="button" data-action="open-rbac" class="rounded-lg px-2 py-1 text-[10px] font-semibold" style="border:1px solid var(--rail-border);color:var(--rail-ink);">Trocar Perfil</button>' +
-                '<button type="button" data-action="switch-mode" data-mode="form" class="rounded-lg px-2 py-1 text-[10px] font-bold" style="background:#D4A017;color:#0F2E12;">Form Público</button>' +
+                '<a href="' + escHtml(getFormExternalUrl()) + '" target="_blank" rel="noopener noreferrer" data-action="open-form-new-tab" class="rounded-lg px-2 py-1 text-[10px] font-bold inline-flex items-center" style="background:#D4A017;color:#0F2E12;">Form Público ↗</a>' +
               '</div>' +
             '</div>' +
             '<button type="button" data-action="switch-mode" data-mode="gestao-manual" class="w-full rounded-xl px-3 py-2 text-left text-[11px] font-semibold flex items-center justify-between" style="border:1px solid var(--rail-border);color:var(--rail-ink);">' +
@@ -2706,11 +2943,26 @@
     const keys = (APP.state.accessControl && APP.state.accessControl.keys) || [];
     const canManage = getRolePolicy().canManageAccessKeys;
     const certames = APP.state.concursosCertames || [];
+    const deptEmails = ((APP.state && APP.state.adminEmails) || (APP.session && APP.session.adminEmails) || [
+      'ssn.ess@id.uff.br',
+      'marcomarques@id.uff.br',
+      'sandravaz@id.uff.br',
+      'servidor1.ssn@id.uff.br',
+      'servidor2.ssn@id.uff.br'
+    ]).slice(0, 5);
+    const comissaoEmails = ((APP.state && APP.state.comissaoEmails) || (APP.session && APP.session.comissaoEmails) || []).slice(0, 7);
+    const googleConnected = Boolean(APP.session && APP.session.email);
     const html =
       '<div class="space-y-4">' +
-        '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3 text-xs">' +
-          '<div class="font-bold text-[var(--ink-0)]">Sessão Google Atual: ' + escHtml(APP.session.email || 'Preview local / Anônimo') + '</div>' +
-          '<div class="mt-1 text-[var(--ink-2)]">Perfis institucionais (4 escopos RBAC) com validação SHA-256 salted e janela de vigência.</div>' +
+        '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 text-xs flex flex-wrap items-center justify-between gap-3">' +
+          '<div class="space-y-0.5">' +
+            '<div class="font-bold text-[var(--ink-0)]">Conta Google/UFF: ' + escHtml((APP.session && APP.session.email) || 'Desconectado (Preview local)') + '</div>' +
+            '<div class="text-[var(--ink-2)]">4 escopos RBAC: Departamento (5 contas) · Comissão Planejamento (5 + até 7) · Banca Temporária (5 + 3 ou 5 por período) · Docente Respondente (somente Formulário).</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5">' +
+            '<button type="button" data-action="open-google-connect" class="rounded-lg bg-[#245A1F] text-white px-3 py-1.5 font-bold">' + (googleConnected ? 'Status Google' : 'Conectar Google') + '</button>' +
+            (googleConnected ? '<button type="button" data-action="google-signout-local" class="rounded-lg border border-rose-300 text-rose-700 px-2.5 py-1.5 font-semibold">Sair</button>' : '') +
+          '</div>' +
         '</div>' +
         '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
           Object.keys(RBAC_ROLE_META).map(function (rk) {
@@ -2718,10 +2970,27 @@
             const active = APP.role === rk;
             return '<button type="button" data-action="set-role" data-role="' + rk + '" class="rounded-xl border p-3 text-left ' + (active ? 'border-[#245A1F] bg-[#245A1F]/10' : 'border-[var(--hairline)] hover:bg-[var(--paper-2)]') + '">' +
               '<div class="text-xs font-bold">' + escHtml(m.label) + '</div>' +
-              '<div class="text-[11px] text-[var(--ink-2)] mt-1">' + (m.allowedTabs.length ? m.allowedTabs.length + ' abas liberadas' : 'Acesso exclusivo ao Formulário Público') + '</div>' +
+              '<div class="text-[11px] text-[var(--ink-2)] mt-1">' + (m.allowedTabs.length ? m.allowedTabs.length + ' abas liberadas' : 'Acesso exclusivo ao Formulário Público (nova guia)') + '</div>' +
             '</button>';
           }).join('') +
         '</div>' +
+        (canManage
+          ? '<form id="form-rbac-emails" class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-2.5 text-xs">' +
+              '<div class="font-bold text-[var(--ink-0)]">Perfis Autorizados por E-mail Google/UFF</div>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                '<div>' +
+                  '<label class="block text-[11px] font-semibold text-[var(--ink-2)] mb-1">Departamento (exatamente até 5 contas: dept., chefia, subchefia e 2 servidores)</label>' +
+                  '<textarea name="adminEmails" rows="5" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] p-2 font-mono-code text-[11px]">' + escHtml(deptEmails.join('\n')) + '</textarea>' +
+                '</div>' +
+                '<div>' +
+                  '<label class="block text-[11px] font-semibold text-[var(--ink-2)] mb-1">Comissão de Planejamento (+ até 7 contas exclusivas além das 5 do Departamento)</label>' +
+                  '<textarea name="comissaoEmails" rows="5" placeholder="docente1@id.uff.br&#10;docente2@id.uff.br" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] p-2 font-mono-code text-[11px]">' + escHtml(comissaoEmails.join('\n')) + '</textarea>' +
+                  '<div class="text-[10px] text-[var(--ink-2)] mt-1">Atuais: ' + comissaoEmails.length + '/7 extras. Bancas (3 ou 5 e-mails) são configuradas dentro de cada certame em Concursos &amp; Seleções.</div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="flex justify-end"><button type="submit" class="rounded-lg bg-[#0F2E12] text-white px-3.5 py-1.5 font-bold">Salvar E-mails Autorizados</button></div>' +
+            '</form>'
+          : '') +
         '<div class="border-t border-[var(--hairline)] pt-3 space-y-2.5">' +
           '<div class="text-xs font-bold uppercase tracking-wider text-[var(--ink-2)]">Autenticar por Chave de Acesso (SHA-256)</div>' +
           '<div class="flex gap-2">' +
@@ -2763,7 +3032,7 @@
           '</div>' +
         '</div>' +
       '</div>';
-    openModal('Controle de Acesso & Perfis (RBAC)', html, 'max-w-2xl');
+    openModal('Controle de Acesso & Perfis (RBAC)', html, 'max-w-3xl');
   }
 
   function openUnificationModal() {
@@ -2891,7 +3160,7 @@
           }).join('') +
         '</div>' +
         '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">' +
-          '<button type="button" data-action="switch-mode-close" data-mode="form" class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] px-3 py-2 font-bold">Abrir Form Público</button>' +
+          '<a href="' + escHtml(getFormExternalUrl()) + '" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] px-3 py-2 font-bold text-center">Abrir Form Público ↗</a>' +
           '<button type="button" data-action="switch-mode-close" data-mode="gestao-manual" class="rounded-xl border border-[#D4A017]/60 bg-[#F7ECC8] text-[#111D13] px-3 py-2 font-bold">Dashboard Gestores</button>' +
           '<button type="button" data-action="run-gas-audit" class="rounded-xl bg-[#0F2E12] text-white px-3 py-2 font-bold">Auditar 12 Abas GAS</button>' +
         '</div>' +
@@ -2905,7 +3174,7 @@
 
   function renderOverviewTab() {
     const s = APP.state;
-    const sem = s.semestreAtivo || '2026.2';
+    const sem = s.semestreAtivo || '2027.1';
     const docsAtivos = getVisibleDocentes().filter(function (d) { return d.ativo !== false; });
     const alocs = getAlocacoesSemestre(sem);
     const entregas = (s.mapaEntregas || []).filter(function (e) { return e.semestre === sem; });
@@ -2939,7 +3208,7 @@
             '</div>' +
             '<div class="flex gap-1.5 shrink-0">' +
               '<button type="button" data-action="copy-url" data-url="' + escHtml(formUrl) + '" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] px-2.5 py-1.5 font-bold whitespace-nowrap">Copiar</button>' +
-              '<button type="button" data-action="switch-mode" data-mode="form" class="rounded-lg bg-[#D4A017] text-[#0F2E12] px-2.5 py-1.5 font-bold whitespace-nowrap">Abrir</button>' +
+              '<a href="' + escHtml(formUrl) + '" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-[#D4A017] text-[#0F2E12] px-2.5 py-1.5 font-bold whitespace-nowrap inline-flex items-center">Abrir ↗</a>' +
             '</div>' +
           '</div>' +
           '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5 flex items-center justify-between gap-3">' +
@@ -2976,14 +3245,33 @@
           '</button>' +
         '</div>' +
 
-        '<section class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4">' +
+        '<section class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 space-y-3">' +
           '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--hairline)]">' +
             '<h2 class="text-base font-bold">Radar de Alertas entre Módulos (' + alertas.length + ')</h2>' +
-            '<span class="text-xs text-[var(--ink-2)]">Sincronização delta nos 12 Bancos</span>' +
+            '<span class="text-xs text-[var(--ink-2)]">9 monitores ativos · Sincronização delta nos 12 Bancos</span>' +
+          '</div>' +
+          '<div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1.5 text-[10px]">' +
+            [
+              { k: 'funcional', lbl: 'Progressões', mod: 'colegiado', sub: 'funcional' },
+              { k: 'ementas', lbl: 'Ementas', mod: 'colegiado', sub: 'ementas' },
+              { k: 'scdp', lbl: 'SCDP', mod: 'sei-scdp', sub: 'scdp' },
+              { k: 'sei', lbl: 'SEI Chefia', mod: 'sei-scdp', sub: 'sei' },
+              { k: 'afastamentos', lbl: 'Afastamentos', mod: 'planejamento', sub: 'afastamentos' },
+              { k: 'formulario', lbl: 'Form. ' + sem, mod: 'mapa-form', sub: 'pendencias' },
+              { k: 'concursos', lbl: 'Concursos', mod: 'concursos', sub: 'dashboard' },
+              { k: 'dts', lbl: 'DTS N/Pub.', mod: 'dts', sub: 'lista' },
+              { k: 'plenaria', lbl: 'Plenária', mod: 'plenarias', sub: 'preparacao' }
+            ].map(function (cat) {
+              const hit = alertas.some(function (a) { return a.key === cat.k; });
+              return '<button type="button" data-action="nav-tab-sub" data-tab="' + cat.mod + '" data-sub="' + cat.sub + '" class="rounded-lg border px-2 py-1.5 text-center transition ' + (hit ? 'border-amber-500/60 bg-amber-500/15 text-amber-900 dark:text-amber-200 font-bold' : 'border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-2)]') + '">' +
+                '<div>' + escHtml(cat.lbl) + '</div>' +
+                '<div class="mt-0.5 text-[9px] uppercase">' + (hit ? 'Alerta' : 'OK') + '</div>' +
+              '</button>';
+            }).join('') +
           '</div>' +
           (alertas.length === 0
-            ? '<div class="mt-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Nenhum alerta crítico pendente para ' + escHtml(sem) + '.</div>'
-            : '<div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2.5">' +
+            ? '<div class="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Nenhum alerta crítico pendente para ' + escHtml(sem) + '.</div>'
+            : '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' +
                 alertas.map(function (al) {
                   const tone = al.severity === 'critico' ? 'border-rose-500/35 bg-rose-500/5' : 'border-amber-500/35 bg-amber-500/5';
                   return '<div class="rounded-lg border ' + tone + ' p-3 flex items-start justify-between gap-3">' +
@@ -2992,7 +3280,7 @@
                       '<div class="text-[11px] text-[var(--ink-2)] mt-0.5">' + escHtml(al.detalhe) + '</div>' +
                     '</div>' +
                     '<div class="flex items-center gap-1 shrink-0">' +
-                      '<button type="button" data-action="nav-tab" data-tab="' + al.modulo + '" class="rounded-md bg-[var(--paper-1)] border border-[var(--hairline)] px-2 py-1 text-[10px] font-bold">Abrir</button>' +
+                      '<button type="button" data-action="nav-tab-sub" data-tab="' + al.modulo + '" data-sub="' + escHtml(al.subTab || '') + '" class="rounded-md bg-[var(--paper-1)] border border-[var(--hairline)] px-2 py-1 text-[10px] font-bold">Abrir</button>' +
                       '<button type="button" data-action="ack-alert" data-alert-id="' + escHtml(al.id) + '" class="rounded-md bg-[#0F2E12] text-white px-2 py-1 text-[10px] font-bold">Conferir</button>' +
                     '</div>' +
                   '</div>';
@@ -3985,17 +4273,37 @@
 
   function renderPlanAfastamentos() {
     const s = APP.state;
-    const sem = s.semestreAtivo || '2026.2';
-    const afast = s.afastamentos || [];
+    const sem = s.semestreAtivo || '2027.1';
+    const afastAll = s.afastamentos || [];
+    const anosSet = new Set(['2025', '2026', '2027']);
+    afastAll.forEach(function (af) {
+      const m = String((af.inicio || '') + ' ' + (af.termino || '') + ' ' + (af.plenaria || '')).match(/20\d{2}/g);
+      if (m) m.forEach(function (y) { anosSet.add(y); });
+    });
+    const anosOpts = ['Todos', 'Ativos ' + sem].concat(Array.from(anosSet).sort().reverse());
+    const anoFiltro = APP.ui.afastAnoFilter || 'Todos';
+    const afast = afastAll.filter(function (af) {
+      if (anoFiltro === 'Todos') return true;
+      if (anoFiltro === 'Ativos ' + sem) return isAfastamentoAtivoNoSemestre_(af, sem);
+      const raw = String((af.inicio || '') + ' ' + (af.termino || '') + ' ' + (af.plenaria || ''));
+      return raw.indexOf(anoFiltro) !== -1;
+    });
+    const ativosCount = afastAll.filter(function (af) { return isAfastamentoAtivoNoSemestre_(af, sem); }).length;
     const licMapa = (s.mapaLicencas || []).filter(function (l) { return l.semestre === sem; });
     const canEditAfast = getRolePolicy().canEditAfastamentos;
     return (
       '<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">' +
         '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 space-y-3">' +
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
-            '<h3 class="font-serif-editorial text-base font-semibold">Afastamentos &amp; Licenças Oficiais (' + afast.length + ')</h3>' +
-            '<div class="flex items-center gap-1.5 text-xs">' +
-              '<button type="button" data-action="print-afastamentos" class="inline-flex items-center gap-1 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1 font-semibold"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>A4</span></button>' +
+            '<div>' +
+              '<h3 class="font-serif-editorial text-base font-semibold">Afastamentos &amp; Licenças Oficiais (' + afast.length + '/' + afastAll.length + ')</h3>' +
+              '<div class="text-[11px] text-[#245A1F] dark:text-[#A9C78B] font-semibold">' + ativosCount + ' afastamento(s) ativo(s) no semestre ' + escHtml(sem) + '</div>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center gap-1.5 text-xs">' +
+              '<select data-action="filter-afast-ano" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 text-xs font-semibold">' +
+                anosOpts.map(function (yr) { return '<option value="' + escHtml(yr) + '"' + (anoFiltro === yr ? ' selected' : '') + '>' + escHtml(yr === 'Todos' ? 'Todos os anos' : yr) + '</option>'; }).join('') +
+              '</select>' +
+              '<button type="button" data-action="print-afastamentos" class="inline-flex items-center gap-1 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1 font-semibold"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir aba</span></button>' +
               (canEditAfast ? '<button type="button" data-action="open-modal-afastamento" data-id="" class="rounded-lg bg-[#245A1F] text-white px-2.5 py-1 font-semibold">+ Novo</button>' : '') +
             '</div>' +
           '</div>' +
@@ -4004,8 +4312,8 @@
                 '<select name="docenteNome" required class="col-span-2 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5">' + getDocenteOptionsHtml('') + '</select>' +
                 '<input name="tipo" placeholder="Tipo (Licença Capacitação / Pós-Doc)" required class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5" />' +
                 '<input name="plenaria" placeholder="Plenária / Processo (opcional)" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5" />' +
-                '<input name="inicio" placeholder="Início (ex: 01/08/2026)" required class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5" />' +
-                '<input name="termino" placeholder="Término (ex: 29/11/2026)" required class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5" />' +
+                '<input name="inicio" placeholder="Início (ex: 01/03/2027)" required class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5" />' +
+                '<input name="termino" placeholder="Término (ex: 29/07/2027)" required class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5" />' +
                 '<input name="instituicao" placeholder="Instituição" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5" />' +
                 '<button type="submit" class="rounded-lg bg-[#0F2E12] text-white px-3 py-1.5 font-bold">Registrar Afastamento</button>' +
               '</form>'
@@ -4013,15 +4321,21 @@
           '<div class="space-y-2 max-h-96 overflow-y-auto">' +
             (afast.length
               ? afast.map(function (af) {
-                  return '<div class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-2.5 text-xs flex flex-wrap items-center justify-between gap-2">' +
-                    '<div class="min-w-0 flex-1"><div class="font-bold">' + escHtml(normalizarDocenteNome(af.docenteNome)) + '</div><div class="text-[var(--ink-2)]">' + escHtml((af.tipo || '') + ' · ' + (af.inicio || '') + ' a ' + (af.termino || '') + (af.instituicao ? ' · ' + af.instituicao : '') + (af.plenaria ? ' · ' + af.plenaria : '')) + '</div></div>' +
+                  const ativoSem = isAfastamentoAtivoNoSemestre_(af, sem);
+                  return '<div class="rounded-lg border p-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ' + (ativoSem ? 'border-amber-500/50 bg-amber-500/10' : 'border-[var(--hairline)] bg-[var(--paper-0)]') + '">' +
+                    '<div class="min-w-0 flex-1">' +
+                      '<div class="font-bold flex flex-wrap items-center gap-1.5">' + escHtml(normalizarDocenteNome(af.docenteNome)) +
+                        (ativoSem ? '<span class="rounded bg-amber-600 text-white px-1.5 py-0.5 text-[9px] font-bold uppercase">Ativo em ' + escHtml(sem) + '</span>' : '') +
+                      '</div>' +
+                      '<div class="text-[var(--ink-2)]">' + escHtml((af.tipo || '') + ' · ' + (af.inicio || '') + ' a ' + (af.termino || '') + (af.instituicao ? ' · ' + af.instituicao : '') + (af.plenaria ? ' · ' + af.plenaria : '')) + '</div>' +
+                    '</div>' +
                     '<div class="flex items-center gap-1">' +
                       '<span class="rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 px-2 py-0.5 text-[10px] font-bold">' + escHtml(af.status || 'Ativo') + '</span>' +
                       (canEditAfast ? '<button type="button" data-action="open-modal-afastamento" data-id="' + escHtml(af.id) + '" class="rounded border border-[var(--hairline)] px-2 py-0.5 text-[10px] font-semibold">Editar</button><button type="button" data-action="del-afastamento" data-id="' + escHtml(af.id) + '" class="rounded border border-rose-300 text-rose-700 px-2 py-0.5 text-[10px] font-semibold">Excluir</button>' : '') +
                     '</div>' +
                   '</div>';
                 }).join('')
-              : '<div class="text-xs text-[var(--ink-2)] py-4 text-center">Nenhum afastamento registrado.</div>') +
+              : '<div class="text-xs text-[var(--ink-2)] py-4 text-center">Nenhum afastamento registrado neste filtro.</div>') +
           '</div>' +
         '</div>' +
         '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 space-y-3">' +
@@ -4197,7 +4511,7 @@
               '<button type="button" data-action="ws-sync-from-external" class="rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1.5 text-xs font-semibold">Receber do Sheets</button>' +
               '<button type="button" data-action="ws-push-to-external-confirm" class="rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 px-3 py-1.5 text-xs font-semibold">Salvar no Sheets</button>' +
               '<button type="button" data-action="copy-form-link" class="rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 px-3 py-1.5 text-xs font-semibold">Copiar Link</button>' +
-              '<button type="button" data-action="switch-mode" data-mode="form" class="rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] px-3 py-1.5 text-xs font-bold">Abrir Formulário</button>' +
+              '<a href="' + escHtml(getFormExternalUrl()) + '" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] px-3 py-1.5 text-xs font-bold inline-flex items-center">Abrir Formulário ↗</a>' +
             '</div>' +
           '</div>' +
           '<div class="space-y-1.5">' +
@@ -4259,7 +4573,13 @@
               '</div>';
             }).join('') +
           '</nav>' +
-          '<div class="lg:col-span-9 min-w-0">' + body + '</div>' +
+          '<div class="lg:col-span-9 min-w-0 space-y-3">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] px-3.5 py-2 text-xs">' +
+              '<span class="font-semibold text-[var(--ink-1)]">Sub-aba ativa: <strong class="text-[var(--ink-0)]">' + escHtml(sub) + '</strong> (' + escHtml(sem) + ')</span>' +
+              '<button type="button" data-action="print-mapa-report" data-report-id="mapa_aba_' + escHtml(sub) + '" class="inline-flex items-center gap-1.5 rounded-lg bg-[#0F2E12] hover:bg-[#245A1F] text-white px-3 py-1.5 text-xs font-semibold"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir aba</span></button>' +
+            '</div>' +
+            body +
+          '</div>' +
         '</div>' +
       '</div>'
     );
@@ -4438,9 +4758,22 @@
 
   function renderMapaOrientacoes(sem) {
     const items = (APP.state.mapaOrientacoes || []).filter(function (x) { return x.semestre === sem && filterByMapaSearch(x.docente + ' ' + x.temas); });
-    return renderSimpleMapaTable('Orientações (Graduação & Pós · ' + items.length + ')', ['Docente', 'Vagas Próx.', 'Grad. / Pós', 'Temas de Pesquisa', 'Justificativa'], items.map(function (x) {
-      return [x.docente, x.vagasProximoPeriodo, (x.orientandosGraduacao || 0) + ' / ' + (x.orientandosPos || 0), x.temas || '—', x.justificativa || '—'];
-    }));
+    const comVagas = items.filter(function (x) { return (Number(x.vagasProximoPeriodo) || 0) > 0; }).length;
+    const semVagas = items.filter(function (x) { return (Number(x.vagasProximoPeriodo) || 0) <= 0; }).length;
+    return (
+      '<div class="space-y-3">' +
+        '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+          '<div class="text-[var(--ink-1)]">Impressões específicas de Orientação: <strong>' + comVagas + '</strong> com vagas · <strong>' + semVagas + '</strong> sem vagas (com justificativa).</div>' +
+          '<div class="flex flex-wrap gap-2">' +
+            '<button type="button" data-action="print-mapa-report" data-report-id="orientacao_vagas" class="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] text-white px-3 py-1.5 font-semibold"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir c/ Vagas (' + comVagas + ')</span></button>' +
+            '<button type="button" data-action="print-mapa-report" data-report-id="orientacao_sem_vagas" class="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/60 bg-amber-500/10 text-amber-900 dark:text-amber-200 px-3 py-1.5 font-semibold"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir s/ Vagas (Justificativa) (' + semVagas + ')</span></button>' +
+          '</div>' +
+        '</div>' +
+        renderSimpleMapaTable('Orientações (Graduação & Pós · ' + items.length + ')', ['Docente', 'Vagas Próx.', 'Grad. / Pós', 'Temas de Pesquisa', 'Justificativa'], items.map(function (x) {
+          return [x.docente, x.vagasProximoPeriodo, (x.orientandosGraduacao || 0) + ' / ' + (x.orientandosPos || 0), x.temas || '—', x.justificativa || '—'];
+        })) +
+      '</div>'
+    );
   }
 
   function renderMapaPesquisa(sem) {
