@@ -79,14 +79,14 @@ export const DocentesCargaTab: React.FC<{
             Cargo sincronizado do Cadastro/Mapa · limites 4h (chefia/direção), 8h (coordenações) e 12h (padrão) · sem exposição de SIAPE
           </p>
         </div>
-        <div className="text-xs font-semibold text-[#245A1F] dark:text-[#A9C78B] tabular-nums">
+        <div className="text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)] tabular-nums">
           {rows.filter((r) => !r.ocultoNoSemestre).length} docentes ativos em {semestre}
         </div>
       </div>
 
       <div className="max-h-[66vh] overflow-auto">
         <table className="w-full border-collapse text-left text-xs tabular-nums min-w-[820px]">
-          <thead className="sticky top-0 z-20 bg-[#245A1F] text-white">
+          <thead className="sticky top-0 z-20 bg-[var(--brand)] text-white">
             <tr>
               <th className="py-3 px-3">
                 <button
@@ -136,7 +136,7 @@ export const DocentesCargaTab: React.FC<{
                     className={
                       r.situacao === 'acima_limite'
                         ? 'text-red-700 dark:text-red-400'
-                        : 'text-[#245A1F] dark:text-[#A9C78B]'
+                        : 'text-[var(--accent-text)] dark:text-[var(--accent-text)]'
                     }
                   >
                     {r.chAlocada}h / {r.chEsperada}h
@@ -185,7 +185,7 @@ export const DocentesCargaTab: React.FC<{
             ))}
           </tbody>
           <tfoot>
-            <tr className="bg-[#F7ECC8] text-[#111D13] font-semibold border-t-2 border-[#D4A017]">
+            <tr className="bg-[var(--gold-soft)] text-[#111D13] font-semibold border-t-2 border-[var(--gold)]">
               <td colSpan={3} className="py-2.5 px-3 text-xs">
                 Total listado ({rows.length} docentes)
               </td>
@@ -283,7 +283,7 @@ export const ListaEditavelTab: React.FC<{
         <button
           type="button"
           onClick={onNewAlocacao}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3.5 py-2 text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3.5 py-2 text-xs font-semibold cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Adicionar Linha</span>
@@ -292,7 +292,7 @@ export const ListaEditavelTab: React.FC<{
 
       <div className="max-h-[66vh] overflow-auto">
         <table className="w-full border-collapse text-left text-xs tabular-nums min-w-[980px]">
-          <thead className="sticky top-0 z-20 bg-[#245A1F] text-white">
+          <thead className="sticky top-0 z-20 bg-[var(--brand)] text-white">
             <tr>
               {thSortBtn('codigo', 'Código')}
               {thSortBtn('turma', 'Turma')}
@@ -333,7 +333,7 @@ export const ListaEditavelTab: React.FC<{
                             });
                           }
                         }}
-                        className="w-full rounded border border-[#D4A017]/60 bg-[#FBF4DB]/50 dark:bg-[var(--paper-0)] px-2 py-1 text-[11px]"
+                        className="w-full rounded border border-[var(--gold)]/60 bg-[var(--gold-soft)]/50 dark:bg-[var(--paper-0)] px-2 py-1 text-[11px]"
                       >
                         <option value="">
                           {row.disciplinaCodigo
@@ -482,7 +482,7 @@ export const ListaEditavelTab: React.FC<{
             ))}
           </tbody>
           <tfoot>
-            <tr className="bg-[#F7ECC8] text-[#111D13] font-semibold border-t-2 border-[#D4A017]">
+            <tr className="bg-[var(--gold-soft)] text-[#111D13] font-semibold border-t-2 border-[var(--gold)]">
               <td colSpan={8} className="py-2.5 px-3 text-xs">
                 Total listado em {semestre} (ordem preservada na impressão)
               </td>
@@ -548,7 +548,7 @@ export const AfastamentosTab: React.FC<{
   return (
     <div className="space-y-4">
       {licencasMapa.length > 0 && (
-        <div className="rounded-xl border border-[#D4A017]/50 bg-[var(--gold-soft)] p-4">
+        <div className="rounded-xl border border-[var(--gold)]/50 bg-[var(--gold-soft)] p-4">
           <div className="text-xs font-semibold text-[#111D13] dark:text-[#F7ECC8] mb-2">
             Programação de Licenças vinda do Mapa ({semestre}) · {licencasMapa.length} registro(s)
           </div>
@@ -556,7 +556,7 @@ export const AfastamentosTab: React.FC<{
             {licencasMapa.map((l) => (
               <div
                 key={l.id}
-                className="rounded-lg border border-[#D4A017]/40 bg-[var(--paper-1)] px-3 py-1.5 text-xs"
+                className="rounded-lg border border-[var(--gold)]/40 bg-[var(--paper-1)] px-3 py-1.5 text-xs"
               >
                 <strong>{l.docente}</strong> · {l.modalidade} ({l.ano}) —{' '}
                 <span className="text-[var(--ink-2)]">{l.especificacao}</span>
@@ -594,7 +594,7 @@ export const AfastamentosTab: React.FC<{
               type="button"
               disabled={!canEdit}
               onClick={onAddAfastamento}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] disabled:opacity-45 disabled:cursor-not-allowed text-white px-3.5 py-2 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] disabled:opacity-45 disabled:cursor-not-allowed text-white px-3.5 py-2 text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Adicionar Linha</span>
@@ -610,7 +610,7 @@ export const AfastamentosTab: React.FC<{
 
         <div className="max-h-[64vh] overflow-auto">
           <table className="w-full border-collapse text-left text-xs tabular-nums min-w-[920px]">
-            <thead className="sticky top-0 z-20 bg-[#245A1F] text-white">
+            <thead className="sticky top-0 z-20 bg-[var(--brand)] text-white">
               <tr>
                 <th className="py-3 px-2.5 font-semibold uppercase text-[11px] w-20">Ano</th>
                 <th className="py-3 px-2.5 font-semibold uppercase text-[11px]">Docente</th>
@@ -862,7 +862,7 @@ export const FilaOptativasTab: React.FC<{
               disabled={!canRotate}
               value={qtdPlanejada}
               onChange={(e) => onSetQtdOptativas(Number(e.target.value))}
-              className="bg-transparent font-bold text-[#245A1F] dark:text-[#A9C78B] outline-none cursor-pointer disabled:opacity-60"
+              className="bg-transparent font-bold text-[var(--accent-text)] dark:text-[var(--accent-text)] outline-none cursor-pointer disabled:opacity-60"
             >
               {[5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
                 <option key={n} value={n}>
@@ -877,7 +877,7 @@ export const FilaOptativasTab: React.FC<{
             disabled={!canRotate || matchedBatchCount === 0}
             onClick={() => onValidarGirarFila()}
             title="Valida todos os docentes que ministraram optativa na Grade deste semestre e os move para o fim da fila"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4A017] bg-[#FBF4DB] hover:bg-[#F4E4AD] disabled:opacity-50 disabled:cursor-not-allowed text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--gold)] bg-[var(--gold-soft)] hover:bg-[#F4E4AD] disabled:opacity-50 disabled:cursor-not-allowed text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
           >
             <span>Validar Grade &amp; Girar Fila ({matchedBatchCount})</span>
           </button>
@@ -912,7 +912,7 @@ export const FilaOptativasTab: React.FC<{
             type="button"
             disabled={!canRotate}
             onClick={onOpenCriteriosModal}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] disabled:opacity-50 disabled:cursor-not-allowed text-white px-3.5 py-2 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] disabled:opacity-50 disabled:cursor-not-allowed text-white px-3.5 py-2 text-xs font-semibold cursor-pointer"
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>Ler / Editar Critérios ({activeCriteriaCount})</span>
@@ -928,7 +928,7 @@ export const FilaOptativasTab: React.FC<{
 
       <div className="max-h-[65vh] overflow-auto">
         <table className="w-full border-collapse text-left text-xs tabular-nums min-w-[920px]">
-          <thead className="sticky top-0 z-20 bg-[#245A1F] text-white">
+          <thead className="sticky top-0 z-20 bg-[var(--brand)] text-white">
             <tr>
               <th className="py-3 px-3 w-16">
                 <button
@@ -973,7 +973,7 @@ export const FilaOptativasTab: React.FC<{
                   key={item.id}
                   className={
                     dentroDasVagas
-                      ? 'bg-[#EBF0E8]/45 dark:bg-[#245A1F]/15 hover:bg-[#EBF0E8]/75'
+                      ? 'bg-[var(--brand-soft)]/45 dark:bg-[var(--brand)]/15 hover:bg-[var(--brand-soft)]/75'
                       : 'hover:bg-[var(--paper-0)]/60'
                   }
                 >
@@ -983,7 +983,7 @@ export const FilaOptativasTab: React.FC<{
                       <span
                         className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
                           dentroDasVagas
-                            ? 'bg-[#245A1F] text-white'
+                            ? 'bg-[var(--brand)] text-white'
                             : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                         }`}
                       >
@@ -1020,7 +1020,7 @@ export const FilaOptativasTab: React.FC<{
                       />
                       <div className="flex flex-wrap gap-1">
                         {matchedAloc ? (
-                          <span className="inline-flex rounded bg-[#FBF4DB] border border-[#D4A017] text-[#111D13] px-2 py-0.5 text-[11px] font-semibold">
+                          <span className="inline-flex rounded bg-[var(--gold-soft)] border border-[var(--gold)] text-[#111D13] px-2 py-0.5 text-[11px] font-semibold">
                             Confirmada na Grade: {matchedAloc.disciplinaCodigo} ({matchedAloc.turma})
                           </span>
                         ) : (
@@ -1029,7 +1029,7 @@ export const FilaOptativasTab: React.FC<{
                           </span>
                         )}
                         {sinalMapa && (
-                          <span className="inline-flex rounded bg-[#EBF0E8] text-[#245A1F] dark:bg-[#245A1F]/40 dark:text-[#A9C78B] px-2 py-0.5 text-[11px] font-semibold">
+                          <span className="inline-flex rounded bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand)]/40 dark:text-[var(--accent-text)] px-2 py-0.5 text-[11px] font-semibold">
                             {sinalMapa}
                           </span>
                         )}
@@ -1043,7 +1043,7 @@ export const FilaOptativasTab: React.FC<{
                         disabled={!canRotate}
                         onClick={() => onValidarGirarFila(item.id)}
                         title="Validar entrada na Grade e mover para o final da fila"
-                        className="px-2 py-1.5 rounded border border-[#D4A017] bg-[#FBF4DB] hover:bg-[#F4E4AD] disabled:opacity-45 disabled:cursor-not-allowed text-[#111D13] text-[11px] font-semibold cursor-pointer"
+                        className="px-2 py-1.5 rounded border border-[var(--gold)] bg-[var(--gold-soft)] hover:bg-[#F4E4AD] disabled:opacity-45 disabled:cursor-not-allowed text-[#111D13] text-[11px] font-semibold cursor-pointer"
                       >
                         Validar &amp; Fim
                       </button>
@@ -1134,7 +1134,7 @@ export const ProjecaoPendenciasTab: React.FC<{
               <button
                 type="button"
                 onClick={() => onAggregateLacunas('2026.2', semestre)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#245A1F] text-[#245A1F] dark:text-[#A9C78B] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--paper-0)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--brand)] text-[var(--accent-text)] dark:text-[var(--accent-text)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--paper-0)] cursor-pointer"
               >
                 <GitMerge className="w-3.5 h-3.5" />
                 <span>Agregar Lacunas de 2026.2</span>
@@ -1151,7 +1151,7 @@ export const ProjecaoPendenciasTab: React.FC<{
           <button
             type="button"
             onClick={onToggleSemestreConfirmado}
-            className="rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+            className="rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
           >
             {statusSem === 'rascunho' ? 'Confirmar Grade Semestral' : 'Reabrir como Rascunho'}
           </button>
@@ -1235,10 +1235,10 @@ export const ProjecaoPendenciasTab: React.FC<{
                       <span
                         className={
                           st.status === 'segunda-turma'
-                            ? 'text-[#B45309] dark:text-[#F4CB56]'
+                            ? 'text-[#B45309] dark:text-[var(--gold-ink)]'
                             : st.status === 'atencao'
                             ? 'text-blue-700 dark:text-blue-300'
-                            : 'text-[#245A1F] dark:text-[#A9C78B]'
+                            : 'text-[var(--accent-text)] dark:text-[var(--accent-text)]'
                         }
                       >
                         {st.mensagem}
@@ -1262,7 +1262,7 @@ export const ProjecaoPendenciasTab: React.FC<{
           {conflicts.conflitosSala.length === 0 &&
           conflicts.conflitosDocente.length === 0 &&
           conflicts.conflitosPeriodo.length === 0 ? (
-            <p className="text-xs text-[#245A1F] dark:text-[#A9C78B]">
+            <p className="text-xs text-[var(--accent-text)] dark:text-[var(--accent-text)]">
               Nenhum choque de sala, docente ou período obrigatório detectado em {semestre}.
             </p>
           ) : (

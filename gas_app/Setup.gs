@@ -1,13 +1,11 @@
-/**
- * ============================================================================
- * Setup.gs — Provisionamento Automático & Schema dos 12 Bancos de Dados (V8)
- * Departamento de Serviço Social de Niterói (SSN / ESS / UFF)
- * ----------------------------------------------------------------------------
- * Execute `inicializarBancosDeDados()` uma única vez no editor do Apps Script
- * ou via menu `🏛️ Departamento SSN (12 Bancos)` para criar, formatar, validar
- * e popular de forma idempotente todas as 12 abas estruturadas.
- * ============================================================================
- */
+// ============================================================================
+// Setup.gs — Provisionamento Automático & Schema dos 12 Bancos de Dados (V8)
+// Departamento de Serviço Social de Niterói (SSN / ESS / UFF)
+// ----------------------------------------------------------------------------
+// Execute `inicializarBancosDeDados()` uma única vez no editor do Apps Script
+// ou via menu `🏛️ Departamento SSN (12 Bancos)` para criar, formatar, validar
+// e popular de forma idempotente todas as 12 abas estruturadas.
+// ============================================================================
 
 var SSN_BOOTSTRAP_CONFIG = {
   MASTER_SHEET_ID: '', // Vazio = usa automaticamente a planilha vinculada (getActiveSpreadsheet)
@@ -17,10 +15,10 @@ var SSN_BOOTSTRAP_CONFIG = {
   BANCA_ALLOWED_COUNTS: [3, 5],
   ADMIN_EMAILS: [
     'ssn.ess@id.uff.br',
-    'marcomarques@id.uff.br',
-    'sandravaz@id.uff.br',
-    'servidor1.ssn@id.uff.br',
-    'servidor2.ssn@id.uff.br'
+    'fabio.simas@id.uff.br',
+    'andrea.vale@id.uff.br',
+    'robson.silva@id.uff.br',
+    'larissa.pereira@id.uff.br'
   ],
   APPS_SCRIPT_DEFAULTS: {
     'AS-01': 'https://script.google.com/macros/s/AKfycbz480BkE8YNXIRKhUxm0VmKl7Rf5mtpxrZxgKCeR4U8_pNd-DyQRxSSbG9-CesxMHA/exec',
@@ -334,12 +332,13 @@ function inicializarBancosDeDados() {
       step = 'validacao_' + spec.tabName;
       try {
         var enums = spec.enums || [];
-        var maxRows = Math.min(300, Math.max(10, sh.getMaxRows() - 1));
+        var maxRows = Math.min(1000, Math.max(10, sh.getMaxRows() - 1));
         for (var e = 0; e < enums.length; e++) {
           var dv = enums[e];
           var rule = SpreadsheetApp.newDataValidation()
             .requireValueInList(dv.values, true)
             .setAllowInvalid(true)
+            .setHelpText('Valores permitidos: ' + dv.values.join(', '))
             .build();
           sh.getRange(2, dv.col, maxRows, 1).setDataValidation(rule);
         }
@@ -361,12 +360,14 @@ function inicializarBancosDeDados() {
           }
         });
       }
-    } catch (cleanErr) {}
+    } catch (cleanErr) {
+      Logger.log('Aviso ao limpar aba padrão vazia: ' + cleanErr);
+    }
 
     step = 'flush_final';
     SpreadsheetApp.flush();
     if (typeof invalidateBootCache_ === 'function') {
-      try { invalidateBootCache_(); } catch (cacheErr) {}
+      try { invalidateBootCache_(); } catch (cacheErr) { Logger.log('Aviso invalidateBootCache_: ' + cacheErr); }
     }
 
     var result = {
@@ -526,16 +527,16 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['AL-02', 'ana carolina vazquez', 'Ana Carolina Brandão Vazquez'],
       ['AL-03', 'carol brandao vazquez', 'Ana Carolina Brandão Vazquez'],
       ['AL-04', 'lenaua de vasconcelos costa lobato', 'Lenaura de Vasconcelos Costa Lobato'],
-      ['AL-05', 'jaqueline botelho', 'Jacqueline Aline Botelho Lima Barboza'],
-      ['AL-06', 'jacqueline botelho', 'Jacqueline Aline Botelho Lima Barboza'],
-      ['AL-07', 'jacqueline aline botelho lima', 'Jacqueline Aline Botelho Lima Barboza'],
-      ['AL-08', 'luzia galaxe', 'Luzia Helena Galaxe de Lima Tavares'],
-      ['AL-09', 'luzia helena galaxe de lima', 'Luzia Helena Galaxe de Lima Tavares'],
-      ['AL-10', 'katia lima', 'Kátia Regina de Souza Lima'],
-      ['AL-11', 'fabio simas', 'Fábio do Nascimento Simas'],
-      ['AL-12', 'monica senna', 'Mônica de Castro Maia Senna'],
+      ['AL-05', 'jaqueline botelho', 'Jacqueline Aline Botelho Lima'],
+      ['AL-06', 'jacqueline botelho', 'Jacqueline Aline Botelho Lima'],
+      ['AL-07', 'jacqueline aline botelho lima barboza', 'Jacqueline Aline Botelho Lima'],
+      ['AL-08', 'luzia galaxe', 'Luzia Helena Galaxe de Lima'],
+      ['AL-09', 'luzia helena galaxe de lima tavares', 'Luzia Helena Galaxe de Lima'],
+      ['AL-10', 'katia lima', 'Katia Regina de Souza Lima'],
+      ['AL-11', 'fabio simas', 'Fabio do Nascimento Simas'],
+      ['AL-12', 'monica senna', 'Monica de Castro Maia Senna'],
       ['AL-13', 'henrique rozendo', 'Francisco Henrique da Costa Rozendo'],
-      ['AL-14', 'cesar caldeira', 'Antônio César Pimentel Caldeira'],
+      ['AL-14', 'cesar caldeira', 'Antonio Cesar Pimentel Caldeira'],
       ['AL-15', 'ethiene santos', 'Ethiene da Purificação dos Anjos Santos'],
       ['AL-16', 'ana cristina', 'Ana Cristina Oliveira de Oliveira'],
       ['AL-17', 'tatiana reis', 'Tatiana Rangel Reis'],
@@ -543,7 +544,9 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['AL-19', 'gleyce figueiredo', 'Gleyce Figueiredo de Lima'],
       ['AL-20', 'aurea dias', 'Áurea Cristina Santos Dias'],
       ['AL-21', 'julia de paula', 'Júlia Aparecida Soares de Paula'],
-      ['AL-22', 'luiz marcos', 'Luiz Marcos de Lima Jorge']
+      ['AL-22', 'luiz marcos', 'Luiz Marcos de Lima Jorge'],
+      ['AL-23', 'carolina gilaberte', 'Carolina Gilaberte Barbosa de Oliveira'],
+      ['AL-24', 'robson roberto', 'Robson Roberto Da Silva']
     ];
     aliases.forEach(function (a) {
       rows01.push([a[0], 'ALIAS_DOCENTE', a[1], a[2], 'canonical', '', '', '', '', '', 'NAO', now, now]);
@@ -554,7 +557,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
     writeSeedIfEmpty_(ss, 'DB01', rows01);
   }
 
-  // DB02_Cadastros_Mestres (54 Docentes Oficiais: 52 efetivos + 2 substitutos; SIAPE restrito a extra_json)
+  // DB02_Cadastros_Mestres (56 Docentes da Lista Canônica Oficial; SIAPE restrito a extra_json)
   var sh02 = ss.getSheetByName('DB02_Cadastros_Mestres');
   if (sh02 && sh02.getLastRow() <= 1) {
     var docsSeed = [
@@ -567,7 +570,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['DOC-007', 'André Augusto Pereira Brandão', 'efetivo', 'coordenacao', 'Cargo na PROEX', 'SIM', '', '', '310616'],
       ['DOC-008', 'Andréa Araújo do Vale', 'efetivo', 'coordenacao', 'Coord. Curso', 'SIM', '', '', '2916133'],
       ['DOC-009', 'Ângela Magalhães Vasconcelos', 'efetivo', 'coordenacao', 'Vice-coord. Prog. GCUB Palestina', 'SIM', '', '', '311521'],
-      ['DOC-010', 'Antônio César Pimentel Caldeira', 'efetivo', 'nenhum', '', 'SIM', '', '', '6310531'],
+      ['DOC-010', 'Antonio Cesar Pimentel Caldeira', 'efetivo', 'nenhum', '', 'SIM', '', '', '6310531'],
       ['DOC-011', 'Ariana Kelly dos Santos', 'efetivo', 'nenhum', '', 'SIM', '', '', '1213036'],
       ['DOC-012', 'Áurea Cristina Santos Dias', 'efetivo', 'nenhum', '', 'SIM', '', '', '2730561'],
       ['DOC-013', 'Camila Carduz Rocha', 'efetivo', 'nenhum', '', 'SIM', '', '', '2908691'],
@@ -576,19 +579,19 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['DOC-016', 'Eblin Joseph Farage', 'efetivo', 'direcao', 'Direção da ESS', 'SIM', '', '', '1566746'],
       ['DOC-017', 'Eliane Martins de Souza Guimarães', 'efetivo', 'nenhum', '', 'SIM', '', '', '1060987'],
       ['DOC-018', 'Emilie Faedo Della Giustina', 'efetivo', 'direcao', 'Vice-direção da ESS', 'SIM', '', '', '3061562'],
-      ['DOC-019', 'Fábio do Nascimento Simas', 'efetivo', 'nenhum', '', 'SIM', '', '', '2227715'],
+      ['DOC-019', 'Fabio do Nascimento Simas', 'efetivo', 'nenhum', '', 'SIM', '', '', '2227715'],
       ['DOC-020', 'Francine Helfreich Coutinho dos Santos', 'efetivo', 'nenhum', '', 'SIM', '', '', '2546766'],
       ['DOC-021', 'Francisco Henrique da Costa Rozendo', 'efetivo', 'nenhum', '', 'SIM', '', '', '1694859'],
       ['DOC-022', 'Gleyce Figueiredo de Lima', 'efetivo', 'nenhum', '', 'SIM', '', '', '2581053'],
       ['DOC-023', 'Gustavo França Gomes', 'efetivo', 'nenhum', '', 'SIM', '', '', '2058575'],
-      ['DOC-024', 'Jacqueline Aline Botelho Lima Barboza', 'efetivo', 'nenhum', '', 'SIM', '', '', '1898061'],
+      ['DOC-024', 'Jacqueline Aline Botelho Lima', 'efetivo', 'nenhum', '', 'SIM', '', '', '1898061'],
       ['DOC-025', 'Janaína Albuquerque de Camargo', 'efetivo', 'nenhum', '', 'SIM', '', '', '1866419'],
       ['DOC-026', 'Javier Blank', 'efetivo', 'nenhum', '', 'SIM', '', '', '2884477'],
       ['DOC-027', 'João Bosco Hora Gois', 'efetivo', 'coordenacao', 'Coord. Pós-graduação', 'SIM', '', '', '311151'],
       ['DOC-028', 'Júlia Aparecida Soares de Paula', 'efetivo', 'nenhum', '', 'SIM', '', '', '2240338'],
       ['DOC-029', 'Juliano Zancanelo Rezende', 'efetivo', 'nenhum', '', 'SIM', '', '', '1170813'],
       ['DOC-030', 'Jussara Francisca de Assis dos Santos', 'efetivo', 'coordenacao', 'Coord. Estágio', 'SIM', '', '', '3149300'],
-      ['DOC-031', 'Kátia Regina de Souza Lima', 'efetivo', 'nenhum', '', 'SIM', '', '', '311332'],
+      ['DOC-031', 'Katia Regina de Souza Lima', 'efetivo', 'nenhum', '', 'SIM', '', '', '311332'],
       ['DOC-032', 'Larissa Dahmer Pereira', 'efetivo', 'direcao', 'Direção da ESS', 'SIM', '', '', '2358597'],
       ['DOC-033', 'Lenaura de Vasconcelos Costa Lobato', 'efetivo', 'nenhum', '', 'SIM', '', '', '1109970'],
       ['DOC-034', 'Letícia Batista da Silva', 'efetivo', 'nenhum', '', 'SIM', '', '', '1533951'],
@@ -596,13 +599,13 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['DOC-036', 'Lúcia Maria da Silva Soares', 'efetivo', 'nenhum', '', 'SIM', '', '', '1329962'],
       ['DOC-037', 'Lucília Carvalho da Silva', 'efetivo', 'nenhum', '', 'SIM', '', '', '2570491'],
       ['DOC-038', 'Luiz Marcos de Lima Jorge', 'efetivo', 'nenhum', '', 'SIM', '', '', '1213723'],
-      ['DOC-039', 'Luzia Helena Galaxe de Lima Tavares', 'efetivo', 'nenhum', '', 'SIM', '', '', '302920'],
+      ['DOC-039', 'Luzia Helena Galaxe de Lima', 'efetivo', 'nenhum', '', 'SIM', '', '', '302920'],
       ['DOC-040', 'Marco Marques Pestana de Aguiar Guedes', 'efetivo', 'chefia', 'Chefe de Departamento', 'SIM', '', '', '1747952'],
       ['DOC-041', 'Maria Cristina Paulo Rodrigues', 'efetivo', 'nenhum', '', 'SIM', '', '', '2215485'],
-      ['DOC-042', 'Mônica de Castro Maia Senna', 'efetivo', 'coordenacao', 'Vice-coord. Pós-graduação', 'SIM', '', '', '988956'],
+      ['DOC-042', 'Monica de Castro Maia Senna', 'efetivo', 'coordenacao', 'Vice-coord. Pós-graduação', 'SIM', '', '', '988956'],
       ['DOC-043', 'Paula dos Santos Kropf', 'efetivo', 'coordenacao', 'Coord. Extensão', 'SIM', '', '', '1394700'],
       ['DOC-044', 'Priscila Keiko Cossual Sakurada', 'efetivo', 'nenhum', '', 'SIM', '', '', '1135161'],
-      ['DOC-045', 'Robson Roberto da Silva', 'efetivo', 'coordenacao', 'Vice-coord. Curso', 'SIM', '', '', '1212729'],
+      ['DOC-045', 'Robson Roberto Da Silva', 'efetivo', 'coordenacao', 'Vice-coord. Curso', 'SIM', '', '', '1212729'],
       ['DOC-046', 'Rodrigo Silva Lima', 'efetivo', 'nenhum', '', 'SIM', '', '', '3534321'],
       ['DOC-047', 'Sandra Regina Vaz da Silva', 'efetivo', 'chefia', 'Subchefe de Departamento', 'SIM', '', '', '2251217'],
       ['DOC-048', 'Sulamita Bezerra de Lima', 'efetivo', 'nenhum', '', 'SIM', '', '', '311423'],
@@ -610,8 +613,10 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['DOC-050', 'Tatiana Dahmer Pereira', 'efetivo', 'nenhum', '', 'SIM', '', '', '1168050'],
       ['DOC-051', 'Tatiana Rangel Reis', 'efetivo', 'nenhum', '', 'SIM', '', '', '2052575'],
       ['DOC-052', 'Valéria Rosa Bicudo', 'efetivo', 'nenhum', '', 'SIM', '', '', '1341878'],
+      ['DOC-053', 'Ivan Ducatti', 'efetivo', 'nenhum', '', 'NAO', '01.11.2026', 'Aposentadoria / Desligamento', ''],
       ['SUB-001', 'Ana Carolina Brandão Vazquez', 'substituto', 'nenhum', '', 'SIM', '', '', '1209675'],
-      ['SUB-002', 'Ethiene da Purificação dos Anjos Santos', 'substituto', 'nenhum', '', 'SIM', '', '', '3549339']
+      ['SUB-002', 'Ethiene da Purificação dos Anjos Santos', 'substituto', 'nenhum', '', 'SIM', '', '', '3549339'],
+      ['SUB-003', 'Carolina Gilaberte Barbosa de Oliveira', 'substituto', 'nenhum', '', 'SIM', '', '', '']
     ];
     var rows02 = [];
     docsSeed.forEach(function (d) {
@@ -703,13 +708,13 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
   if (sh03 && sh03.getLastRow() <= 1) {
     var rows03 = [
       // 1P Noite
-      ['AL-271-01', 'ALOCACAO', '2027.1', 'DOC-031', 'Kátia Regina de Souza Lima', 'SSN00321', 'Universidade e Produção do Conhecimento', 'K1', 'Qui', '18-22', 'Noite', '4', '', 55, 1, '', '', 'NAO', '1N', '', now, now],
+      ['AL-271-01', 'ALOCACAO', '2027.1', 'DOC-031', 'Katia Regina de Souza Lima', 'SSN00321', 'Universidade e Produção do Conhecimento', 'K1', 'Qui', '18-22', 'Noite', '4', '', 55, 1, '', '', 'NAO', '1N', '', now, now],
       ['AL-271-02', 'ALOCACAO', '2027.1', 'DOC-003', 'Adrianyce Angélica Silva de Sousa', 'SSN00298', 'Introdução ao Serviço Social-A', 'A2', 'Ter', '18-22', 'Noite', '4', '', 55, 1, '', '', 'NAO', '1N', '', now, now],
       ['AL-271-03', 'ALOCACAO', '2027.1', 'DOC-038', 'Luiz Marcos de Lima Jorge', 'SSN00299', 'Introdução aos Estudos Filosóficos - A', 'L0', 'Sex', '18-22', 'Noite', '4', '', 55, 1, '', '', 'NAO', '1N', '', now, now],
       ['AL-271-04', 'ALOCACAO', '2027.1', '', 'Externo (Bloco O)', 'GHT00365', 'História (Externa)', 'EXT', 'Seg', '18-22', 'Noite', '4', '', 55, 1, '', '', 'NAO', '1N', 'Bloco O', now, now],
       ['AL-271-05', 'ALOCACAO', '2027.1', '', 'Externo (Bloco O)', 'GSO00247', 'Sociologia (Externa)', 'EXT', 'Qua', '18-22', 'Noite', '4', '', 55, 1, '', '', 'NAO', '1N', 'Bloco O', now, now],
       // 2P Tarde
-      ['AL-271-06', 'ALOCACAO', '2027.1', 'DOC-039', 'Luzia Helena Galaxe de Lima Tavares', 'SSN00291', 'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social I-A', 'L8', 'Qui', '14-18', 'Tarde', '4', '', 50, 1, '', '', 'NAO', '2V', '', now, now],
+      ['AL-271-06', 'ALOCACAO', '2027.1', 'DOC-039', 'Luzia Helena Galaxe de Lima', 'SSN00291', 'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social I-A', 'L8', 'Qui', '14-18', 'Tarde', '4', '', 50, 1, '', '', 'NAO', '2V', '', now, now],
       ['AL-271-07', 'ALOCACAO', '2027.1', 'DOC-020', 'Francine Helfreich Coutinho dos Santos', 'SSN00296', 'Introdução à Crítica da Economia Política', 'F2', 'Seg', '14-18', 'Tarde', '4', '', 50, 1, '', '', 'NAO', '2V', '', now, now],
       ['AL-271-08', 'ALOCACAO', '2027.1', '', '(a definir)', 'SSN00320', 'Teoria Política', 'VAG', 'Qua', '14-18', 'Tarde', '4', '', 50, 1, '', '', 'NAO', '2V', '', now, now],
       ['AL-271-09', 'ALOCACAO', '2027.1', '', 'Externo (Bloco N)', 'GSI00253', 'Disciplina Externa (Bloco N)', 'EXT', 'Ter', '14-18', 'Tarde', '4', '', 50, 1, '', '', 'NAO', '2V', 'Bloco N', now, now],
@@ -737,7 +742,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['AL-271-26', 'ALOCACAO', '2027.1', 'DOC-008', 'Andréa Araújo do Vale', 'SSN00311', 'Pensamento Social II - A', 'A7', 'Qui', '18-22', 'Noite', '4', '', 52, 1, '', '', 'NAO', '4N', '', now, now],
       ['AL-271-27', 'ALOCACAO', '2027.1', 'SUB-001', 'Ana Carolina Brandão Vazquez', 'SSN00293', 'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social III-A', 'S1', 'Ter', '18-22', 'Noite', '4', '', 52, 1, '', '', 'NAO', '4N', '', now, now],
       ['AL-271-28', 'ALOCACAO', '2027.1', 'DOC-013', 'Camila Carduz Rocha', 'SSN00315', 'Relações Sociais de Gênero, Questão Social e Serviço Social', 'C1', 'Qua', '18-22', 'Noite', '4', '', 52, 1, '', '', 'NAO', '4N', '', now, now],
-      ['AL-271-29', 'ALOCACAO', '2027.1', 'DOC-024', 'Jacqueline Aline Botelho Lima Barboza', 'SSN00313', 'Questão Étnico-Racial no Brasil e Serviço Social', 'J3', 'Seg', '18-22', 'Noite', '4', '', 52, 1, '', '', 'NAO', '4N', '', now, now],
+      ['AL-271-29', 'ALOCACAO', '2027.1', 'DOC-024', 'Jacqueline Aline Botelho Lima', 'SSN00313', 'Questão Étnico-Racial no Brasil e Serviço Social', 'J3', 'Seg', '18-22', 'Noite', '4', '', 52, 1, '', '', 'NAO', '4N', '', now, now],
       // 5P Noite
       ['AL-271-30', 'ALOCACAO', '2027.1', 'SUB-002', 'Ethiene da Purificação dos Anjos Santos', 'SSN00308', 'Planejamento Social e Serviço Social', 'E2', 'Ter', '18-22', 'Noite', '4', '', 50, 1, '', '', 'NAO', '5N', '', now, now],
       ['AL-271-31', 'ALOCACAO', '2027.1', 'DOC-034', 'Letícia Batista da Silva', 'SSN00316', 'Serviço Social e os Espaços Sócio-Ocupacionais', 'L3', 'Sex', '18-22', 'Noite', '4', '', 50, 1, '', '', 'NAO', '5N', '', now, now],
@@ -759,7 +764,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['AL-271-45', 'ALOCACAO', '2027.1', 'SUB-002', 'Ethiene da Purificação dos Anjos Santos', 'SSN00289', 'Famílias, Políticas Sociais e Serviço Social no Brasil', 'E2', 'Qua', '18-22', 'Noite', '4', '', 50, 1, '', '', 'NAO', '6N', '', now, now],
       // 7P Tarde
       ['AL-271-46', 'ALOCACAO', '2027.1', 'DOC-029', 'Juliano Zancanelo Rezende', 'SSN00300', 'Movimentos Sociais e Serviço Social', 'J4', 'Seg', '14-18', 'Tarde', '4', '', 45, 1, '', '', 'NAO', '7V', '', now, now],
-      ['AL-271-47', 'ALOCACAO', '2027.1', 'DOC-019', 'Fábio do Nascimento Simas', 'SSN00318', 'Supervisão Acadêmica de Estágio II - A', 'F1', 'Ter', '14-18', 'Tarde', '4', '', 15, 1, '', '', 'NAO', '7V', 'm15', now, now],
+      ['AL-271-47', 'ALOCACAO', '2027.1', 'DOC-019', 'Fabio do Nascimento Simas', 'SSN00318', 'Supervisão Acadêmica de Estágio II - A', 'F1', 'Ter', '14-18', 'Tarde', '4', '', 15, 1, '', '', 'NAO', '7V', 'm15', now, now],
       ['AL-271-48', 'ALOCACAO', '2027.1', 'DOC-017', 'Eliane Martins de Souza Guimarães', 'SSN00302', 'Oficina Teórico-Prática do Serviço Social II-A', 'E3', 'Qua', '14-18', 'Tarde', '4', '', 30, 1, '', '', 'NAO', '7V', 'm30', now, now],
       ['AL-271-49', 'ALOCACAO', '2027.1', '', 'Ivan Ducatti [Revisar: histórico/aposentado]', 'SSN00314', 'Questão Urbana, Agrária e Ambiental', 'I1', 'Qui', '14-18', 'Tarde', '4', '', 45, 1, '', '', 'NAO', '7V', '', now, now],
       // 7P Noite
@@ -789,12 +794,12 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['AL-271-OP03', 'ALOCACAO', '2027.1', 'DOC-038', 'Luiz Marcos de Lima Jorge', 'SSN00280', 'Serviço Social, Capitalismo e Religião', 'L0', 'Ter', '14-18', 'Tarde', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Vida Social', now, now],
       ['AL-271-OP04', 'ALOCACAO', '2027.1', 'DOC-052', 'Valéria Rosa Bicudo', 'SSN00280', 'Transformações no mundo do trabalho, saúde do trabalhador e da trabalhadora e Serviço Social', 'V1', 'Sex', '14-18', 'Tarde', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Vida Social', now, now],
       ['AL-271-OP05', 'ALOCACAO', '2027.1', 'DOC-013', 'Camila Carduz Rocha', 'SSN00282', 'Fome capitalista, reprodução social e lutas na Nossa América', 'C1', 'Qui', '14-18', 'Tarde', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Políticas Sociais', now, now],
-      ['AL-271-OP06', 'ALOCACAO', '2027.1', 'DOC-031', 'Kátia Regina de Souza Lima', 'SSN00282', 'Diálogos com Florestan Fernandes', 'K1', 'Seg', '18-22', 'Noite', '4', '', 25, 1, '', '', 'SIM', 'OP', 'Políticas Sociais · m25', now, now],
-      ['AL-271-OP07', 'ALOCACAO', '2027.1', 'DOC-019', 'Fábio do Nascimento Simas', 'SSN00280', 'Violência', 'F1', 'Seg', '18-22', 'Noite', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Vida Social', now, now],
+      ['AL-271-OP06', 'ALOCACAO', '2027.1', 'DOC-031', 'Katia Regina de Souza Lima', 'SSN00282', 'Diálogos com Florestan Fernandes', 'K1', 'Seg', '18-22', 'Noite', '4', '', 25, 1, '', '', 'SIM', 'OP', 'Políticas Sociais · m25', now, now],
+      ['AL-271-OP07', 'ALOCACAO', '2027.1', 'DOC-019', 'Fabio do Nascimento Simas', 'SSN00280', 'Violência', 'F1', 'Seg', '18-22', 'Noite', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Vida Social', now, now],
       ['AL-271-OP08', 'ALOCACAO', '2027.1', 'DOC-044', 'Priscila Keiko Cossual Sakurada', 'SSN00281', 'Serviço social e razão miserável', 'P2', 'Ter', '18-22', 'Noite', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Fundamentos', now, now],
-      ['AL-271-OP09', 'ALOCACAO', '2027.1', 'DOC-024', 'Jacqueline Aline Botelho Lima Barboza', 'SSN00280', 'A questão indígena no Brasil', 'J3', 'Qua', '18-22', 'Noite', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Vida Social', now, now],
+      ['AL-271-OP09', 'ALOCACAO', '2027.1', 'DOC-024', 'Jacqueline Aline Botelho Lima', 'SSN00280', 'A questão indígena no Brasil', 'J3', 'Qua', '18-22', 'Noite', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Vida Social', now, now],
       ['AL-271-OP10', 'ALOCACAO', '2027.1', 'DOC-022', 'Gleyce Figueiredo de Lima', 'SSN00282', 'Serviço Social e educação', 'G1', 'Qui', '18-22', 'Noite', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Políticas Sociais', now, now],
-      ['AL-271-OP11', 'ALOCACAO', '2027.1', 'DOC-039', 'Luzia Helena Galaxe de Lima Tavares', 'SSN00282', 'Previdência social', 'L8', 'Sex', '18-22', 'Noite', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Políticas Sociais', now, now],
+      ['AL-271-OP11', 'ALOCACAO', '2027.1', 'DOC-039', 'Luzia Helena Galaxe de Lima', 'SSN00282', 'Previdência social', 'L8', 'Sex', '18-22', 'Noite', '4', '', 40, 1, '', '', 'SIM', 'OP', 'Políticas Sociais', now, now],
       // Projeções vivas
       ['PRJ-01', 'PROJECAO', '2027.1', '', '', 'SSN00298', 'Introdução ao Serviço Social-A', '', '', '', 'Noite', '4', '', 72, 1, localizeFormula_('=ROUND(N79/MAX(1,O79),0)', locale), localizeFormula_('=IF(P79>65,"CRITICO >65/TURMA",IF(P79>=60,"ATENCAO >=60","OK"))', locale), 'NAO', '1N', '', now, now],
       ['PRJ-02', 'PROJECAO', '2027.1', '', '', 'SSN00321', 'Universidade e Produção do Conhecimento', '', '', '', 'Tarde', '4', '', 61, 1, localizeFormula_('=ROUND(N80/MAX(1,O80),0)', locale), localizeFormula_('=IF(P80>65,"CRITICO >65/TURMA",IF(P80>=60,"ATENCAO >=60","OK"))', locale), 'NAO', '1V', '', now, now]
@@ -824,7 +829,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
   if (sh05 && sh05.getLastRow() <= 1) {
     var rows05 = [
       ['RESP-01', 'RESPOSTA_FORM', '2026.2', 'DOC-042', 'Monica de Castro Maia Senna', 'monicasenna@id.uff.br', 'formulario-publico', 'NAO', '', 'Vice-coord. Pós-graduação', 'Vice-coordenação Pós', '', 'Não', '', JSON.stringify(['Qua']), JSON.stringify([{ codigo: 'SSN00308', nome: 'Planejamento Social e Serviço Social', turno: 'Noite', diaPreferido: 'Qua', horarioPreferido: '18:00–22:00' }]), 'NAO', '{}', JSON.stringify({ vagas: '2', grad: 2, pos: 5, temas: 'Proteção Social; Assistência Social; Território' }), '{}', JSON.stringify({ modalidade: 'Grupo / Núcleo', titulo: 'Políticas de Proteção Social e Território', bolsistasQtd: '3+', bolsistasNomes: 'Beatriz Lima, João Mendes, Carla Dias', naoBolsistasQtd: '2' }), JSON.stringify({ titulo: 'Fórum Metropolitano de Assistência Social', tipo: 'Projeto', coordenacao: ['Monica de Castro Maia Senna', 'Paula dos Santos Kropf'], periodo: '2026', bolsistasQtd: '1' }), '', 'Vice-coordenação de Pós-graduação (limite 8h).', '2026-11-24T10:15:00Z', now, now],
-      ['RESP-02', 'RESPOSTA_FORM', '2026.2', 'DOC-004', 'Ana Cristina Oliveira de Oliveira', 'anacristina@id.uff.br', 'formulario-publico', 'NAO', '', 'Nenhum', '', '', 'Não', '', JSON.stringify(['Seg', 'Sex']), JSON.stringify([{ codigo: 'SSN00306', nome: 'Pensamento Social I-A', turno: 'Noite', diaPreferido: 'Sex', horarioPreferido: '18:00–22:00' }, { codigo: 'SSN00315', nome: 'Relações Sociais de Gênero, Questão Social e Serviço Social', turno: 'Noite', diaPreferido: 'Seg', horarioPreferido: '18:00–22:00' }]), 'NAO', '{}', JSON.stringify({ vagas: '2', grad: 2, pos: 3, temas: 'Gênero; Movimentos Sociais; Políticas Públicas' }), '{}', JSON.stringify({ modalidade: 'Grupo / Núcleo', titulo: 'Núcleo de Estudos sobre Questão Social e Gênero', bolsistasQtd: '2', bolsistasNomes: 'Mariana Souza, Lucas Ferreira', naoBolsistasQtd: '1' }), JSON.stringify({ titulo: 'Observatório Social e Cidadania de Niterói', tipo: 'Programa', coordenacao: ['Ana Cristina Oliveira de Oliveira', 'Robson Roberto da Silva'], periodo: '2025–2027', bolsistasQtd: '2' }), 'Priorizar salas noturnas com datashow HDMI.', 'Preferência por salas com datashow fixo.', '2026-11-20T14:22:00Z', now, now],
+      ['RESP-02', 'RESPOSTA_FORM', '2026.2', 'DOC-004', 'Ana Cristina Oliveira de Oliveira', 'anacristina@id.uff.br', 'formulario-publico', 'NAO', '', 'Nenhum', '', '', 'Não', '', JSON.stringify(['Seg', 'Sex']), JSON.stringify([{ codigo: 'SSN00306', nome: 'Pensamento Social I-A', turno: 'Noite', diaPreferido: 'Sex', horarioPreferido: '18:00–22:00' }, { codigo: 'SSN00315', nome: 'Relações Sociais de Gênero, Questão Social e Serviço Social', turno: 'Noite', diaPreferido: 'Seg', horarioPreferido: '18:00–22:00' }]), 'NAO', '{}', JSON.stringify({ vagas: '2', grad: 2, pos: 3, temas: 'Gênero; Movimentos Sociais; Políticas Públicas' }), '{}', JSON.stringify({ modalidade: 'Grupo / Núcleo', titulo: 'Núcleo de Estudos sobre Questão Social e Gênero', bolsistasQtd: '2', bolsistasNomes: 'Mariana Souza, Lucas Ferreira', naoBolsistasQtd: '1' }), JSON.stringify({ titulo: 'Observatório Social e Cidadania de Niterói', tipo: 'Programa', coordenacao: ['Ana Cristina Oliveira de Oliveira', 'Robson Roberto Da Silva'], periodo: '2025–2027', bolsistasQtd: '2' }), 'Priorizar salas noturnas com datashow HDMI.', 'Preferência por salas com datashow fixo.', '2026-11-20T14:22:00Z', now, now],
       ['MEN-01', 'ENTREGA_VALIDACAO', '2026.2', 'DOC-042', 'Monica de Castro Maia Senna', '', 'Formulario', 'NAO', '', 'Vice-coord. Pós-graduação', 'Vice-coordenação Pós', '', 'Não', '', '[]', '[]', 'NAO', '{}', '{}', '{}', '{}', '{}', '', '', '2026-11-24', now, now],
       ['MEN-02', 'ENTREGA_VALIDACAO', '2026.2', 'DOC-004', 'Ana Cristina Oliveira de Oliveira', '', 'Formulario', 'NAO', '', 'Não exercendo cargo', '', '', 'Não', '', '[]', '[]', 'NAO', '{}', '{}', '{}', '{}', '{}', '', '', '2026-11-20', now, now],
       ['MEN-03', 'ENTREGA_VALIDACAO', '2026.2', 'DOC-040', 'Marco Marques Pestana de Aguiar Guedes', '', 'Formulario', 'NAO', '', 'Chefe de Departamento', 'Chefia SSN', '', 'Não', '', '[]', '[]', 'NAO', '{}', '{}', '{}', '{}', '{}', '', '', '2026-11-25', now, now]
@@ -844,7 +849,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['MOR-03', 'MAPA_ORIENTACAO', '2026.2', 'Marco Marques Pestana de Aguiar Guedes', '', 'Orientação', '', 'Nenhum', JSON.stringify({ orientandosGraduacao: 3, orientandosPos: 2 }), 'Exercício de chefia departamental e carga plena.', now, now],
       ['MPQ-01', 'MAPA_PESQUISA', '2026.2', 'Ana Cristina Oliveira de Oliveira; Camila Carduz Rocha', 'Núcleo de Estudos sobre Questão Social e Gênero (NEQSG)', 'Grupo / Núcleo', '', 'Sim', JSON.stringify({ pesquisadores: ['Ana Cristina Oliveira de Oliveira', 'Camila Carduz Rocha'], docentesExternos: ['Prof. Heloísa Martins (UERJ)'], tipoBolsa: 'PIBIC/CNPq (2)' }), 'Gênero, Classe, Raça e Políticas de Cuidado', now, now],
       ['MPQ-02', 'MAPA_PESQUISA', '2026.2', 'Monica de Castro Maia Senna; Lenaura de Vasconcelos Costa Lobato', 'Grupo de Pesquisa Políticas de Proteção Social e Território', 'Grupo / Núcleo', '', 'Sim', JSON.stringify({ pesquisadores: ['Monica de Castro Maia Senna', 'Lenaura de Vasconcelos Costa Lobato'], docentesExternos: [], tipoBolsa: 'CNPq / FAPERJ (3+)' }), 'Avaliação de Políticas Sociais, SUAS e Seguridade Social', now, now],
-      ['MEX-01', 'MAPA_EXTENSAO', '2026.2', 'Ana Cristina Oliveira de Oliveira; Robson Roberto da Silva', 'Observatório Social e Cidadania de Niterói', 'Programa', '', 'Sim', JSON.stringify({ coordenacao: ['Ana Cristina Oliveira de Oliveira', 'Robson Roberto da Silva'], tipoBolsa: 'PROEX (2)' }), 'Contínuo (2025–2027)', now, now],
+      ['MEX-01', 'MAPA_EXTENSAO', '2026.2', 'Ana Cristina Oliveira de Oliveira; Robson Roberto Da Silva', 'Observatório Social e Cidadania de Niterói', 'Programa', '', 'Sim', JSON.stringify({ coordenacao: ['Ana Cristina Oliveira de Oliveira', 'Robson Roberto Da Silva'], tipoBolsa: 'PROEX (2)' }), 'Contínuo (2025–2027)', now, now],
       ['MEX-02', 'MAPA_EXTENSAO', '2026.2', 'Monica de Castro Maia Senna; Paula dos Santos Kropf', 'Fórum Metropolitano de Assistência Social', 'Projeto', '', 'Sim', JSON.stringify({ coordenacao: ['Monica de Castro Maia Senna', 'Paula dos Santos Kropf'], tipoBolsa: 'PROEX (1)' }), 'Mar/2026 – Dez/2026', now, now],
       ['MLI-01', 'MAPA_LICENCA', '2026.2', 'Larissa Dahmer Pereira', '90 dias (Set–Nov/2026)', 'Licença Capacitação', '2026', '', '{}', '90 dias (Set–Nov/2026)', now, now],
       ['MSU-01', 'MAPA_SUGESTAO', '2026.2', 'Ana Cristina Oliveira de Oliveira', 'Sugestão', '', '', '', '{}', 'Priorizar alocação das turmas noturnas em salas com datashow HDMI.', now, now],
@@ -871,7 +876,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
   if (sh08 && sh08.getLastRow() <= 1) {
     var rows08 = [
       ['DTS-01', 'DTS SSN Nº 14/2026', 'Designa Comissão de Revisão de Ementas e Adequação Curricular 2026.2', 'Coordenação de Graduação em Serviço Social', 'Andrea Araujo do Vale (Presidente)\nAdriana Ramos (Titular)\nFabio do Nascimento Simas (Suplente)', 'PUBLICADA', 'comissao', '14/2026', '2026-11-18', 3, now, now],
-      ['DTS-02', 'DTS SSN Nº 15/2026', 'Designa Banca Examinadora — Edital nº 86/2026', 'Departamento de Serviço Social de Niterói (SSN)', 'Monica de Castro Maia Senna (Presidente)\nAna Cristina Oliveira de Oliveira (Titular)\nRobson Roberto da Silva (Titular)', 'ENVIADA', 'comissao', '15/2026', '2026-11-26', 2, now, now],
+      ['DTS-02', 'DTS SSN Nº 15/2026', 'Designa Banca Examinadora — Edital nº 86/2026', 'Departamento de Serviço Social de Niterói (SSN)', 'Monica de Castro Maia Senna (Presidente)\nAna Cristina Oliveira de Oliveira (Titular)\nRobson Roberto Da Silva (Titular)', 'ENVIADA', 'comissao', '15/2026', '2026-11-26', 2, now, now],
       ['DTS-03', 'DTS SSN Nº 16/2026', 'Designa Comissão de Progressão Funcional — Associado IV', 'Adrianyce Angelica Silva de Sousa', 'Andre Augusto Pereira Brandao (Presidente)\nJoao Bosco Hora Gois (Titular)\nLarissa Dahmer Pereira (Titular)', 'EM CONSTRUÇÃO', 'docente', '16/2026', '2026-12-01', 1, now, now]
     ];
     writeSeedIfEmpty_(ss, 'DB08', rows08);
@@ -888,10 +893,10 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
         { nome: 'Adriana Soares Dutra', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'PRESENTE', 'ABRIL - 08.04.2026': 'PRESENTE', 'MAIO - 13.05.2026': 'PRESENTE', 'JUNHO - 10.06.2026': 'FALTA JUSTIFICADA POR EMAIL', 'JULHO - 08.07.2026': 'PRESENTE', 'JULHO - 21.07.2026 (EXTRA)': 'FALTA JUSTIFICADA POR EMAIL', 'AGOSTO - 12.08.2026': 'FALTA JUSTIFICADA POR EMAIL', 'SETEMBRO - 09.09.2026': 'PRESENTE', 'OUTUBRO - 07.10.2026': 'PRESENTE', 'NOVEMBRO - 11.11.2026': 'FALTA JUSTIFICADA POR EMAIL' } },
         { nome: 'Andréa Araújo do Vale', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'PRESENTE', 'ABRIL - 08.04.2026': 'PRESENTE', 'MAIO - 13.05.2026': 'FALTA JUSTIFICADA POR EMAIL', 'JUNHO - 10.06.2026': 'PRESENTE', 'JULHO - 08.07.2026': 'PRESENTE', 'JULHO - 21.07.2026 (EXTRA)': 'FALTA JUSTIFICADA POR EMAIL', 'AGOSTO - 12.08.2026': 'FALTA JUSTIFICADA POR EMAIL', 'SETEMBRO - 09.09.2026': 'PRESENTE', 'OUTUBRO - 07.10.2026': 'PRESENTE', 'NOVEMBRO - 11.11.2026': 'PRESENTE' } },
         { nome: 'Eblin Joseph Farage', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'PRESENTE', 'ABRIL - 08.04.2026': 'PRESENTE', 'MAIO - 13.05.2026': 'PRESENTE', 'JUNHO - 10.06.2026': 'PRESENTE', 'JULHO - 08.07.2026': 'PRESENTE', 'JULHO - 21.07.2026 (EXTRA)': 'PRESENTE', 'AGOSTO - 12.08.2026': 'PRESENTE', 'SETEMBRO - 09.09.2026': 'AUSENTE', 'OUTUBRO - 07.10.2026': 'PRESENTE', 'NOVEMBRO - 11.11.2026': 'PRESENTE' } },
-        { nome: 'Fábio do Nascimento Simas', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'ABRIL - 08.04.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'MAIO - 13.05.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'JUNHO - 10.06.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'JULHO - 08.07.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'JULHO - 21.07.2026 (EXTRA)': 'AFASTAMENTO PÓS-DOUTORADO', 'AGOSTO - 12.08.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'SETEMBRO - 09.09.2026': 'FALTA JUSTIFICADA POR EMAIL', 'OUTUBRO - 07.10.2026': 'FALTA JUSTIFICADA POR EMAIL', 'NOVEMBRO - 11.11.2026': 'FALTA JUSTIFICADA POR EMAIL' } },
+        { nome: 'Fabio do Nascimento Simas', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'ABRIL - 08.04.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'MAIO - 13.05.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'JUNHO - 10.06.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'JULHO - 08.07.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'JULHO - 21.07.2026 (EXTRA)': 'AFASTAMENTO PÓS-DOUTORADO', 'AGOSTO - 12.08.2026': 'AFASTAMENTO PÓS-DOUTORADO', 'SETEMBRO - 09.09.2026': 'FALTA JUSTIFICADA POR EMAIL', 'OUTUBRO - 07.10.2026': 'FALTA JUSTIFICADA POR EMAIL', 'NOVEMBRO - 11.11.2026': 'FALTA JUSTIFICADA POR EMAIL' } },
         { nome: 'Francisco Henrique da Costa Rozendo', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'PRESENTE', 'ABRIL - 08.04.2026': 'AUSENTE', 'MAIO - 13.05.2026': 'PRESENTE', 'JUNHO - 10.06.2026': 'PRESENTE', 'JULHO - 08.07.2026': 'PRESENTE', 'JULHO - 21.07.2026 (EXTRA)': 'AUSENTE', 'AGOSTO - 12.08.2026': 'PRESENTE', 'SETEMBRO - 09.09.2026': 'PRESENTE', 'OUTUBRO - 07.10.2026': 'PRESENTE', 'NOVEMBRO - 11.11.2026': 'PRESENTE' } },
         { nome: 'Marco Marques Pestana de Aguiar Guedes', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'PRESENTE', 'ABRIL - 08.04.2026': 'PRESENTE', 'MAIO - 13.05.2026': 'PRESENTE', 'JUNHO - 10.06.2026': 'PRESENTE', 'JULHO - 08.07.2026': 'PRESENTE', 'JULHO - 21.07.2026 (EXTRA)': 'PRESENTE', 'AGOSTO - 12.08.2026': 'PRESENTE', 'SETEMBRO - 09.09.2026': 'PRESENTE', 'OUTUBRO - 07.10.2026': 'PRESENTE', 'NOVEMBRO - 11.11.2026': 'PRESENTE' } },
-        { nome: 'Robson Roberto da Silva', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'PRESENTE', 'ABRIL - 08.04.2026': 'PRESENTE', 'MAIO - 13.05.2026': 'PRESENTE', 'JUNHO - 10.06.2026': 'PRESENTE', 'JULHO - 08.07.2026': 'PRESENTE', 'JULHO - 21.07.2026 (EXTRA)': 'PRESENTE', 'AGOSTO - 12.08.2026': 'PRESENTE', 'SETEMBRO - 09.09.2026': 'PRESENTE', 'OUTUBRO - 07.10.2026': 'PRESENTE', 'NOVEMBRO - 11.11.2026': 'PRESENTE' } },
+        { nome: 'Robson Roberto Da Silva', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'PRESENTE', 'ABRIL - 08.04.2026': 'PRESENTE', 'MAIO - 13.05.2026': 'PRESENTE', 'JUNHO - 10.06.2026': 'PRESENTE', 'JULHO - 08.07.2026': 'PRESENTE', 'JULHO - 21.07.2026 (EXTRA)': 'PRESENTE', 'AGOSTO - 12.08.2026': 'PRESENTE', 'SETEMBRO - 09.09.2026': 'PRESENTE', 'OUTUBRO - 07.10.2026': 'PRESENTE', 'NOVEMBRO - 11.11.2026': 'PRESENTE' } },
         { nome: 'Sandra Regina Vaz da Silva', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'PRESENTE', 'ABRIL - 08.04.2026': 'PRESENTE', 'MAIO - 13.05.2026': 'PRESENTE', 'JUNHO - 10.06.2026': 'PRESENTE', 'JULHO - 08.07.2026': 'PRESENTE', 'JULHO - 21.07.2026 (EXTRA)': 'PRESENTE', 'AGOSTO - 12.08.2026': 'AUSENTE', 'SETEMBRO - 09.09.2026': 'PRESENTE', 'OUTUBRO - 07.10.2026': 'PRESENTE', 'NOVEMBRO - 11.11.2026': 'PRESENTE' } },
         { nome: 'Valéria Rosa Bicudo', substituto: false, presencas: { 'MARÇO - 11.03.2026': 'AUSENTE', 'ABRIL - 08.04.2026': 'FALTA JUSTIFICADA POR EMAIL', 'MAIO - 13.05.2026': 'PRESENTE', 'JUNHO - 10.06.2026': 'FALTA JUSTIFICADA POR EMAIL', 'JULHO - 08.07.2026': 'PRESENTE', 'JULHO - 21.07.2026 (EXTRA)': 'PRESENTE', 'AGOSTO - 12.08.2026': 'LICENÇA CAPACITAÇÃO', 'SETEMBRO - 09.09.2026': 'LICENÇA CAPACITAÇÃO', 'OUTUBRO - 07.10.2026': 'LICENÇA CAPACITAÇÃO', 'NOVEMBRO - 11.11.2026': 'FALTA JUSTIFICADA POR EMAIL' } },
         { nome: 'Ethiene da Purificação dos Anjos Santos', substituto: true, presencas: { 'AGOSTO - 12.08.2026': 'AUSENTE', 'SETEMBRO - 09.09.2026': 'AUSENTE', 'OUTUBRO - 07.10.2026': 'AUSENTE', 'NOVEMBRO - 11.11.2026': 'AUSENTE' } }
@@ -901,15 +906,15 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
         { nome: 'Adriana Soares Dutra', substituto: false, presencas: { 'MARÇO - 12.03.2025': 'PRESENTE', 'MAIO - 14.05.2025': 'PRESENTE', 'AGOSTO - 13.08.2025': 'PRESENTE', 'OUTUBRO - 15.10.2025': 'PRESENTE' } },
         { nome: 'Andréa Araújo do Vale', substituto: false, presencas: { 'MARÇO - 12.03.2025': 'PRESENTE', 'MAIO - 14.05.2025': 'PRESENTE', 'AGOSTO - 13.08.2025': 'PRESENTE', 'OUTUBRO - 15.10.2025': 'PRESENTE' } },
         { nome: 'Eblin Joseph Farage', substituto: false, presencas: { 'MARÇO - 12.03.2025': 'PRESENTE', 'MAIO - 14.05.2025': 'PRESENTE', 'AGOSTO - 13.08.2025': 'PRESENTE', 'OUTUBRO - 15.10.2025': 'PRESENTE' } },
-        { nome: 'Robson Roberto da Silva', substituto: false, presencas: { 'MARÇO - 12.03.2025': 'PRESENTE', 'MAIO - 14.05.2025': 'PRESENTE', 'AGOSTO - 13.08.2025': 'PRESENTE', 'OUTUBRO - 15.10.2025': 'PRESENTE' } }
+        { nome: 'Robson Roberto Da Silva', substituto: false, presencas: { 'MARÇO - 12.03.2025': 'PRESENTE', 'MAIO - 14.05.2025': 'PRESENTE', 'AGOSTO - 13.08.2025': 'PRESENTE', 'OUTUBRO - 15.10.2025': 'PRESENTE' } }
       ]), JSON.stringify(datas2025), now, now],
       ['PREP-2026-11', 'PLENARIA_PREP', '2026', '11ª Plenária Ordinária SSN/2026', 'Ordinária', '11', '2026-11-11', 'pauta_final', '', 'Preparada', JSON.stringify([{ nome: 'Mapa_Planejamento_2027_1_Consolidado.pdf', categoria: 'Documento', enviadoEm: '2026-11-08' }]), '1. Informes da Chefia\n2. Aprovação do Planejamento 2027.1 e Sala 303\n3. Homologação Banca Edital 86/2026', now, now],
-      ['EM-01', 'EMENTA', '2027.1', 'Kátia Regina de Souza Lima', 'K1', 'SSN00321', 'Universidade e Produção do Conhecimento', 'Sim', 'Sim', 'Conforme', '{}', '', now, now],
-      ['EM-02', 'EMENTA', '2027.1', 'Luzia Helena Galaxe de Lima Tavares', 'L8', 'SSN00291', 'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social I-A', 'Não', 'Não', 'Pendente', '{}', '', now, now],
-      ['EM-03', 'EMENTA', '2027.1', 'Mônica de Castro Maia Senna', 'M2', 'SSN00308', 'Planejamento Social e Serviço Social', 'Sim', 'Sim', 'Conforme', '{}', '', now, now],
+      ['EM-01', 'EMENTA', '2027.1', 'Katia Regina de Souza Lima', 'K1', 'SSN00321', 'Universidade e Produção do Conhecimento', 'Sim', 'Sim', 'Conforme', '{}', '', now, now],
+      ['EM-02', 'EMENTA', '2027.1', 'Luzia Helena Galaxe de Lima', 'L8', 'SSN00291', 'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social I-A', 'Não', 'Não', 'Pendente', '{}', '', now, now],
+      ['EM-03', 'EMENTA', '2027.1', 'Monica de Castro Maia Senna', 'M2', 'SSN00308', 'Planejamento Social e Serviço Social', 'Sim', 'Sim', 'Conforme', '{}', '', now, now],
       ['FUN-01', 'FUNCIONAL', '2026', 'Adriana Ramos', '', 'Associado III', 'Associado IV', '04/2024', '04/2026', 'VENCIDA', '{}', '', now, now],
       ['FUN-02', 'FUNCIONAL', '2026', 'Adrianyce Angélica Silva de Sousa', '', 'Associado III', 'Associado IV', '06/2024', '06/2026', 'VENCIDA', '{}', '', now, now],
-      ['FUN-03', 'FUNCIONAL', '2026', 'Kátia Regina de Souza Lima', '', 'Titular', 'Titular (Teto)', '11/2022', '—', 'TETO', '{}', '', now, now]
+      ['FUN-03', 'FUNCIONAL', '2026', 'Katia Regina de Souza Lima', '', 'Titular', 'Titular (Teto)', '11/2022', '—', 'TETO', '{}', '', now, now]
     ];
     writeSeedIfEmpty_(ss, 'DB09', rows09);
   }
@@ -968,7 +973,7 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       ['CHK-01', 'man-form-docente', 'Publicar link separado do Formulário Docente 2026.2', 'mapa-form', 'Secretaria SSN', 'Secretaria SSN', '2026-12-05', 'critica', 'SIM', 'Garantir ocultação de TCC SSN00303/304/305 e ocultar licenças em .2.'],
       ['CHK-02', 'man-form-docente', 'Validar respostas de Pesquisa & Extensão (bolsistas e núcleos)', 'mapa-form', 'Coordenação de Curso', 'Andrea Araujo do Vale', '2026-12-10', 'alta', 'NAO', 'Conferir distinção Grupo/Núcleo vs Projeto Isolado.'],
       ['CHK-03', 'man-ensalamento', 'Conferir ensalamento da Sala 303 e modulação do Espaço Avançado', 'planejamento', 'Secretaria SSN', 'Secretaria SSN', '2026-12-08', 'critica', 'SIM', 'Confirmar Sala 303 (55 lug.) e Espaço Avançado 20/60/80.'],
-      ['CHK-04', 'man-ensalamento', 'Avaliar abertura de 2ª turma para SSN00298 (>65 alunos)', 'planejamento', 'Coordenação de Curso', 'Robson Roberto da Silva', '2026-12-09', 'critica', 'NAO', 'Projeção acima de 65 alunos/turma exige deliberação.'],
+      ['CHK-04', 'man-ensalamento', 'Avaliar abertura de 2ª turma para SSN00298 (>65 alunos)', 'planejamento', 'Coordenação de Curso', 'Robson Roberto Da Silva', '2026-12-09', 'critica', 'NAO', 'Projeção acima de 65 alunos/turma exige deliberação.'],
       ['CHK-05', 'man-ensalamento', 'Alocar códigos de turma da Fila de Optativas (inicial docente)', 'planejamento', 'Coordenação de Curso', 'Andrea Araujo do Vale', '2026-12-12', 'media', 'NAO', 'Confirmar códigos nominais sem uso genérico de OP.'],
       ['CHK-06', 'man-sei-scdp', 'Regularizar PCDP 000263/26 e SEI 23069.165378/2024-44', 'sei-scdp', 'Chefia Departamental', 'Fabio do Nascimento Simas', '2026-12-04', 'critica', 'NAO', 'Solicitar assinatura eletrônica e plano atualizado.'],
       ['CHK-07', 'man-sei-scdp', 'Coletar Ciência da Chefia nos processos SEI pendentes', 'sei-scdp', 'Chefia Departamental', 'Fabio do Nascimento Simas', '2026-12-06', 'critica', 'NAO', 'Processos pendentes de ciência departamental.'],

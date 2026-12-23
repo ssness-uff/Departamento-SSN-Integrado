@@ -58,6 +58,16 @@ export const DOCENTE_ALIASES: Record<string, string> = {
   'leticia batista': 'Leticia Batista da Silva',
   'joao bosco': 'Joao Bosco Hora Gois',
   'cesar caldeira': 'Antonio Cesar Pimentel Caldeira',
+  'ana livia': 'Ana Livia Adriano',
+  'ana paula mauriel': 'Ana Paula Ornellas Mauriel',
+  'eblin farage': 'Eblin Joseph Farage',
+  'emilie faedo': 'Emilie Faedo della Giustina',
+  'francine': 'Francine Helfreich Coutinho dos Santos',
+  'janaina albuquerque': 'Janaina Albuquerque de Camargo',
+  'julia aparecida de paula': 'Julia Aparecida Soares de Paula',
+  'erika schreider': 'Erika Schreider',
+  'marco marques': 'Marco Marques Pestana de Aguiar Guedes',
+  'marco guedes': 'Marco Marques Pestana de Aguiar Guedes',
 };
 
 export function canonicalizarNomeCadastro(

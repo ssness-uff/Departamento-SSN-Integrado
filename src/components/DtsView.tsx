@@ -297,11 +297,11 @@ export const DtsView: React.FC<DtsViewProps> = ({
         <div
           role="region"
           aria-label="Rascunho recebido do Gerador de Documentos"
-          className="rounded-xl border-2 border-[#D4A017] bg-[#F7ECC8]/80 dark:bg-[#D4A017]/15 p-4 flex flex-wrap items-center justify-between gap-3"
+          className="rounded-xl border-2 border-[var(--gold)] bg-[var(--gold-soft)]/80 dark:bg-[var(--gold)]/15 p-4 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="space-y-0.5 text-xs">
             <div className="font-semibold text-[#111D13] dark:text-[#F7ECC8] flex items-center gap-1.5">
-              <ArrowRightLeft className="w-4 h-4 text-[#9A6E00] dark:text-[#F4CB56]" />
+              <ArrowRightLeft className="w-4 h-4 text-[var(--gold-ink)] dark:text-[var(--gold-ink)]" />
               <span>Rascunho recebido do Gerador de Documentos</span>
             </div>
             <div className="text-[var(--ink-1)]">{incomingDraft.summary}</div>
@@ -310,7 +310,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
             <button
               type="button"
               onClick={handleApplyIncomingDraft}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
               <span>Registrar / Atualizar DTS</span>
@@ -342,13 +342,13 @@ export const DtsView: React.FC<DtsViewProps> = ({
         </div>
         <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5">
           <div className="text-[11px] font-semibold text-[var(--ink-2)]">Enviadas / Aguardando</div>
-          <div className="mt-1 font-serif-editorial text-2xl font-bold text-[#9A6E00] dark:text-[#F4CB56] tabular-nums">
+          <div className="mt-1 font-serif-editorial text-2xl font-bold text-[var(--gold-ink)] dark:text-[var(--gold-ink)] tabular-nums">
             {enviadasCount}
           </div>
         </div>
         <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5">
           <div className="text-[11px] font-semibold text-[var(--ink-2)]">Publicadas no Boletim</div>
-          <div className="mt-1 font-serif-editorial text-2xl font-bold text-[#245A1F] dark:text-[#A9C78B] tabular-nums">
+          <div className="mt-1 font-serif-editorial text-2xl font-bold text-[var(--accent-text)] dark:text-[var(--accent-text)] tabular-nums">
             {publicadasCount}
           </div>
         </div>
@@ -372,7 +372,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                 type="button"
                 onClick={() => setDtsControleFilter(st)}
                 className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
-                  dtsControleFilter === st ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+                  dtsControleFilter === st ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
                 }`}
               >
                 {st}
@@ -386,7 +386,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
             <button
               type="button"
               onClick={onGoogleSignIn}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
             >
               <ArrowDownToLine className="w-3.5 h-3.5" />
               <span>Conectar &amp; Ler DTS</span>
@@ -398,7 +398,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                   type="button"
                   onClick={onPullFromSheets}
                   disabled={isSyncingSheets}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-60 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-spin' : ''}`} />
                   <span>{isSyncingSheets ? 'Lendo...' : 'Receber DTS'}</span>
@@ -408,7 +408,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                 <button
                   type="button"
                   onClick={onRequestPushDts}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>Salvar DTS no Sheets</span>
@@ -433,7 +433,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
             aria-label="Alternar ordem crescente ou decrescente das DTS"
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] cursor-pointer"
           >
-            <ArrowUpDown className="w-3.5 h-3.5 text-[#245A1F]" />
+            <ArrowUpDown className="w-3.5 h-3.5 text-[var(--accent-text)]" />
             <span>
               {dtsSortBy === 'planilha'
                 ? dtsSortDir === 'desc'
@@ -490,7 +490,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
               });
               setDtsModalOpen(true);
             }}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Nova DTS</span>
@@ -508,7 +508,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setDtsSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
-                    className="inline-flex items-center gap-1 hover:text-[#245A1F] cursor-pointer"
+                    className="inline-flex items-center gap-1 hover:text-[var(--accent-text)] cursor-pointer"
                   >
                     <span>Epígrafe DTS</span>
                     <span>{dtsSortDir === 'desc' ? '↓' : '↑'}</span>
@@ -554,19 +554,19 @@ export const DtsView: React.FC<DtsViewProps> = ({
                       }}
                       className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer border border-transparent ${
                         d.controle === 'PUBLICADA'
-                          ? 'bg-[#245A1F] text-white'
+                          ? 'bg-[var(--brand)] text-white'
                           : d.controle === 'EM CONSTRUÇÃO'
                           ? 'bg-[#DBEAFE] text-[#1E40AF] dark:bg-blue-950/60 dark:text-blue-200'
-                          : 'bg-[#F7ECC8] text-[#8A6500] dark:bg-amber-950/60 dark:text-amber-300'
+                          : 'bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:bg-amber-950/60 dark:text-amber-300'
                       }`}
                     >
                       <option value="EM CONSTRUÇÃO" className="bg-white text-[#1E40AF]">
                         EM CONSTRUÇÃO
                       </option>
-                      <option value="ENVIADA" className="bg-white text-[#8A6500]">
+                      <option value="ENVIADA" className="bg-white text-[var(--gold-ink)]">
                         ENVIADA
                       </option>
-                      <option value="PUBLICADA" className="bg-white text-[#245A1F]">
+                      <option value="PUBLICADA" className="bg-white text-[var(--accent-text)]">
                         PUBLICADA
                       </option>
                     </select>
@@ -576,7 +576,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handlePrepararNoGedoc(d)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#EBF0E8] text-[#245A1F] dark:bg-[#245A1F]/30 dark:text-[#A9C78B] text-xs font-semibold hover:opacity-90 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand)]/30 dark:text-[var(--accent-text)] text-xs font-semibold hover:opacity-90 cursor-pointer"
                       >
                         <FilePlus2 className="w-3 h-3" />
                         <span>Preparar DTS no Gerador de Documentos</span>
@@ -636,7 +636,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
             </div>
 
             {hasSavedDtsDraft && !editingDtsId && (
-              <div className="flex items-center justify-between rounded-lg border border-[#D4A017]/50 bg-[var(--gold-soft)] px-3 py-1.5">
+              <div className="flex items-center justify-between rounded-lg border border-[var(--gold)]/50 bg-[var(--gold-soft)] px-3 py-1.5">
                 <span>Rascunho automático ativo</span>
                 <button
                   type="button"
@@ -770,7 +770,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                   onClick={() =>
                     setDtsForm((f) => ({ ...f, membros: sortPresidenteNoTopo(f.membros) }))
                   }
-                  className="text-[11px] font-semibold text-[#245A1F] dark:text-[#A9C78B] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)] hover:underline cursor-pointer"
                 >
                   Colocar Presidente no topo
                 </button>
@@ -791,7 +791,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                   className="flex-1 min-w-[220px]"
                 />
                 {canViewSiapeInDts && selectedDocenteComissaoSiape && (
-                  <span className="px-2 py-1 rounded bg-[#EBF0E8] text-[#245A1F] dark:bg-[#245A1F]/30 dark:text-[#A9C78B] font-mono-code text-[11px] font-semibold">
+                  <span className="px-2 py-1 rounded bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand)]/30 dark:text-[var(--accent-text)] font-mono-code text-[11px] font-semibold">
                     SIAPE {selectedDocenteComissaoSiape}
                   </span>
                 )}
@@ -821,7 +821,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                     }));
                     setComissaoDocenteSel('');
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold hover:bg-[#0F2E12] cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold hover:bg-[var(--brand-2)] cursor-pointer"
                 >
                   + Inserir Docente
                 </button>
@@ -836,7 +836,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
             </div>
 
             {dtsAvisos.length > 0 && (
-              <div className="rounded-lg border border-[#D4A017]/50 bg-[var(--gold-soft)] p-2.5 space-y-1">
+              <div className="rounded-lg border border-[var(--gold)]/50 bg-[var(--gold-soft)] p-2.5 space-y-1">
                 {dtsAvisos.map((w, i) => (
                   <div key={i} className="flex items-center gap-1.5 text-[11px]">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -952,7 +952,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold cursor-pointer"
               >
                 Salvar DTS
               </button>
@@ -970,7 +970,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
         >
           <div className="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#0F2E12] text-white flex items-center justify-between gap-3">
+            <div className="px-5 py-3.5 bg-[var(--brand-2)] text-white flex items-center justify-between gap-3">
               <div>
                 <h3 className="font-serif-editorial text-base font-semibold">
                   Pré-visualização A4 Paisagem · Controle de DTSs & Comissões ({dtsPrintMode.toUpperCase()})
@@ -989,7 +989,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                       'landscape'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--gold)] hover:opacity-90 text-[#111D13] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Imprimir documento</span>

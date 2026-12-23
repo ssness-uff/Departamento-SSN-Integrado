@@ -65,6 +65,7 @@ import {
   PlanejamentoPrintModal,
 } from './planejamento/PlanejamentoModals';
 import { UnificacaoNomesModal } from './shared/UnificacaoNomesModal';
+import { useUrlTab } from '../hooks/useUrlTab';
 
 interface PlanejamentoViewProps {
   state: UnifiedOperationsState;
@@ -95,6 +96,17 @@ type PlanTabId =
   | 'projecao'
   | 'cadastros';
 
+const PLAN_TABS: readonly PlanTabId[] = [
+  'grade',
+  'ensalamento',
+  'docentes',
+  'lista',
+  'afastamentos',
+  'fila',
+  'projecao',
+  'cadastros',
+];
+
 export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
   state,
   docenteFilter,
@@ -113,7 +125,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
   const canEditAfastamentos = roleCapabilities?.canEditAfastamentos ?? true;
   const canRotateOptativas = roleCapabilities?.canRotateOptativas ?? true;
   const canEditCadastrosMestres = roleCapabilities?.canEditCadastrosMestres ?? true;
-  const [subTab, setSubTab] = useState<PlanTabId>('grade');
+  const [subTab, setSubTab] = useUrlTab<PlanTabId>(PLAN_TABS, 'grade');
   const [sugestoesExpanded, setSugestoesExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [turnoView, setTurnoView] = useState<'Vespertino' | 'Noturno' | 'Todos'>(() =>
@@ -276,7 +288,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             <span className="font-serif-editorial text-2xl font-bold text-[var(--ink-0)] tabular-nums">
               {alocacoesSemestre.length}
             </span>
-            <span className="text-[11px] font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+            <span className="text-[11px] font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
               {semStatus === 'rascunho' ? 'Rascunho' : 'Confirmado'}
             </span>
           </div>
@@ -348,7 +360,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                 onClick={() => setSubTab(t.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[#245A1F] text-white'
+                    ? 'bg-[var(--brand)] text-white'
                     : 'text-[var(--ink-2)] hover:text-[var(--ink-0)] hover:bg-[var(--paper-0)]'
                 }`}
               >
@@ -363,8 +375,8 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           <span
             className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${
               lastSyncAt
-                ? 'bg-[#EBF0E8] text-[#245A1F] dark:bg-[#193B16]/50 dark:text-[#A9C78B]'
-                : 'bg-[#FBF4DB] text-[#6E4D00] dark:bg-[#D4A017]/15 dark:text-[#F4CB56]'
+                ? 'bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand-soft)] dark:text-[var(--accent-text)]'
+                : 'bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:bg-[var(--gold)]/15 dark:text-[var(--gold-ink)]'
             }`}
           >
             {lastSyncAt ? 'Sincronizado Sheets' : 'Base Local'}
@@ -374,7 +386,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             <button
               type="button"
               onClick={onGoogleSignIn}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer whitespace-nowrap"
             >
               <ArrowDownToLine className="w-3.5 h-3.5" />
               <span>Conectar &amp; Receber Planejamento</span>
@@ -386,7 +398,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                   type="button"
                   onClick={onPullFromSheets}
                   disabled={isSyncingSheets}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-60 cursor-pointer whitespace-nowrap"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-spin' : ''}`} />
                   <span>{isSyncingSheets ? 'Recebendo...' : 'Receber Planilhas'}</span>
@@ -396,7 +408,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                 <button
                   type="button"
                   onClick={onRequestPushPlanejamento}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer whitespace-nowrap"
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>Salvar Grade &amp; Fila no Sheets</span>
@@ -410,7 +422,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             onClick={() => setUnifNomesOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
           >
-            <GitMerge className="w-3.5 h-3.5 text-[#245A1F]" />
+            <GitMerge className="w-3.5 h-3.5 text-[var(--accent-text)]" />
             <span>
               Unificar Nomes{duplicidadesDocentes.length > 0 ? ` (${duplicidadesDocentes.length})` : ''}
             </span>
@@ -431,9 +443,9 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
         <div
           role="region"
           aria-label="Alerta de duplicidade de nomes de docentes"
-          className="rounded-xl border border-[#D4A017]/60 bg-[#FBF4DB] dark:bg-[#D4A017]/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+          className="rounded-xl border border-[var(--gold)]/60 bg-[var(--gold-soft)] dark:bg-[var(--gold)]/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
         >
-          <div className="flex items-start gap-2.5 text-[#7A5600] dark:text-[#F4CB56]">
+          <div className="flex items-start gap-2.5 text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               <strong>Possível duplicidade de nomes detectada ({duplicidadesDocentes.length} grupo(s)):</strong>{' '}
@@ -443,7 +455,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           <button
             type="button"
             onClick={() => setUnifNomesOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 font-semibold cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 font-semibold cursor-pointer shrink-0"
           >
             <GitMerge className="w-3.5 h-3.5" />
             <span>Revisar &amp; Unificar Nomes</span>
@@ -455,40 +467,40 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
       {subTab === 'grade' && (
         <div className="space-y-4">
           {sugestoesGrade.length > 0 && (
-            <div className="rounded-xl border border-[#D4A017]/50 bg-[#FBF4DB]/70 dark:bg-[#D4A017]/10 overflow-hidden">
+            <div className="rounded-xl border border-[var(--gold)]/50 bg-[var(--gold-soft)]/70 dark:bg-[var(--gold)]/10 overflow-hidden">
               <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setSugestoesExpanded((e) => !e)}
                   className="inline-flex items-center gap-2 text-left cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4 text-[#9A6E00] dark:text-[#F4CB56] shrink-0" />
+                  <Sparkles className="w-4 h-4 text-[var(--gold-ink)] dark:text-[var(--gold-ink)] shrink-0" />
                   <div>
                     <div className="text-xs font-bold text-[#111D13] dark:text-[#F7ECC8]">
                       Sugestões Preditivas da Grade ({sugestoesGrade.length} demanda(s) do Mapa ainda não alocadas em {sem})
                     </div>
-                    <div className="text-[11px] text-[#5C4600] dark:text-[#EAD89C]">
+                    <div className="text-[11px] text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
                       Modo assistivo não destrutivo: preserva integralmente alocações existentes na Grade.
                     </div>
                   </div>
                   {sugestoesExpanded ? (
-                    <ChevronUp className="w-4 h-4 text-[#5C4600] dark:text-[#F4CB56] ml-1" />
+                    <ChevronUp className="w-4 h-4 text-[var(--gold-ink)] dark:text-[var(--gold-ink)] ml-1" />
                   ) : (
-                    <ChevronDown className="w-4 h-4 text-[#5C4600] dark:text-[#F4CB56] ml-1" />
+                    <ChevronDown className="w-4 h-4 text-[var(--gold-ink)] dark:text-[var(--gold-ink)] ml-1" />
                   )}
                 </button>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setSugestoesExpanded((e) => !e)}
-                    className="rounded-lg border border-[#D4A017]/50 bg-[var(--paper-1)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+                    className="rounded-lg border border-[var(--gold)]/50 bg-[var(--paper-1)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
                   >
                     {sugestoesExpanded ? 'Recolher' : 'Visualizar Sugestões'}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleAplicarSugestoes(sugestoesGrade)}
-                    className="rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                    className="rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1 text-[11px] font-semibold cursor-pointer"
                   >
                     Aplicar Todas ({sugestoesGrade.length})
                   </button>
@@ -496,7 +508,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
               </div>
 
               {sugestoesExpanded && (
-                <div className="border-t border-[#D4A017]/40 bg-[var(--paper-1)]/80 p-3 space-y-2 max-h-64 overflow-y-auto">
+                <div className="border-t border-[var(--gold)]/40 bg-[var(--paper-1)]/80 p-3 space-y-2 max-h-64 overflow-y-auto">
                   {sugestoesGrade.map((s) => (
                     <div
                       key={s.id}
@@ -504,7 +516,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                     >
                       <div className="space-y-0.5 min-w-0">
                         <div className="font-semibold text-[var(--ink-0)]">
-                          <span className="font-mono-code text-[#245A1F] dark:text-[#A9C78B]">
+                          <span className="font-mono-code text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                             {s.disciplinaCodigo}
                           </span>{' '}
                           ({s.turmaSugerida}) · {s.disciplinaNome}
@@ -517,7 +529,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleAplicarSugestoes([s])}
-                        className="rounded-lg border border-[#245A1F] bg-[#EBF0E8] hover:bg-[#DCE7D6] text-[#245A1F] px-2.5 py-1 text-[11px] font-semibold cursor-pointer shrink-0"
+                        className="rounded-lg border border-[var(--brand)] bg-[var(--brand-soft)] hover:bg-[var(--brand-soft)] text-[var(--accent-text)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer shrink-0"
                       >
                         Aplicar Sugestão
                       </button>

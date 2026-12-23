@@ -87,7 +87,7 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
                 onClick={() => onUpdateEspacoAvancado(mod)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer tabular-nums ${
                   (espacoAvancado.modulacaoEspacoAvancado ?? 60) === mod
-                    ? 'bg-[#245A1F] text-white border-[#245A1F]'
+                    ? 'bg-[var(--brand)] text-white border-[var(--brand)]'
                     : 'bg-[var(--paper-0)] text-[var(--ink-1)] border-[var(--hairline)] hover:bg-[var(--paper-2)]'
                 }`}
               >
@@ -136,7 +136,7 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
             <button
               type="button"
               onClick={() => onNewAlocacao()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Nova Alocação</span>
@@ -147,7 +147,7 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
         <div className="max-h-[68vh] overflow-auto">
           <table className="w-full border-collapse text-left text-xs tabular-nums min-w-[880px]">
             <thead className="sticky top-0 z-20">
-              <tr className="bg-[#245A1F] text-white">
+              <tr className="bg-[var(--brand)] text-white">
                 <th className="py-3 px-3 font-semibold uppercase text-[11px] w-36 border-r border-white/15">
                   Sala / Local
                 </th>
@@ -233,7 +233,7 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
                         <button
                           type="button"
                           onClick={() => onNewAlocacao({ salaId: sala.id })}
-                          className="text-xs text-[var(--ink-2)] hover:text-[#245A1F] underline cursor-pointer"
+                          className="text-xs text-[var(--ink-2)] hover:text-[var(--accent-text)] underline cursor-pointer"
                         >
                           Sala livre · + Alocar atividade
                         </button>
@@ -264,7 +264,7 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
               })}
             </tbody>
             <tfoot>
-              <tr className="bg-[#F7ECC8] text-[#111D13] font-semibold border-t-2 border-[#D4A017]">
+              <tr className="bg-[var(--gold-soft)] text-[#111D13] font-semibold border-t-2 border-[var(--gold)]">
                 <td colSpan={3} className="py-2.5 px-3 text-xs">
                   Totais do Ensalamento ({semestre})
                 </td>

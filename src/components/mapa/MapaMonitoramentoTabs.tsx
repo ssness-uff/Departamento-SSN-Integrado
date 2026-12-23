@@ -199,7 +199,7 @@ export const MapaMonitoramentoTabs: React.FC<{
     );
     return (
       <div className="space-y-4">
-        <div className="rounded-xl bg-[#0F2E12] text-white p-4 sm:px-5 border-b-2 border-[#D4A017] flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-xl bg-[var(--brand-2)] text-white p-4 sm:px-5 border-b-2 border-[var(--gold)] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-serif-editorial text-lg font-semibold">
               Pendências de Entrega · {semestre}
@@ -211,7 +211,7 @@ export const MapaMonitoramentoTabs: React.FC<{
           <button
             type="button"
             onClick={handleCopiarPendentes}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A017] text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--gold)] text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
           >
             <Copy className="w-3.5 h-3.5" />
             <span>Copiar Lista de Pendentes</span>
@@ -240,7 +240,7 @@ export const MapaMonitoramentoTabs: React.FC<{
                       onClick={() =>
                         handleValidarManual(d.nome, d.cargoDescricao || 'Não exercendo cargo')
                       }
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
                       <span>Validar Entrega Manual</span>
@@ -250,7 +250,7 @@ export const MapaMonitoramentoTabs: React.FC<{
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="py-8 text-center text-xs text-[#245A1F] font-semibold">
+                  <td colSpan={3} className="py-8 text-center text-xs text-[var(--accent-text)] font-semibold">
                     Todos os docentes efetivos filtrados já entregaram ou foram validados em {semestre}.
                   </td>
                 </tr>
@@ -269,7 +269,7 @@ export const MapaMonitoramentoTabs: React.FC<{
 
     return (
       <div className="space-y-4">
-        <div className="rounded-xl bg-[#0F2E12] text-white p-4 sm:px-5 border-b-2 border-[#D4A017]">
+        <div className="rounded-xl bg-[var(--brand-2)] text-white p-4 sm:px-5 border-b-2 border-[var(--gold)]">
           <h3 className="font-serif-editorial text-lg font-semibold">
             Entregas Confirmadas & Cargos ({entregas.length}) · {semestre}
           </h3>
@@ -296,8 +296,8 @@ export const MapaMonitoramentoTabs: React.FC<{
                     <span
                       className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
                         e.origem === 'Formulario'
-                          ? 'bg-[#EBF0E8] text-[#245A1F]'
-                          : 'bg-[#F7ECC8] text-[#111D13]'
+                          ? 'bg-[var(--brand-soft)] text-[var(--accent-text)]'
+                          : 'bg-[var(--gold-soft)] text-[#111D13]'
                       }`}
                     >
                       {e.origem}
@@ -334,7 +334,7 @@ export const MapaMonitoramentoTabs: React.FC<{
     );
     return (
       <div className="space-y-4">
-        <div className="rounded-xl bg-[#0F2E12] text-white p-4 sm:px-5 border-b-2 border-[#D4A017]">
+        <div className="rounded-xl bg-[var(--brand-2)] text-white p-4 sm:px-5 border-b-2 border-[var(--gold)]">
           <h3 className="font-serif-editorial text-lg font-semibold">
             Alertas de Consistência ({visibleAlertas.length}) · {semestre}
           </h3>
@@ -345,7 +345,7 @@ export const MapaMonitoramentoTabs: React.FC<{
 
         {visibleAlertas.length === 0 ? (
           <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-8 text-center">
-            <CheckCircle2 className="w-8 h-8 text-[#245A1F] mx-auto mb-2" />
+            <CheckCircle2 className="w-8 h-8 text-[var(--accent-text)] mx-auto mb-2" />
             <div className="text-sm font-semibold text-[var(--ink-0)]">
               Nenhum alerta pendente em {semestre}
             </div>
@@ -379,7 +379,7 @@ export const MapaMonitoramentoTabs: React.FC<{
                   <button
                     type="button"
                     onClick={() => handleResolveAlerta(al)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
                   >
                     {al.tipo === 'codigo_inexistente' ? (
                       <>
@@ -425,7 +425,7 @@ export const MapaMonitoramentoTabs: React.FC<{
   );
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-[#0F2E12] text-white p-4 sm:px-5 border-b-2 border-[#D4A017]">
+      <div className="rounded-xl bg-[var(--brand-2)] text-white p-4 sm:px-5 border-b-2 border-[var(--gold)]">
         <h3 className="font-serif-editorial text-lg font-semibold">
           Histórico & Auditoria de Alterações ({logs.length})
         </h3>
@@ -453,7 +453,7 @@ export const MapaMonitoramentoTabs: React.FC<{
                 <td className="py-2 px-3 text-[var(--ink-2)] whitespace-nowrap">
                   {new Date(l.timestamp).toLocaleString('pt-BR')}
                 </td>
-                <td className="py-2 px-3 font-mono-code font-semibold text-[#245A1F]">
+                <td className="py-2 px-3 font-mono-code font-semibold text-[var(--accent-text)]">
                   {l.operacao}
                 </td>
                 <td className="py-2 px-3">{l.aba}</td>

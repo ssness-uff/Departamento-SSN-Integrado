@@ -162,7 +162,7 @@ export const SistemasUffView: React.FC<SistemasUffViewProps> = ({ state, onCommi
         <button
           type="button"
           onClick={handleOpenNew}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Adicionar Link UFF</span>
@@ -190,7 +190,7 @@ export const SistemasUffView: React.FC<SistemasUffViewProps> = ({ state, onCommi
               type="button"
               onClick={() => setCatFilter(cat)}
               className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
-                catFilter === cat ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+                catFilter === cat ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
               }`}
             >
               {cat}
@@ -204,16 +204,16 @@ export const SistemasUffView: React.FC<SistemasUffViewProps> = ({ state, onCommi
         {filteredLinks.map((item) => (
           <div
             key={item.id}
-            className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 flex flex-col justify-between gap-3 hover:border-[#3F7A2E]/50 transition-colors"
+            className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 flex flex-col justify-between gap-3 hover:border-[var(--brand)]/50 transition-colors"
           >
             <div className="space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="p-2 rounded-lg bg-[#245A1F]/10 text-[#245A1F] dark:text-[#A9C78B] shrink-0">
+                  <div className="p-2 rounded-lg bg-[var(--brand)]/10 text-[var(--accent-text)] dark:text-[var(--accent-text)] shrink-0">
                     {renderLinkIcon(item.fa)}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-semibold text-[#3F7A2E] dark:text-[#A9C78B] truncate">
+                    <div className="text-[11px] font-semibold text-[#3F7A2E] dark:text-[var(--accent-text)] truncate">
                       {item.cat} · {item.freq}
                     </div>
                     <h3 className="text-sm font-semibold text-[var(--ink-0)] leading-snug">
@@ -224,8 +224,8 @@ export const SistemasUffView: React.FC<SistemasUffViewProps> = ({ state, onCommi
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
                     item.status === 'on'
-                      ? 'bg-[#245A1F]/10 text-[#245A1F] dark:text-[#A9C78B]'
-                      : 'bg-[#F7ECC8] text-[#8A6500]'
+                      ? 'bg-[var(--brand)]/10 text-[var(--accent-text)] dark:text-[var(--accent-text)]'
+                      : 'bg-[var(--gold-soft)] text-[var(--gold-ink)]'
                   }`}
                 >
                   {item.status === 'on' ? 'Ativo' : 'Em breve'}
@@ -243,7 +243,7 @@ export const SistemasUffView: React.FC<SistemasUffViewProps> = ({ state, onCommi
                 href={sanitizeHttpUrl(item.link, '#')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12]"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)]"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Acessar Página</span>
@@ -377,7 +377,7 @@ export const SistemasUffView: React.FC<SistemasUffViewProps> = ({ state, onCommi
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold cursor-pointer"
               >
                 Salvar Link
               </button>

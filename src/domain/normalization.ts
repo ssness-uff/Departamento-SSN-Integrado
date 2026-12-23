@@ -83,6 +83,7 @@ export const PII_HEADER_KEYS = new Set([
 
 export function chaveNormalizada(valor: string): string {
   return (valor || '')
+    .replace(/[\u00a0\u200b-\u200d\ufeff\r]/g, ' ')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()

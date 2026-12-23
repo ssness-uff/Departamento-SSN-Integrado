@@ -37,6 +37,7 @@ import {
   MapaPrintPreviewModal,
 } from './mapa/MapaModals';
 import { UnificacaoNomesModal } from './shared/UnificacaoNomesModal';
+import { useUrlTab } from '../hooks/useUrlTab';
 
 interface MapaProducaoViewProps {
   state: UnifiedOperationsState;
@@ -71,6 +72,21 @@ export type MapaSectionId =
   | 'relatorios'
   | 'historico';
 
+const MAPA_SECTIONS: readonly MapaSectionId[] = [
+  'disciplinas',
+  'optativas',
+  'orientacao',
+  'pesquisa',
+  'extensao',
+  'licencas',
+  'sugestoes',
+  'pendencias',
+  'entregas',
+  'alertas',
+  'relatorios',
+  'historico',
+];
+
 export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
   state,
   docenteFilter,
@@ -87,7 +103,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
   onNotify,
 }) => {
   const canEditBaseDocentes = roleCapabilities?.canEditBaseDocentes ?? true;
-  const [activeSection, setActiveSection] = useState<MapaSectionId>('disciplinas');
+  const [activeSection, setActiveSection] = useUrlTab<MapaSectionId>(MAPA_SECTIONS, 'disciplinas');
   const [searchQuery, setSearchQuery] = useState('');
   const [compareSemestre, setCompareSemestre] = useState(
     state.semestreAtivo === '2026.2' ? '2027.1' : '2026.2'
@@ -309,7 +325,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
     <div className="space-y-4">
       {/* Top Botanical Banner & Live Adesão Bar matching screenshot 4 */}
       <div className="rounded-xl overflow-hidden border border-[var(--hairline)] bg-[var(--paper-1)]">
-        <div className="bg-[#0F2E12] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-[var(--brand-2)] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-[10px] font-semibold tracking-wider text-[#A9C78B] uppercase">
               UFF · Escola de Serviço Social · SSN
@@ -340,7 +356,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
                   reportId: 'alocacao',
                 })
               }
-              className="inline-flex items-center gap-1 rounded-lg bg-[#F7ECC8] hover:bg-[#EFE0A8] text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--gold-soft)] hover:bg-[#EFE0A8] text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Imprimir Aba</span>
@@ -377,7 +393,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
               <button
                 type="button"
                 onClick={onGoogleSignIn}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#3F7A2E] hover:bg-[#245A1F] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
               >
                 <ArrowDownToLine className="w-3.5 h-3.5" />
                 <span>Conectar &amp; Ler Planilha Real</span>
@@ -410,7 +426,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
             <button
               type="button"
               onClick={() => onSwitchRouteMode('form')}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--gold)] hover:opacity-90 text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>Abrir Formulário</span>
@@ -428,7 +444,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
 
         {/* Novo Semestre Inline Pop-bar */}
         {newSemOpen && (
-          <div className="px-5 py-2.5 bg-[var(--gold-soft)] border-b border-[#D4A017]/50 flex flex-wrap items-center gap-2 text-xs">
+          <div className="px-5 py-2.5 bg-[var(--gold-soft)] border-b border-[var(--gold)]/50 flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold text-[#111D13] dark:text-[#F7ECC8]">
               Criar novo semestre no Mapa:
             </span>
@@ -442,7 +458,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
             <button
               type="button"
               onClick={handleCreateSemestre}
-              className="rounded bg-[#245A1F] text-white px-3 py-1 font-semibold cursor-pointer"
+              className="rounded bg-[var(--brand)] text-white px-3 py-1 font-semibold cursor-pointer"
             >
               Criar e selecionar
             </button>
@@ -481,13 +497,13 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <ClipboardCheck className="w-3.5 h-3.5 text-[#245A1F]" />
+              <ClipboardCheck className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               <span>
                 Entregas <strong>{metricas.entregasTotais}</strong> / {metricas.efetivosAtivos}
               </span>
             </div>
 
-            <span className="rounded bg-[#F7ECC8] text-[#111D13] px-2.5 py-0.5 font-semibold">
+            <span className="rounded bg-[var(--gold-soft)] text-[#111D13] px-2.5 py-0.5 font-semibold">
               {metricas.pendentesLista.length} pendentes
             </span>
 
@@ -506,8 +522,8 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
             <span
               className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                 lastSyncAt
-                  ? 'bg-[#EBF0E8] text-[#245A1F] dark:bg-[#193B16]/50 dark:text-[#A9C78B]'
-                  : 'bg-[#FBF4DB] text-[#6E4D00] dark:bg-[#D4A017]/15 dark:text-[#F4CB56]'
+                  ? 'bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand-soft)] dark:text-[var(--accent-text)]'
+                  : 'bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:bg-[var(--gold)]/15 dark:text-[var(--gold-ink)]'
               }`}
               title={
                 lastSyncAt
@@ -521,7 +537,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
             </span>
             <div className="w-28 h-2 rounded-full bg-[var(--paper-2)] overflow-hidden">
               <div
-                className="h-full bg-[#245A1F]"
+                className="h-full bg-[var(--brand)]"
                 style={{ width: `${Math.min(100, metricas.percentualAdesao)}%` }}
               />
             </div>
@@ -534,9 +550,9 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
         <div
           role="region"
           aria-label="Alerta de duplicidade de nomes de docentes"
-          className="rounded-xl border border-[#D4A017]/60 bg-[#FBF4DB] dark:bg-[#D4A017]/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+          className="rounded-xl border border-[var(--gold)]/60 bg-[var(--gold-soft)] dark:bg-[var(--gold)]/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
         >
-          <div className="flex items-start gap-2.5 text-[#7A5600] dark:text-[#F4CB56]">
+          <div className="flex items-start gap-2.5 text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               <strong>Possível duplicidade de nomes detectada ({duplicidadesDocentes.length} grupo(s)):</strong>{' '}
@@ -546,7 +562,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
           <button
             type="button"
             onClick={() => setUnifNomesOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 font-semibold cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 font-semibold cursor-pointer shrink-0"
           >
             <GitMerge className="w-3.5 h-3.5" />
             <span>Revisar &amp; Unificar Nomes</span>
@@ -572,9 +588,9 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
                   const on = activeSection === item.id;
                   const badgeCls =
                     item.badgeTone === 'gold'
-                      ? 'bg-[#F7ECC8] text-[#111D13]'
+                      ? 'bg-[var(--gold-soft)] text-[#111D13]'
                       : item.badgeTone === 'green'
-                      ? 'bg-[#EBF0E8] text-[#245A1F]'
+                      ? 'bg-[var(--brand-soft)] text-[var(--accent-text)]'
                       : item.badgeTone === 'danger'
                       ? 'bg-red-100 text-red-800'
                       : 'bg-[var(--paper-0)] text-[var(--ink-2)]';
@@ -585,7 +601,7 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
                       onClick={() => setActiveSection(item.id)}
                       className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
                         on
-                          ? 'bg-[#EBF0E8] text-[#245A1F] font-semibold border border-[#A9C78B]/60'
+                          ? 'bg-[var(--brand-soft)] text-[var(--accent-text)] font-semibold border border-[#A9C78B]/60'
                           : 'text-[var(--ink-1)] hover:bg-[var(--paper-0)]'
                       }`}
                     >

@@ -80,7 +80,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-xs text-[var(--ink-2)]">
-                    <span className="font-semibold text-[#3F7A2E] dark:text-[#A9C78B]">
+                    <span className="font-semibold text-[#3F7A2E] dark:text-[var(--accent-text)]">
                       {item.categoria}
                     </span>
                   </div>

@@ -5,6 +5,7 @@ import {
   Plus,
   Printer,
   Trash2,
+  UploadCloud,
   X,
 } from 'lucide-react';
 import {
@@ -26,6 +27,7 @@ import { chaveNormalizada } from '../domain/normalization';
 import { syncEmentasFromGrade } from '../domain/integration';
 import { executeElementPrint } from '../utils/printSheet';
 import { escapeCsvCell } from '../utils/security';
+import { useUrlTab } from '../hooks/useUrlTab';
 import { DisciplinaAutocompleteField, DocenteSelectField } from './shared/EntityPickers';
 
 interface ColegiadoViewProps {
@@ -36,6 +38,10 @@ interface ColegiadoViewProps {
     updater: (prev: UnifiedOperationsState) => UnifiedOperationsState,
     toastMsg?: string
   ) => void;
+  hasGoogleToken?: boolean;
+  isSyncingSheets?: boolean;
+  onRequestPushEmentas?: () => void;
+  onRequestPushFuncional?: () => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -44,9 +50,11 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
   docenteFilter,
   onToggleEmentaField,
   onCommitState,
+  onRequestPushEmentas,
+  onRequestPushFuncional,
   onNotify,
 }) => {
-  const [tab, setTab] = useState<'ementas' | 'funcional'>('ementas');
+  const [tab, setTab] = useUrlTab<'ementas' | 'funcional'>(['ementas', 'funcional'], 'ementas');
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
 
   // 1. Controle de Ementas
@@ -87,6 +95,61 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
     ultimaProgr: '08/2025',
     proximaProgr: '08/2027',
   });
+
+  const disciplinaNomeByCod = useMemo(() => {
+    const map = new Map<string, string>();
+    (state.disciplinasCatalogo || []).forEach((d) => {
+      const c = String(d.codigo || '').trim().toUpperCase();
+      const nm = String(d.nome || '').trim();
+      if (c && nm && nm.toUpperCase() !== c) map.set(c, nm);
+    });
+    (state.alocacoesGrade || []).forEach((al) => {
+      const c = String(al.disciplinaCodigo || '').trim().toUpperCase();
+      const nm = String(al.disciplinaNome || '').trim();
+      if (c && nm && nm.toUpperCase() !== c && !map.has(c)) map.set(c, nm);
+    });
+    return map;
+  }, [state.disciplinasCatalogo, state.alocacoesGrade]);
+
+  const isDiscCode = (raw?: string): boolean => {
+    const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    return Boolean(s) && /^(?:[A-Z]{2,4}\d{3,5}|\d{3,5})$/.test(s);
+  };
+
+  const isTurmaCode = (raw?: string): boolean => {
+    const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    return Boolean(s) && /^(?:[A-Z]\d{1,2}|VAG|SUB|EXT|TCC)$/.test(s);
+  };
+
+  const resolveDisciplinaNome = (cod?: string, fallback?: string): string => {
+    const c = String(cod || '').trim().toUpperCase();
+    const f = String(fallback || '').trim();
+    const fUp = f.toUpperCase().replace(/\s+/g, '');
+    const fIsBad = !f || fUp === c || isDiscCode(f) || isTurmaCode(f);
+    if (!fIsBad) return f;
+    const lookup = isDiscCode(c) ? c : (isDiscCode(fUp) ? fUp : c);
+    return (
+      disciplinaNomeByCod.get(lookup) ||
+      (lookup === 'SSN00303' ? 'Orientação de Trabalho de Conclusão de Curso (TCC)' : '') ||
+      (lookup === 'SSN00304' ? 'Orientação de Trabalho de Conclusão de Curso I - A' : '') ||
+      (lookup === 'SSN00305' ? 'Orientação de Trabalho de Conclusão de Curso II - A' : '') ||
+      f ||
+      lookup ||
+      'Disciplina não informada'
+    );
+  };
+
+  const getEmentaDisplayCodes = (e: EmentaRegistro): { cod: string; turma: string; nome: string } => {
+    let cod = String(e.coddisc || '').trim().toUpperCase();
+    let turma = String(e.turma || '').trim();
+    let nome = String(e.nomedisc || '').trim();
+    if (!isDiscCode(cod) && isDiscCode(nome)) {
+      if (!turma && isTurmaCode(cod)) turma = cod;
+      cod = nome.toUpperCase();
+      nome = '';
+    }
+    return { cod, turma, nome: resolveDisciplinaNome(cod, nome) };
+  };
 
   // Derived Ementas
   const ementaStatsPorSemestre = useMemo(() => {
@@ -178,7 +241,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
       {/* Header & Sub-module Switcher */}
       <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-lg bg-[#245A1F]/10 text-[#245A1F] dark:text-[#A9C78B]">
+          <div className="p-2.5 rounded-lg bg-[var(--brand)]/10 text-[var(--accent-text)] dark:text-[var(--accent-text)]">
             <BookOpen className="w-5 h-5" />
           </div>
           <div>
@@ -203,7 +266,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                 onClick={() => setTab(t.id as typeof tab)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer transition-colors whitespace-nowrap ${
                   tab === t.id
-                    ? 'bg-[#245A1F] text-white'
+                    ? 'bg-[var(--brand)] text-white'
                     : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
                 }`}
               >
@@ -242,7 +305,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                       onClick={() => setEmentaSemestre(sem)}
                       className={`px-3 py-1 text-xs font-semibold rounded-md cursor-pointer tabular-nums ${
                         ementaSemestre === sem
-                          ? 'bg-[#245A1F] text-white'
+                          ? 'bg-[var(--brand)] text-white'
                           : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
                       }`}
                     >
@@ -283,11 +346,23 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                       const res = syncEmentasFromGrade(
                         state.ementas,
                         state.alocacoesGrade,
-                        ementaSemestre
+                        ementaSemestre,
+                        state.docenteAliasMap,
+                        state.disciplinasCatalogo
                       );
                       if (res.adicionadas === 0) {
-                        onNotify?.(
-                          `Todas as disciplinas da Grade de ${ementaSemestre} já estão vinculadas em Ementas.`
+                        onCommitState(
+                          (prev) => ({
+                            ...prev,
+                            ementas: syncEmentasFromGrade(
+                              prev.ementas,
+                              prev.alocacoesGrade,
+                              ementaSemestre,
+                              prev.docenteAliasMap,
+                              prev.disciplinasCatalogo
+                            ).nextEmentas,
+                          }),
+                          `Disciplinas de ${ementaSemestre} verificadas e nomes atualizados (nenhum novo vínculo).`
                         );
                         return;
                       }
@@ -297,13 +372,15 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                           ementas: syncEmentasFromGrade(
                             prev.ementas,
                             prev.alocacoesGrade,
-                            ementaSemestre
+                            ementaSemestre,
+                            prev.docenteAliasMap,
+                            prev.disciplinasCatalogo
                           ).nextEmentas,
                         }),
                         `${res.adicionadas} disciplina(s)/docente(s) sincronizada(s) da Grade de ${ementaSemestre} (status entregues preservados).`
                       );
                     }}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#3F7A2E]/40 bg-[#EBF0E8] text-[#245A1F] dark:bg-[#193B16] dark:text-[#A9C78B] cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand-soft)] dark:text-[var(--accent-text)] cursor-pointer"
                   >
                     Sincronizar Grade
                   </button>
@@ -326,12 +403,22 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAddEmenta(true)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Vínculo</span>
                   </button>
                 </>
+              )}
+              {onRequestPushEmentas && (
+                <button
+                  type="button"
+                  onClick={onRequestPushEmentas}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>Salvar no Sheets</span>
+                </button>
               )}
               <button
                 type="button"
@@ -343,13 +430,13 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                       e.turma,
                       nomeVisivelDocente(e.docente),
                       e.coddisc,
-                      e.nomedisc,
+                      resolveDisciplinaNome(e.coddisc, e.nomedisc),
                       e.enviou,
                       e.modelo,
                     ]),
                   ])
                 }
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-1)] cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>CSV</span>
@@ -357,7 +444,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/70 dark:bg-[#193B16]/40 px-3.5 py-2 text-[11px] text-[#245A1F] dark:text-[#A9C78B] flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)]/70 dark:bg-[var(--brand-soft)] px-3.5 py-2 text-[11px] text-[var(--accent-text)] dark:text-[var(--accent-text)] flex flex-wrap items-center justify-between gap-2">
             <span>
               Sincronizado automaticamente com a Grade Unificada de{' '}
               <strong className="font-semibold">{ementaSemestre}</strong> · agrupamento único por
@@ -394,20 +481,24 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] font-semibold tabular-nums text-[#245A1F] dark:text-[#A9C78B] shrink-0">
+                    <div className="text-[11px] font-semibold tabular-nums text-[var(--accent-text)] dark:text-[var(--accent-text)] shrink-0">
                       {okCount}/{grupo.itens.length} conformes
                     </div>
                   </div>
                   <div className="divide-y divide-[var(--hairline)]">
-                    {grupo.itens.map((e) => (
-                      <div key={e.id} className="py-2 flex items-center justify-between gap-3 text-xs">
-                        <div className="min-w-0">
-                          <div className="font-mono-code font-semibold text-[var(--ink-0)]">
-                            {e.coddisc}
-                            {e.turma ? ` · Turma ${e.turma}` : ''}
+                    {grupo.itens.map((e) => {
+                      const disp = getEmentaDisplayCodes(e);
+                      return (
+                        <div key={e.id} className="py-2 flex items-center justify-between gap-3 text-xs">
+                          <div className="min-w-0">
+                            <div className="font-mono-code font-semibold text-[var(--ink-0)]">
+                              {disp.cod}
+                              {disp.turma ? ` · Turma ${disp.turma}` : ''}
+                            </div>
+                            <div className="text-[11px] text-[var(--ink-2)] truncate" title={disp.nome}>
+                              {disp.nome}
+                            </div>
                           </div>
-                          <div className="text-[11px] text-[var(--ink-2)] truncate">{e.nomedisc}</div>
-                        </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
@@ -428,8 +519,8 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                             }}
                             className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                               e.enviou === 'Sim'
-                                ? 'bg-[#245A1F] text-white'
-                                : 'bg-[#F7ECC8] text-[#8A6500] dark:bg-amber-950/60 dark:text-amber-300'
+                                ? 'bg-[var(--brand)] text-white'
+                                : 'bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:bg-amber-950/60 dark:text-amber-300'
                             }`}
                           >
                             Enviou: {e.enviou}
@@ -456,7 +547,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                               e.enviou !== 'Sim'
                                 ? 'opacity-45 cursor-not-allowed bg-[var(--paper-2)] text-[var(--ink-2)]'
                                 : e.modelo === 'Sim'
-                                ? 'bg-[#3F7A2E] text-white cursor-pointer'
+                                ? 'bg-[var(--brand)] text-white cursor-pointer'
                                 : 'bg-[var(--paper-2)] text-[var(--ink-1)] cursor-pointer'
                             }`}
                           >
@@ -464,7 +555,8 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -485,7 +577,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
             </div>
             <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5">
               <div className="text-[11px] text-[var(--ink-2)]">Em Andamento</div>
-              <div className="font-serif-editorial text-xl font-semibold text-[#245A1F] dark:text-[#A9C78B] tabular-nums">
+              <div className="font-serif-editorial text-xl font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)] tabular-nums">
                 {funcStats.emAndamento}
               </div>
             </div>
@@ -516,7 +608,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                         type="button"
                         onClick={() => setCatFilter(cat)}
                         className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
-                          catFilter === cat ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+                          catFilter === cat ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
                         }`}
                       >
                         {cat}
@@ -542,26 +634,38 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  downloadCsv('acompanhamento_funcional_ssn.csv', [
-                    ['Docente', 'Nível Atual', 'Próximo Nível', 'Última', 'Próxima', 'Situação'],
-                    ...funcionalFiltrados.map((f) => [
-                      nomeVisivelDocente(f.nome),
-                      f.nivelAtual,
-                      f.proximoNivel,
-                      f.ultimaProgr,
-                      f.proximaProgr,
-                      f.vencimento,
-                    ]),
-                  ])
-                }
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Exportar CSV</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {onRequestPushFuncional && (
+                  <button
+                    type="button"
+                    onClick={onRequestPushFuncional}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    <span>Salvar no Sheets</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadCsv('acompanhamento_funcional_ssn.csv', [
+                      ['Docente', 'Nível Atual', 'Próximo Nível', 'Última', 'Próxima', 'Situação'],
+                      ...funcionalFiltrados.map((f) => [
+                        nomeVisivelDocente(f.nome),
+                        f.nivelAtual,
+                        f.proximoNivel,
+                        f.ultimaProgr,
+                        f.proximaProgr,
+                        f.vencimento,
+                      ]),
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-0)] cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Exportar CSV</span>
+                </button>
+              </div>
             </div>
 
             {onCommitState && (
@@ -618,7 +722,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                     );
                     setNovoFunc((f) => ({ ...f, nome: '' }));
                   }}
-                  className="sm:col-span-2 rounded-md bg-[#245A1F] text-white font-semibold py-1.5 cursor-pointer"
+                  className="sm:col-span-2 rounded-md bg-[var(--brand)] text-white font-semibold py-1.5 cursor-pointer"
                 >
                   + Docente
                 </button>
@@ -735,7 +839,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                             f.vencimento === 'VENCIDA'
                               ? 'text-[#B91C1C] dark:text-[#FCA5A5]'
                               : f.vencimento === 'EM ANDAMENTO'
-                              ? 'text-[#245A1F] dark:text-[#A9C78B]'
+                              ? 'text-[var(--accent-text)] dark:text-[var(--accent-text)]'
                               : 'text-[var(--ink-2)]'
                           }`}
                         >
@@ -849,7 +953,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                   );
                   setShowAddEmenta(false);
                 }}
-                className="px-4 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold cursor-pointer"
               >
                 Adicionar
               </button>
@@ -893,7 +997,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                       tab === 'ementas' ? 'portrait' : 'landscape'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#245A1F] text-white text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--brand)] text-white text-xs font-semibold cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Imprimir documento</span>
@@ -943,7 +1047,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                           <td>{e.turma}</td>
                           <td className="font-semibold">{nomeVisivelDocente(e.docente)}</td>
                           <td>{e.coddisc}</td>
-                          <td>{e.nomedisc}</td>
+                          <td>{resolveDisciplinaNome(e.coddisc, e.nomedisc)}</td>
                           <td>{e.enviou}</td>
                           <td>{e.modelo}</td>
                         </tr>

@@ -1112,11 +1112,21 @@ export function parseEmentasSheetTabs(
     const turma = String(r[1] || '').trim();
     const docente = canonicalizarNomeCadastro(stripSiapeSuffix(String(r[2] || '').trim()), aliasMap);
     // Col 3 is SIAPE -> intentionally skipped (Zero-PII)
-    const coddisc = toCodCompleto(String(r[4] || '').trim());
-    const nomedisc = String(r[5] || '').trim();
+    const rawCod = String(r[4] || '').trim().toUpperCase();
+    const rawNome = String(r[5] || '').trim();
+    const isCode = (v: string) => /^(?:[A-Z]{2,4}\d{3,5}|\d{3,5})$/i.test(v.trim());
+    const isTurma = (v: string) => /^(?:[A-Z]\d{1,2}|VAG|SUB|EXT|TCC)$/i.test(v.trim());
+    let coddisc = toCodCompleto(rawCod);
+    let nomedisc = rawNome;
+    let turmaFinal = turma;
+    if (!isCode(rawCod) && isCode(rawNome)) {
+      if (!turmaFinal && isTurma(rawCod)) turmaFinal = rawCod;
+      coddisc = toCodCompleto(rawNome);
+      nomedisc = '';
+    }
     if (!sem && !coddisc) continue;
 
-    const k = `${sem}|${turma}|${chaveNormalizada(docente)}|${coddisc}`;
+    const k = `${sem}|${turmaFinal}|${chaveNormalizada(docente)}|${coddisc}`;
     const enviou: 'Sim' | 'Não' =
       /^sim$/i.test(String(r[6] || '').trim()) || deliveredSet.has(k) ? 'Sim' : 'Não';
     const modelo: 'Sim' | 'Não' = /^sim$/i.test(String(r[7] || '').trim()) ? 'Sim' : 'Não';
@@ -1124,7 +1134,7 @@ export function parseEmentasSheetTabs(
     out.push({
       id: `EM-WS-${i + 1}`,
       semestre: sem,
-      turma,
+      turma: turmaFinal,
       docente,
       coddisc,
       nomedisc,
@@ -1164,3 +1174,122 @@ export function parseFuncionalSheetMatrix(
   }
   return out;
 }
+
+/**
+ * Serializadores Zero-PII para Push seguro de SCDP, Plenárias, Ementas e Funcional.
+ */
+export function serializeScdpToMatrix(scdp: ScdpRegistro[]): string[][] {
+  return [
+    [
+      'Servidor',
+      'PCDP',
+      'Processo SEI',
+      'Tipo',
+      'Início',
+      'Término',
+      'Local',
+      'Instituição',
+      'Prazo',
+      'Status',
+      'Pendência',
+      'Observações',
+    ],
+    ...(scdp || []).map((item) => [
+      item.docenteNome || '',
+      item.pcdp || '',
+      item.numeroSei || '',
+      item.tipo || 'afastamento',
+      item.inicio || '',
+      item.termino || '',
+      item.local || '',
+      item.instituicao || '',
+      item.prazo || '',
+      item.status || 'Em análise',
+      item.pendencia || '',
+      item.observacoes || '',
+    ]),
+  ];
+}
+
+export function serializePlenariasToTabs(
+  plenarias: Record<string, PlenariaAno>
+): Record<string, string[][]> {
+  const out: Record<string, string[][]> = {};
+  for (const [ano, dados] of Object.entries(plenarias || {})) {
+    const datas = dados.datas || [];
+    const header = ['Docente', ...datas, 'PRESENÇAS', 'FALTAS', 'JUSTIFICADA'];
+    const efetivos = (dados.docentes || []).filter((d) => !d.substituto);
+    const substitutos = (dados.docentes || []).filter((d) => d.substituto);
+
+    const buildRow = (doc: PlenariaDocentePresenca): string[] => {
+      let pres = 0;
+      let falt = 0;
+      let just = 0;
+      const cols = datas.map((dt) => {
+        const val = String(doc.presencas?.[dt] || '').trim();
+        const up = val.toUpperCase();
+        if (up === 'PRESENTE') pres += 1;
+        else if (up === 'AUSENTE') falt += 1;
+        else if (
+          up.includes('JUSTIFICADA') ||
+          up.includes('AFASTAMENTO') ||
+          up.includes('LICENÇA') ||
+          up.includes('LICENCA')
+        ) {
+          just += 1;
+        }
+        return val;
+      });
+      return [doc.nome, ...cols, String(pres), String(falt), String(just)];
+    };
+
+    const matrix: string[][] = [header, ...efetivos.map(buildRow)];
+    if (substitutos.length > 0) {
+      matrix.push(['SUBSTITUTOS']);
+      for (const s of substitutos) {
+        matrix.push(buildRow(s));
+      }
+    }
+    out[ano] = matrix;
+  }
+  return out;
+}
+
+export function serializeEmentasToMatrix(ementas: EmentaRegistro[]): string[][] {
+  // Coluna 3 ("SIAPE") mantida vazia intencionalmente (política Zero-PII)
+  return [
+    ['Semestre', 'Turma', 'Docente', 'SIAPE', 'Código', 'Disciplina', 'Enviou', 'Modelo'],
+    ...(ementas || []).map((e) => [
+      e.semestre || '',
+      e.turma || '',
+      e.docente || '',
+      '',
+      e.coddisc || '',
+      e.nomedisc || '',
+      e.enviou || 'Não',
+      e.modelo || 'Não',
+    ]),
+  ];
+}
+
+export function serializeFuncionalToMatrix(funcional: FuncionalRegistro[]): string[][] {
+  return [
+    [
+      'Docente',
+      'Nível Atual',
+      'Próximo Nível',
+      'Última Progressão',
+      'Próxima Progressão',
+      'Situação / Vencimento',
+    ],
+    ...(funcional || []).map((f) => [
+      f.nome || '',
+      f.nivelAtual || '',
+      f.proximoNivel || '',
+      f.ultimaProgr || '',
+      f.proximaProgr || '',
+      f.vencimento || 'EM ANDAMENTO',
+    ]),
+  ];
+}
+

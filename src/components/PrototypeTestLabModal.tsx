@@ -105,7 +105,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
     >
       <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 bg-[#0F2E12] text-white flex items-center justify-between gap-3">
+        <div className="px-5 py-4 bg-[var(--brand-2)] text-white flex items-center justify-between gap-3">
           <div>
             <h3 className="font-serif-editorial text-base font-semibold flex items-center gap-2">
               <FlaskConical className="w-4 h-4 text-[#D4A017]" />
@@ -127,7 +127,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
               <span className="font-semibold text-sm text-[var(--ink-0)]">
                 Auditoria Automática de Regras ({passedCount}/{checks.length} aprovadas)
               </span>
-              <span className="rounded px-2 py-0.5 text-[11px] font-semibold bg-[#EBF0E8] text-[#245A1F] tabular-nums">
+              <span className="rounded px-2 py-0.5 text-[11px] font-semibold bg-[var(--brand-soft)] text-[var(--accent-text)] tabular-nums">
                 Choques em {state.semestreAtivo}:{' '}
                 {conflicts.conflitosDocente.length +
                   conflicts.conflitosSala.length +
@@ -140,7 +140,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
                 <div key={chk.id} className="p-3 flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2">
                     {chk.passou ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#245A1F] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
                     ) : (
                       <ShieldAlert className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                     )}
@@ -151,7 +151,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
                   </div>
                   <span
                     className={`rounded px-2 py-0.5 text-[10px] font-bold shrink-0 ${
-                      chk.passou ? 'bg-[#EBF0E8] text-[#245A1F]' : 'bg-red-100 text-red-800'
+                      chk.passou ? 'bg-[var(--brand-soft)] text-[var(--accent-text)]' : 'bg-red-100 text-red-800'
                     }`}
                   >
                     {chk.passou ? 'OK' : 'FALHA'}
@@ -181,7 +181,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
               <button
                 type="button"
                 onClick={handleSimulateForm}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" />
                 <span>Simular Envio Formulário</span>
@@ -201,7 +201,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
                   onClose();
                   onOpenUnificacaoModal();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#245A1F] text-[#245A1F] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--brand)] text-[var(--accent-text)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
               >
                 <GitMerge className="w-3.5 h-3.5" />
                 <span>Testar Unificação de Cadastros</span>
@@ -209,7 +209,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
             </div>
 
             {lastSimReport && (
-              <div className="rounded-lg bg-[#EBF0E8] border border-[#A9C78B] p-2.5 text-[11px] font-medium text-[#0F2E12]">
+              <div className="rounded-lg bg-[var(--brand-soft)] border border-[#A9C78B] p-2.5 text-[11px] font-medium text-[var(--accent-text)]">
                 {lastSimReport}
               </div>
             )}
@@ -232,7 +232,7 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
                     onClose();
                     onSwitchRouteMode('gestao-manual');
                   }}
-                  className="rounded-lg bg-[#D4A017] text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  className="rounded-lg bg-[var(--gold)] text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   Abrir Painel Gestores (?mode=gestao-manual)
                 </button>

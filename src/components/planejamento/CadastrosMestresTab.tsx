@@ -71,7 +71,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
               onClick={() => setSub(t.id as typeof sub)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer ${
                 sub === t.id
-                  ? 'bg-[#245A1F] text-white border-[#245A1F]'
+                  ? 'bg-[var(--brand)] text-white border-[var(--brand)]'
                   : 'bg-[var(--paper-0)] text-[var(--ink-1)] border-[var(--hairline)]'
               }`}
             >
@@ -84,7 +84,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
           <button
             type="button"
             onClick={onOpenUnificacaoModal}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4A017] bg-[#F7ECC8] text-[#111D13] hover:bg-[#EFE0AE] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--gold)] bg-[var(--gold-soft)] text-[#111D13] hover:bg-[#EFE0AE] px-3 py-1.5 text-xs font-semibold cursor-pointer"
           >
             <GitMerge className="w-3.5 h-3.5" />
             <span>Unificar Cadastros (Drive/Sheets/Docs)</span>
@@ -94,7 +94,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
             <button
               type="button"
               onClick={onAddDocente}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#245A1F] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Novo Docente
             </button>
@@ -103,7 +103,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
             <button
               type="button"
               onClick={onAddSala}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#245A1F] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Nova Sala
             </button>
@@ -112,7 +112,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
             <button
               type="button"
               onClick={onAddDisciplina}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#245A1F] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Nova Disciplina
             </button>
@@ -121,7 +121,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
             <button
               type="button"
               onClick={onAddRegraCH}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#245A1F] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Nova Regra CH
             </button>
@@ -134,7 +134,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
         <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">
           <div className="max-h-[62vh] overflow-auto">
             <table className="w-full border-collapse text-left text-xs tabular-nums min-w-[820px]">
-              <thead className="sticky top-0 bg-[#245A1F] text-white">
+              <thead className="sticky top-0 bg-[var(--brand)] text-white">
                 <tr>
                   <th className="py-2.5 px-3 font-semibold uppercase text-[11px]">Nome Institucional (Sem SIAPE/CPF)</th>
                   <th className="py-2.5 px-3 font-semibold uppercase text-[11px]">Vínculo</th>
@@ -245,7 +245,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
         <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">
           <div className="max-h-[62vh] overflow-auto">
             <table className="w-full border-collapse text-left text-xs tabular-nums min-w-[880px]">
-              <thead className="sticky top-0 bg-[#245A1F] text-white">
+              <thead className="sticky top-0 bg-[var(--brand)] text-white">
                 <tr>
                   <th className="py-2.5 px-3 uppercase text-[11px]">Código</th>
                   <th className="py-2.5 px-3 uppercase text-[11px]">Nome / Bloco</th>
@@ -354,7 +354,7 @@ export const CadastrosMestresTab: React.FC<CadastrosMestresTabProps> = ({
         <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">
           <div className="max-h-[62vh] overflow-auto">
             <table className="w-full border-collapse text-left text-xs tabular-nums min-w-[780px]">
-              <thead className="sticky top-0 bg-[#245A1F] text-white">
+              <thead className="sticky top-0 bg-[var(--brand)] text-white">
                 <tr>
                   <th className="py-2.5 px-3 uppercase text-[11px]">Código</th>
                   <th className="py-2.5 px-3 uppercase text-[11px]">Nome da Disciplina</th>

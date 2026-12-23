@@ -1,32 +1,30 @@
-/**
- * ============================================================================
- * Database.gs — Camada CRUD & Sincronização em Lote nos 12 Bancos (V8)
- * Departamento de Serviço Social de Niterói (SSN / ESS / UFF)
- * ----------------------------------------------------------------------------
- * - Controle de concorrência em todas as escritas via LockService.getScriptLock()
- * - Leitura e escrita em lote com getValues()/setValues()
- * - Geração automática de IDs únicos e timestamps ISO (createdAt / updatedAt)
- * - Proteção Zero-PII (SIAPE/CPF/CRESS/emailPessoal) e Anti-Formula Injection
- * - Conectores externos via SpreadsheetApp.openById(), DocumentApp e DriveApp
- * ============================================================================
- */
+// ============================================================================
+// Database.gs — Camada CRUD & Sincronização em Lote nos 12 Bancos (V8)
+// Departamento de Serviço Social de Niterói (SSN / ESS / UFF)
+// ----------------------------------------------------------------------------
+// - Controle de concorrência em todas as escritas via LockService.getScriptLock()
+// - Leitura e escrita em lote com getValues()/setValues()
+// - Geração automática de IDs únicos e timestamps ISO (createdAt / updatedAt)
+// - Proteção Zero-PII (SIAPE/CPF/CRESS/emailPessoal) e Anti-Formula Injection
+// - Conectores externos via SpreadsheetApp.openById(), DocumentApp e DriveApp
+// ============================================================================
 
 function getMasterSpreadsheet_() {
   if (typeof SSN_BOOTSTRAP_CONFIG !== 'undefined' && SSN_BOOTSTRAP_CONFIG.MASTER_SHEET_ID) {
     try {
       return SpreadsheetApp.openById(SSN_BOOTSTRAP_CONFIG.MASTER_SHEET_ID);
-    } catch (e) {}
+    } catch (e) { Logger.log('Aviso openById MASTER_SHEET_ID: ' + e); }
   }
   try {
     var savedId = PropertiesService.getScriptProperties().getProperty('SSN_MASTER_SPREADSHEET_ID');
     if (savedId) {
       return SpreadsheetApp.openById(savedId);
     }
-  } catch (e2) {}
+  } catch (e2) { Logger.log('Aviso openById SSN_MASTER_SPREADSHEET_ID: ' + e2); }
   try {
     var active = SpreadsheetApp.getActiveSpreadsheet();
     if (active) return active;
-  } catch (e3) {}
+  } catch (e3) { Logger.log('Aviso getActiveSpreadsheet: ' + e3); }
   return null;
 }
 
@@ -36,7 +34,7 @@ function getOrCreateMasterSpreadsheet_() {
   var created = SpreadsheetApp.create('Departamento SSN Integrado — 12 Bancos de Dados');
   try {
     PropertiesService.getScriptProperties().setProperty('SSN_MASTER_SPREADSHEET_ID', created.getId());
-  } catch (e) {}
+  } catch (e) { Logger.log('Aviso salvar SSN_MASTER_SPREADSHEET_ID: ' + e); }
   Logger.log('Nova Planilha Mestre criada automaticamente (script standalone): ' + created.getUrl());
   return created;
 }
@@ -187,7 +185,7 @@ function invalidateBootCache_() {
       }
     }
     cache.removeAll(keys);
-  } catch (e) {}
+  } catch (e) { Logger.log('Aviso cache Database.gs: ' + e); }
 }
 
 function getDefaultRuntimeConfig_() {
@@ -217,19 +215,63 @@ function getDefaultRuntimeConfig_() {
   };
 }
 
+var SSN_ADMIN_EMAILS_PROP_KEY = 'SSN_ADMIN_EMAILS_JSON';
+var SSN_COMISSAO_EMAILS_PROP_KEY = 'SSN_COMISSAO_EMAILS_JSON';
+var SSN_UNDO_INDEX_PROP_KEY = 'SSN_CLOUD_UNDO_INDEX_V1';
+var SSN_UNDO_SHEET_NAME = '_SSN_UNDO_HISTORY';
+var SSN_UNDO_MAX_ENTRIES = 10;
+var SSN_UNDO_CHUNK_SIZE = 44000;
+
+function parseEmailListProp_(rawVal, maxLen) {
+  if (!rawVal) return [];
+  var arr = [];
+  var txt = String(rawVal).trim();
+  if (txt.charAt(0) === '[') {
+    var parsed = safeJsonParseGas_(txt, []);
+    if (Array.isArray(parsed)) arr = parsed;
+  } else {
+    arr = txt.split(/[\r\n,;]+/);
+  }
+  var seen = {};
+  var out = [];
+  for (var i = 0; i < arr.length; i++) {
+    var em = String(arr[i] || '').toLowerCase().trim();
+    if (!em || seen[em]) continue;
+    seen[em] = true;
+    out.push(em);
+    if (maxLen && out.length >= maxLen) break;
+  }
+  return out;
+}
+
 function getRuntimeConfig_() {
   var cfg = getDefaultRuntimeConfig_();
+  var loadedAdminFromDedicatedProp = false;
+  var loadedComFromDedicatedProp = false;
   try {
-    var rawProp = PropertiesService.getScriptProperties().getProperty(SSN_RUNTIME_PROP_KEY);
+    var props = PropertiesService.getScriptProperties();
+    // 1. Prioridade máxima: ScriptProperties dedicadas (SSN_ADMIN_EMAILS_JSON / SSN_COMISSAO_EMAILS_JSON)
+    var dedicatedAdmins = parseEmailListProp_(props.getProperty(SSN_ADMIN_EMAILS_PROP_KEY), 5);
+    if (dedicatedAdmins.length) {
+      cfg.adminEmails = dedicatedAdmins;
+      loadedAdminFromDedicatedProp = true;
+    }
+    var dedicatedCom = parseEmailListProp_(props.getProperty(SSN_COMISSAO_EMAILS_PROP_KEY), cfg.comissaoExtraMax || 7);
+    if (dedicatedCom.length) {
+      cfg.comissaoEmails = dedicatedCom;
+      loadedComFromDedicatedProp = true;
+    }
+
+    var rawProp = props.getProperty(SSN_RUNTIME_PROP_KEY);
     if (rawProp) {
       var propObj = safeJsonParseGas_(rawProp, null);
       if (propObj && typeof propObj === 'object') {
         if (propObj.semestreAtivo) cfg.semestreAtivo = String(propObj.semestreAtivo).trim();
         if (propObj.qtdOptativasPlanejada) cfg.qtdOptativasPlanejada = Number(propObj.qtdOptativasPlanejada) || cfg.qtdOptativasPlanejada;
-        if (Array.isArray(propObj.adminEmails) && propObj.adminEmails.length) {
+        if (!loadedAdminFromDedicatedProp && Array.isArray(propObj.adminEmails) && propObj.adminEmails.length) {
           cfg.adminEmails = propObj.adminEmails.map(function (x) { return String(x).toLowerCase().trim(); }).filter(Boolean).slice(0, 5);
         }
-        if (Array.isArray(propObj.comissaoEmails)) {
+        if (!loadedComFromDedicatedProp && Array.isArray(propObj.comissaoEmails)) {
           cfg.comissaoEmails = propObj.comissaoEmails.map(function (x) { return String(x).toLowerCase().trim(); }).filter(Boolean).slice(0, cfg.comissaoExtraMax || 7);
         }
         if (propObj.gedocParams && typeof propObj.gedocParams === 'object') {
@@ -244,7 +286,7 @@ function getRuntimeConfig_() {
         return cfg;
       }
     }
-  } catch (e) {}
+  } catch (e) { Logger.log('Aviso operação Database.gs L289: ' + e); }
 
   try {
     var ss = getMasterSpreadsheet_();
@@ -273,12 +315,24 @@ function getRuntimeConfig_() {
           cfg.appsScriptUrls[r[2]] = r[3];
         }
       });
-      if (admList.length) cfg.adminEmails = admList.slice(0, 5);
-      if (comList.length) cfg.comissaoEmails = comList.slice(0, cfg.comissaoExtraMax || 7);
+      if (!loadedAdminFromDedicatedProp && admList.length) cfg.adminEmails = admList.slice(0, 5);
+      if (!loadedComFromDedicatedProp && comList.length) cfg.comissaoEmails = comList.slice(0, cfg.comissaoExtraMax || 7);
     }
-  } catch (e2) {}
+  } catch (e2) { Logger.log('Aviso operação Database.gs L321: ' + e2); }
 
   return cfg;
+}
+
+function persistDedicatedAdminProps_(adminEmails, comissaoEmails) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    if (Array.isArray(adminEmails) && adminEmails.length) {
+      props.setProperty(SSN_ADMIN_EMAILS_PROP_KEY, JSON.stringify(adminEmails.slice(0, 5)));
+    }
+    if (Array.isArray(comissaoEmails)) {
+      props.setProperty(SSN_COMISSAO_EMAILS_PROP_KEY, JSON.stringify(comissaoEmails.slice(0, 7)));
+    }
+  } catch (e) { Logger.log('Aviso operação Database.gs L335: ' + e); }
 }
 
 function evaluateGoogleLoginRole_(emailRaw, referenceIso) {
@@ -312,7 +366,7 @@ function evaluateGoogleLoginRole_(emailRaw, referenceIso) {
           allowedCerts.push(String(c.id || ''));
         }
       });
-    } catch (e3) {}
+    } catch (e3) { Logger.log('Aviso operação Database.gs L369: ' + e3); }
   }
   if (allowedCerts.length) {
     return { ok: true, email: email, role: 'banca_temporaria', label: 'Banca Temporária (Concursos)', allowedCertameIds: allowedCerts, matchedBy: 'banca_window' };
@@ -361,6 +415,7 @@ function saveRuntimeConfig_(patch) {
     };
 
     PropertiesService.getScriptProperties().setProperty(SSN_RUNTIME_PROP_KEY, JSON.stringify(next));
+    persistDedicatedAdminProps_(nextAdmin, nextCom);
 
     var ss = getMasterSpreadsheet_();
     if (ss) {
@@ -428,7 +483,7 @@ function saveRuntimeConfig_(patch) {
 function resetRuntimeConfigToDefaults_() {
   try {
     PropertiesService.getScriptProperties().deleteProperty(SSN_RUNTIME_PROP_KEY);
-  } catch (e) {}
+  } catch (e) { Logger.log('Aviso operação Database.gs L486: ' + e); }
   return saveRuntimeConfig_(getDefaultRuntimeConfig_());
 }
 
@@ -765,7 +820,9 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
         nivel: extra.nivel || '',
         email: extra.email || '',
         apelidos: Array.isArray(extra.apelidos) ? extra.apelidos : [],
-        cargoFuncao: extra.cargoFuncao || ''
+        cargoFuncao: extra.cargoFuncao || '',
+        foraDaListaCanonica: Boolean(extra.foraDaListaCanonica),
+        quarentenaMotivo: extra.quarentenaMotivo || ''
       });
     } else if (ent === 'DISCIPLINA') {
       state.disciplinasCatalogo.push({
@@ -1030,10 +1087,12 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
         documentosAnexos: safeJsonParseGas_(r[10], [])
       });
     } else if (t === 'EMENTA') {
-      var emCod = toCodCompletoGas_(r[5] || '');
       var emDoc = canonicalDocNameGas_(r[3] || '', state.docenteAliasMap, docMapDb08);
       var emSem = normalizeMapaSemestreGas_(r[2] || state.semestreAtivo);
-      var emTurma = String(r[4] || '').trim();
+      var emNorm = normalizeEmentaRecordGas_(r[5], r[6], r[4], state.disciplinasCatalogo, state.alocacoesGrade);
+      var emCod = emNorm.coddisc;
+      var emTurma = emNorm.turma;
+      var emNomeRes = emNorm.nomedisc;
       var emEnv = /^sim$/i.test(String(r[7] || '').trim()) ? 'Sim' : 'Não';
       var emMod = emEnv === 'Sim' && /^sim$/i.test(String(r[8] || '').trim()) ? 'Sim' : 'Não';
       var emKey = emSem + '|' + emTurma.toUpperCase() + '|' + normAlphaGas_(emDoc) + '|' + emCod;
@@ -1045,10 +1104,13 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
           state.ementas[exEmIdx].enviou = 'Sim';
           if (emMod === 'Sim') state.ementas[exEmIdx].modelo = 'Sim';
         }
+        if (emNomeRes && !isDiscCodeGas_(emNomeRes) && !isTurmaCodeGas_(emNomeRes)) {
+          state.ementas[exEmIdx].nomedisc = emNomeRes;
+        }
       } else {
         state.ementas.push({
           id: r[0], semestre: emSem, docente: emDoc, turma: emTurma, coddisc: emCod,
-          nomedisc: String(r[6] || '').trim(), enviou: emEnv, modelo: emMod
+          nomedisc: emNomeRes, enviou: emEnv, modelo: emMod
         });
       }
     } else if (t === 'FUNCIONAL') {
@@ -1146,48 +1208,14 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
     }
   });
 
-  // Normalização global de nomes completos de docentes em todo o estado carregado
-  var normGlobalName = function (nm) {
-    if (!nm) return nm;
-    var parts = String(nm).split(/\s*\/\s*/).map(function (p) {
-      return canonicalDocNameGas_(p, state.docenteAliasMap, docMapDb08);
-    }).filter(Boolean);
-    return parts.length ? parts.join(' / ') : String(nm).trim();
-  };
-  (state.docentes || []).forEach(function (d) {
-    if (d && d.nome) d.nome = canonicalDocNameGas_(d.nome, state.docenteAliasMap, null);
-  });
-  (state.alocacoesGrade || []).forEach(function (a) {
-    if (a && a.docenteNome && !/sem docente/i.test(a.docenteNome)) a.docenteNome = normGlobalName(a.docenteNome);
-  });
-  (state.filaOptativas || []).forEach(function (f) {
-    if (f && f.docenteNome) f.docenteNome = canonicalDocNameGas_(f.docenteNome, state.docenteAliasMap, docMapDb08);
-  });
-  (state.afastamentos || []).forEach(function (af) {
-    if (af && af.docenteNome) af.docenteNome = canonicalDocNameGas_(af.docenteNome, state.docenteAliasMap, docMapDb08);
-  });
-  (state.scdp || []).forEach(function (sc) {
-    if (sc && sc.docenteNome) sc.docenteNome = canonicalDocNameGas_(sc.docenteNome, state.docenteAliasMap, docMapDb08);
-  });
-  Object.keys(state.plenarias || {}).forEach(function (yr) {
-    var pl = state.plenarias[yr];
-    if (!pl || !Array.isArray(pl.docentes)) return;
-    pl.docentes.forEach(function (pd) {
-      if (pd && pd.nome) pd.nome = canonicalDocNameGas_(stripSiapeGas_(pd.nome), state.docenteAliasMap, docMapDb08);
-      if (pd) {
-        pd.presencas = pd.presencas || {};
-        if (pd.registros && typeof pd.registros === 'object') {
-          Object.keys(pd.registros).forEach(function (dt) {
-            if (!pd.presencas[dt]) {
-              var code = String(pd.registros[dt] || '').toUpperCase().trim();
-              if (code === 'P') pd.presencas[dt] = 'PRESENTE';
-              else if (code === 'F') pd.presencas[dt] = 'AUSENTE';
-              else if (code === 'J') pd.presencas[dt] = 'FALTA JUSTIFICADA POR EMAIL';
-            }
-          });
-        }
-      }
-    });
+  // Normalização global + deduplicação automática de nomes completos e ementas
+  deduplicateDocentesAndNormalizeStateGas_(state);
+  (state.ementas || []).forEach(function (em) {
+    if (!em) return;
+    var repaired = normalizeEmentaRecordGas_(em.coddisc, em.nomedisc, em.turma, state.disciplinasCatalogo, state.alocacoesGrade);
+    em.coddisc = repaired.coddisc;
+    em.turma = repaired.turma;
+    em.nomedisc = repaired.nomedisc;
   });
 
   return state;
@@ -1257,7 +1285,9 @@ function writeSingleDomainTab_(ss, s, dbKey, locale, now) {
         nivel: d.nivel || '',
         email: d.email || '',
         apelidos: Array.isArray(d.apelidos) ? d.apelidos : [],
-        cargoFuncao: d.cargoFuncao || ''
+        cargoFuncao: d.cargoFuncao || '',
+        foraDaListaCanonica: Boolean(d.foraDaListaCanonica),
+        quarentenaMotivo: d.quarentenaMotivo || ''
       };
       rows.push([d.id, 'DOCENTE', d.nome, d.cargoDescricao || '', d.vinculo || 'efetivo', d.cargoGestao || 'nenhum', d.chMaximaCustom || '', d.ativo === false ? 'NAO' : 'SIM', d.inativoEm || '', d.motivoInativacao || '', JSON.stringify(docExtra), now, now]);
     });
@@ -1505,8 +1535,35 @@ var SSN_PII_BLOCKED_HEADERS_ = {
   celular: true
 };
 
-function normKeyGas_(raw) {
+function sanitizeInvisibleCharsGas_(raw) {
   return String(raw === null || raw === undefined ? '' : raw)
+    .replace(/[\u00a0\u200b-\u200d\ufeff\r]/g, ' ')
+    .replace(/[ \t]+/g, ' ');
+}
+
+function parseFiniteNumberGas_(raw, fallback) {
+  if (raw === null || raw === undefined || raw === '') return fallback;
+  var n = typeof raw === 'number' ? raw : Number(sanitizeInvisibleCharsGas_(raw).trim().replace(',', '.'));
+  return (typeof n === 'number' && isFinite(n)) ? n : fallback;
+}
+
+function isSubtotalOrFooterRowGas_(row) {
+  if (!Array.isArray(row) || !row.length) return true;
+  var nonEmpty = [];
+  for (var i = 0; i < row.length; i++) {
+    var s = sanitizeInvisibleCharsGas_(row[i]).trim();
+    if (s) nonEmpty.push(s);
+  }
+  if (!nonEmpty.length) return true;
+  var first = nonEmpty[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/^(total|sub[\s\-]?total|soma|media\s+geral|resumo|legenda|observac[ao]es?|fonte|gerado\s+em|assinatura|coordenacao\s+geral)(?:\s|:|$)/.test(first)) {
+    return true;
+  }
+  return false;
+}
+
+function normKeyGas_(raw) {
+  return sanitizeInvisibleCharsGas_(raw)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -1550,7 +1607,7 @@ function stripSiapeSuffixGas_(raw) {
 }
 
 function cleanDocenteNameGas_(raw) {
-  return stripSiapeSuffixGas_(String(raw || '').replace(/\s*\(substituto\/a\)\s*$/i, '').trim());
+  return stripSiapeSuffixGas_(sanitizeInvisibleCharsGas_(raw).replace(/\s*\(substituto\/a\)\s*$/i, '').trim());
 }
 
 function toCodCompletoGas_(raw) {
@@ -1562,6 +1619,119 @@ function toCodCompletoGas_(raw) {
   if (mSsn) return 'SSN' + ('00000' + mSsn[1]).slice(-5);
   if (/^\d{1,5}$/.test(s)) return 'SSN' + ('00000' + s).slice(-5);
   return s;
+}
+
+var SSN_BUILTIN_DISC_NAMES_ = {
+  SSN00143: 'Cidadania, Direitos Sociais e Espaços Sócio-Políticos',
+  SSN00280: 'Tópicos Variáveis da Vida Social e da Formação Social Brasileira',
+  SSN00281: 'Tópicos Variáveis em Fundamentos do Serviço Social',
+  SSN00282: 'Tópicos Variáveis em Políticas Sociais e Serviço Social',
+  SSN00284: 'Acumulação Capitalista e Questão Social-A',
+  SSN00285: 'Direitos Humanos e Legislação Social',
+  SSN00289: 'Famílias, Políticas Sociais e Serviço Social no Brasil',
+  SSN00290: 'Formação Social Brasileira',
+  SSN00291: 'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social I-A',
+  SSN00292: 'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social II-A',
+  SSN00293: 'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social III-A',
+  SSN00294: 'Fundamentos Históricos Teóricos e Metodológicos do Serviço Social - IV',
+  SSN00295: 'Fundamentos Ontológicos da Ética e Ética Profissional',
+  SSN00296: 'Introdução à Crítica da Economia Política',
+  SSN00298: 'Introdução ao Serviço Social-A',
+  SSN00299: 'Introdução aos Estudos Filosóficos - A',
+  SSN00300: 'Movimentos Sociais e Serviço Social',
+  SSN00301: 'Oficina Teórico-Prática do Serviço Social I-A',
+  SSN00302: 'Oficina Teórico-Prática do Serviço Social II-A',
+  SSN00303: 'Orientação de Trabalho de Conclusão de Curso (TCC)',
+  SSN00304: 'Orientação de Trabalho de Conclusão de Curso I - A',
+  SSN00305: 'Orientação de Trabalho de Conclusão de Curso II - A',
+  SSN00306: 'Pensamento Social I-A',
+  SSN00307: 'Pesquisa Social e Serviço Social',
+  SSN00308: 'Planejamento Social e Serviço Social',
+  SSN00309: 'Política Social I - A',
+  SSN00310: 'Política Social II - A',
+  SSN00311: 'Pensamento Social II - A',
+  SSN00313: 'Questão Étnico-Racial no Brasil e Serviço Social',
+  SSN00314: 'Questão Urbana, Agrária e Ambiental',
+  SSN00315: 'Relações Sociais de Gênero, Questão Social e Serviço Social',
+  SSN00316: 'Serviço Social e os Espaços Sócio-Ocupacionais',
+  SSN00317: 'Supervisão Acadêmica de Estágio I-A',
+  SSN00318: 'Supervisão Acadêmica de Estágio II - A',
+  SSN00319: 'Supervisão Acadêmica de Estágio III - A',
+  SSN00320: 'Teoria Política',
+  SSN00321: 'Universidade e Produção do Conhecimento',
+  SSN00322: 'Oficina de Supervisão de Estágio em Serviço Social',
+  SSN00323: 'Oficina de Supervisão de Estágio II',
+  GHT00365: 'História Social Contemporânea (Externa)',
+  GSO00247: 'Sociologia Geral (Externa)'
+};
+
+function isDiscCodeGas_(raw) {
+  var s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!s) return false;
+  return /^(?:[A-Z]{2,4}\d{3,5}|\d{3,5})$/.test(s);
+}
+
+function isTurmaCodeGas_(raw) {
+  var s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!s) return false;
+  return /^(?:[A-Z]\d{1,2}|VAG|SUB|EXT|TCC)$/.test(s);
+}
+
+function resolveDisciplinaNomeGas_(cod, fallback, cat, alocs) {
+  var rawCod = String(cod || '').trim().toUpperCase();
+  var normCod = toCodCompletoGas_(rawCod);
+  var f = String(fallback || '').trim();
+  var fUp = f.toUpperCase().replace(/\s+/g, '');
+  var fIsBad = !f || fUp === rawCod || fUp === normCod || isDiscCodeGas_(f) || isTurmaCodeGas_(f);
+  if (!fIsBad) return f;
+  var lookupCod = isDiscCodeGas_(normCod) ? normCod : (isDiscCodeGas_(fUp) ? toCodCompletoGas_(fUp) : normCod);
+  if (Array.isArray(cat)) {
+    var catHit = cat.find(function (dc) {
+      var cc = toCodCompletoGas_(dc && dc.codigo || '');
+      var nm = String(dc && dc.nome || '').trim();
+      return cc === lookupCod && nm && !isDiscCodeGas_(nm) && !isTurmaCodeGas_(nm);
+    });
+    if (catHit) return String(catHit.nome).trim();
+  }
+  if (Array.isArray(alocs)) {
+    var alHit = alocs.find(function (al) {
+      var ac = toCodCompletoGas_(al && al.disciplinaCodigo || '');
+      var nm = String(al && al.disciplinaNome || '').trim();
+      return ac === lookupCod && nm && !isDiscCodeGas_(nm) && !isTurmaCodeGas_(nm);
+    });
+    if (alHit) return String(alHit.disciplinaNome).trim();
+  }
+  return SSN_BUILTIN_DISC_NAMES_[lookupCod] || SSN_BUILTIN_DISC_NAMES_[rawCod] || f || lookupCod || 'Disciplina não informada';
+}
+
+function normalizeEmentaRecordGas_(rawCod, rawNome, rawTurma, cat, alocs) {
+  var cod = String(rawCod || '').trim().toUpperCase();
+  var nome = String(rawNome || '').trim();
+  var turma = String(rawTurma || '').trim();
+  // Auto-reparo quando a planilha importou Turma na coluna de Código e Código SSN na coluna de Nome
+  if (!isDiscCodeGas_(cod) && isDiscCodeGas_(nome)) {
+    if (!turma && isTurmaCodeGas_(cod)) turma = cod;
+    cod = toCodCompletoGas_(nome);
+    nome = '';
+  } else {
+    cod = toCodCompletoGas_(cod);
+  }
+  if (!turma && isTurmaCodeGas_(nome)) {
+    turma = nome.toUpperCase();
+    nome = '';
+  }
+  var resolvedNome = resolveDisciplinaNomeGas_(cod, nome, cat, alocs);
+  return { coddisc: cod, turma: turma || 'A1', nomedisc: resolvedNome };
+}
+
+function capitalizarPtBrGas_(texto) {
+  if (!texto) return '';
+  var preps = { de: 1, da: 1, do: 1, dos: 1, das: 1, e: 1, em: 1, para: 1, com: 1, por: 1, della: 1, del: 1, di: 1 };
+  return String(texto).trim().replace(/\s+/g, ' ').split(' ').map(function (word, idx) {
+    var lower = word.toLowerCase();
+    if (idx > 0 && preps[lower]) return lower === 'della' ? 'Della' : lower;
+    return lower.charAt(0).toUpperCase() + lower.slice(1);
+  }).join(' ');
 }
 
 function normDiaGas_(raw) {
@@ -1594,22 +1764,96 @@ function normalizeSalaIdGas_(raw, salas) {
   return s;
 }
 
+// Lista Canônica Oficial — Fonte Única da Verdade (56 Docentes)
+var SSN_CANONICAL_DOCENTES_56_ = [
+  'Adriana Ramos',
+  'Adriana Soares Dutra',
+  'Adrianyce Angélica Silva de Sousa',
+  'Ana Carolina Brandão Vazquez',
+  'Ana Cristina Oliveira de Oliveira',
+  'Ana Lívia Adriano',
+  'Ana Paula Ornellas Mauriel',
+  'André Augusto Pereira Brandão',
+  'Andréa Araújo do Vale',
+  'Ângela Magalhães Vasconcelos',
+  'Antonio Cesar Pimentel Caldeira',
+  'Ariana Kelly dos Santos',
+  'Áurea Cristina Santos Dias',
+  'Camila Carduz Rocha',
+  'Carolina Gilaberte Barbosa de Oliveira',
+  'Douglas Ribeiro Barboza',
+  'Ebe Campinha dos Santos',
+  'Eblin Joseph Farage',
+  'Eliane Martins de Souza Guimarães',
+  'Emilie Faedo Della Giustina',
+  'Ethiene da Purificação dos Anjos Santos',
+  'Fabio do Nascimento Simas',
+  'Francine Helfreich Coutinho dos Santos',
+  'Francisco Henrique da Costa Rozendo',
+  'Gleyce Figueiredo de Lima',
+  'Gustavo França Gomes',
+  'Ivan Ducatti',
+  'Jacqueline Aline Botelho Lima',
+  'Janaína Albuquerque de Camargo',
+  'Javier Blank',
+  'João Bosco Hora Gois',
+  'Júlia Aparecida Soares de Paula',
+  'Juliano Zancanelo Rezende',
+  'Jussara Francisca de Assis dos Santos',
+  'Katia Regina de Souza Lima',
+  'Larissa Dahmer Pereira',
+  'Lenaura de Vasconcelos Costa Lobato',
+  'Letícia Batista da Silva',
+  'Luci Faria Pinheiro',
+  'Lúcia Maria da Silva Soares',
+  'Lucília Carvalho da Silva',
+  'Luiz Marcos de Lima Jorge',
+  'Luzia Helena Galaxe de Lima',
+  'Marco Marques Pestana de Aguiar Guedes',
+  'Maria Cristina Paulo Rodrigues',
+  'Monica de Castro Maia Senna',
+  'Paula dos Santos Kropf',
+  'Priscila Keiko Cossual Sakurada',
+  'Robson Roberto Da Silva',
+  'Rodrigo Silva Lima',
+  'Sandra Regina Vaz da Silva',
+  'Sulamita Bezerra de Lima',
+  'Tathiana Meyre da Silva Gomes',
+  'Tatiana Dahmer Pereira',
+  'Tatiana Rangel Reis',
+  'Valéria Rosa Bicudo'
+];
+
+var SSN_CANONICAL_DOCENTES_MAP_ = (function () {
+  var m = {};
+  for (var i = 0; i < SSN_CANONICAL_DOCENTES_56_.length; i++) {
+    var nm = SSN_CANONICAL_DOCENTES_56_[i];
+    m[normAlphaGas_(nm)] = nm;
+  }
+  return m;
+})();
+
+var SSN_DEPRECATED_DOCENTE_TARGETS_ = {
+  'jacqueline aline botelho lima barboza': 'Jacqueline Aline Botelho Lima',
+  'luzia helena galaxe de lima tavares': 'Luzia Helena Galaxe de Lima'
+};
+
 var SSN_DOCENTE_ALIASES_ = {
   'lenaura de vasconcelos costa lobato': 'Lenaura de Vasconcelos Costa Lobato',
   'lenaua de vasconcelos costa lobato': 'Lenaura de Vasconcelos Costa Lobato',
-  'jacqueline aline botelho lima': 'Jacqueline Aline Botelho Lima Barboza',
-  'jacqueline aline botelho lima barboza': 'Jacqueline Aline Botelho Lima Barboza',
-  'jacqueline botelho': 'Jacqueline Aline Botelho Lima Barboza',
-  'jaqueline botelho': 'Jacqueline Aline Botelho Lima Barboza',
-  'luzia helena galaxe de lima': 'Luzia Helena Galaxe de Lima Tavares',
-  'luzia helena galaxe de lima tavares': 'Luzia Helena Galaxe de Lima Tavares',
-  'luzia galaxe': 'Luzia Helena Galaxe de Lima Tavares',
-  'katia lima': 'Kátia Regina de Souza Lima',
-  'katia regina de souza lima': 'Kátia Regina de Souza Lima',
-  'fabio simas': 'Fábio do Nascimento Simas',
-  'fabio do nascimento simas': 'Fábio do Nascimento Simas',
-  'monica senna': 'Mônica de Castro Maia Senna',
-  'monica de castro maia senna': 'Mônica de Castro Maia Senna',
+  'jacqueline aline botelho lima': 'Jacqueline Aline Botelho Lima',
+  'jacqueline aline botelho lima barboza': 'Jacqueline Aline Botelho Lima',
+  'jacqueline botelho': 'Jacqueline Aline Botelho Lima',
+  'jaqueline botelho': 'Jacqueline Aline Botelho Lima',
+  'luzia helena galaxe de lima': 'Luzia Helena Galaxe de Lima',
+  'luzia helena galaxe de lima tavares': 'Luzia Helena Galaxe de Lima',
+  'luzia galaxe': 'Luzia Helena Galaxe de Lima',
+  'katia lima': 'Katia Regina de Souza Lima',
+  'katia regina de souza lima': 'Katia Regina de Souza Lima',
+  'fabio simas': 'Fabio do Nascimento Simas',
+  'fabio do nascimento simas': 'Fabio do Nascimento Simas',
+  'monica senna': 'Monica de Castro Maia Senna',
+  'monica de castro maia senna': 'Monica de Castro Maia Senna',
   'andrea vale': 'Andréa Araújo do Vale',
   'andrea araujo do vale': 'Andréa Araújo do Vale',
   'andre augusto pereira brandao': 'André Augusto Pereira Brandão',
@@ -1625,6 +1869,8 @@ var SSN_DOCENTE_ALIASES_ = {
   'ana cristina': 'Ana Cristina Oliveira de Oliveira',
   'ana cristina oliveira': 'Ana Cristina Oliveira de Oliveira',
   'ana livia adriano': 'Ana Lívia Adriano',
+  'carolina gilaberte': 'Carolina Gilaberte Barbosa de Oliveira',
+  'carolina gilaberte barbosa de oliveira': 'Carolina Gilaberte Barbosa de Oliveira',
   'priscila keiko': 'Priscila Keiko Cossual Sakurada',
   'keiko sakurada': 'Priscila Keiko Cossual Sakurada',
   'juliano zancanelo': 'Juliano Zancanelo Rezende',
@@ -1643,7 +1889,8 @@ var SSN_DOCENTE_ALIASES_ = {
   'lucilia carvalho da silva': 'Lucília Carvalho da Silva',
   'luiz marcos': 'Luiz Marcos de Lima Jorge',
   'paula kropf': 'Paula dos Santos Kropf',
-  'robson roberto': 'Robson Roberto da Silva',
+  'robson roberto': 'Robson Roberto Da Silva',
+  'robson roberto da silva': 'Robson Roberto Da Silva',
   'sandra vaz': 'Sandra Regina Vaz da Silva',
   'sulamita bezerra': 'Sulamita Bezerra de Lima',
   'valeria bicudo': 'Valéria Rosa Bicudo',
@@ -1665,11 +1912,30 @@ var SSN_DOCENTE_ALIASES_ = {
   'leticia batista da silva': 'Letícia Batista da Silva',
   'joao bosco': 'João Bosco Hora Gois',
   'joao bosco hora gois': 'João Bosco Hora Gois',
-  'cesar caldeira': 'Antônio César Pimentel Caldeira',
-  'antonio cesar pimentel caldeira': 'Antônio César Pimentel Caldeira',
+  'cesar caldeira': 'Antonio Cesar Pimentel Caldeira',
+  'antonio cesar pimentel caldeira': 'Antonio Cesar Pimentel Caldeira',
   'marco marques': 'Marco Marques Pestana de Aguiar Guedes',
   'larissa dahmer': 'Larissa Dahmer Pereira',
   'gleyce lima': 'Gleyce Figueiredo de Lima',
+  'ana livia': 'Ana Lívia Adriano',
+  'ana paula mauriel': 'Ana Paula Ornellas Mauriel',
+  'ana paula ornellas mauriel': 'Ana Paula Ornellas Mauriel',
+  'adriana soares dutra': 'Adriana Soares Dutra',
+  'camila carduz rocha': 'Camila Carduz Rocha',
+  'douglas ribeiro barboza': 'Douglas Ribeiro Barboza',
+  'ebe campinha dos santos': 'Ebe Campinha dos Santos',
+  'eblin farage': 'Eblin Joseph Farage',
+  'eblin joseph farage': 'Eblin Joseph Farage',
+  'emilie faedo': 'Emilie Faedo Della Giustina',
+  'emilie faedo della giustina': 'Emilie Faedo Della Giustina',
+  'erika schreider': 'Érika Schreider',
+  'francine': 'Francine Helfreich Coutinho dos Santos',
+  'francine helfreich coutinho dos santos': 'Francine Helfreich Coutinho dos Santos',
+  'ivan ducatti': 'Ivan Ducatti',
+  'janaina albuquerque': 'Janaína Albuquerque de Camargo',
+  'julia aparecida de paula': 'Júlia Aparecida Soares de Paula',
+  'marco marques pestana de aguiar guedes': 'Marco Marques Pestana de Aguiar Guedes',
+  'marco guedes': 'Marco Marques Pestana de Aguiar Guedes',
   'gleyce figueiredo': 'Gleyce Figueiredo de Lima'
 };
 
@@ -1694,20 +1960,223 @@ function canonicalDocNameGas_(raw, aliasMap, docMap) {
   var clean = cleanDocenteNameGas_(raw).replace(/\s+/g, ' ').trim();
   if (!clean) return '';
   var norm = normAlphaGas_(clean);
+  if (SSN_DEPRECATED_DOCENTE_TARGETS_[norm]) {
+    return SSN_DEPRECATED_DOCENTE_TARGETS_[norm];
+  }
   if (aliasMap) {
     var keys = Object.keys(aliasMap);
     for (var i = 0; i < keys.length; i++) {
-      if (normAlphaGas_(keys[i]) === norm) return String(aliasMap[keys[i]] || clean).trim();
+      if (normAlphaGas_(keys[i]) === norm) {
+        var val = String(aliasMap[keys[i]] || clean).trim();
+        var vNorm = normAlphaGas_(val);
+        if (SSN_DEPRECATED_DOCENTE_TARGETS_[vNorm]) return SSN_DEPRECATED_DOCENTE_TARGETS_[vNorm];
+        if (SSN_CANONICAL_DOCENTES_MAP_[vNorm]) return SSN_CANONICAL_DOCENTES_MAP_[vNorm];
+        return val;
+      }
     }
+  }
+  if (SSN_CANONICAL_DOCENTES_MAP_[norm]) {
+    return SSN_CANONICAL_DOCENTES_MAP_[norm];
   }
   if (SSN_DOCENTE_ALIASES_[norm]) {
     var mapped = SSN_DOCENTE_ALIASES_[norm];
     var mappedNorm = normAlphaGas_(mapped);
+    if (SSN_CANONICAL_DOCENTES_MAP_[mappedNorm]) return SSN_CANONICAL_DOCENTES_MAP_[mappedNorm];
     if (docMap && docMap[mappedNorm] && docMap[mappedNorm].nome) return String(docMap[mappedNorm].nome).trim();
     return mapped;
   }
   if (docMap && docMap[norm] && docMap[norm].nome) return String(docMap[norm].nome).trim();
+  if (clean === clean.toUpperCase() && /[A-ZÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇÑ]{2}/.test(clean)) {
+    return capitalizarPtBrGas_(clean);
+  }
   return clean;
+}
+
+function tokenizeDocNameGas_(raw) {
+  var stop = { de: 1, da: 1, do: 1, dos: 1, das: 1, e: 1 };
+  return normAlphaGas_(raw).split(' ').filter(function (t) { return t && !stop[t]; });
+}
+
+function isOrderedSubseqGas_(shortToks, longToks) {
+  if (!shortToks.length || shortToks.length >= longToks.length) return false;
+  if (shortToks[0] !== longToks[0]) return false;
+  var j = 0;
+  for (var i = 0; i < shortToks.length; i++) {
+    while (j < longToks.length && longToks[j] !== shortToks[i]) j++;
+    if (j >= longToks.length) return false;
+    j++;
+  }
+  return true;
+}
+
+function deduplicateDocentesAndNormalizeStateGas_(state) {
+  if (!state) return;
+  state.docenteAliasMap = state.docenteAliasMap || {};
+  // Passo 0: Higieniza entradas antigas de docenteAliasMap que apontam para sobrenomes obsoletos (Barboza/Tavares) ou grafia não-canônica
+  var scrubbedAliasMap = {};
+  Object.keys(state.docenteAliasMap).forEach(function (ak) {
+    var av = String(state.docenteAliasMap[ak] || '').trim();
+    var kn = normAlphaGas_(ak);
+    var vn = normAlphaGas_(av);
+    if (!kn || !vn) return;
+    if (SSN_DEPRECATED_DOCENTE_TARGETS_[vn]) {
+      av = SSN_DEPRECATED_DOCENTE_TARGETS_[vn];
+      vn = normAlphaGas_(av);
+    }
+    if (SSN_CANONICAL_DOCENTES_MAP_[vn]) av = SSN_CANONICAL_DOCENTES_MAP_[vn];
+    // Se a própria chave já é um nome canônico oficial e aponta para um alvo obsoleto/diferente, descarta o loop
+    if (SSN_CANONICAL_DOCENTES_MAP_[kn] && kn !== vn) return;
+    if (kn === vn) return;
+    scrubbedAliasMap[ak] = av;
+  });
+  state.docenteAliasMap = scrubbedAliasMap;
+
+  var rawDocs = Array.isArray(state.docentes) ? state.docentes : [];
+  // Passo 1: canonicaliza cada docente e detecta aliases por subsequência ordenada única
+  var step1 = rawDocs.map(function (d) {
+    var nome = d && d.nome ? canonicalDocNameGas_(d.nome, state.docenteAliasMap, null) : '';
+    return Object.assign({}, d, { nome: nome });
+  }).filter(function (d) { return Boolean(d.nome); });
+
+  var uniqueNorms = [];
+  var seenN = {};
+  step1.forEach(function (d) {
+    var k = normAlphaGas_(d.nome);
+    if (!seenN[k]) { seenN[k] = d.nome; uniqueNorms.push(k); }
+  });
+  var autoMap = {};
+  uniqueNorms.forEach(function (sk) {
+    if (SSN_CANONICAL_DOCENTES_MAP_[sk]) return; // nunca absorver nome canônico oficial como sub-alias
+    var sToks = tokenizeDocNameGas_(sk);
+    if (sToks.length < 1) return;
+    var matches = uniqueNorms.filter(function (lk) {
+      if (lk === sk) return false;
+      var lToks = tokenizeDocNameGas_(lk);
+      return sToks.length === 1 ? (lToks[0] === sToks[0] && lToks.length >= 2) : isOrderedSubseqGas_(sToks, lToks);
+    });
+    if (matches.length === 1) {
+      autoMap[sk] = seenN[matches[0]];
+      state.docenteAliasMap[seenN[sk]] = seenN[matches[0]];
+    }
+  });
+  var resolveKeyName = function (raw) {
+    var c = canonicalDocNameGas_(raw, state.docenteAliasMap, null);
+    var k = normAlphaGas_(c);
+    var hops = 0;
+    while (autoMap[k] && hops < 4) {
+      c = autoMap[k];
+      k = normAlphaGas_(c);
+      hops++;
+    }
+    return SSN_CANONICAL_DOCENTES_MAP_[k] || c;
+  };
+
+  // Passo 2: mescla duplicatas em state.docentes preservando o registro mais completo (e inativação/quarentena explícita)
+  var mergedMap = {};
+  var mergedOrder = [];
+  step1.forEach(function (d) {
+    var canonNome = resolveKeyName(d.nome);
+    var k = normAlphaGas_(canonNome);
+    var isCanonical = Boolean(SSN_CANONICAL_DOCENTES_MAP_[k]);
+    if (!mergedMap[k]) {
+      mergedMap[k] = Object.assign({}, d, {
+        nome: canonNome,
+        apelidos: Array.isArray(d.apelidos) ? d.apelidos.slice() : [],
+        foraDaListaCanonica: !isCanonical,
+        quarentenaMotivo: !isCanonical ? (d.quarentenaMotivo || 'Fora da lista canônica oficial (56 docentes)') : ''
+      });
+      if (k === 'ivan ducatti' || !isCanonical) {
+        mergedMap[k].ativo = false;
+      }
+      mergedOrder.push(k);
+    } else {
+      var cur = mergedMap[k];
+      var incomingExplicitInactive = d.ativo === false && Boolean(d.motivoInativacao || d.inativoEm);
+      var curExplicitInactive = cur.ativo === false && Boolean(cur.motivoInativacao || cur.inativoEm);
+      if (SSN_CANONICAL_DOCENTES_MAP_[k]) {
+        cur.nome = SSN_CANONICAL_DOCENTES_MAP_[k];
+        cur.foraDaListaCanonica = false;
+        cur.quarentenaMotivo = '';
+      } else if (cur.nome !== canonNome && canonNome.length > cur.nome.length) {
+        cur.nome = canonNome;
+      }
+      if (cur.cargoGestao === 'nenhum' && d.cargoGestao && d.cargoGestao !== 'nenhum') cur.cargoGestao = d.cargoGestao;
+      if (!cur.cargoDescricao && d.cargoDescricao) cur.cargoDescricao = d.cargoDescricao;
+      if (!cur.siape && d.siape) cur.siape = d.siape;
+      if (!cur.cpf && d.cpf) cur.cpf = d.cpf;
+      if (!cur.cress && d.cress) cur.cress = d.cress;
+      if (!cur.email && d.email) cur.email = d.email;
+      if (!cur.nivel && d.nivel) cur.nivel = d.nivel;
+      if (incomingExplicitInactive || curExplicitInactive || k === 'ivan ducatti' || !isCanonical) {
+        cur.ativo = false;
+        if (!cur.motivoInativacao && d.motivoInativacao) cur.motivoInativacao = d.motivoInativacao;
+        if (!cur.inativoEm && d.inativoEm) cur.inativoEm = d.inativoEm;
+      }
+      var aps = cur.apelidos || [];
+      if (normAlphaGas_(d.nome) !== k && aps.indexOf(d.nome) === -1) aps.push(d.nome);
+      (Array.isArray(d.apelidos) ? d.apelidos : []).forEach(function (ap) {
+        if (ap && aps.indexOf(ap) === -1) aps.push(ap);
+      });
+      cur.apelidos = aps;
+    }
+  });
+  state.docentes = mergedOrder.map(function (k) { return mergedMap[k]; }).sort(function (a, b) {
+    return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+  });
+  state.docentesQuarentena = state.docentes.filter(function (d) {
+    return Boolean(d.foraDaListaCanonica);
+  }).map(function (d) {
+    return { id: d.id, nome: d.nome, motivo: d.quarentenaMotivo || 'Fora da lista canônica oficial (56 docentes)' };
+  });
+
+  var normRef = function (nm) {
+    if (!nm || /sem docente|a definir/i.test(String(nm))) return nm;
+    var parts = String(nm).split(/\s*\/\s*/).map(function (p) { return resolveKeyName(p); }).filter(Boolean);
+    return parts.length ? parts.join(' / ') : String(nm).trim();
+  };
+  (state.alocacoesGrade || []).forEach(function (a) { if (a && a.docenteNome) a.docenteNome = normRef(a.docenteNome); });
+  (state.filaOptativas || []).forEach(function (f) { if (f && f.docenteNome) f.docenteNome = normRef(f.docenteNome); });
+  (state.afastamentos || []).forEach(function (af) { if (af && af.docenteNome) af.docenteNome = normRef(af.docenteNome); });
+  (state.respostasFormulario || []).forEach(function (r) { if (r && r.docenteNome) r.docenteNome = normRef(r.docenteNome); });
+  (state.mapaEntregas || []).forEach(function (e) { if (e && e.docenteNome) e.docenteNome = normRef(e.docenteNome); });
+  (state.mapaOptativas || []).forEach(function (x) { if (x && x.docente) x.docente = normRef(x.docente); });
+  (state.mapaOrientacoes || []).forEach(function (x) { if (x && x.docente) x.docente = normRef(x.docente); });
+  (state.mapaPesquisas || []).forEach(function (x) { if (x && Array.isArray(x.pesquisadores)) x.pesquisadores = x.pesquisadores.map(normRef); });
+  (state.mapaExtensoes || []).forEach(function (x) { if (x && Array.isArray(x.coordenacao)) x.coordenacao = x.coordenacao.map(normRef); });
+  (state.mapaLicencas || []).forEach(function (x) { if (x && x.docente) x.docente = normRef(x.docente); });
+  (state.mapaSugestoes || []).forEach(function (x) { if (x && x.docente) x.docente = normRef(x.docente); });
+  (state.ementas || []).forEach(function (em) { if (em && em.docente) em.docente = normRef(em.docente); });
+  (state.funcional || []).forEach(function (fn) { if (fn && fn.nome) fn.nome = normRef(fn.nome); });
+  (state.scdp || []).forEach(function (sc) { if (sc && sc.docenteNome) sc.docenteNome = normRef(sc.docenteNome); });
+  Object.keys(state.plenarias || {}).forEach(function (yr) {
+    var pl = state.plenarias[yr];
+    if (!pl || !Array.isArray(pl.docentes)) return;
+    var pMap = {};
+    var pOrder = [];
+    pl.docentes.forEach(function (pd) {
+      if (!pd || !pd.nome) return;
+      var canonPd = normRef(stripSiapeGas_(pd.nome));
+      var pk = normAlphaGas_(canonPd);
+      var pres = Object.assign({}, pd.presencas || {});
+      if (pd.registros && typeof pd.registros === 'object') {
+        Object.keys(pd.registros).forEach(function (dt) {
+          if (!pres[dt]) {
+            var code = String(pd.registros[dt] || '').toUpperCase().trim();
+            if (code === 'P') pres[dt] = 'PRESENTE';
+            else if (code === 'F') pres[dt] = 'AUSENTE';
+            else if (code === 'J') pres[dt] = 'FALTA JUSTIFICADA POR EMAIL';
+          }
+        });
+      }
+      if (!pMap[pk]) {
+        pMap[pk] = Object.assign({}, pd, { nome: canonPd, presencas: pres });
+        pOrder.push(pk);
+      } else {
+        pMap[pk].presencas = Object.assign({}, pres, pMap[pk].presencas);
+      }
+    });
+    pl.docentes = pOrder.map(function (pk) { return pMap[pk]; });
+  });
 }
 
 function findSheetByAliasesGas_(extSs, aliases) {
@@ -1754,13 +2223,14 @@ function matrixToObjsZeroPiiGas_(rows, colAliases, smartHeader) {
   });
   var items = [];
   var skipped = 0;
+  var skippedSubtotals = 0;
   for (var i = headerIdx + 1; i < rows.length; i++) {
     var row = rows[i] || [];
-    var allEmpty = true;
-    for (var e = 0; e < row.length; e++) {
-      if (String(row[e] || '').trim()) { allEmpty = false; break; }
+    if (isSubtotalOrFooterRowGas_(row)) {
+      var hasAnyText = row.some(function (cell) { return sanitizeInvisibleCharsGas_(cell).trim() !== ''; });
+      if (hasAnyText) skippedSubtotals++;
+      continue;
     }
-    if (allEmpty) continue;
     // Filtra linhas de teste antes de descartar colunas PII (e-mail de teste)
     if (isTestRowForSheetGas_(headers, row)) {
       skipped++;
@@ -1769,11 +2239,16 @@ function matrixToObjsZeroPiiGas_(rows, colAliases, smartHeader) {
     var obj = {};
     for (var c = 0; c < mapped.length; c++) {
       if (!mapped[c] || mapped[c] === '__PII__') continue;
-      obj[mapped[c]] = String(row[c] === null || row[c] === undefined ? '' : row[c]).trim();
+      var rawCell = row[c];
+      if (typeof rawCell === 'number' && !isFinite(rawCell)) {
+        obj[mapped[c]] = '';
+      } else {
+        obj[mapped[c]] = sanitizeInvisibleCharsGas_(rawCell).trim();
+      }
     }
     items.push(obj);
   }
-  return { items: items, skippedTestRows: skipped, headerRow: headers, headerIdx: headerIdx };
+  return { items: items, skippedTestRows: skipped, skippedSubtotalRows: skippedSubtotals, headerRow: headers, headerIdx: headerIdx };
 }
 
 function normTurnoFormGas_(raw) {
@@ -1797,26 +2272,48 @@ function splitListGas_(raw) {
 }
 
 function normIsoDateGas_(raw) {
-  var s = String(raw || '').trim();
+  var s = sanitizeInvisibleCharsGas_(raw).trim();
   if (!s) return '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    var parts = s.split('-');
+    var y = parseInt(parts[0], 10);
+    var m = parseInt(parts[1], 10);
+    var d = parseInt(parts[2], 10);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= 2100) return s;
+    return '';
+  }
   var br = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (br) return br[3] + '-' + ('0' + br[2]).slice(-2) + '-' + ('0' + br[1]).slice(-2);
-  return s;
+  if (br) {
+    var bd = parseInt(br[1], 10);
+    var bm = parseInt(br[2], 10);
+    var by = parseInt(br[3], 10);
+    if (bm >= 1 && bm <= 12 && bd >= 1 && bd <= 31 && by >= 1900 && by <= 2100) {
+      return by + '-' + ('0' + bm).slice(-2) + '-' + ('0' + bd).slice(-2);
+    }
+    return '';
+  }
+  return '';
 }
 
 function normalizarMesAnoGas_(raw) {
-  var clean = String(raw || '').trim();
+  var clean = sanitizeInvisibleCharsGas_(raw).trim();
   if (!clean) return '';
   var m = clean.match(/^(\d{1,2})\s*[\/\-]\s*(\d{2,4})$/);
   if (m) {
-    var mes = Math.max(1, Math.min(12, parseInt(m[1], 10)));
+    var mes = parseInt(m[1], 10);
+    if (mes < 1 || mes > 12) return '';
     var ano = parseInt(m[2], 10);
     if (ano < 100) ano += 2000;
+    if (ano < 1950 || ano > 2100) return '';
     return ('0' + mes).slice(-2) + '/' + ano;
   }
   var iso = clean.match(/^(\d{4})-(\d{2})(?:-\d{2})?$/);
-  if (iso) return iso[2] + '/' + iso[1];
+  if (iso) {
+    var iy = parseInt(iso[1], 10);
+    var im = parseInt(iso[2], 10);
+    if (im >= 1 && im <= 12 && iy >= 1950 && iy <= 2100) return iso[2] + '/' + iso[1];
+    return '';
+  }
   return clean;
 }
 
@@ -2186,9 +2683,14 @@ function syncExternalSheetsTo12Dbs_() {
         mapaSug.push({ id: 'SHEET-MSU-' + (idx + 1), semestre: sem, docente: doc, sugestao: txt });
       });
 
+      var isPlaceholderGas_ = function (nm) {
+        var nk = normAlphaGas_(nm || '');
+        return !nk || nk === 'adefinir' || nk === 'semdocente' || nk === 'semprofessor' || nk === 'naoinformado';
+      };
       var entMap = {};
       Object.keys(respMap).forEach(function (k) {
         var rp = respMap[k];
+        if (!rp || isPlaceholderGas_(rp.docenteNome)) return;
         entMap[k] = {
           id: 'SHEET-ENT-F-' + (Object.keys(entMap).length + 1),
           semestre: rp.semestre,
@@ -2204,7 +2706,7 @@ function syncExternalSheetsTo12Dbs_() {
         var sem = normalizeMapaSemestreGas_(r.Semestre || state.semestreAtivo);
         var doc = canonicalDocNameGas_(r.Docente, aliasMap, docMap);
         var dk = normAlphaGas_(doc);
-        if (!sem || !dk || excludedKeys[dk]) return;
+        if (!sem || !dk || isPlaceholderGas_(doc) || excludedKeys[dk]) return;
         addSemCount(sem);
         var eKey = sem + '::' + dk;
         var existingEnt = entMap[eKey];
@@ -2696,8 +3198,8 @@ function syncExternalSheetsTo12Dbs_() {
         var emColSem = emHdr.findIndex(function (h) { return h.indexOf('semestre') !== -1; });
         var emColTurma = emHdr.findIndex(function (h) { return h.indexOf('turma') !== -1; });
         var emColDoc = emHdr.findIndex(function (h) { return h.indexOf('docente') !== -1 || h === 'professor'; });
-        var emColCod = emHdr.findIndex(function (h) { return h.indexOf('cod') !== -1; });
-        var emColNome = emHdr.findIndex(function (h) { return h.indexOf('disciplina') !== -1 || h.indexOf('nomedisc') !== -1; });
+        var emColCod = emHdr.findIndex(function (h) { return (h.indexOf('coddisc') !== -1 || h.indexOf('cod_disc') !== -1 || (h.indexOf('cod') !== -1 && h.indexOf('turma') === -1)); });
+        var emColNome = emHdr.findIndex(function (h) { return (h.indexOf('nomedisc') !== -1 || h.indexOf('nome_disc') !== -1 || (h.indexOf('disciplina') !== -1 && h.indexOf('cod') === -1)); });
         var emColEnv = emHdr.findIndex(function (h) { return h.indexOf('envi') !== -1; });
         var emColMod = emHdr.findIndex(function (h) { return h.indexOf('model') !== -1; });
         // Fallback posicional oficial (Col 3 = SIAPE ignorado)
@@ -2706,11 +3208,15 @@ function syncExternalSheetsTo12Dbs_() {
           var er = emRows[ei] || [];
           if (isTestRowForSheetGas_(emHdrRaw, er)) { emSkipped++; continue; }
           var eSem = normalizeMapaSemestreGas_(usePos ? er[0] : (emColSem >= 0 ? er[emColSem] : state.semestreAtivo));
-          var eTurma = String(usePos ? (er[1] || '') : (emColTurma >= 0 ? (er[emColTurma] || '') : '')).trim();
+          var eTurmaRaw = String(usePos ? (er[1] || '') : (emColTurma >= 0 ? (er[emColTurma] || '') : '')).trim();
           var eDoc = canonicalDocNameGas_(stripSiapeGas_(usePos ? er[2] : (emColDoc >= 0 ? er[emColDoc] : '')), aliasMap, docMap);
-          var eCod = toCodCompletoGas_(usePos ? er[4] : (emColCod >= 0 ? er[emColCod] : ''));
-          var eNome = String(usePos ? (er[5] || '') : (emColNome >= 0 ? (er[emColNome] || '') : '')).trim();
-          if (!eCod && !eNome) continue;
+          var eCodRaw = String(usePos ? (er[4] || '') : (emColCod >= 0 ? (er[emColCod] || '') : '')).trim();
+          var eNomeRaw = String(usePos ? (er[5] || '') : (emColNome >= 0 ? (er[emColNome] || '') : '')).trim();
+          if (!eCodRaw && !eNomeRaw) continue;
+          var eNorm = normalizeEmentaRecordGas_(eCodRaw, eNomeRaw, eTurmaRaw, state.disciplinasCatalogo, state.alocacoesGrade);
+          var eCod = eNorm.coddisc;
+          var eTurma = eNorm.turma;
+          var eNomeRes = eNorm.nomedisc;
           var eKey = eSem + '|' + eTurma.toUpperCase() + '|' + normAlphaGas_(eDoc) + '|' + eCod;
           if (emSeen[eKey]) continue;
           emSeen[eKey] = true;
@@ -2722,9 +3228,9 @@ function syncExternalSheetsTo12Dbs_() {
             id: 'EM-WS-' + (ei + 1),
             semestre: eSem,
             docente: eDoc,
-            turma: eTurma || 'A1',
+            turma: eTurma,
             coddisc: eCod,
-            nomedisc: eNome || eCod,
+            nomedisc: eNomeRes,
             enviou: envFinal,
             modelo: modFinal
           });
@@ -2833,7 +3339,7 @@ function syncExternalSheetsTo12Dbs_() {
       (importedSummaries.length ? importedSummaries.join(' · ') : 'Sem novos registros') +
       (skippedTestTotal ? (' · ' + skippedTestTotal + ' teste(s) ignorado(s)') : '')
     );
-  } catch (propErr) {}
+  } catch (propErr) { Logger.log('Aviso salvar SSN_LAST_AUTO_SYNC: ' + propErr); }
 
   return {
     ok: true,
@@ -2972,7 +3478,7 @@ function exportGoogleDocInternal_(title, bodyText, especie, meta) {
     try {
       var file = DriveApp.getFileById(doc.getId());
       DriveApp.getFolderById(folderId).addFile(file);
-    } catch (e) {}
+    } catch (e) { Logger.log('Aviso operação Drive/Props L3481: ' + e); }
   }
 
   return { ok: true, docId: doc.getId(), docUrl: doc.getUrl(), title: safeTitle };
@@ -3079,7 +3585,7 @@ function getSafeDriveFolder_(folderId) {
   if (folderId) {
     try {
       return DriveApp.getFolderById(String(folderId).trim());
-    } catch (e) {}
+    } catch (e) { Logger.log('Aviso operação Drive/Docs L3588: ' + e); }
   }
   return DriveApp.getRootFolder();
 }
@@ -3161,7 +3667,7 @@ function createCertameDossierInDrive_(certameInput) {
   doc.saveAndClose();
   try {
     certFolder.addFile(DriveApp.getFileById(doc.getId()));
-  } catch (mvErr) {}
+  } catch (mvErr) { Logger.log('Aviso mover arquivo Drive: ' + mvErr); }
 
   var folderUrl = certFolder.getUrl();
   var docUrl = doc.getUrl();
@@ -3183,7 +3689,7 @@ function createCertameDossierInDrive_(certameInput) {
       }
       SpreadsheetApp.flush();
     }
-  } catch (dbErr) {}
+  } catch (dbErr) { Logger.log('Aviso atualizar DB10 links certame: ' + dbErr); }
 
   dbCreate('DB06', {
     tipo_registro: 'ACTIVITY_LOG',
@@ -3253,7 +3759,7 @@ function createPlenariaDossierInDrive_(prepInput) {
   doc.saveAndClose();
   try {
     plenFolder.addFile(DriveApp.getFileById(doc.getId()));
-  } catch (mvErr) {}
+  } catch (mvErr) { Logger.log('Aviso mover Doc Plenária para pasta: ' + mvErr); }
 
   var folderUrl = plenFolder.getUrl();
   var docUrl = doc.getUrl();
@@ -3273,7 +3779,7 @@ function createPlenariaDossierInDrive_(prepInput) {
         }
         SpreadsheetApp.flush();
       }
-    } catch (dbErr) {}
+    } catch (dbErr) { Logger.log('Aviso atualizar DB09 links plenária: ' + dbErr); }
   }
 
   dbCreate('DB06', {
@@ -3321,7 +3827,7 @@ function checkLinkedSheetsConnectivity_() {
   var rt = getRuntimeConfig_();
   var ids = rt.sheetIds || {};
   var activeEmail = '';
-  try { activeEmail = Session.getActiveUser().getEmail() || ''; } catch (e) {}
+  try { activeEmail = Session.getActiveUser().getEmail() || ''; } catch (e) { Logger.log('Aviso getActiveUser conectividade: ' + e); }
   var items = [];
 
   SSN_LINKED_SHEET_SPECS_.forEach(function (spec) {
@@ -3513,4 +4019,171 @@ function ingestWebhookRecordZeroPii_(payload) {
   invalidateBootCache_();
   return { ok: true, storedIn: dbKey, source: source, record: rec };
 }
+
+// ============================================================================
+// SUGESTÃO 2 — HISTÓRICO DE DESFAZER (CTRL+Z) EM NUVEM & AUDITORIA DE ACESSOS
+// ============================================================================
+
+function getOrCreateUndoSheet_() {
+  var ss = getOrCreateMasterSpreadsheet_();
+  var sh = ss.getSheetByName(SSN_UNDO_SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(SSN_UNDO_SHEET_NAME);
+    sh.getRange(1, 1, 1, 6).setValues([['id', 'timestamp', 'author', 'label', 'dirty_dbs', 'chunks_count']]);
+    try { sh.hideSheet(); } catch (e) { Logger.log('Aviso hideSheet: ' + e); }
+  }
+  return sh;
+}
+
+function readUndoIndex_() {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty(SSN_UNDO_INDEX_PROP_KEY);
+    var parsed = safeJsonParseGas_(raw, []);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveCloudUndoSnapshot_(label, author, dirtyDbs, stateObjOrJson) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var stateJson = typeof stateObjOrJson === 'string' ? stateObjOrJson : JSON.stringify(stateObjOrJson || {});
+    if (!stateJson || stateJson.length < 4) return { ok: false, error: 'Snapshot vazio.' };
+    var id = 'UNDO-' + new Date().getTime() + '-' + Math.floor(100 + Math.random() * 900);
+    var now = new Date().toISOString();
+    var chunks = [];
+    for (var i = 0; i < stateJson.length; i += SSN_UNDO_CHUNK_SIZE) {
+      chunks.push(stateJson.slice(i, i + SSN_UNDO_CHUNK_SIZE));
+    }
+    var sh = getOrCreateUndoSheet_();
+    var dbsStr = Array.isArray(dirtyDbs) ? dirtyDbs.join(',') : String(dirtyDbs || '');
+    var row = [id, now, String(author || 'sistema').slice(0, 120), String(label || 'Alteração').slice(0, 180), dbsStr, chunks.length].concat(chunks);
+    sh.appendRow(row);
+
+    var idx = readUndoIndex_();
+    idx.unshift({ id: id, timestamp: now, author: String(author || 'sistema').slice(0, 120), label: String(label || 'Alteração').slice(0, 180), dirtyDbs: dbsStr, sizeChars: stateJson.length });
+    if (idx.length > SSN_UNDO_MAX_ENTRIES) {
+      var removed = idx.splice(SSN_UNDO_MAX_ENTRIES);
+      // Limpa linhas antigas na aba oculta mantendo apenas os IDs ativos
+      var keep = {};
+      idx.forEach(function (it) { keep[it.id] = true; });
+      var lastRow = sh.getLastRow();
+      if (lastRow > 1) {
+        var idsCol = sh.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+        for (var r = idsCol.length - 1; r >= 0; r--) {
+          if (!keep[idsCol[r][0]]) sh.deleteRow(r + 2);
+        }
+      }
+      void removed;
+    }
+    try {
+      PropertiesService.getScriptProperties().setProperty(SSN_UNDO_INDEX_PROP_KEY, JSON.stringify(idx));
+    } catch (eProp) { Logger.log('Aviso persistência ScriptProperties: ' + eProp); }
+    return { ok: true, id: id, count: idx.length, timestamp: now };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function listCloudUndoSnapshots_() {
+  var idx = readUndoIndex_();
+  return { ok: true, items: idx, maxEntries: SSN_UNDO_MAX_ENTRIES };
+}
+
+function restoreCloudUndoSnapshot_(undoId, actorEmail) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var targetId = String(undoId || '').trim();
+    if (!targetId) return { ok: false, error: 'ID de snapshot não informado.' };
+    var sh = getOrCreateUndoSheet_();
+    var lastRow = sh.getLastRow();
+    if (lastRow <= 1) return { ok: false, error: 'Nenhum histórico em nuvem disponível.' };
+    var lastCol = sh.getLastColumn();
+    var data = sh.getRange(2, 1, lastRow - 1, lastCol).getValues();
+    for (var i = 0; i < data.length; i++) {
+      if (String(data[i][0]) === targetId) {
+        var count = Number(data[i][5]) || 0;
+        var label = String(data[i][3] || 'Restauração');
+        var joined = '';
+        for (var c = 0; c < count; c++) joined += String(data[i][6 + c] || '');
+        var parsed = safeJsonParseGas_(joined, null);
+        if (!parsed || typeof parsed !== 'object') {
+          return { ok: false, error: 'Snapshot corrompido ou incompleto.' };
+        }
+        logAccessAudit_({
+          email: actorEmail || 'sistema',
+          role: 'departamento',
+          action: 'CLOUD_UNDO_RESTORE',
+          target: targetId,
+          detail: 'Snapshot restaurado: ' + label
+        });
+        return { ok: true, id: targetId, label: label, state: parsed, restoredAt: new Date().toISOString() };
+      }
+    }
+    return { ok: false, error: 'Snapshot não encontrado na planilha oculta.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function logAccessAudit_(entry) {
+  try {
+    var e = entry && typeof entry === 'object' ? entry : {};
+    var now = new Date().toISOString();
+    var roleKey = String(e.role || 'departamento').trim();
+    var email = String(e.email || 'anonimo').toLowerCase().trim().slice(0, 120);
+    var rec = {
+      id: 'ACC-' + new Date().getTime() + '-' + Math.floor(100 + Math.random() * 900),
+      tipo_registro: 'ACCESS_AUDIT',
+      semestre: String(getRuntimeConfig_().semestreAtivo || '2027.1'),
+      ator_ou_docente: email,
+      titulo_ou_nucleo: roleKey,
+      subtipo_ou_aba: String(e.target || e.module || 'sistema').slice(0, 80),
+      turno_ou_operacao: String(e.action || 'ACCESS').slice(0, 40),
+      detalhe_ou_obs: String(e.detail || '').slice(0, 300),
+      payload_json: JSON.stringify({
+        role: roleKey,
+        certameId: String(e.certameId || ''),
+        matchedBy: String(e.matchedBy || ''),
+        timestamp: now
+      })
+    };
+    dbCreate('DB06', rec);
+    return { ok: true, id: rec.id, timestamp: now };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function getAccessAuditSummary_() {
+  var counts = { departamento: 0, comissao_planejamento: 0, banca_temporaria: 0, docente_respondente: 0 };
+  var items = [];
+  try {
+    var res = dbRead('DB06', {});
+    var rows = (res && Array.isArray(res.records)) ? res.records : [];
+    rows.forEach(function (r) {
+      if (String(r.tipo_registro || '') !== 'ACCESS_AUDIT') return;
+      var rk = String(r.titulo_ou_nucleo || 'departamento');
+      if (typeof counts[rk] === 'number') counts[rk]++;
+      else counts.departamento++;
+      var meta = safeJsonParseGas_(r.payload_json, {});
+      items.push({
+        id: r.id,
+        timestamp: r.updatedAt || r.createdAt || (meta && meta.timestamp) || '',
+        email: r.ator_ou_docente || 'anonimo',
+        role: rk,
+        action: r.turno_ou_operacao || 'ACCESS',
+        target: r.subtipo_ou_aba || 'sistema',
+        detail: r.detalhe_ou_obs || '',
+        certameId: (meta && meta.certameId) || ''
+      });
+    });
+    items.sort(function (a, b) { return String(b.timestamp).localeCompare(String(a.timestamp)); });
+  } catch (e) { Logger.log('Aviso auditoria RBAC L4185: ' + e); }
+  return { ok: true, counts: counts, total: items.length, items: items.slice(0, 100), checkedAt: new Date().toISOString() };
+}
+
 

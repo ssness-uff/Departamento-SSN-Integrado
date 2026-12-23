@@ -34,7 +34,7 @@ export const ConfirmMutationDialog: React.FC<ConfirmMutationDialogProps> = ({
       <div className="animate-modal-settle w-full max-w-md rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-6 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--gold-soft)] text-[#8A6500] dark:text-[#F4CB56]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
               <AlertTriangle className="h-5 w-5" />
             </div>
             <h3
@@ -84,7 +84,7 @@ export const ConfirmMutationDialog: React.FC<ConfirmMutationDialogProps> = ({
             type="button"
             onClick={onConfirm}
             disabled={isBusy}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-60 cursor-pointer"
           >
             {isBusy ? 'Sincronizando...' : confirmLabel}
           </button>

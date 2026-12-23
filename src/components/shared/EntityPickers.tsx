@@ -97,7 +97,7 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
               }
               onChange(v);
             }}
-            className={`w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#3F7A2E]/35 ${inputPad}`}
+            className={`w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
           >
             <option value="">{placeholder}</option>
             {includeSemDocente && <option value="Sem docente">Sem docente (a definir)</option>}
@@ -167,12 +167,12 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
               required={required}
               onChange={(e) => onChange(e.target.value)}
               placeholder="Digite o(s) nome(s) — separe co-docência com /"
-              className={`flex-1 min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#3F7A2E]/35 ${inputPad}`}
+              className={`flex-1 min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
             />
             <button
               type="button"
               onClick={() => setManualMode(false)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-semibold text-[#245A1F] dark:text-[#A9C78B] shrink-0"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)] shrink-0"
               title="Selecionar na lista suspensa de docentes"
             >
               Lista
@@ -257,7 +257,7 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
             onSelectDisciplina(found.codigo, found.nome, found);
           }
         }}
-        className={`w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#3F7A2E]/35 ${inputPad}`}
+        className={`w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
       >
         <option value="">
           {codigo ? `Personalizada: ${codigo} — ${nome || 'Sem nome'}` : '— Selecionar disciplina (Código — Nome) —'}
@@ -276,14 +276,14 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
             value={codigo}
             onChange={(e) => onSelectDisciplina(e.target.value.toUpperCase(), nome)}
             placeholder="Código (ex: SSN00308)"
-            className={`rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 font-mono text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#3F7A2E]/35 ${inputPad}`}
+            className={`rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 font-mono text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
           />
           <input
             type="text"
             value={nome}
             onChange={(e) => onSelectDisciplina(codigo, e.target.value)}
             placeholder="Nome editável da disciplina ou evento"
-            className={`sm:col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#3F7A2E]/35 ${inputPad}`}
+            className={`sm:col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
           />
         </div>
       )}

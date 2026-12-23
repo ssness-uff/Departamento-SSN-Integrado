@@ -96,7 +96,7 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
       aria-labelledby="unif-nomes-title"
     >
       <div className="w-full max-w-3xl rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden my-6">
-        <div className="px-5 py-4 border-b border-[var(--hairline)] bg-[#0F2E12] text-white flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[var(--hairline)] bg-[var(--brand-2)] text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <GitMerge className="w-5 h-5 text-[#F5DF95]" />
             <div>
@@ -120,7 +120,7 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
 
         <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto text-xs">
           {/* Aviso obrigatório de confirmação antes da alteração */}
-          <div className="rounded-xl border border-[#D4A017]/60 bg-[#FBF4DB] dark:bg-[#D4A017]/15 p-3.5 flex items-start gap-2.5 text-[#7A5600] dark:text-[#F4CB56]">
+          <div className="rounded-xl border border-[var(--gold)]/60 bg-[var(--gold-soft)] dark:bg-[var(--gold)]/15 p-3.5 flex items-start gap-2.5 text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <div className="space-y-1 leading-relaxed">
               <div className="font-bold">Confirmação necessária antes da alteração</div>
@@ -134,7 +134,7 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
           </div>
 
           {drafts.length === 0 ? (
-            <div className="rounded-xl border border-[#3F7A2E]/30 bg-[#EBF0E8]/60 dark:bg-[#193B16]/40 p-4 flex items-center gap-2 text-[#245A1F] dark:text-[#A9C78B]">
+            <div className="rounded-xl border border-[var(--brand)]/30 bg-[var(--brand-soft)]/60 dark:bg-[var(--brand-soft)] p-4 flex items-center gap-2 text-[var(--accent-text)] dark:text-[var(--accent-text)]">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>
                 Nenhuma duplicidade automática pendente no momento. Você ainda pode realizar uma unificação manual abaixo caso encontre duas grafias diferentes.
@@ -147,7 +147,7 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
                   key={g.id}
                   className={`rounded-xl border p-3.5 space-y-2.5 transition-colors ${
                     g.selected
-                      ? 'border-[#3F7A2E]/50 bg-[var(--paper-0)]'
+                      ? 'border-[var(--brand)]/50 bg-[var(--paper-0)]'
                       : 'border-[var(--hairline)] bg-[var(--paper-1)] opacity-60'
                   }`}
                 >
@@ -166,7 +166,7 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
                       />
                       <span>Aplicar unificação deste grupo</span>
                     </label>
-                    <span className="rounded-md bg-[#F7ECC8] dark:bg-[#D4A017]/20 text-[#7A5600] dark:text-[#F4CB56] px-2 py-0.5 text-[10px] font-bold">
+                    <span className="rounded-md bg-[var(--gold-soft)] dark:bg-[var(--gold)]/20 text-[var(--gold-ink)] dark:text-[var(--gold-ink)] px-2 py-0.5 text-[10px] font-bold">
                       {g.motivo}
                     </span>
                   </div>
@@ -192,8 +192,8 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
                         title={`Clique para usar "${v.nomeOriginal}" como nome final · Origens: ${v.origens.join(', ')}`}
                         className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] cursor-pointer ${
                           g.targetCanonical.trim() === v.nomeOriginal
-                            ? 'border-[#245A1F] bg-[#EBF0E8] text-[#245A1F] font-semibold'
-                            : 'border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-1)] hover:border-[#3F7A2E]'
+                            ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--accent-text)] font-semibold'
+                            : 'border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-1)] hover:border-[var(--brand)]'
                         }`}
                       >
                         <span>{v.nomeOriginal}</span>
@@ -208,7 +208,7 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <label
                       htmlFor={`canon-input-${g.id}`}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#245A1F] dark:text-[#A9C78B]"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Nome Canônico Final (editável):</span>
@@ -225,7 +225,7 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
                           )
                         );
                       }}
-                      className="flex-1 min-w-[240px] rounded-lg border border-[#3F7A2E]/45 bg-[var(--paper-1)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-0)]"
+                      className="flex-1 min-w-[240px] rounded-lg border border-[var(--brand)]/45 bg-[var(--paper-1)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-0)]"
                     />
                   </div>
                 </div>
@@ -236,7 +236,7 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
           {/* Regra manual adicional */}
           <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-2">
             <div className="font-semibold text-[var(--ink-0)] flex items-center gap-1.5">
-              <Plus className="w-3.5 h-3.5 text-[#245A1F]" />
+              <Plus className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               <span>Unificação Manual Complementar (opcional)</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -281,7 +281,7 @@ export const UnificacaoNomesModal: React.FC<UnificacaoNomesModalProps> = ({
               type="button"
               disabled={totalRulesReady === 0}
               onClick={handleConfirm}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] disabled:opacity-50 text-white font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] disabled:opacity-50 text-white font-semibold cursor-pointer"
             >
               <GitMerge className="w-3.5 h-3.5" />
               <span>Confirmar e Aplicar Unificação ({totalRulesReady})</span>

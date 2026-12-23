@@ -43,6 +43,7 @@ import {
 import { appendPautaFromCrossDraft, renamePlenariaData } from '../domain/integration';
 import { executeElementPrint } from '../utils/printSheet';
 import { escapeCsvCell } from '../utils/security';
+import { useUrlTab } from '../hooks/useUrlTab';
 import { ConfirmMutationDialog } from './ConfirmMutationDialog';
 import { DocenteSelectField } from './shared/EntityPickers';
 
@@ -56,6 +57,9 @@ interface PlenariasViewProps {
     updater: (prev: UnifiedOperationsState) => UnifiedOperationsState,
     toastMsg?: string
   ) => void;
+  hasGoogleToken?: boolean;
+  isSyncingSheets?: boolean;
+  onRequestPushPlenarias?: () => void;
   onExportPlenariaAtaDoc: (plenariaAno: PlenariaAno) => void;
   onCreateGoogleDoc: (title: string, bodyText: string) => void;
   onNotify: (msg: string) => void;
@@ -68,11 +72,15 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
   onConsumeCrossDraft,
   onSendCrossDraft,
   onCommitState,
+  onRequestPushPlenarias,
   onExportPlenariaAtaDoc,
   onCreateGoogleDoc,
   onNotify,
 }) => {
-  const [subTab, setSubTab] = useState<'presenca' | 'preparacao'>('presenca');
+  const [subTab, setSubTab] = useUrlTab<'presenca' | 'preparacao'>(
+    ['presenca', 'preparacao'],
+    'presenca'
+  );
   const [printPreviewMode, setPrintPreviewMode] = useState<'presenca' | 'pauta' | null>(null);
 
   // 1. Presença em Plenárias
@@ -550,11 +558,11 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
         <div
           role="region"
           aria-label="Rascunho recebido para Pauta da Plenária"
-          className="rounded-xl border-2 border-[#D4A017] bg-[#F7ECC8]/80 dark:bg-[#D4A017]/15 p-4 flex flex-wrap items-center justify-between gap-3"
+          className="rounded-xl border-2 border-[var(--gold)] bg-[var(--gold-soft)]/80 dark:bg-[var(--gold)]/15 p-4 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="space-y-0.5 text-xs">
             <div className="font-semibold text-[#111D13] dark:text-[#F7ECC8] flex items-center gap-1.5">
-              <ArrowRightLeft className="w-4 h-4 text-[#9A6E00] dark:text-[#F4CB56]" />
+              <ArrowRightLeft className="w-4 h-4 text-[var(--gold-ink)] dark:text-[var(--gold-ink)]" />
               <span>Demanda recebida para Pauta da Plenária</span>
             </div>
             <div className="text-[var(--ink-1)]">{incomingDraft.summary}</div>
@@ -563,7 +571,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
             <button
               type="button"
               onClick={handleApplyIncomingPatrimonioDraft}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
               <span>Anexar à Pauta ({prepNumero}ª Plenária)</span>
@@ -592,7 +600,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
             aria-selected={subTab === 'presenca'}
             onClick={() => setSubTab('presenca')}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
-              subTab === 'presenca' ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+              subTab === 'presenca' ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
             }`}
           >
             Presença em Plenárias ({plenariaAtual?.ano || '2026'})
@@ -603,7 +611,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
             aria-selected={subTab === 'preparacao'}
             onClick={() => setSubTab('preparacao')}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
-              subTab === 'preparacao' ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+              subTab === 'preparacao' ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
             }`}
           >
             Preparação & Pauta ({prepNumero}ª {prepTipo})
@@ -614,7 +622,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
           <button
             type="button"
             onClick={() => sendPlenariaToGedoc('lista_plenaria')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#EBF0E8] text-[#245A1F] dark:bg-[#245A1F]/30 dark:text-[#A9C78B] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand)]/30 dark:text-[var(--accent-text)] cursor-pointer"
           >
             <FilePlus2 className="w-3.5 h-3.5" />
             <span>Preparar Lista LA-3 no Gerador</span>
@@ -643,7 +651,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                     onClick={() => setPlenariaAno(ano)}
                     className={`px-3 py-1 text-xs font-semibold rounded-md cursor-pointer tabular-nums ${
                       plenariaAtual.ano === ano
-                        ? 'bg-[#245A1F] text-white'
+                        ? 'bg-[var(--brand)] text-white'
                         : 'text-[var(--ink-2)]'
                     }`}
                   >
@@ -691,7 +699,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                   setReplicarTargetAno(String(Number(plenariaAtual.ano) + 1));
                   setReplicarModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#245A1F]/40 bg-[#EBF0E8] text-[#245A1F] hover:bg-[#DDE7D8] dark:bg-[#245A1F]/25 dark:text-[#A9C78B] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)] text-[var(--accent-text)] hover:bg-[var(--paper-3)] dark:bg-[var(--brand)]/25 dark:text-[var(--accent-text)] cursor-pointer"
               >
                 <CopyPlus className="w-3.5 h-3.5" />
                 <span>Replicar Lista Próx. Ano</span>
@@ -713,7 +721,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                   setChamadaDataCol(plenariaAtual.datas[plenariaAtual.datas.length - 1] || '');
                   setShowChamadaRapida(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
               >
                 <Users className="w-3.5 h-3.5" />
                 <span>Chamada Rápida</span>
@@ -738,15 +746,25 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
               <button
                 type="button"
                 onClick={() => sendPlenariaToGedoc('ata')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#EBF0E8] text-[#245A1F] dark:bg-[#245A1F]/30 dark:text-[#A9C78B] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand)]/30 dark:text-[var(--accent-text)] cursor-pointer"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
                 <span>Preparar Ata no Gerador</span>
               </button>
+              {onRequestPushPlenarias && (
+                <button
+                  type="button"
+                  onClick={onRequestPushPlenarias}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Salvar no Sheets</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onExportPlenariaAtaDoc(plenariaAtual)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>Ata Google Docs</span>
@@ -769,10 +787,10 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                       title={b.fullDt}
                       className="flex flex-col items-center gap-1 min-w-[44px] flex-1"
                     >
-                      <span className="text-[10px] font-semibold tabular-nums text-[#245A1F] dark:text-[#A9C78B]">
+                      <span className="text-[10px] font-semibold tabular-nums text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                         {b.pres}P/{b.aus}F
                       </span>
-                      <div className="w-6 rounded-t bg-[#3F7A2E]" style={{ height: `${hp}px` }} />
+                      <div className="w-6 rounded-t bg-[var(--brand)]" style={{ height: `${hp}px` }} />
                       <span className="text-[10px] text-[var(--ink-2)] truncate max-w-full">
                         {b.dt}
                       </span>
@@ -828,14 +846,14 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                   );
                   setNovaReuniaoLabel('');
                 }}
-                className="px-2.5 py-1.5 rounded-md bg-[#245A1F] text-white font-semibold cursor-pointer"
+                className="px-2.5 py-1.5 rounded-md bg-[var(--brand)] text-white font-semibold cursor-pointer"
               >
                 + Reunião
               </button>
               <button
                 type="button"
                 onClick={handleOpenExtraModal}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#D4A017] text-[#111D13] font-semibold hover:bg-[#BE8E12] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[var(--gold)] text-[#111D13] font-semibold hover:opacity-90 cursor-pointer"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>+ Plenária Extraordinária</span>
@@ -944,7 +962,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                                   setDateEditError(null);
                                 }
                               }}
-                              className="w-40 rounded border border-[#245A1F] bg-[var(--paper-0)] px-2 py-0.5 text-[11px] text-[var(--ink-0)]"
+                              className="w-40 rounded border border-[var(--brand)] bg-[var(--paper-0)] px-2 py-0.5 text-[11px] text-[var(--ink-0)]"
                             />
                             <button
                               type="button"
@@ -968,7 +986,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                                 );
                                 setEditingDateCol(null);
                               }}
-                              className="p-1 rounded bg-[#245A1F] text-white cursor-pointer"
+                              className="p-1 rounded bg-[var(--brand)] text-white cursor-pointer"
                             >
                               <Check className="w-3 h-3" />
                             </button>
@@ -996,7 +1014,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                                 setEditingDateVal(d);
                                 setDateEditError(null);
                               }}
-                              className="p-0.5 rounded hover:bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[#245A1F] cursor-pointer"
+                              className="p-0.5 rounded hover:bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[var(--accent-text)] cursor-pointer"
                             >
                               <Pencil className="w-3 h-3" />
                             </button>
@@ -1067,7 +1085,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                                       `${nomeVisivelDocente(doc.nome)} reativado(a) na lista e no Cadastro Mestre.`
                                     )
                                   }
-                                  className="p-1 rounded border border-[var(--hairline)] text-[var(--ink-2)] hover:text-[#245A1F] cursor-pointer"
+                                  className="p-1 rounded border border-[var(--hairline)] text-[var(--ink-2)] hover:text-[var(--accent-text)] cursor-pointer"
                                 >
                                   <RotateCcw className="w-3 h-3" />
                                 </button>
@@ -1141,7 +1159,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                                   }}
                                   className={`rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-1.5 py-1 text-[11px] font-semibold ${
                                     cellVal === 'PRESENTE'
-                                      ? 'text-[#245A1F] dark:text-[#A9C78B]'
+                                      ? 'text-[var(--accent-text)] dark:text-[var(--accent-text)]'
                                       : cellVal === 'AUSENTE'
                                       ? 'text-[#B91C1C] dark:text-[#FCA5A5]'
                                       : isDesligamentoCell
@@ -1235,7 +1253,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
             <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3 text-xs space-y-1">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[var(--ink-0)] flex items-center gap-1.5">
-                  <FolderOpen className="w-3.5 h-3.5 text-[#245A1F] dark:text-[#A9C78B]" />
+                  <FolderOpen className="w-3.5 h-3.5 text-[var(--accent-text)] dark:text-[var(--accent-text)]" />
                   <span>Pasta Padrão no Google Drive</span>
                 </span>
                 {state.sheetIds.plenariasFolderId && (
@@ -1243,7 +1261,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                     href={`https://drive.google.com/drive/folders/${encodeURIComponent(state.sheetIds.plenariasFolderId)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[11px] font-semibold text-[#245A1F] dark:text-[#A9C78B] hover:underline"
+                    className="text-[11px] font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)] hover:underline"
                   >
                     Abrir Pasta Drive →
                   </a>
@@ -1322,7 +1340,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                     }, `Anexo "${prepDocNome}" adicionado à pauta.`);
                     setPrepDocNome('');
                   }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Anexar</span>
@@ -1339,7 +1357,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                       className="py-2 flex items-center justify-between text-xs"
                     >
                       <span>
-                        <strong className="text-[#245A1F] dark:text-[#A9C78B]">
+                        <strong className="text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                           [{doc.categoria}]
                         </strong>{' '}
                         {doc.nome} <span className="text-[var(--ink-2)]">(Plenária {doc.num})</span>
@@ -1372,7 +1390,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                     }
                     className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
                       prepChamadaTipo === c.id
-                        ? 'bg-[#245A1F] text-white'
+                        ? 'bg-[var(--brand)] text-white'
                         : 'text-[var(--ink-2)]'
                     }`}
                   >
@@ -1405,7 +1423,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
               <button
                 type="button"
                 onClick={() => sendPlenariaToGedoc('comunicado')}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[#EBF0E8] text-[#245A1F] dark:bg-[#245A1F]/30 dark:text-[#A9C78B] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand)]/30 dark:text-[var(--accent-text)] cursor-pointer"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
                 <span>Preparar Convocação no Gerador</span>
@@ -1413,7 +1431,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
               <button
                 type="button"
                 onClick={() => sendPlenariaToGedoc('ata')}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] cursor-pointer"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
                 <span>Preparar Ata no Gerador</span>
@@ -1426,7 +1444,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                     comunicacaoPreview
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
                 <span>Gerar Minuta no Google Docs</span>
@@ -1503,7 +1521,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
               <span>Marcar docentes restantes sem registro como AUSENTE nesta data</span>
             </label>
             {chamadaNaoEncontrados.length > 0 && (
-              <div className="rounded-lg border border-[#D4A017]/50 bg-[var(--gold-soft)] p-2.5 text-xs">
+              <div className="rounded-lg border border-[var(--gold)]/50 bg-[var(--gold-soft)] p-2.5 text-xs">
                 Não localizados: {chamadaNaoEncontrados.join(', ')}
               </div>
             )}
@@ -1518,7 +1536,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
               <button
                 type="button"
                 onClick={handleAplicarChamadaRapida}
-                className="inline-flex items-center gap-1 px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white cursor-pointer"
+                className="inline-flex items-center gap-1 px-4 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Aplicar Chamada</span>
@@ -1537,7 +1555,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
         >
           <div className="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#0F2E12] text-white flex items-center justify-between gap-3">
+            <div className="px-5 py-3.5 bg-[var(--brand-2)] text-white flex items-center justify-between gap-3">
               <div>
                 <h3 className="font-serif-editorial text-base font-semibold">
                   {printPreviewMode === 'presenca'
@@ -1560,7 +1578,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                       printPreviewMode === 'presenca' ? 'landscape' : 'portrait'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--gold)] hover:opacity-90 text-[#111D13] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Imprimir documento</span>
@@ -1687,7 +1705,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                 onClick={() => setExtraMode('linked')}
                 className={`p-3 rounded-lg border text-left cursor-pointer ${
                   extraMode === 'linked'
-                    ? 'border-[#245A1F] bg-[#EBF0E8]/70 dark:bg-[#245A1F]/25'
+                    ? 'border-[var(--brand)] bg-[var(--brand-soft)]/70 dark:bg-[var(--brand)]/25'
                     : 'border-[var(--hairline)] bg-[var(--paper-0)]'
                 }`}
               >
@@ -1703,7 +1721,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                 onClick={() => setExtraMode('manual')}
                 className={`p-3 rounded-lg border text-left cursor-pointer ${
                   extraMode === 'manual'
-                    ? 'border-[#245A1F] bg-[#EBF0E8]/70 dark:bg-[#245A1F]/25'
+                    ? 'border-[var(--brand)] bg-[var(--brand-soft)]/70 dark:bg-[var(--brand)]/25'
                     : 'border-[var(--hairline)] bg-[var(--paper-0)]'
                 }`}
               >
@@ -1799,7 +1817,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold hover:bg-[#0F2E12] cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold hover:bg-[var(--brand-2)] cursor-pointer"
               >
                 Criar Plenária Extraordinária
               </button>
@@ -1924,7 +1942,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <CopyPlus className="w-4 h-4 text-[#245A1F]" />
+                <CopyPlus className="w-4 h-4 text-[var(--accent-text)]" />
                 <h4 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
                   Replicar Lista de Docentes ({plenariaAtual.ano} → Próximo Ano)
                 </h4>
@@ -1951,8 +1969,8 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
               />
             </div>
 
-            <div className="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/60 dark:bg-[#245A1F]/20 p-3 space-y-1.5">
-              <div className="font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+            <div className="rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)]/60 dark:bg-[var(--brand)]/20 p-3 space-y-1.5">
+              <div className="font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                 Resumo da Replicação para {replicarTargetAno || Number(plenariaAtual.ano) + 1}
               </div>
               <p className="text-[var(--ink-1)]">
@@ -1978,7 +1996,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white font-semibold cursor-pointer"
               >
                 <CopyPlus className="w-3.5 h-3.5" />
                 <span>Replicar Somente Ativos</span>

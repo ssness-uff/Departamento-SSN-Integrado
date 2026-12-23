@@ -1492,12 +1492,18 @@ export function computeMapaMetricas(
 ): MapaMetricasSemestre {
   const aliases = state.docenteAliasMap;
   const efetivosAtivosList = state.docentes.filter((d) => d.ativo && d.vinculo === 'efetivo');
+  const isPlaceholderNome = (raw?: string): boolean => {
+    const k = chaveNormalizada(raw || '');
+    return !k || k === 'adefinir' || k === 'semdocente' || k === 'semprofessor' || k === 'naoinformado';
+  };
   const entregasSem = (state.mapaEntregas || []).filter((e) => e.semestre === semestre);
   const entregasByKey = new Map<string, MapaEntregaValidacao>();
   for (const ent of entregasSem) {
+    if (isPlaceholderNome(ent.docenteNome)) continue;
     entregasByKey.set(chaveNormalizada(canonicalizarNomeCadastro(ent.docenteNome, aliases)), ent);
   }
   for (const resp of state.respostasFormulario.filter((r) => r.semestre === semestre)) {
+    if (isPlaceholderNome(resp.docenteNome)) continue;
     const k = chaveNormalizada(canonicalizarNomeCadastro(resp.docenteNome, aliases));
     if (!entregasByKey.has(k)) {
       entregasByKey.set(k, {
@@ -2147,12 +2153,40 @@ export function syncEmentasFromGrade(
   ementas: EmentaRegistro[],
   alocacoesGrade: AlocacaoGrade[],
   semestre: string,
-  aliasMap?: Record<string, string>
+  aliasMap?: Record<string, string>,
+  disciplinasCatalogo?: Array<{ codigo: string; nome: string }>
 ): { nextEmentas: EmentaRegistro[]; adicionadas: number } {
   if (!semestre) return { nextEmentas: ementas, adicionadas: 0 };
 
+  const catNameByCod = new Map<string, string>();
+  (disciplinasCatalogo || []).forEach((d) => {
+    const c = toCodCompleto(d.codigo);
+    if (c && d.nome && d.nome.trim() && d.nome.trim().toUpperCase() !== c) {
+      catNameByCod.set(c, d.nome.trim());
+    }
+  });
+  for (const al of alocacoesGrade) {
+    const c = toCodCompleto(al.disciplinaCodigo);
+    const nm = String(al.disciplinaNome || '').trim();
+    if (c && nm && nm.toUpperCase() !== c && !catNameByCod.has(c)) {
+      catNameByCod.set(c, nm);
+    }
+  }
+  const resolveNome = (cod: string, fallback?: string): string => {
+    const f = String(fallback || '').trim();
+    if (f && f.toUpperCase() !== cod && f.toUpperCase() !== toCodCompleto(f)) return f;
+    return catNameByCod.get(cod) || f || cod;
+  };
+
+  // Preenche nomes ausentes ou iguais ao código em registros já existentes
+  const hydratedEmentas = ementas.map((e) => {
+    const cod = toCodCompleto(e.coddisc);
+    const resolved = resolveNome(cod, e.nomedisc);
+    return resolved !== e.nomedisc ? { ...e, nomedisc: resolved } : e;
+  });
+
   const existingKeys = new Set(
-    ementas.map(
+    hydratedEmentas.map(
       (e) =>
         `${e.semestre}|${toCodCompleto(e.coddisc)}|${chaveNormalizada(e.turma || 'A1')}|${chaveNormalizada(
           canonicalizarNomeCadastro(e.docente, aliasMap)
@@ -2166,7 +2200,10 @@ export function syncEmentasFromGrade(
     if (al.isEvento || String(al.periodoCodigo || '').trim().toUpperCase() === 'EV') continue;
     const cod = toCodCompleto(al.disciplinaCodigo);
     if (!cod || isDisciplinaOcultaTcc(cod)) continue;
-    const docentesSplit = splitDocentesCoDocencia(al.docenteNome);
+    const rawDocName = String(al.docenteNome || '').trim();
+    const normDocCheck = chaveNormalizada(rawDocName);
+    if (!normDocCheck || normDocCheck === 'adefinir' || normDocCheck === 'semdocente') continue;
+    const docentesSplit = splitDocentesCoDocencia(rawDocName);
     if (docentesSplit.length === 0) continue;
     const turma = (al.turma || 'A1').trim() || 'A1';
 
@@ -2181,18 +2218,16 @@ export function syncEmentasFromGrade(
         turma,
         docente: docenteCanon,
         coddisc: cod,
-        nomedisc: al.disciplinaNome || cod,
+        nomedisc: resolveNome(cod, al.disciplinaNome),
         enviou: 'Não',
         modelo: 'Não',
       });
     }
   }
 
-  if (additions.length === 0) {
-    return { nextEmentas: ementas, adicionadas: 0 };
-  }
+  const nextEmentas = additions.length === 0 ? hydratedEmentas : [...hydratedEmentas, ...additions];
   return {
-    nextEmentas: [...ementas, ...additions],
+    nextEmentas,
     adicionadas: additions.length,
   };
 }

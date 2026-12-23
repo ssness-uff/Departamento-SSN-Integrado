@@ -1,14 +1,13 @@
-/**
- * ============================================================================
- * Código.gs — Roteador Principal, HtmlService & RPCs (Google Apps Script V8)
- * Departamento de Serviço Social de Niterói (SSN / ESS / UFF)
- * ----------------------------------------------------------------------------
- * - Serve `Index.html` com inclusão modular via `include('JavaScript')`
- * - Suporta rotas `?mode=hub`, `?mode=form`, `?mode=gestao-manual` e API JSON
- * - Controla menu customizado na Planilha Mestre e sessões RBAC
- * - Proxy seguro via `UrlFetchApp.fetch()` + `PropertiesService` para endpoints
- * ============================================================================
- */
+// ============================================================================
+// Código.gs — Roteador Principal, HtmlService & RPCs (Google Apps Script V8)
+// Departamento de Serviço Social de Niterói (SSN / ESS / UFF)
+// ----------------------------------------------------------------------------
+// - Serve `Index.html` com o bundle 1:1 compilado do App AI Studio
+//   (`AppAssets`, `AppStyles`, `AppBundle`) — zero divergência visual/funcional
+// - Suporta rotas `?mode=hub|form|gestao-manual`, `?modulo=...` e API JSON
+// - Controla menu customizado na Planilha Mestre, sessões RBAC e Firestore
+// - Proxy seguro via `UrlFetchApp.fetch()` + `PropertiesService` para endpoints
+// ============================================================================
 
 function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
@@ -19,10 +18,10 @@ function autorizarPermissoesSSN() {
   var effectiveEmail = '';
   try {
     email = Session.getActiveUser().getEmail() || '';
-  } catch (e) {}
+  } catch (e) { Logger.log('Aviso getActiveUser: ' + e); }
   try {
     effectiveEmail = Session.getEffectiveUser().getEmail() || '';
-  } catch (e2) {}
+  } catch (e2) { Logger.log('Aviso getEffectiveUser: ' + e2); }
   var rootName = DriveApp.getRootFolder().getName();
   var ss = getOrCreateMasterSpreadsheet_();
   var docsReady = typeof DocumentApp !== 'undefined';
@@ -61,6 +60,10 @@ function onOpen() {
     .addItem('4. Planilha → Sistema (Dashboard & Mestre)', 'executarSyncExternoParaMestreUi')
     .addItem('5. Dashboard → Planilhas (Espelho Seguro)', 'executarPropagarMestreParaExternoUi')
     .addSeparator()
+    .addItem('🔄 Tridirecional (Planilhas ↔ GAS ↔ Firestore)', 'executarSyncTridirecionalUi')
+    .addItem('☁️ Puxar Cloud Firestore → GAS (12 Bancos)', 'executarPullFirestoreUi')
+    .addItem('🧪 Testar Conectividade Cloud Firestore', 'executarTesteFirestoreUi')
+    .addSeparator()
     .addItem('6. Ativar Sincronização Automática (30 min)', 'ativarSyncAutomatico30MinUi')
     .addItem('7. Desativar Sincronização Automática', 'desativarSyncAutomaticoUi')
     .addToUi();
@@ -79,13 +82,17 @@ function abrirPainelGestaoUi() {
 }
 
 function safeJsonForHtml_(obj) {
-  return JSON.stringify(obj).replace(/<\//g, '<\\/');
+  return JSON.stringify(obj)
+    .replace(/<\//g, '<\\/')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 }
 
-function abrirHtmlDialog_(mode, role, title) {
+function abrirHtmlDialog_(mode, role, title, initialModule) {
   var tmpl = HtmlService.createTemplateFromFile('Index');
   tmpl.INITIAL_MODE = mode || 'hub';
   tmpl.INITIAL_ROLE = role || 'departamento';
+  tmpl.INITIAL_MODULE = initialModule || 'overview';
   tmpl.SESSION_JSON = safeJsonForHtml_(getSessionContext());
   tmpl.BOOTSTRAP_JSON = safeJsonForHtml_(dbReadAll12Databases());
   var output = tmpl.evaluate().setWidth(1440).setHeight(900);
@@ -134,11 +141,42 @@ function executarPropagarMestreParaExternoUi() {
   );
 }
 
+function executarSyncTridirecionalUi() {
+  var res = syncTridirectionalGas();
+  var sh = res.sheetsSync || {};
+  var fs = res.firestoreSync || {};
+  SpreadsheetApp.getUi().alert(
+    'Sincronização Tridirecional (Planilhas ↔ GAS ↔ Firestore)\n\n' +
+    '1. Planilhas → 12 Bancos: ' + ((sh.importedSummaries || []).join(' | ') || 'OK') + '\n' +
+    '2. Testes filtrados: ' + (sh.skippedTestRows || 0) + '\n' +
+    '3. 12 Bancos → Firestore: ' + (fs.ok ? fs.message : (fs.error || fs.message || 'Falha')) + '\n'
+  );
+}
+
+function executarPullFirestoreUi() {
+  var res = pullFromFirestoreGas();
+  SpreadsheetApp.getUi().alert(
+    'Cloud Firestore → Apps Script (12 Bancos)\n\n' +
+    (res.ok ? res.message : (res.error || res.message || 'Falha ao puxar do Firestore.'))
+  );
+}
+
+function executarTesteFirestoreUi() {
+  var res = testFirestoreConnectivityGas();
+  SpreadsheetApp.getUi().alert(
+    'Diagnóstico Cloud Firestore REST v1\n\n' +
+    'Projeto: ' + (res.projectId || '-') + '\n' +
+    'Database: ' + (res.databaseId || '-') + '\n' +
+    'HTTP: ' + (res.statusCode || '-') + '\n' +
+    'Status: ' + (res.message || res.error || '-')
+  );
+}
+
 function getSessionContext() {
   var email = '';
   try {
     email = Session.getActiveUser().getEmail() || '';
-  } catch (e) {}
+  } catch (e) { Logger.log('Aviso getSessionContext getActiveUser: ' + e); }
   var rt = typeof getRuntimeConfig_ === 'function'
     ? getRuntimeConfig_()
     : { semestreAtivo: SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO, qtdOptativasPlanejada: SSN_BOOTSTRAP_CONFIG.QTD_OPTATIVAS_PLANEJADA, adminEmails: SSN_BOOTSTRAP_CONFIG.ADMIN_EMAILS || ['ssn.ess@id.uff.br'] };
@@ -193,6 +231,20 @@ function doGet(e) {
     if (action === 'snapshot') {
       return jsonOut_(dbReadAll12Databases(params.refresh === '1' || params.refresh === 'true', true));
     }
+    if (action === 'exportStateJson') {
+      var expSupplied = String(params.token || '').trim();
+      var expExpected = PropertiesService.getScriptProperties().getProperty('SSN_WEBHOOK_TOKEN') || '';
+      if (!expExpected || !constantTimeEquals_(expSupplied, expExpected)) {
+        return jsonOut_({ ok: false, error: 'Token inválido ou não configurado em ScriptProperties (SSN_WEBHOOK_TOKEN).' });
+      }
+      var fullSnap = dbReadAll12Databases(true, false);
+      return jsonOut_({
+        ok: true,
+        exportedAt: new Date().toISOString(),
+        state: fullSnap.state || {},
+        spreadsheetId: fullSnap.spreadsheetId || ''
+      });
+    }
     if (action === 'db' && params.key) {
       return jsonOut_(dbRead(params.key, {}));
     }
@@ -201,15 +253,19 @@ function doGet(e) {
       ? String(params.mode)
       : (params.page === 'form' ? 'form' : (params.page === 'dashboard' ? 'gestao-manual' : 'hub'));
     if (params.perfil === 'respondente') mode = 'form';
+    mode = String(mode).replace(/[^a-z0-9_-]/gi, '') || 'hub';
 
     var role = mode === 'form' && params.perfil === 'respondente'
       ? 'docente_respondente'
       : (params.role ? String(params.role) : 'departamento');
+    role = String(role).replace(/[^a-z0-9_-]/gi, '') || 'departamento';
+    var initialModule = String(params.modulo || 'overview').replace(/[^a-z0-9_-]/gi, '') || 'overview';
 
     var forceRefresh = params.refresh === '1' || params.refresh === 'true';
     var tmpl = HtmlService.createTemplateFromFile('Index');
     tmpl.INITIAL_MODE = mode;
     tmpl.INITIAL_ROLE = role;
+    tmpl.INITIAL_MODULE = initialModule;
     tmpl.SESSION_JSON = safeJsonForHtml_(getSessionContext());
     tmpl.BOOTSTRAP_JSON = safeJsonForHtml_(dbReadAll12Databases(forceRefresh, false));
 
@@ -241,12 +297,25 @@ function doPost(e) {
     if (action === 'syncDomains') return jsonOut_(dbSyncDomains(body.state || {}, body.dirtyDbs || []));
     if (action === 'syncFullState') return jsonOut_(dbSyncFullState(body.state || {}));
 
-    // Rotas autenticadas via Webhook Token (AS-01..AS-13 -> Planilha Mestre)
-    if (action === 'webhook_sync' || action === 'webhook_ingest') {
+    // Rotas autenticadas via Webhook Token (AS-01..AS-13 & AI Studio -> Planilha Mestre)
+    if (action === 'webhook_sync' || action === 'webhook_ingest' || action === 'importStateFromAiStudio') {
       var supplied = String((body && body.token) || (e && e.parameter && e.parameter.token) || '').trim();
       var expected = PropertiesService.getScriptProperties().getProperty('SSN_WEBHOOK_TOKEN') || '';
       if (!expected || !constantTimeEquals_(supplied, expected)) {
         return jsonOut_({ ok: false, error: 'Token de webhook inválido ou não configurado em ScriptProperties (SSN_WEBHOOK_TOKEN).' });
+      }
+      if (action === 'importStateFromAiStudio') {
+        if (!body.state || typeof body.state !== 'object') {
+          return jsonOut_({ ok: false, error: 'Payload "state" ausente ou inválido.' });
+        }
+        var impRes = dbSyncFullState(body.state);
+        if (typeof invalidateBootCache_ === 'function') invalidateBootCache_();
+        return jsonOut_({
+          ok: true,
+          action: 'importStateFromAiStudio',
+          importedAt: new Date().toISOString(),
+          result: impRes
+        });
       }
       if (action === 'webhook_sync') {
         var sRes = syncExternalSheetsTo12Dbs_();
@@ -834,4 +903,57 @@ function createMissingLinkedSheetsFromGas(keysJsonOrArr) {
   var keys = typeof keysJsonOrArr === 'string' ? JSON.parse(keysJsonOrArr) : keysJsonOrArr;
   return createMissingLinkedSheets_(keys);
 }
+
+// ============================================================================
+// SUGESTÃO 2 — ADMIN SCRIPTPROPERTIES, CLOUD UNDO (CTRL+Z) & AUDITORIA RBAC
+// ============================================================================
+
+function configurarAdminsScriptProperties(adminEmailsInput, comissaoEmailsInput) {
+  var sess = getSessionContext();
+  if (sess.email && !sess.isMasterAdmin) {
+    return { ok: false, error: 'Apenas contas da Chefia/Departamento podem alterar ScriptProperties de administradores.' };
+  }
+  var admins = parseEmailListProp_(Array.isArray(adminEmailsInput) ? adminEmailsInput.join(',') : adminEmailsInput, 5);
+  var comissao = parseEmailListProp_(Array.isArray(comissaoEmailsInput) ? comissaoEmailsInput.join(',') : comissaoEmailsInput, 7)
+    .filter(function (e) { return admins.indexOf(e) === -1; });
+  persistDedicatedAdminProps_(admins, comissao);
+  var res = saveRuntimeConfig_({ adminEmails: admins, comissaoEmails: comissao });
+  logAccessAudit_({
+    email: sess.email || 'editor_gas',
+    role: 'departamento',
+    action: 'ADMIN_PROPS_UPDATE',
+    target: 'ScriptProperties',
+    detail: 'Admins: ' + admins.length + ' · Comissão: ' + comissao.length
+  });
+  return { ok: true, adminEmails: admins, comissaoEmails: comissao, config: res && res.config ? res.config : null };
+}
+
+function saveCloudUndoSnapshot(label, dirtyDbsJsonOrArr, stateJson) {
+  var sess = getSessionContext();
+  var dirty = Array.isArray(dirtyDbsJsonOrArr)
+    ? dirtyDbsJsonOrArr
+    : (typeof dirtyDbsJsonOrArr === 'string' ? safeJsonParseGas_(dirtyDbsJsonOrArr, []) : []);
+  return saveCloudUndoSnapshot_(label, sess.email || 'sessao_local', dirty, stateJson);
+}
+
+function listCloudUndoSnapshots() {
+  return listCloudUndoSnapshots_();
+}
+
+function restoreCloudUndoSnapshot(undoId) {
+  var sess = getSessionContext();
+  return restoreCloudUndoSnapshot_(undoId, sess.email || 'sessao_local');
+}
+
+function logAccessAuditEvent(payloadJsonOrObj) {
+  var sess = getSessionContext();
+  var p = typeof payloadJsonOrObj === 'string' ? safeJsonParseGas_(payloadJsonOrObj, {}) : (payloadJsonOrObj || {});
+  p.email = sess.email || p.email || 'sessao_local';
+  return logAccessAudit_(p);
+}
+
+function getAccessAuditReport() {
+  return getAccessAuditSummary_();
+}
+
 

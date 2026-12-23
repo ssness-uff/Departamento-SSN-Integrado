@@ -22,6 +22,7 @@ import {
   Menu,
   Moon,
   Plus,
+  Printer,
   Search,
   Shield,
   Sun,
@@ -113,11 +114,15 @@ import {
   mergeLinkedSpreadsheetsIntoState,
   pullMasterDatabaseFromSheet,
   pushDtsToSheet,
+  pushEmentasToSheet,
   pushFilaOptativasToSheet,
+  pushFuncionalToSheet,
   pushMapaValidacoesToSheet,
   pushMasterDatabaseToSheet,
   pushPatrimonioToSheet,
   pushPlanejamentoBaseToSheet,
+  pushPlenariasToSheet,
+  pushScdpToSheet,
   pushSeiToSheet,
   readGoogleDocument,
   syncLinkedSpreadsheets,
@@ -131,6 +136,24 @@ import {
   resolveDesignVariant,
 } from './utils/designAndPrint';
 import { safeJsonParse } from './utils/security';
+import { resolveAppAsset } from './utils/assets';
+import {
+  FIRESTORE_DOMAIN_TO_GAS_DBS,
+  gasAppendGoogleDoc,
+  gasCall,
+  gasCreateGoogleDoc,
+  gasGetBootstrapData,
+  gasListDriveFiles,
+  gasPullFromFirestore,
+  gasPushMasterToLinkedSheets,
+  gasPushToFirestore,
+  gasReadGoogleDoc,
+  gasSaveDirtyDomains,
+  gasSyncLinkedSheetsToMaster,
+  getGasBootstrapPayload,
+  getGasSessionContext,
+  isRunningInGas,
+} from './services/gasBridge';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { ConfirmMutationDialog } from './components/ConfirmMutationDialog';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
@@ -180,6 +203,9 @@ const MODULES_WITH_GLOBAL_FILTER: ReadonlySet<ModuloHubId> = new Set<ModuloHubId
 ]);
 
 function getInitialActiveModule(): ModuloHubId {
+  if (typeof window !== 'undefined' && window.__SSN_GAS_MODULE__ && VALID_MODULES.has(window.__SSN_GAS_MODULE__)) {
+    return window.__SSN_GAS_MODULE__;
+  }
   try {
     const mod = new URLSearchParams(window.location.search).get('modulo') as ModuloHubId | null;
     if (mod && VALID_MODULES.has(mod)) return mod;
@@ -196,6 +222,9 @@ interface ToastMessage {
 }
 
 function getInitialRouteMode(): RouteMode {
+  if (typeof window !== 'undefined' && window.__SSN_GAS_MODE__) {
+    return window.__SSN_GAS_MODE__;
+  }
   const params = new URLSearchParams(window.location.search);
   const mode = params.get('mode');
   const perfil = params.get('perfil');
@@ -205,18 +234,53 @@ function getInitialRouteMode(): RouteMode {
 }
 
 function getIsRespondentUrl(): boolean {
+  if (typeof window !== 'undefined' && window.__SSN_GAS_ROLE__ === 'docente_respondente') {
+    return true;
+  }
   const params = new URLSearchParams(window.location.search);
   return params.get('perfil') === 'respondente';
 }
 
 function loadPersistedState(): UnifiedOperationsState {
   try {
+    // Dentro do Google Apps Script, hidrata diretamente da Planilha Mestre (12 Bancos)
+    const gasBoot = isRunningInGas() ? getGasBootstrapPayload() : null;
+    if (gasBoot?.state && typeof gasBoot.state === 'object') {
+      const mergedGas: UnifiedOperationsState = {
+        ...INITIAL_STATE,
+        ...(gasBoot.state as Partial<UnifiedOperationsState>),
+        sheetIds: {
+          ...INITIAL_STATE.sheetIds,
+          ...(gasBoot.state.sheetIds || {}),
+        },
+        accessControl: gasBoot.state.accessControl
+          ? {
+              ...DEFAULT_ACCESS_CONTROL_STATE,
+              ...gasBoot.state.accessControl,
+              keys: Array.isArray(gasBoot.state.accessControl.keys)
+                ? gasBoot.state.accessControl.keys
+                : [],
+            }
+          : DEFAULT_ACCESS_CONTROL_STATE,
+      };
+      if (Array.isArray(mergedGas.docentes)) {
+        mergedGas.docentes = ensureUniqueDocentes(
+          mergedGas.docentes,
+          mergedGas.docenteAliasMap,
+          mergedGas.docentesExcluidos
+        );
+      }
+      return mergedGas;
+    }
+
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       const synced = syncEmentasFromGrade(
         INITIAL_STATE.ementas,
         INITIAL_STATE.alocacoesGrade,
-        INITIAL_STATE.semestreAtivo
+        INITIAL_STATE.semestreAtivo,
+        INITIAL_STATE.docenteAliasMap,
+        INITIAL_STATE.disciplinasCatalogo
       );
       return synced.adicionadas > 0
         ? { ...INITIAL_STATE, ementas: synced.nextEmentas }
@@ -250,7 +314,8 @@ function loadPersistedState(): UnifiedOperationsState {
     const baseSemestre = parsed.semestreAtivo || INITIAL_STATE.semestreAtivo;
     const baseAlocacoes = parsed.alocacoesGrade || INITIAL_STATE.alocacoesGrade;
     const baseEmentas = parsed.ementas || INITIAL_STATE.ementas;
-    const syncedEmentas = syncEmentasFromGrade(baseEmentas, baseAlocacoes, baseSemestre, aliasMap);
+    const baseCatalogo = parsed.disciplinasCatalogo || INITIAL_STATE.disciplinasCatalogo;
+    const syncedEmentas = syncEmentasFromGrade(baseEmentas, baseAlocacoes, baseSemestre, aliasMap, baseCatalogo);
 
     const mergedSheetIds: SheetIdsConfig = { ...INITIAL_STATE.sheetIds };
     if (parsed.sheetIds && typeof parsed.sheetIds === 'object') {
@@ -409,6 +474,10 @@ export default function App() {
       | 'push-patrimonio'
       | 'push-sei'
       | 'push-dts'
+      | 'push-scdp'
+      | 'push-plenarias'
+      | 'push-ementas'
+      | 'push-funcional'
       | 'push-mapa'
       | null;
     docTitle?: string;
@@ -496,6 +565,7 @@ export default function App() {
   }, [designVariant]);
 
   // Sync activeModule to URL ?modulo=... without polluting history stack
+  const prevActiveModuleRef = useRef<ModuloHubId>(activeModule);
   useEffect(() => {
     if (routeMode !== 'hub') return;
     const url = new URL(window.location.href);
@@ -503,6 +573,10 @@ export default function App() {
       url.searchParams.delete('modulo');
     } else {
       url.searchParams.set('modulo', activeModule);
+    }
+    if (prevActiveModuleRef.current !== activeModule) {
+      url.searchParams.delete('tab');
+      prevActiveModuleRef.current = activeModule;
     }
     window.history.replaceState(
       { mode: routeMode, modulo: activeModule },
@@ -542,8 +616,34 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Firebase Google Auth listener + Cloud Firestore RBAC bootstrap
+  // Firebase Google Auth listener + Cloud Firestore RBAC bootstrap (ou sessão nativa GAS)
   useEffect(() => {
+    if (isRunningInGas()) {
+      const sess = getGasSessionContext();
+      const email = sess?.email || '';
+      setAuthUserEmail(email || 'gas-session@id.uff.br');
+      setAuthUserName(email ? email.split('@')[0] : 'Sessão Apps Script');
+      setHasToken(true);
+      if (sess?.isMasterAdmin || sess?.isInstitutional) {
+        setManagerSessionEmail(email || 'ssn.ess@id.uff.br');
+      }
+      const boot = getGasBootstrapPayload();
+      if (boot?.loadedAt) {
+        setLastSyncAt(boot.loadedAt);
+        setSyncStatusMessage(
+          `Conectado nativamente ao Apps Script · ${boot.spreadsheetName || 'Planilha Mestre 12 Bancos'}`
+        );
+      }
+      const currentPayloads = splitStateToDomainPayloads(stateRef.current);
+      const baseline: Partial<Record<SsnFirestoreDomainId, string>> = {};
+      for (const domainId of FIRESTORE_DOMAIN_IDS) {
+        baseline[domainId] = computePayloadFingerprint(currentPayloads[domainId]);
+      }
+      baselineLocalHashesRef.current = baseline;
+      domainHashesRef.current = { ...baseline };
+      return;
+    }
+
     let active = true;
     const unsub = initAuth(
       (user, token) => {
@@ -715,8 +815,43 @@ export default function App() {
     };
   }, [cloudAuthReady, cloudUser, cloudUserRole, routeMode, commitState]);
 
+  // Debounced persistence to 12 Bancos GAS (when running inside Apps Script)
+  useEffect(() => {
+    if (!isRunningInGas() || isRespondentUrl) return;
+    const timer = window.setTimeout(() => {
+      const payloads = splitStateToDomainPayloads(stateRef.current);
+      const dirtyDbSet = new Set<string>();
+      const changedDomains: Array<{ id: SsnFirestoreDomainId; fp: string }> = [];
+      for (const domainId of FIRESTORE_DOMAIN_IDS) {
+        const fp = computePayloadFingerprint(payloads[domainId]);
+        const prevFp = domainHashesRef.current[domainId];
+        if (typeof prevFp === 'string' && fp !== prevFp) {
+          changedDomains.push({ id: domainId, fp });
+          (FIRESTORE_DOMAIN_TO_GAS_DBS[domainId] || []).forEach((dbKey) => dirtyDbSet.add(dbKey));
+        }
+      }
+      if (dirtyDbSet.size === 0) return;
+      const dirtyDbs = Array.from(dirtyDbSet);
+      void gasSaveDirtyDomains(stateRef.current, dirtyDbs)
+        .then((res) => {
+          if (res?.ok !== false) {
+            changedDomains.forEach(({ id, fp }) => {
+              domainHashesRef.current[id] = fp;
+              baselineLocalHashesRef.current[id] = fp;
+            });
+            setLastSyncAt(new Date().toISOString());
+          }
+        })
+        .catch(() => {
+          // Mantém cópia local e permite sincronizar manualmente na aba Workspace
+        });
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [state, isRespondentUrl]);
+
   // Debounced incremental domain persistence (only changed writable domains; zero auto-seeding)
   useEffect(() => {
+    if (isRunningInGas()) return;
     if (!cloudAuthReady || !cloudUser || !cloudUser.emailVerified) return;
     const writeDomains = getAllowedWriteDomainsForRole(cloudUserRole);
     if (writeDomains.length === 0) return;
@@ -848,7 +983,16 @@ export default function App() {
   );
 
   // Google Sign-In / Sign-Out
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (options?: { skipAutoSync?: boolean }): Promise<string | null> => {
+    if (isRunningInGas()) {
+      const sess = getGasSessionContext();
+      setAuthUserEmail(sess?.email || 'gas-session@id.uff.br');
+      setHasToken(true);
+      if (!options?.skipAutoSync) {
+        await handleSyncSheets();
+      }
+      return 'gas-native-session';
+    }
     setIsAuthLoading(true);
     try {
       const res = await googleSignIn();
@@ -856,23 +1000,55 @@ export default function App() {
         setAuthUserEmail(res.user.email);
         setAuthUserName(res.user.displayName);
         setHasToken(true);
-        if (routeMode === 'form' || isRespondentUrl) {
-          pushToast(`Conectado como ${res.user.email}. Pronto para envio em nuvem.`);
+        if (options?.skipAutoSync || routeMode === 'form' || isRespondentUrl) {
+          pushToast(`Conectado como ${res.user.email}.`);
         } else {
           pushToast(`Conectado ao Google Workspace como ${res.user.email}. Sincronizando planilhas...`);
           await handleSyncSheets(res.accessToken);
         }
+        return res.accessToken;
       }
+      return null;
     } catch (err) {
       pushToast(
         err instanceof Error ? err.message : 'Autenticação cancelada ou bloqueada pelo navegador.'
       );
+      return null;
     } finally {
       setIsAuthLoading(false);
     }
   };
 
+  const runWithInlineGoogleAuth = async (onReady: () => void, notice: string) => {
+    if (hasToken) {
+      onReady();
+      return;
+    }
+    pushToast(notice);
+    const token = await handleGoogleSignIn({ skipAutoSync: true });
+    if (token) {
+      onReady();
+    }
+  };
+
   const handlePushAllToFirestore = async () => {
+    if (isRunningInGas()) {
+      setIsCloudSyncing(true);
+      try {
+        const res = await gasPushToFirestore(stateRef.current);
+        if (!res.ok) {
+          throw new Error(res.error || res.message || 'Falha ao publicar no Firestore via Apps Script.');
+        }
+        pushToast(
+          res.message || `Base publicada no Firestore via Apps Script (${res.written || 0} domínios).`
+        );
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Erro ao publicar no Firestore via Apps Script.');
+      } finally {
+        setIsCloudSyncing(false);
+      }
+      return;
+    }
     if (!cloudUser || !cloudUser.emailVerified) {
       pushToast('Entre com sua conta Google verificada antes de publicar no Firestore.');
       return;
@@ -917,6 +1093,29 @@ export default function App() {
   };
 
   const handlePullFromFirestore = async () => {
+    if (isRunningInGas()) {
+      setIsCloudSyncing(true);
+      try {
+        const res = await gasPullFromFirestore();
+        if (!res.ok) {
+          throw new Error(res.error || res.message || 'Falha ao consultar Firestore via Apps Script.');
+        }
+        if (res.statePatch) {
+          commitState(
+            (prev) => ({ ...prev, ...res.statePatch }),
+            `Estado atualizado do Firestore via Apps Script (${res.count || 0} domínios).`
+          );
+          setLastSyncAt(new Date().toISOString());
+        } else {
+          pushToast(res.message || 'Nenhum domínio novo encontrado no Firestore.');
+        }
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Erro ao ler Firestore via Apps Script.');
+      } finally {
+        setIsCloudSyncing(false);
+      }
+      return;
+    }
     if (!cloudUser || !cloudUser.emailVerified) {
       pushToast('Entre com sua conta Google verificada antes de carregar do Firestore.');
       return;
@@ -970,6 +1169,21 @@ export default function App() {
   };
 
   const handleRefreshDrive = async () => {
+    if (isRunningInGas()) {
+      setIsDriveLoading(true);
+      try {
+        const res = await gasListDriveFiles('');
+        const files = res?.files || [];
+        setDriveFiles(files);
+        setSyncStatusMessage(`${files.length} arquivos localizados no Google Drive (Apps Script).`);
+        pushToast(`Google Drive sincronizado via Apps Script (${files.length} arquivos).`);
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Falha ao consultar Google Drive.');
+      } finally {
+        setIsDriveLoading(false);
+      }
+      return;
+    }
     const token = await getAccessToken();
     if (!token) {
       pushToast('Entre com sua conta Google antes de listar o Drive.');
@@ -1013,6 +1227,33 @@ export default function App() {
   };
 
   const handleSyncSheets = async (explicitToken?: string) => {
+    if (isRunningInGas()) {
+      setIsSyncingSheets(true);
+      try {
+        const res = await gasSyncLinkedSheetsToMaster();
+        const boot = await gasGetBootstrapData(true);
+        if (boot?.database?.state) {
+          const nextStateRaw = boot.database.state;
+          commitState((prev) => ({
+            ...prev,
+            ...(nextStateRaw as Partial<UnifiedOperationsState>),
+            sheetIds: { ...prev.sheetIds, ...(nextStateRaw.sheetIds || {}) },
+          }));
+        }
+        const nowIso = new Date().toISOString();
+        setLastSyncAt(nowIso);
+        const summary = `Apps Script nativo: ${(res.importedSummaries || []).join(' | ') || 'Sincronização concluída'}`;
+        setSyncStatusMessage(summary);
+        pushToast('Sincronização real concluída via Google Apps Script (12 Bancos).');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Erro ao ler planilhas via Apps Script.';
+        setSyncStatusMessage(`Erro Apps Script: ${msg}`);
+        pushToast(msg);
+      } finally {
+        setIsSyncingSheets(false);
+      }
+      return;
+    }
     const token = explicitToken || (await getAccessToken());
     if (!token) {
       pushToast('Entre com sua conta Google para ler as planilhas.');
@@ -1160,6 +1401,86 @@ export default function App() {
     });
   };
 
+  const handleRequestPushScdp = () => {
+    void runWithInlineGoogleAuth(() => {
+      const alvo = extractGoogleResourceId(state.sheetIds.scdpId || '');
+      if (!alvo) {
+        pushToast('Informe o ID da Planilha de Controle SCDP na aba Google Workspace.');
+        return;
+      }
+      setConfirmState({
+        open: true,
+        title: 'Enviar Controle SCDP ao Google Sheets?',
+        description:
+          'Os registros de afastamentos, prorrogações e pendências PCDP/SEI serão gravados na planilha vinculada (Zero-PII).',
+        affectedItems: [`Planilha SCDP: ${alvo}`, `${(state.scdp || []).length} registro(s)`],
+        actionType: 'push-scdp',
+        isBusy: false,
+      });
+    }, 'Conecte sua conta Google na janela aberta para enviar o SCDP ao Sheets.');
+  };
+
+  const handleRequestPushPlenarias = () => {
+    void runWithInlineGoogleAuth(() => {
+      const alvo = extractGoogleResourceId(state.sheetIds.plenariasId || '');
+      if (!alvo) {
+        pushToast('Informe o ID da Planilha de Plenárias na aba Google Workspace.');
+        return;
+      }
+      const anos = Object.keys(state.plenarias || {}).sort((a, b) => Number(b) - Number(a));
+      setConfirmState({
+        open: true,
+        title: 'Enviar Presença em Plenárias ao Google Sheets?',
+        description:
+          'Cada exercício será gravado em sua aba anual (Zero-PII), mantendo a lista de efetivos e substitutos.',
+        affectedItems: [
+          `Planilha Plenárias: ${alvo}`,
+          `${anos.length} exercício(s): ${anos.join(', ') || 'nenhum'}`,
+        ],
+        actionType: 'push-plenarias',
+        isBusy: false,
+      });
+    }, 'Conecte sua conta Google na janela aberta para enviar as Plenárias ao Sheets.');
+  };
+
+  const handleRequestPushEmentas = () => {
+    void runWithInlineGoogleAuth(() => {
+      const alvo = extractGoogleResourceId(state.sheetIds.ementasId || '');
+      if (!alvo) {
+        pushToast('Informe o ID da Planilha de Ementas na aba Google Workspace.');
+        return;
+      }
+      setConfirmState({
+        open: true,
+        title: 'Enviar Controle de Ementas ao Google Sheets?',
+        description:
+          'A lista de ementas, turmas e situação de entrega será gravada na planilha vinculada mantendo a coluna SIAPE em branco (Zero-PII).',
+        affectedItems: [`Planilha Ementas: ${alvo}`, `${(state.ementas || []).length} registro(s)`],
+        actionType: 'push-ementas',
+        isBusy: false,
+      });
+    }, 'Conecte sua conta Google na janela aberta para enviar Ementas ao Sheets.');
+  };
+
+  const handleRequestPushFuncional = () => {
+    void runWithInlineGoogleAuth(() => {
+      const alvo = extractGoogleResourceId(state.sheetIds.funcionalId || '');
+      if (!alvo) {
+        pushToast('Informe o ID da Planilha de Acompanhamento Funcional na aba Google Workspace.');
+        return;
+      }
+      setConfirmState({
+        open: true,
+        title: 'Enviar Acompanhamento Funcional ao Google Sheets?',
+        description:
+          'Os registros de níveis, datas de progressão e situação de vencimento serão gravados na planilha vinculada (Zero-PII).',
+        affectedItems: [`Planilha Funcional: ${alvo}`, `${(state.funcional || []).length} docente(s)`],
+        actionType: 'push-funcional',
+        isBusy: false,
+      });
+    }, 'Conecte sua conta Google na janela aberta para enviar o controle Funcional ao Sheets.');
+  };
+
   const handleRequestPushMapa = () => {
     if (!hasToken) {
       pushToast('Conecte sua conta Google Workspace antes de gravar no Google Sheets.');
@@ -1285,6 +1606,10 @@ export default function App() {
     if (extractGoogleResourceId(state.sheetIds.patrimonioId || '')) targets.push('Patrimônio & Compras');
     if (extractGoogleResourceId(state.sheetIds.seiId || '')) targets.push('Processos SEI');
     if (extractGoogleResourceId(state.sheetIds.dtsId || '')) targets.push('DTSs & Comissões');
+    if (extractGoogleResourceId(state.sheetIds.scdpId || '')) targets.push('Controle SCDP');
+    if (extractGoogleResourceId(state.sheetIds.plenariasId || '')) targets.push('Presença em Plenárias');
+    if (extractGoogleResourceId(state.sheetIds.ementasId || '')) targets.push('Controle de Ementas');
+    if (extractGoogleResourceId(state.sheetIds.funcionalId || '')) targets.push('Acompanhamento Funcional');
 
     setConfirmState({
       open: true,
@@ -1298,6 +1623,23 @@ export default function App() {
   };
 
   const handleReadGoogleDoc = async (documentId: string) => {
+    if (isRunningInGas()) {
+      setIsDocLoading(true);
+      try {
+        const res = await gasReadGoogleDoc(documentId);
+        if (!res.ok || !res.document) {
+          throw new Error(res.error || 'Falha ao ler documento do Google Docs no Apps Script.');
+        }
+        setActiveDocPreview(res.document);
+        setSyncStatusMessage(`Google Doc lido: "${res.document.title}" (${res.document.wordCount} palavras).`);
+        pushToast(`Documento "${res.document.title}" carregado do Google Docs.`);
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Falha ao ler documento do Google Docs.');
+      } finally {
+        setIsDocLoading(false);
+      }
+      return;
+    }
     const token = await getAccessToken();
     if (!token) {
       pushToast('Entre com sua conta Google antes de ler documentos do Google Docs.');
@@ -1364,6 +1706,68 @@ export default function App() {
   };
 
   const handleConfirmedWorkspaceWrite = async () => {
+    if (isRunningInGas()) {
+      setConfirmState((p) => ({ ...p, isBusy: true }));
+      try {
+        if (confirmState.actionType === 'create-doc') {
+          const created = await gasCreateGoogleDoc(
+            confirmState.docTitle || `Departamento SSN Integrado · ${state.semestreAtivo}`,
+            confirmState.docText || ''
+          );
+          if (!created.ok) throw new Error(created.error || 'Falha ao criar Google Doc.');
+          if (created.documentId) {
+            const readRes = await gasReadGoogleDoc(created.documentId);
+            if (readRes.ok && readRes.document) {
+              setActiveDocPreview(readRes.document);
+            } else {
+              const fallbackText = confirmState.docText || '';
+              setActiveDocPreview({
+                documentId: created.documentId,
+                title: created.title || 'Documento Oficial',
+                contentText: fallbackText,
+                headings: [],
+                wordCount: fallbackText.trim() ? fallbackText.trim().split(/\s+/).length : 0,
+                loadedAt: new Date().toISOString(),
+                documentUrl: created.url || `https://docs.google.com/document/d/${encodeURIComponent(created.documentId)}/edit`,
+              });
+            }
+          }
+          setActiveModule('workspace');
+          pushToast(`Documento "${created.title || 'Google Doc'}" criado via Apps Script.`);
+        } else if (confirmState.actionType === 'append-doc' && confirmState.docId) {
+          const appRes = await gasAppendGoogleDoc(confirmState.docId, confirmState.docText || '');
+          if (!appRes.ok) throw new Error(appRes.error || 'Falha ao anexar ao Google Doc.');
+          const readRes = await gasReadGoogleDoc(confirmState.docId);
+          if (readRes.ok && readRes.document) {
+            setActiveDocPreview(readRes.document);
+          }
+          pushToast('Registro anexado ao Google Doc via Apps Script.');
+        } else {
+          await gasSaveDirtyDomains(stateRef.current, [
+            'DB01', 'DB02', 'DB03', 'DB04', 'DB05', 'DB06',
+            'DB07', 'DB08', 'DB09', 'DB10', 'DB11', 'DB12',
+          ]);
+          const pushRes = await gasPushMasterToLinkedSheets();
+          const okCount = (pushRes.results || []).filter((r) => r.ok).length;
+          setLastSyncAt(new Date().toISOString());
+          setSyncStatusMessage(`Gravação Apps Script concluída (${okCount} planilha(s) atualizadas).`);
+          pushToast(`Planilhas vinculadas atualizadas via Apps Script (${okCount}).`);
+        }
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Erro ao gravar via Apps Script.');
+      } finally {
+        setConfirmState({
+          open: false,
+          title: '',
+          description: '',
+          affectedItems: [],
+          actionType: null,
+          isBusy: false,
+        });
+      }
+      return;
+    }
+
     const token = await getAccessToken();
     if (!token) {
       setConfirmState((p) => ({ ...p, open: false }));
@@ -1431,6 +1835,30 @@ export default function App() {
         setLastSyncAt(new Date().toISOString());
         setSyncStatusMessage('DTSs & Comissões gravados no Google Sheets.');
         pushToast('DTSs & Comissões salvos no Google Sheets.');
+      } else if (confirmState.actionType === 'push-scdp') {
+        await pushScdpToSheet(token, state.sheetIds.scdpId || '', state.scdp || []);
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage('Controle SCDP gravado no Google Sheets.');
+        pushToast('Controle SCDP salvo no Google Sheets.');
+      } else if (confirmState.actionType === 'push-plenarias') {
+        const resPlen = await pushPlenariasToSheet(
+          token,
+          state.sheetIds.plenariasId || '',
+          state.plenarias || {}
+        );
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage(`Plenárias gravadas no Google Sheets (${resPlen.tabsWritten} exercício(s)).`);
+        pushToast(`Plenárias salvas no Google Sheets (${resPlen.tabsWritten} exercício(s)).`);
+      } else if (confirmState.actionType === 'push-ementas') {
+        await pushEmentasToSheet(token, state.sheetIds.ementasId || '', state.ementas || []);
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage('Controle de Ementas gravado no Google Sheets (Zero-PII).');
+        pushToast('Controle de Ementas salvo no Google Sheets.');
+      } else if (confirmState.actionType === 'push-funcional') {
+        await pushFuncionalToSheet(token, state.sheetIds.funcionalId || '', state.funcional || []);
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage('Acompanhamento Funcional gravado no Google Sheets.');
+        pushToast('Acompanhamento Funcional salvo no Google Sheets.');
       } else if (confirmState.actionType === 'push-mapa') {
         await pushMapaValidacoesToSheet(
           token,
@@ -1660,6 +2088,19 @@ export default function App() {
       (prev) => applyFormularioSubmission(prev, payload),
       `Planejamento de ${payload.docenteNome} sincronizado com a Grade.`
     );
+
+    if (isRunningInGas()) {
+      void gasCall<{ ok?: boolean; error?: string }>('submitFormularioDocente', payload)
+        .then((res) => {
+          if (res?.ok !== false) {
+            pushToast(`Submissão de ${payload.docenteNome} gravada na Planilha Mestre (DB05/DB06).`);
+          }
+        })
+        .catch(() => {
+          pushToast('Resposta salva localmente; falha ao gravar na Planilha Mestre.');
+        });
+      return;
+    }
 
     if (cloudUser && cloudUser.emailVerified && cloudSubId) {
       void submitMapaSubmissionToCloud(cloudUser, payload, cloudSubId)
@@ -1938,13 +2379,25 @@ export default function App() {
         }`}
       >
         <div>
-          <div className="px-5 pt-6 pb-5 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] font-semibold tracking-wide text-[var(--rail-muted)]">
-                SSN · ESS · UFF
+          <div className="px-4 pt-5 pb-4 flex items-center justify-between gap-2 border-b" style={{ borderColor: 'var(--rail-border)' }}>
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="ssn-brand-icon-frame w-10 h-10 shadow-sm">
+                <img
+                  src={resolveAppAsset('ssn_app_icon')}
+                  alt="Identidade visual do Departamento SSN/UFF"
+                  className="w-full h-full object-cover"
+                  width={40}
+                  height={40}
+                  referrerPolicy="no-referrer"
+                />
               </div>
-              <div className="font-serif-editorial text-lg font-semibold leading-tight text-[var(--rail-ink)]">
-                Departamento SSN Integrado
+              <div className="min-w-0">
+                <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--rail-muted)] truncate">
+                  SSN · ESS · UFF
+                </div>
+                <div className="font-serif-editorial text-[15px] font-semibold leading-tight text-[var(--rail-ink)] truncate">
+                  Departamento SSN
+                </div>
               </div>
             </div>
             <button
@@ -2196,6 +2649,40 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
+                if (activeModule === 'gedoc') {
+                  pushToast(
+                    'No Gerador de Documentos (GEDOC), use o botão oficial "Imprimir / PDF" para preservar o Manual de Atos da UFF.'
+                  );
+                  return;
+                }
+                executeElementPrint(
+                  'ssn-active-module-print',
+                  `${activeNavMeta.label} — Semestre ${state.semestreAtivo}`,
+                  'landscape',
+                  true,
+                  {
+                    orientation: 'landscape',
+                    paperSize: 'A4',
+                    includeHeader: true,
+                    includeFooter: true,
+                    margin: 'compacta',
+                    repeatHeaders: true,
+                    scalePct: 90,
+                  },
+                  `Semestre ativo: ${state.semestreAtivo} · Exportação direta em A4 Paisagem`
+                );
+              }}
+              aria-label="Exportar visualização atual para PDF em paisagem"
+              title="Exportar o conteúdo exibido atualmente para PDF A4 em paisagem com cabeçalho oficial do Departamento SSN"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+              <span className="hidden sm:inline">PDF (Paisagem)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 if (!hasToken) {
                   void handleGoogleSignIn();
                   return;
@@ -2205,7 +2692,7 @@ export default function App() {
               disabled={isSyncingSheets}
               aria-label="Planilha para Sistema (Dashboard e Planilha Mestre)"
               title="Importar dados reais (ex.: 2027.1, sem testes) das planilhas vinculadas para o Dashboard e Planilha Mestre"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-60 cursor-pointer whitespace-nowrap"
             >
               <ArrowDownToLine className="w-3.5 h-3.5" />
               <span>{isSyncingSheets ? 'Sincronizando...' : 'Planilha → Sistema'}</span>
@@ -2223,7 +2710,7 @@ export default function App() {
               disabled={isSyncingSheets}
               aria-label="Dashboard para Planilhas"
               title="Enviar dados do Dashboard e Planilha Mestre de volta para as planilhas vinculadas (com confirmação)"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[#D4A017]/70 bg-[#F7ECC8]/60 dark:bg-amber-950/30 text-[#111D13] dark:text-[#F4CB56] hover:bg-[#F7ECC8] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--gold)] bg-[var(--gold-soft)] text-[var(--ink-0)] hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap"
             >
               <ArrowUpFromLine className="w-3.5 h-3.5" />
               <span>Dashboard → Planilha</span>
@@ -2233,7 +2720,7 @@ export default function App() {
 
         {/* Active Module Viewport */}
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
-          <div key={activeModule} className="animate-view-enter">
+          <div id="ssn-active-module-print" key={activeModule} className="animate-view-enter">
           {activeModule === 'overview' && (
             <OverviewDashboardView
               state={stateWithLivingManuals}
@@ -2305,6 +2792,7 @@ export default function App() {
               onGoogleSignIn={handleGoogleSignIn}
               onPullFromSheets={() => handleSyncSheets()}
               onRequestPushSei={handleRequestPushSei}
+              onRequestPushScdp={handleRequestPushScdp}
               onAdvanceSei={handleAdvanceSei}
               onCommitState={commitState}
               onNotify={(msg) => pushToast(msg)}
@@ -2337,30 +2825,32 @@ export default function App() {
               onConsumeCrossDraft={() => setCrossDraft(null)}
               onSendCrossDraft={handleSendCrossDraft}
               onCommitState={commitState}
+              hasGoogleToken={hasToken}
+              isSyncingSheets={isSyncingSheets}
+              onRequestPushPlenarias={handleRequestPushPlenarias}
               onExportPlenariaAtaDoc={(plenaria) => {
-                if (!hasToken) {
-                  void handleGoogleSignIn();
-                  pushToast('Conecte sua conta Google na janela aberta para gerar a ata sem sair desta tela.');
-                  return;
-                }
-                const ataText = buildPlenariaAtaGoogleDocText(
-                  state.semestreAtivo,
-                  plenaria.ano,
-                  plenaria.datas,
-                  plenaria.docentes
-                );
-                handleRequestCreateGoogleDoc(
-                  `Ata Plenária SSN/UFF — Exercício ${plenaria.ano} (${state.semestreAtivo})`,
-                  ataText
+                const openDocConfirm = () => {
+                  const ataText = buildPlenariaAtaGoogleDocText(
+                    state.semestreAtivo,
+                    plenaria.ano,
+                    plenaria.datas,
+                    plenaria.docentes
+                  );
+                  handleRequestCreateGoogleDoc(
+                    `Ata Plenária SSN/UFF — Exercício ${plenaria.ano} (${state.semestreAtivo})`,
+                    ataText
+                  );
+                };
+                void runWithInlineGoogleAuth(
+                  openDocConfirm,
+                  'Conecte sua conta Google na janela aberta para gerar a ata sem sair desta tela.'
                 );
               }}
               onCreateGoogleDoc={(title, bodyText) => {
-                if (!hasToken) {
-                  void handleGoogleSignIn();
-                  pushToast('Conecte sua conta Google na janela aberta para gerar o documento sem perder o contexto.');
-                  return;
-                }
-                handleRequestCreateGoogleDoc(title, bodyText);
+                void runWithInlineGoogleAuth(
+                  () => handleRequestCreateGoogleDoc(title, bodyText),
+                  'Conecte sua conta Google na janela aberta para gerar o documento sem perder o contexto.'
+                );
               }}
               onNotify={(msg) => pushToast(msg)}
             />
@@ -2392,6 +2882,10 @@ export default function App() {
                 )
               }
               onCommitState={commitState}
+              hasGoogleToken={hasToken}
+              isSyncingSheets={isSyncingSheets}
+              onRequestPushEmentas={handleRequestPushEmentas}
+              onRequestPushFuncional={handleRequestPushFuncional}
               onNotify={(msg) => pushToast(msg)}
             />
           )}
@@ -2404,12 +2898,10 @@ export default function App() {
               onSendCrossDraft={handleSendCrossDraft}
               onCommitState={commitState}
               onCreateGoogleDoc={(title, bodyText) => {
-                if (!hasToken) {
-                  void handleGoogleSignIn();
-                  pushToast('Conecte sua conta Google na janela aberta para exportar ao Google Docs sem sair do GEDOC.');
-                  return;
-                }
-                handleRequestCreateGoogleDoc(title, bodyText);
+                void runWithInlineGoogleAuth(
+                  () => handleRequestCreateGoogleDoc(title, bodyText),
+                  'Conecte sua conta Google na janela aberta para exportar ao Google Docs sem sair do GEDOC.'
+                );
               }}
               onNotify={(msg) => pushToast(msg)}
             />
@@ -2487,6 +2979,10 @@ export default function App() {
               onRequestPushPatrimonio={handleRequestPushPatrimonio}
               onRequestPushSei={handleRequestPushSei}
               onRequestPushDts={handleRequestPushDts}
+              onRequestPushScdp={handleRequestPushScdp}
+              onRequestPushPlenarias={handleRequestPushPlenarias}
+              onRequestPushEmentas={handleRequestPushEmentas}
+              onRequestPushFuncional={handleRequestPushFuncional}
               onRequestPushMapa={handleRequestPushMapa}
               onRequestCreateMasterSheet={handleRequestCreateMasterSheet}
               onRequestPushMasterSheet={handleRequestPushMasterSheet}
@@ -2505,19 +3001,13 @@ export default function App() {
               }}
               onSwitchRouteMode={switchRouteMode}
               onExportManualToDoc={(manual, itens) => {
-                if (!hasToken) {
-                  setWorkspaceSubTab('workspace');
-                  setActiveModule('workspace');
-                  pushToast(
-                    'Conecte sua conta Google Workspace para exportar o Manual Vivo ao Google Docs.'
+                void runWithInlineGoogleAuth(() => {
+                  const docText = buildManualGoogleDocText(state.semestreAtivo, manual, itens);
+                  handleRequestCreateGoogleDoc(
+                    `${manual.codigo} · ${manual.titulo} (${state.semestreAtivo})`,
+                    docText
                   );
-                  return;
-                }
-                const docText = buildManualGoogleDocText(state.semestreAtivo, manual, itens);
-                handleRequestCreateGoogleDoc(
-                  `${manual.codigo} · ${manual.titulo} (${state.semestreAtivo})`,
-                  docText
-                );
+                }, 'Conecte sua conta Google na janela aberta para exportar o Manual Vivo ao Google Docs.');
               }}
               activeSubTab={workspaceSubTab}
               onSubTabChange={setWorkspaceSubTab}
@@ -2686,7 +3176,7 @@ export default function App() {
                         }}
                         className={`rounded-lg border px-3 py-1.5 font-semibold cursor-pointer ${
                           roleCapabilities.role === r
-                            ? 'border-[#245A1F] bg-[#EBF0E8] text-[#245A1F]'
+                            ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--accent-text)]'
                             : 'border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-1)]'
                         }`}
                       >
@@ -2714,7 +3204,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleAuthenticateAccessKey}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3.5 py-1.5 font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3.5 py-1.5 font-semibold cursor-pointer"
                   >
                     <Lock className="w-3.5 h-3.5" />
                     <span>Validar Chave</span>
@@ -2793,7 +3283,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleCreateNewAccessKey}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] px-3.5 py-1.5 font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--gold)] hover:opacity-90 text-[#0C1A10] px-3.5 py-1.5 font-semibold cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Gerar e Armazenar Hash da Chave</span>

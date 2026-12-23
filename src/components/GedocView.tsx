@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { resolveAppAsset } from '../utils/assets';
 import {
   ArrowDown,
   ArrowRightLeft,
@@ -90,6 +91,10 @@ function buildDtsClauses(corpo: string): string[] {
 const BRASAO_ASSET_PATH = '/assets/aistudio/image_15215570.png';
 
 async function resolveBrasaoHtmlSrc(): Promise<string> {
+  const resolved = resolveAppAsset('brasao_republica');
+  if (resolved.startsWith('data:image/')) {
+    return resolved;
+  }
   const fallbackUrl =
     typeof window !== 'undefined' ? `${window.location.origin}${BRASAO_ASSET_PATH}` : BRASAO_ASSET_PATH;
   try {
@@ -112,7 +117,7 @@ const BrasaoArmasImg: React.FC<{ className?: string }> = ({
   className = 'w-16 h-16 object-contain',
 }) => (
   <img
-    src={BRASAO_ASSET_PATH}
+    src={resolveAppAsset('brasao_republica')}
     alt="Brasão de Armas da República Federativa do Brasil"
     className={className}
   />
@@ -651,12 +656,12 @@ export const GedocView: React.FC<GedocViewProps> = ({
   return (
     <div className="space-y-5">
       {incomingGedocDraft && (
-        <div className="rounded-xl border border-[#D4A017]/60 bg-[#F7ECC8] dark:bg-amber-950/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="rounded-[var(--radius-card)] border border-[var(--gold)]/60 bg-[var(--gold-soft)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
-            <div className="font-semibold text-[#6E4D00] dark:text-amber-200">
+            <div className="font-semibold text-[var(--gold-ink)]">
               Minuta recebida de módulo integrado: {incomingGedocDraft.summary}
             </div>
-            <div className="text-[11px] text-[#7D5A00] dark:text-amber-300/90">
+            <div className="text-[11px] text-[var(--ink-1)]">
               Assunto: {incomingGedocDraft.payload.assunto || 'Sem assunto'} · Origem:{' '}
               {incomingGedocDraft.sourceModule.toUpperCase()}
             </div>
@@ -665,14 +670,14 @@ export const GedocView: React.FC<GedocViewProps> = ({
             <button
               type="button"
               onClick={onConsumeCrossDraft}
-              className="px-2.5 py-1.5 rounded-lg border border-[#D4A017]/50 bg-white/70 dark:bg-black/20 font-semibold cursor-pointer"
+              className="px-2.5 py-1.5 rounded-[var(--radius-control)] border border-[var(--gold)]/50 bg-[var(--paper-1)] font-semibold cursor-pointer"
             >
               Descartar
             </button>
             <button
               type="button"
               onClick={handleApplyIncomingDraft}
-              className="px-3 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold cursor-pointer"
+              className="px-3 py-1.5 rounded-[var(--radius-control)] bg-[var(--brand)] text-white font-semibold cursor-pointer"
             >
               Aplicar no Gerador de Documentos
             </button>
@@ -697,8 +702,8 @@ export const GedocView: React.FC<GedocViewProps> = ({
             <span
               className={`font-semibold ${
                 conformidade.pct >= 80
-                  ? 'text-[#245A1F] dark:text-[#A9C78B]'
-                  : 'text-[#B45309] dark:text-[#F4CB56]'
+                  ? 'text-[var(--accent-text)]'
+                  : 'text-[var(--gold-ink)]'
               }`}
             >
               {conformidade.pct}%
@@ -734,7 +739,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
           <button
             type="button"
             onClick={handleEnviarParaControleDts}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#D4A017]/60 bg-[#F7ECC8] text-[#6E4D00] hover:bg-[#F5DF95] cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--gold)]/60 bg-[var(--gold-soft)] text-[var(--ink-0)] hover:opacity-90 cursor-pointer"
           >
             <ArrowRightLeft className="w-3.5 h-3.5" />
             <span>Registrar DTS no Controle DTS</span>
@@ -742,7 +747,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
           <button
             type="button"
             onClick={() => setPrintPreviewOpen(true)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Imprimir A4</span>
@@ -752,7 +757,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
             onClick={() =>
               onCreateGoogleDoc(`${especieMeta.siglaPadrao} ${numero} — ${assunto}`, fullPlainText)
             }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
           >
             <FilePlus2 className="w-3.5 h-3.5" />
             <span>Exportar Google Docs</span>
@@ -884,7 +889,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
                     <button
                       type="button"
                       onClick={loadCadastroDocentesIntoList}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#245A1F] text-white font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--brand)] text-white font-semibold cursor-pointer"
                     >
                       <Users className="w-3 h-3" />
                       <span>Cadastro SSN</span>
@@ -1095,7 +1100,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
               <div key={i} className="flex items-center gap-2">
                 <CheckCircle2
                   className={`w-3.5 h-3.5 shrink-0 ${
-                    ck.ok ? 'text-[#245A1F] dark:text-[#A9C78B]' : 'text-[var(--ink-2)] opacity-40'
+                    ck.ok ? 'text-[var(--accent-text)]' : 'text-[var(--ink-2)] opacity-40'
                   }`}
                 />
                 <span className={ck.ok ? 'text-[var(--ink-0)]' : 'text-[var(--ink-2)]'}>
@@ -1104,7 +1109,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
               </div>
             ))}
             {(conformidade.errs.length > 0 || conformidade.warns.length > 0) && (
-              <div className="mt-2 rounded-lg border border-[#D4A017]/50 bg-[var(--gold-soft)] p-2.5 space-y-1 text-[11px]">
+              <div className="mt-2 rounded-lg border border-[var(--gold)]/50 bg-[var(--gold-soft)] p-2.5 space-y-1 text-[11px]">
                 {conformidade.errs.map((er, i) => (
                   <div key={`e-${i}`} className="font-semibold text-red-700">
                     • {er}
@@ -1121,13 +1126,13 @@ export const GedocView: React.FC<GedocViewProps> = ({
         {/* Right: Live A4 Preview + Saved Drawer */}
         <div className="xl:col-span-7 space-y-4">
           {/* Preview Controls */}
-          <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--paper-0)] border border-[var(--hairline)]">
+          <div className="rounded-[var(--radius-card)] border border-[var(--hairline)] bg-[var(--paper-1)] p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-1 p-1 rounded-[var(--radius-control)] bg-[var(--paper-0)] border border-[var(--hairline)]">
               <button
                 type="button"
                 onClick={() => setOrientacao('portrait')}
                 className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
-                  orientacao === 'portrait' ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+                  orientacao === 'portrait' ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
                 }`}
               >
                 Retrato (A4)
@@ -1136,7 +1141,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
                 type="button"
                 onClick={() => setOrientacao('landscape')}
                 className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
-                  orientacao === 'landscape' ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+                  orientacao === 'landscape' ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
                 }`}
               >
                 Paisagem (A4)

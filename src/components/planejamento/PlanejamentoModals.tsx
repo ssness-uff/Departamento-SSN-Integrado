@@ -149,7 +149,7 @@ export const AlocacaoEditModal: React.FC<{
       aria-label={isNew ? 'Nova Alocação na Grade' : 'Editar Alocação da Grade'}
     >
       <div className="animate-modal-settle w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--hairline)] bg-[#0F2E12] px-5 py-3.5 text-white">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--brand-2)] px-5 py-3.5 text-white">
           <div>
             <h3 className="font-serif-editorial text-base font-semibold">
               {isNew ? 'Nova Alocação na Grade' : `Editar Alocação · ${draft.disciplinaCodigo}`}
@@ -171,7 +171,7 @@ export const AlocacaoEditModal: React.FC<{
         <div className="p-5 space-y-4 text-xs">
           {/* Demanda do Mapa Quick-Pick */}
           {demandasMapa.length > 0 && (
-            <div className="rounded-xl border border-[#D4A017]/40 bg-[var(--gold-soft)] p-3">
+            <div className="rounded-xl border border-[var(--gold)]/40 bg-[var(--gold-soft)] p-3">
               <div className="font-semibold text-[#111D13] dark:text-[#F7ECC8] flex items-center gap-1.5 mb-2">
                 <Sparkles className="w-3.5 h-3.5 text-[#D4A017]" />
                 <span>Puxar Demanda do Mapa ({semestre}) — clique para preencher:</span>
@@ -196,7 +196,7 @@ export const AlocacaoEditModal: React.FC<{
                         horario: dem.turno === 'Tarde' ? '14-18' : '18-22',
                       }))
                     }
-                    className="rounded-md border border-[#D4A017]/50 bg-[var(--paper-1)] hover:bg-white px-2 py-1 text-[11px] text-[var(--ink-0)] cursor-pointer"
+                    className="rounded-md border border-[var(--gold)]/50 bg-[var(--paper-1)] hover:bg-white px-2 py-1 text-[11px] text-[var(--ink-0)] cursor-pointer"
                   >
                     <strong>{dem.codigo}</strong> · {dem.docenteNome.split(' ')[0]} ({dem.turno})
                   </button>
@@ -388,7 +388,7 @@ export const AlocacaoEditModal: React.FC<{
                 onSave(draft, isNew);
                 onClose();
               }}
-              className="rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-4 py-1.5 text-xs font-semibold cursor-pointer"
+              className="rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-4 py-1.5 text-xs font-semibold cursor-pointer"
             >
               {isNew ? 'Inserir na Grade' : 'Salvar Alterações'}
             </button>
@@ -421,7 +421,7 @@ export const CriteriosFilaModal: React.FC<{
       aria-label="Critérios da Fila de Optativas"
     >
       <div className="animate-modal-settle w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between bg-[#0F2E12] px-5 py-3.5 text-white">
+        <div className="flex items-center justify-between bg-[var(--brand-2)] px-5 py-3.5 text-white">
           <div>
             <h3 className="font-serif-editorial text-base font-semibold">
               Critérios da Fila de Optativas · Departamento SSN
@@ -551,7 +551,7 @@ export const CriteriosFilaModal: React.FC<{
                 onSaveAll(drafts);
                 onClose();
               }}
-              className="rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-4 py-1.5 text-xs font-semibold cursor-pointer"
+              className="rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-4 py-1.5 text-xs font-semibold cursor-pointer"
             >
               Salvar Critérios
             </button>
@@ -643,7 +643,7 @@ export const PlanejamentoPrintModal: React.FC<{
       aria-label="Pré-visualização de Impressão A4 Paisagem"
     >
       <div className="animate-modal-settle w-full max-w-6xl max-h-[92vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0F2E12] px-5 py-3.5 text-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--brand-2)] px-5 py-3.5 text-white">
           <div>
             <h3 className="font-serif-editorial text-base font-semibold">
               Pré-visualização A4 Paisagem · {tituloDoc}
@@ -658,7 +658,7 @@ export const PlanejamentoPrintModal: React.FC<{
               aria-label="Modo de layout de impressão"
               value={layout}
               onChange={(e) => setLayout(e.target.value as 'matriz' | 'lista' | 'ensalamento')}
-              className="rounded-lg border border-white/25 bg-[#173D2B] text-white px-2.5 py-1.5 text-xs font-semibold"
+              className="rounded-lg border border-white/25 bg-[var(--brand-2)] text-white px-2.5 py-1.5 text-xs font-semibold"
             >
               <option value="matriz">Grade Unificada (Matriz Sala × Dias)</option>
               <option value="lista">Quadro Ordenado (Lista)</option>
@@ -669,7 +669,7 @@ export const PlanejamentoPrintModal: React.FC<{
               aria-label="Turno de impressão"
               value={turnoPrint}
               onChange={(e) => setTurnoPrint(e.target.value as 'Vespertino' | 'Noturno' | 'Todos')}
-              className="rounded-lg border border-white/25 bg-[#173D2B] text-white px-2.5 py-1.5 text-xs font-semibold"
+              className="rounded-lg border border-white/25 bg-[var(--brand-2)] text-white px-2.5 py-1.5 text-xs font-semibold"
             >
               <option value="Vespertino">Vespertino (14h–18h)</option>
               <option value="Noturno">Noturno (18h–22h)</option>
@@ -681,7 +681,7 @@ export const PlanejamentoPrintModal: React.FC<{
               onClick={() =>
                 executeElementPrint('ssn-planejamento-a4-sheet', tituloDoc, 'landscape')
               }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--gold)] hover:opacity-90 text-[#111D13] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Imprimir documento</span>
@@ -697,7 +697,7 @@ export const PlanejamentoPrintModal: React.FC<{
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto bg-[#EBF0E8] p-5">
+        <div className="flex-1 overflow-auto bg-[var(--brand-soft)] p-5">
           <div
             id="ssn-planejamento-a4-sheet"
             className="ssn-pp mx-auto max-w-[1100px] rounded-xl bg-white p-6 text-[#111D13] shadow-sm border border-[#CFD8CC]"

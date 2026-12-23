@@ -312,14 +312,14 @@ function syncFormValuesToClone(source: HTMLElement, clone: HTMLElement): void {
   });
 }
 
-function buildInstitutionalHeaderNode(title: string): HTMLElement {
+function buildInstitutionalHeaderNode(title: string, subtitle?: string): HTMLElement {
   const wrapper = document.createElement('div');
   wrapper.className = 'ph';
 
   const left = document.createElement('div');
   const kicker = document.createElement('div');
   kicker.className = 'ph-kicker';
-  kicker.textContent = 'Universidade Federal Fluminense · Escola de Serviço Social · SSN';
+  kicker.textContent = 'Universidade Federal Fluminense · Escola de Serviço Social · Departamento de Serviço Social de Niterói (SSN)';
 
   const h2 = document.createElement('h2');
   h2.textContent = title;
@@ -327,9 +327,17 @@ function buildInstitutionalHeaderNode(title: string): HTMLElement {
   left.appendChild(kicker);
   left.appendChild(h2);
 
+  if (subtitle && subtitle.trim()) {
+    const sub = document.createElement('div');
+    sub.className = 'ssn-pp-s';
+    sub.textContent = subtitle.trim();
+    left.appendChild(sub);
+  }
+
+  const now = new Date();
   const meta = document.createElement('div');
   meta.className = 'ph-meta';
-  meta.textContent = `Emitido em ${new Date().toLocaleDateString('pt-BR')} · Documento institucional sem dados sensíveis`;
+  meta.textContent = `Emitido em ${now.toLocaleDateString('pt-BR')} às ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · Sem dados pessoais sensíveis`;
 
   wrapper.appendChild(left);
   wrapper.appendChild(meta);
@@ -339,7 +347,8 @@ function buildInstitutionalHeaderNode(title: string): HTMLElement {
 function prepareClonedPrintContent(
   sourceEl: HTMLElement,
   title: string,
-  includeDefaultHeader: boolean
+  includeDefaultHeader: boolean,
+  subtitle?: string
 ): HTMLElement {
   const clone = sourceEl.cloneNode(true) as HTMLElement;
   clone.removeAttribute('id');
@@ -351,7 +360,7 @@ function prepareClonedPrintContent(
   stage.className = 'ssn-pp';
 
   if (includeDefaultHeader) {
-    stage.appendChild(buildInstitutionalHeaderNode(title));
+    stage.appendChild(buildInstitutionalHeaderNode(title, subtitle));
   }
   stage.appendChild(clone);
   return stage;
@@ -364,7 +373,8 @@ export function executeElementPrint(
   title: string,
   orientation: 'portrait' | 'landscape' = 'portrait',
   includeDefaultHeader: boolean = false,
-  options?: Partial<FlexiblePrintSettings>
+  options?: Partial<FlexiblePrintSettings>,
+  headerSubtitle?: string
 ): boolean {
   const sourceEl = document.getElementById(elementId);
   if (!sourceEl) return false;
@@ -383,7 +393,7 @@ export function executeElementPrint(
   const paperCss = opts.paperSize === 'Letter' ? 'letter' : 'A4';
 
   const prevTitle = document.title;
-  const stage = prepareClonedPrintContent(sourceEl, title, opts.includeHeader);
+  const stage = prepareClonedPrintContent(sourceEl, title, opts.includeHeader, headerSubtitle);
   if (opts.colorMode === 'grayscale') {
     stage.classList.add('is-grayscale');
   }

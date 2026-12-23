@@ -2,12 +2,16 @@ import {
   ChecklistItem,
   DriveWorkspaceFile,
   DtsPublicacaoRegistro,
+  EmentaRegistro,
   FilaOptativaItem,
   FormRespostaMapa,
+  FuncionalRegistro,
   GoogleDocPreview,
   MapaEntregaValidacao,
   PatrimonioBem,
   PatrimonioCompra,
+  PlenariaAno,
+  ScdpRegistro,
   SeiProcesso,
   SheetIdsConfig,
   UnifiedOperationsState,
@@ -30,9 +34,13 @@ import {
   parseScdpSheetTabs,
   parseSeiSheetMatrix,
   serializeDtsToMatrix,
+  serializeEmentasToMatrix,
   serializeFilaOptativasMatrix,
+  serializeFuncionalToMatrix,
   serializePatrimonioToMatrix,
   serializePlanejamentoBaseTabs,
+  serializePlenariasToTabs,
+  serializeScdpToMatrix,
   serializeSeiToMatrix,
 } from '../domain/workspaceSheetsParsers';
 import {
@@ -639,6 +647,67 @@ export async function pushDtsToSheet(
   const meta = await fetchSpreadsheetTabs(accessToken, cleanId);
   const targetTab = meta.tabs.find((t) => /dts/i.test(t)) || meta.tabs[0] || 'DTS';
   await writeSheetMatrix(accessToken, cleanId, targetTab, serializeDtsToMatrix(dtsList), true);
+}
+
+export async function pushScdpToSheet(
+  accessToken: string,
+  scdpSpreadsheetId: string,
+  scdp: ScdpRegistro[]
+): Promise<void> {
+  const cleanId = extractGoogleResourceId(scdpSpreadsheetId);
+  if (!cleanId) throw new Error('Planilha de Controle SCDP não configurada.');
+  const meta = await fetchSpreadsheetTabs(accessToken, cleanId);
+  const targetTab =
+    meta.tabs.find((t) => /atg1|processo|afastamento|scdp/i.test(t)) || meta.tabs[0] || 'ATG1';
+  await writeSheetMatrix(accessToken, cleanId, targetTab, serializeScdpToMatrix(scdp), true);
+}
+
+export async function pushPlenariasToSheet(
+  accessToken: string,
+  plenariasSpreadsheetId: string,
+  plenarias: Record<string, PlenariaAno>
+): Promise<{ tabsWritten: number }> {
+  const cleanId = extractGoogleResourceId(plenariasSpreadsheetId);
+  if (!cleanId) throw new Error('Planilha de Presença em Plenárias não configurada.');
+  const matrices = serializePlenariasToTabs(plenarias);
+  const anos = Object.keys(matrices).sort((a, b) => Number(a) - Number(b));
+  if (anos.length === 0) throw new Error('Nenhum exercício de Plenária disponível para envio.');
+  for (const ano of anos) {
+    await writeSheetMatrix(accessToken, cleanId, ano, matrices[ano], true);
+  }
+  return { tabsWritten: anos.length };
+}
+
+export async function pushEmentasToSheet(
+  accessToken: string,
+  ementasSpreadsheetId: string,
+  ementas: EmentaRegistro[]
+): Promise<void> {
+  const cleanId = extractGoogleResourceId(ementasSpreadsheetId);
+  if (!cleanId) throw new Error('Planilha de Controle de Ementas não configurada.');
+  const meta = await fetchSpreadsheetTabs(accessToken, cleanId);
+  const targetTab =
+    meta.tabs.find((t) => /ementa/i.test(t)) || meta.tabs[0] || 'Ementas';
+  await writeSheetMatrix(accessToken, cleanId, targetTab, serializeEmentasToMatrix(ementas), true);
+}
+
+export async function pushFuncionalToSheet(
+  accessToken: string,
+  funcionalSpreadsheetId: string,
+  funcional: FuncionalRegistro[]
+): Promise<void> {
+  const cleanId = extractGoogleResourceId(funcionalSpreadsheetId);
+  if (!cleanId) throw new Error('Planilha de Acompanhamento Funcional não configurada.');
+  const meta = await fetchSpreadsheetTabs(accessToken, cleanId);
+  const targetTab =
+    meta.tabs.find((t) => /funcional|progress/i.test(t)) || meta.tabs[0] || 'Funcional';
+  await writeSheetMatrix(
+    accessToken,
+    cleanId,
+    targetTab,
+    serializeFuncionalToMatrix(funcional),
+    true
+  );
 }
 
 export async function pushMapaValidacoesToSheet(
@@ -1519,6 +1588,94 @@ export async function distributeMasterToLinkedSheets(
         spreadsheetId: dtsId,
         ok: false,
         detail: err instanceof Error ? err.message : 'Falha ao gravar DTS',
+      });
+    }
+  }
+
+  const scdpId = extractGoogleResourceId(state.sheetIds.scdpId || '');
+  if (scdpId) {
+    try {
+      await pushScdpToSheet(accessToken, scdpId, state.scdp || []);
+      results.push({
+        key: 'scdpId',
+        label: 'Controle SCDP',
+        spreadsheetId: scdpId,
+        ok: true,
+        detail: `${(state.scdp || []).length} registros gravados`,
+      });
+    } catch (err) {
+      results.push({
+        key: 'scdpId',
+        label: 'Controle SCDP',
+        spreadsheetId: scdpId,
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Falha ao gravar SCDP',
+      });
+    }
+  }
+
+  const plenariasId = extractGoogleResourceId(state.sheetIds.plenariasId || '');
+  if (plenariasId) {
+    try {
+      const resPlen = await pushPlenariasToSheet(accessToken, plenariasId, state.plenarias || {});
+      results.push({
+        key: 'plenariasId',
+        label: 'Presença em Plenárias',
+        spreadsheetId: plenariasId,
+        ok: true,
+        detail: `${resPlen.tabsWritten} exercício(s) gravado(s)`,
+      });
+    } catch (err) {
+      results.push({
+        key: 'plenariasId',
+        label: 'Presença em Plenárias',
+        spreadsheetId: plenariasId,
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Falha ao gravar Plenárias',
+      });
+    }
+  }
+
+  const ementasId = extractGoogleResourceId(state.sheetIds.ementasId || '');
+  if (ementasId) {
+    try {
+      await pushEmentasToSheet(accessToken, ementasId, state.ementas || []);
+      results.push({
+        key: 'ementasId',
+        label: 'Controle de Ementas',
+        spreadsheetId: ementasId,
+        ok: true,
+        detail: `${(state.ementas || []).length} ementas gravadas (Zero-PII)`,
+      });
+    } catch (err) {
+      results.push({
+        key: 'ementasId',
+        label: 'Controle de Ementas',
+        spreadsheetId: ementasId,
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Falha ao gravar Ementas',
+      });
+    }
+  }
+
+  const funcionalId = extractGoogleResourceId(state.sheetIds.funcionalId || '');
+  if (funcionalId) {
+    try {
+      await pushFuncionalToSheet(accessToken, funcionalId, state.funcional || []);
+      results.push({
+        key: 'funcionalId',
+        label: 'Acompanhamento Funcional',
+        spreadsheetId: funcionalId,
+        ok: true,
+        detail: `${(state.funcional || []).length} docentes gravados`,
+      });
+    } catch (err) {
+      results.push({
+        key: 'funcionalId',
+        label: 'Acompanhamento Funcional',
+        spreadsheetId: funcionalId,
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Falha ao gravar Funcional',
       });
     }
   }

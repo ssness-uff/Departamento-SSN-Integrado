@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { resolveAppAsset } from '../utils/assets';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -841,12 +842,12 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
       <div
         role="region"
         aria-label="Comunicado da Comissão de Planejamento"
-        className="bg-[#FBF4DB] dark:bg-[#2F2508] border-b border-[#DFC67A] dark:border-[#7E5D08] px-4 sm:px-8 py-3.5"
+        className="bg-[var(--gold-soft)] dark:bg-[#2F2508] border-b border-[var(--gold)] dark:border-[#7E5D08] px-4 sm:px-8 py-3.5"
       >
         <div className="mx-auto max-w-[1320px] flex items-start gap-3">
-          <Info className="w-4 h-4 text-[#7E5D08] dark:text-[#F4CB56] shrink-0 mt-0.5" />
+          <Info className="w-4 h-4 text-[var(--gold-ink)] dark:text-[var(--gold-ink)] shrink-0 mt-0.5" />
           <div className="text-xs sm:text-[13px] leading-relaxed text-[var(--ink-1)] space-y-1">
-            <p className="font-semibold text-[#173D2B] dark:text-[#F5DF95]">
+            <p className="font-semibold text-[var(--accent-text)] dark:text-[#F5DF95]">
               Prezadas/os docentes,
             </p>
             <p>
@@ -858,7 +859,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
             </p>
             <p>
               Atenciosamente,{' '}
-              <strong className="text-[#173D2B] dark:text-[#F5DF95]">
+              <strong className="text-[var(--accent-text)] dark:text-[#F5DF95]">
                 Comissão de Planejamento – SSN
               </strong>
             </p>
@@ -867,18 +868,36 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
       </div>
 
       {/* Cabeçalho Institucional Projeto 1 */}
-      <header className="bg-[#173D2B] text-[#F4F7F3] border-b-[3px] border-[#B6860E] px-4 sm:px-8 py-5">
+      <header
+        className="text-[#F2F7F3] border-b-[3px] px-4 sm:px-8 py-5"
+        style={{
+          background: 'linear-gradient(120deg, #1B4332 0%, #245740 60%, #2F6B4F 100%)',
+          borderColor: 'var(--gold)',
+        }}
+      >
         <div className="mx-auto max-w-[1320px] flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="text-[11px] font-semibold tracking-widest uppercase text-[#DFC67A]">
-              UFF · Escola de Serviço Social · SSN
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="ssn-brand-icon-frame w-12 h-12 shadow-sm">
+              <img
+                src={resolveAppAsset('ssn_app_icon')}
+                alt="Identidade visual do Departamento SSN/UFF"
+                className="w-full h-full object-cover"
+                width={48}
+                height={48}
+                referrerPolicy="no-referrer"
+              />
             </div>
-            <h1 className="font-serif-editorial text-xl sm:text-2xl font-semibold text-white leading-tight">
-              Formulário de Planejamento Docente
-            </h1>
-            <p className="text-xs text-[#E4EFE8] mt-0.5">
-              Departamento de Serviço Social de Niterói · Planejamento {semestre}
-            </p>
+            <div className="min-w-0">
+              <div className="text-[10.5px] font-bold tracking-[0.08em] uppercase text-[#FBEFC9]">
+                UFF · Escola de Serviço Social · SSN
+              </div>
+              <h1 className="font-serif-editorial text-xl sm:text-2xl font-semibold text-white leading-tight">
+                Formulário de Planejamento Docente
+              </h1>
+              <p className="text-xs text-[#DCEFE2] mt-0.5">
+                Departamento de Serviço Social de Niterói · Planejamento <span className="font-mono-code font-semibold">{semestre}</span>
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -889,7 +908,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               id="form-semestre-header"
               value={semestre}
               onChange={(e) => setSemestre(e.target.value)}
-              className="rounded-md border border-[#DFC67A]/50 bg-[#0F2E12] px-3 py-2 text-xs font-semibold text-[#FBF4DB]"
+              className="rounded-md border border-[var(--gold)]/50 bg-[var(--brand-2)] px-3 py-2 text-xs font-semibold text-[#FBF4DB]"
             >
               <option value="2026.2">2026.2 (2º Semestre · 7 etapas)</option>
               <option value="2027.1">2027.1 (1º Semestre · 8 etapas)</option>
@@ -898,7 +917,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
             <button
               type="button"
               onClick={() => setManualModalOpen(true)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-[#DFC67A] bg-[#FBF4DB] text-[#173D2B] text-xs font-semibold hover:bg-[#F4E4AD] cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-md border border-[var(--gold)] bg-[var(--gold-soft)] text-[var(--accent-text)] text-xs font-semibold hover:bg-[#F4E4AD] cursor-pointer"
             >
               <BookOpen className="w-3.5 h-3.5" />
               <span>Manual de Instruções (PDF)</span>
@@ -909,7 +928,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                 type="button"
                 onClick={onGoogleSignIn}
                 disabled={isAuthLoading}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#DFC67A]/60 bg-white/10 text-white text-xs font-semibold hover:bg-white/20 disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[var(--gold)]/60 bg-white/10 text-white text-xs font-semibold hover:bg-white/20 disabled:opacity-60 cursor-pointer"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-[#DFC67A]" />
                 <span>{isAuthLoading ? 'Conectando...' : 'Conectar @id.uff.br (Nuvem)'}</span>
@@ -942,10 +961,10 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
         <div className="mx-auto max-w-[1320px] flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--ink-2)]">
             <span>
-              Planejamento <strong className="font-mono-code text-[#153827] dark:text-[#A9C78B]">{semestre}</strong>
+              Planejamento <strong className="font-mono-code text-[#153827] dark:text-[var(--accent-text)]">{semestre}</strong>
             </span>
             <span className="border-l border-[var(--hairline)] pl-4">
-              Etapas <strong className="font-mono-code text-[#153827] dark:text-[#A9C78B]">{stepsOrder.length}</strong>
+              Etapas <strong className="font-mono-code text-[#153827] dark:text-[var(--accent-text)]">{stepsOrder.length}</strong>
             </span>
             <span className="border-l border-[var(--hairline)] pl-4">
               {receipt ? 'Formulário finalizado e sincronizado' : 'Preenchimento em sessão ativa'}
@@ -954,11 +973,11 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
           <div className="flex items-center gap-3 min-w-[200px]">
             <div className="flex-1 h-1.5 rounded-full bg-[var(--paper-2)] overflow-hidden">
               <div
-                className="h-full bg-[#265C43] transition-all duration-200"
+                className="h-full bg-[var(--brand)] transition-all duration-200"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            <span className="font-mono-code text-xs font-semibold text-[#153827] dark:text-[#A9C78B] tabular-nums">
+            <span className="font-mono-code text-xs font-semibold text-[#153827] dark:text-[var(--accent-text)] tabular-nums">
               {progressPct}%
             </span>
           </div>
@@ -970,7 +989,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
         <aside className="lg:sticky lg:top-16 rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden shadow-xs">
           <div className="px-4 py-3 bg-[var(--paper-2)] border-b border-[var(--hairline)] flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
             <span>Etapas do formulário</span>
-            <span className="font-mono-code text-[#153827] dark:text-[#A9C78B] tabular-nums">
+            <span className="font-mono-code text-[#153827] dark:text-[var(--accent-text)] tabular-nums">
               {completedStepsCount}/{stepsOrder.length}
             </span>
           </div>
@@ -985,7 +1004,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                   onClick={() => scrollToPanel(st.id)}
                   className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#E4EFE8] dark:bg-[#1C3D28] text-[#153827] dark:text-white font-semibold'
+                      ? 'bg-[var(--brand-soft)] dark:bg-[#1C3D28] text-[#153827] dark:text-white font-semibold'
                       : 'text-[var(--ink-2)] hover:bg-[var(--paper-2)]'
                   }`}
                 >
@@ -993,9 +1012,9 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                     <span
                       className={`inline-flex items-center justify-center w-5 h-5 rounded font-mono-code text-[10px] font-semibold shrink-0 border ${
                         info.full
-                          ? 'bg-[#265C43] border-[#265C43] text-white'
+                          ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                           : info.partial
-                          ? 'bg-[#FBF4DB] border-[#DFC67A] text-[#7E5D08]'
+                          ? 'bg-[var(--gold-soft)] border-[var(--gold)] text-[var(--gold-ink)]'
                           : 'bg-[var(--paper-2)] border-[var(--hairline)] text-[var(--ink-2)]'
                       }`}
                     >
@@ -1006,7 +1025,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                   <span
                     className={`font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${
                       info.full
-                        ? 'bg-[#E4EFE8] border-[#265C43] text-[#153827]'
+                        ? 'bg-[var(--brand-soft)] border-[var(--brand)] text-[#153827]'
                         : 'bg-[var(--paper-2)] border-[var(--hairline)] text-[var(--ink-2)]'
                     }`}
                   >
@@ -1043,13 +1062,13 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
             <section
               role="status"
               aria-live="polite"
-              className="rounded-xl border border-[#265C43] bg-[#E4EFE8] dark:bg-[#173D2B] p-5 flex items-start gap-4"
+              className="rounded-xl border border-[var(--brand)] bg-[var(--brand-soft)] dark:bg-[var(--brand-2)] p-5 flex items-start gap-4"
             >
-              <div className="w-9 h-9 rounded-md bg-[#265C43] text-white flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-md bg-[var(--brand)] text-white flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div className="flex-1 space-y-2">
-                <h2 className="font-serif-editorial text-base font-semibold text-[#173D2B] dark:text-white">
+                <h2 className="font-serif-editorial text-base font-semibold text-[var(--accent-text)] dark:text-white">
                   O formulário foi finalizado e enviado para o Departamento SSN
                 </h2>
                 <p className="text-xs text-[var(--ink-1)] dark:text-[#E4EFE8]">
@@ -1069,7 +1088,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                         'portrait'
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#265C43] bg-white text-[#173D2B] text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--brand)] bg-white text-[var(--accent-text)] text-xs font-semibold cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span>Imprimir / Salvar comprovante (PDF)</span>
@@ -1077,7 +1096,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                   <button
                     type="button"
                     onClick={resetarFormulario}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#173D2B] text-white text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--brand-2)] text-white text-xs font-semibold cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Novo envio</span>
@@ -1098,7 +1117,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               }`}
             >
               <div className="px-5 py-4 border-b border-[var(--hairline)] flex items-baseline gap-2.5">
-                <span className="font-mono-code text-xs font-semibold text-[#265C43] dark:text-[#A9C78B]">
+                <span className="font-mono-code text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   01
                 </span>
                 <div>
@@ -1326,7 +1345,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               }`}
             >
               <div className="px-5 py-4 border-b border-[var(--hairline)] flex items-baseline gap-2.5">
-                <span className="font-mono-code text-xs font-semibold text-[#265C43] dark:text-[#A9C78B]">
+                <span className="font-mono-code text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   02
                 </span>
                 <div>
@@ -1348,7 +1367,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                   <span
                     className={`font-mono-code text-xs font-semibold px-2 py-0.5 rounded border ${
                       estaDispensado || Object.keys(disciplinasSel).length >= 4
-                        ? 'bg-[#E4EFE8] border-[#265C43] text-[#153827]'
+                        ? 'bg-[var(--brand-soft)] border-[var(--brand)] text-[#153827]'
                         : 'bg-[var(--paper-2)] border-[var(--hairline)] text-[var(--ink-2)]'
                     }`}
                   >
@@ -1360,9 +1379,9 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                 <div
                   className={`rounded-lg border p-3.5 flex flex-wrap items-center justify-between gap-3 ${
                     dispensadoChefia && temCargoChefia
-                      ? 'bg-[#E4EFE8] border-[#265C43]'
+                      ? 'bg-[var(--brand-soft)] border-[var(--brand)]'
                       : temCargoChefia
-                      ? 'bg-[#FBF4DB] border-[#DFC67A]'
+                      ? 'bg-[var(--gold-soft)] border-[var(--gold)]'
                       : 'bg-[var(--paper-2)] border-[var(--hairline)]'
                   }`}
                 >
@@ -1391,7 +1410,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                     }}
                     className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                       dispensadoChefia && temCargoChefia
-                        ? 'bg-[#265C43] border-[#265C43] text-white'
+                        ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                         : 'bg-[var(--paper-1)] border-[var(--hairline)] text-[var(--ink-0)]'
                     }`}
                   >
@@ -1405,8 +1424,8 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                   <div
                     className={`rounded-lg border p-3.5 flex flex-wrap items-center justify-between gap-3 ${
                       dispensadoLicenca
-                        ? 'bg-[#E4EFE8] border-[#265C43]'
-                        : 'bg-[#FBF4DB] border-[#DFC67A]'
+                        ? 'bg-[var(--brand-soft)] border-[var(--brand)]'
+                        : 'bg-[var(--gold-soft)] border-[var(--gold)]'
                     }`}
                   >
                     <div className="flex-1 min-w-[220px]">
@@ -1430,7 +1449,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                       }}
                       className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-semibold cursor-pointer ${
                         dispensadoLicenca
-                          ? 'bg-[#265C43] border-[#265C43] text-white'
+                          ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                           : 'bg-[var(--paper-1)] border-[var(--hairline)] text-[var(--ink-0)]'
                       }`}
                     >
@@ -1459,7 +1478,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                           onClick={() => setDiscDias((prev) => toggleDayPref(prev, dia))}
                           className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${
                             on
-                              ? 'bg-[#265C43] border-[#265C43] text-white'
+                              ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                               : 'bg-[var(--paper-1)] border-[var(--hairline)] text-[var(--ink-1)]'
                           }`}
                         >
@@ -1501,7 +1520,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                                 return next;
                               });
                             }}
-                            className="w-4 h-4 accent-[#265C43] cursor-pointer"
+                            className="w-4 h-4 accent-[var(--brand)] cursor-pointer"
                           />
                           <span className="text-xs text-[var(--ink-0)]">{disc.nome}</span>
                           <span className="font-mono-code text-[11px] text-[var(--ink-2)]">
@@ -1525,7 +1544,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                                 }
                                 className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer ${
                                   turnoVal === t
-                                    ? 'bg-[#265C43] text-white'
+                                    ? 'bg-[var(--brand)] text-white'
                                     : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
                                 }`}
                               >
@@ -1551,7 +1570,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               }`}
             >
               <div className="px-5 py-4 border-b border-[var(--hairline)] flex items-baseline gap-2.5">
-                <span className="font-mono-code text-xs font-semibold text-[#265C43] dark:text-[#A9C78B]">
+                <span className="font-mono-code text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   03
                 </span>
                 <div>
@@ -1579,7 +1598,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                         }}
                         className={`px-3 py-1.5 rounded-md border text-xs font-medium cursor-pointer ${
                           optNucleo === nuc
-                            ? 'bg-[#265C43] border-[#265C43] text-white font-semibold'
+                            ? 'bg-[var(--brand)] border-[var(--brand)] text-white font-semibold'
                             : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-1)]'
                         }`}
                       >
@@ -1664,7 +1683,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                             onClick={() => setOptTurno(t)}
                             className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${
                               optTurno === t
-                                ? 'bg-[#265C43] border-[#265C43] text-white'
+                                ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                                 : 'bg-[var(--paper-1)] border-[var(--hairline)] text-[var(--ink-1)]'
                             }`}
                           >
@@ -1686,7 +1705,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                             onClick={() => setOptDias((prev) => toggleDayPref(prev, d))}
                             className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${
                               optDias.includes(d)
-                                ? 'bg-[#265C43] border-[#265C43] text-white'
+                                ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                                 : 'bg-[var(--paper-1)] border-[var(--hairline)] text-[var(--ink-1)]'
                             }`}
                           >
@@ -1707,7 +1726,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                         onClick={() => setOptConfirmed((v) => !v)}
                         className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border text-xs font-semibold cursor-pointer ${
                           optConfirmed
-                            ? 'bg-[#265C43] border-[#265C43] text-white'
+                            ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                             : 'bg-[var(--paper-1)] border-[var(--hairline)] text-[var(--ink-0)]'
                         }`}
                       >
@@ -1756,7 +1775,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               }`}
             >
               <div className="px-5 py-4 border-b border-[var(--hairline)] flex items-baseline gap-2.5">
-                <span className="font-mono-code text-xs font-semibold text-[#265C43] dark:text-[#A9C78B]">
+                <span className="font-mono-code text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   04
                 </span>
                 <div>
@@ -1781,7 +1800,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                         onClick={() => setOriQtd(q)}
                         className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${
                           oriQtd === q
-                            ? 'bg-[#265C43] border-[#265C43] text-white'
+                            ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                             : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-1)]'
                         }`}
                       >
@@ -1819,7 +1838,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                         onClick={() => setOriAtual(q)}
                         className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${
                           oriAtual === q
-                            ? 'bg-[#265C43] border-[#265C43] text-white'
+                            ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                             : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-1)]'
                         }`}
                       >
@@ -1837,7 +1856,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                     {temas.map((t) => (
                       <span
                         key={t}
-                        className="inline-flex items-center gap-1.5 rounded bg-[#E4EFE8] border border-[#C2D6C8] text-[#153827] px-2 py-1 text-xs font-semibold"
+                        className="inline-flex items-center gap-1.5 rounded bg-[var(--brand-soft)] border border-[#C2D6C8] text-[#153827] px-2 py-1 text-xs font-semibold"
                       >
                         <span>{t}</span>
                         <button
@@ -1891,7 +1910,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                         onClick={() => setOriPosAtual(q)}
                         className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${
                           oriPosAtual === q
-                            ? 'bg-[#265C43] border-[#265C43] text-white'
+                            ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                             : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-1)]'
                         }`}
                       >
@@ -1913,7 +1932,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               }`}
             >
               <div className="px-5 py-4 border-b border-[var(--hairline)] flex items-baseline gap-2.5">
-                <span className="font-mono-code text-xs font-semibold text-[#265C43] dark:text-[#A9C78B]">
+                <span className="font-mono-code text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   05
                 </span>
                 <div>
@@ -1969,7 +1988,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                             }
                             className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${
                               r.tipoPesquisa === val
-                                ? 'bg-[#265C43] border-[#265C43] text-white'
+                                ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                                 : 'bg-[var(--paper-1)] border-[var(--hairline)] text-[var(--ink-1)]'
                             }`}
                           >
@@ -2012,7 +2031,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                           {r.pesq.map((nome) => (
                             <span
                               key={nome}
-                              className="inline-flex items-center gap-1 rounded bg-[#E4EFE8] border border-[#C2D6C8] text-[#153827] px-2 py-0.5 text-xs font-semibold"
+                              className="inline-flex items-center gap-1 rounded bg-[var(--brand-soft)] border border-[#C2D6C8] text-[#153827] px-2 py-0.5 text-xs font-semibold"
                             >
                               {nome}
                               <button
@@ -2124,7 +2143,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                               }
                               className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${
                                 r.possuiBolsistas === v
-                                  ? 'bg-[#265C43] border-[#265C43] text-white'
+                                  ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                                   : 'bg-[var(--paper-1)] border-[var(--hairline)] text-[var(--ink-1)]'
                               }`}
                             >
@@ -2159,7 +2178,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                               }
                               className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${
                                 r.possuiNaoBolsistas === v
-                                  ? 'bg-[#265C43] border-[#265C43] text-white'
+                                  ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                                   : 'bg-[var(--paper-1)] border-[var(--hairline)] text-[var(--ink-1)]'
                               }`}
                             >
@@ -2190,7 +2209,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                                 }
                                 className={`px-2.5 py-1 rounded border text-xs font-semibold cursor-pointer ${
                                   r.qtdBolsistas === q
-                                    ? 'bg-[#265C43] border-[#265C43] text-white'
+                                    ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                                     : 'bg-[var(--paper-0)] border-[var(--hairline)]'
                                 }`}
                               >
@@ -2256,7 +2275,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                               }
                               className={`px-3 py-1 rounded border text-xs font-semibold cursor-pointer ${
                                 r.qtdNaoBolsistas === q
-                                  ? 'bg-[#265C43] border-[#265C43] text-white'
+                                  ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                                   : 'bg-[var(--paper-0)] border-[var(--hairline)]'
                               }`}
                             >
@@ -2272,7 +2291,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setPesquisas((prev) => [...prev, createEmptyPesquisa()])}
-                  className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-md border border-dashed border-[var(--hairline)] text-xs font-semibold text-[#153827] dark:text-[#A9C78B] hover:bg-[#E4EFE8] dark:hover:bg-[#173D2B] cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-md border border-dashed border-[var(--hairline)] text-xs font-semibold text-[#153827] dark:text-[var(--accent-text)] hover:bg-[var(--brand-soft)] dark:hover:bg-[var(--brand-2)] cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>
@@ -2292,7 +2311,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               }`}
             >
               <div className="px-5 py-4 border-b border-[var(--hairline)] flex items-baseline gap-2.5">
-                <span className="font-mono-code text-xs font-semibold text-[#265C43] dark:text-[#A9C78B]">
+                <span className="font-mono-code text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   06
                 </span>
                 <div>
@@ -2503,7 +2522,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                               }
                               className={`px-3 py-1.5 rounded-md border text-xs font-semibold cursor-pointer ${
                                 ex.possuiBolsistas === v
-                                  ? 'bg-[#265C43] border-[#265C43] text-white'
+                                  ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                                   : 'bg-[var(--paper-1)] border-[var(--hairline)] text-[var(--ink-1)]'
                               }`}
                             >
@@ -2541,7 +2560,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                   onClick={() =>
                     setExtensoes((prev) => [...prev, createEmptyExtensao(semestre)])
                   }
-                  className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-md border border-dashed border-[var(--hairline)] text-xs font-semibold text-[#153827] dark:text-[#A9C78B] hover:bg-[#E4EFE8] dark:hover:bg-[#173D2B] cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-md border border-dashed border-[var(--hairline)] text-xs font-semibold text-[#153827] dark:text-[var(--accent-text)] hover:bg-[var(--brand-soft)] dark:hover:bg-[var(--brand-2)] cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Adicionar ação de extensão</span>
@@ -2560,7 +2579,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                 }`}
               >
                 <div className="px-5 py-4 border-b border-[var(--hairline)] flex items-baseline gap-2.5">
-                  <span className="font-mono-code text-xs font-semibold text-[#265C43] dark:text-[#A9C78B]">
+                  <span className="font-mono-code text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                     07
                   </span>
                   <div>
@@ -2588,7 +2607,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                         }}
                         className={`w-full text-left px-3.5 py-2.5 rounded-md border text-xs font-medium cursor-pointer ${
                           licencaResp === op
-                            ? 'bg-[#265C43] border-[#265C43] text-white font-semibold'
+                            ? 'bg-[var(--brand)] border-[var(--brand)] text-white font-semibold'
                             : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-1)]'
                         }`}
                       >
@@ -2624,7 +2643,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden"
             >
               <div className="px-5 py-4 border-b border-[var(--hairline)] flex items-baseline gap-2.5">
-                <span className="font-mono-code text-xs font-semibold text-[#265C43] dark:text-[#A9C78B]">
+                <span className="font-mono-code text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   {isSegundoSemestre ? '07' : '08'}
                 </span>
                 <div>
@@ -2709,7 +2728,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               </div>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#265C43] hover:bg-[#173D2B] text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white text-xs font-semibold cursor-pointer"
               >
                 <ListChecks className="w-4 h-4" />
                 <span>Revisar e enviar</span>
@@ -2804,7 +2823,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                   id="review-modal-title"
                   className="font-serif-editorial text-lg font-semibold flex items-center gap-2"
                 >
-                  <ClipboardCheck className="w-5 h-5 text-[#265C43]" />
+                  <ClipboardCheck className="w-5 h-5 text-[var(--accent-text)]" />
                   <span>Confira suas respostas</span>
                 </h3>
                 <p className="text-xs text-[var(--ink-2)] mt-0.5">
@@ -2824,7 +2843,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
 
             <div className="p-5 overflow-y-auto space-y-3 text-xs">
               <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-1">
-                <div className="font-bold uppercase tracking-wider text-[11px] text-[#153827] dark:text-[#A9C78B] border-b border-[var(--hairline)] pb-1">
+                <div className="font-bold uppercase tracking-wider text-[11px] text-[#153827] dark:text-[var(--accent-text)] border-b border-[var(--hairline)] pb-1">
                   Identificação
                 </div>
                 <div>
@@ -2858,12 +2877,12 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               </div>
 
               <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-1.5">
-                <div className="font-bold uppercase tracking-wider text-[11px] text-[#153827] dark:text-[#A9C78B] border-b border-[var(--hairline)] pb-1">
+                <div className="font-bold uppercase tracking-wider text-[11px] text-[#153827] dark:text-[var(--accent-text)] border-b border-[var(--hairline)] pb-1">
                   Disciplinas da Graduação (
                   {estaDispensado ? 'Dispensado' : Object.keys(disciplinasSel).length})
                 </div>
                 {estaDispensado ? (
-                  <p className="font-semibold text-[#153827] dark:text-[#A9C78B]">
+                  <p className="font-semibold text-[#153827] dark:text-[var(--accent-text)]">
                     Dispensado(a) por {motivoDispensa === 'licenca' ? 'licença' : 'cargo de chefia'}.
                   </p>
                 ) : (
@@ -2882,7 +2901,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               </div>
 
               <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-1">
-                <div className="font-bold uppercase tracking-wider text-[11px] text-[#153827] dark:text-[#A9C78B] border-b border-[var(--hairline)] pb-1">
+                <div className="font-bold uppercase tracking-wider text-[11px] text-[#153827] dark:text-[var(--accent-text)] border-b border-[var(--hairline)] pb-1">
                   Optativas &amp; Orientação
                 </div>
                 <div>
@@ -2921,7 +2940,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmSubmission}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#265C43] text-white text-xs font-semibold hover:bg-[#173D2B] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[var(--brand)] text-white text-xs font-semibold hover:bg-[var(--brand-2)] cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Confirmar envio</span>
@@ -2959,7 +2978,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               </button>
             </div>
             <div id="ssn-form-manual-print" className="p-5 overflow-y-auto space-y-3 text-xs">
-              <div className="rounded-lg bg-[#173D2B] text-white p-4 border-b-[3px] border-[#B6860E]">
+              <div className="rounded-lg bg-[var(--brand-2)] text-white p-4 border-b-[3px] border-[#B6860E]">
                 <div className="text-[10px] uppercase tracking-wider text-[#DFC67A] font-bold">
                   Universidade Federal Fluminense · Escola de Serviço Social · SSN
                 </div>
@@ -2967,18 +2986,18 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                   Manual de Instruções — Formulário de Planejamento Docente ({semestre})
                 </h4>
               </div>
-              <div className="rounded-lg border border-[#C2D6C8] bg-[#E4EFE8] text-[#153827] p-3">
+              <div className="rounded-lg border border-[#C2D6C8] bg-[var(--brand-soft)] text-[#153827] p-3">
                 <strong>Antes de começar:</strong> Tenha em mãos seu e-mail institucional (@uff.br
                 ou @id.uff.br), número SIAPE (se substituto/novo docente), ao menos 4 disciplinas
                 obrigatórias (salvo dispensa por cargo ou licença) e dados de pesquisa/extensão.
               </div>
               <div className="space-y-2">
-                <div className="font-bold border-b-2 border-[#265C43] pb-1">1. Identificação</div>
+                <div className="font-bold border-b-2 border-[var(--brand)] pb-1">1. Identificação</div>
                 <p>
                   Informe e-mail @uff.br/@id.uff.br, selecione seu nome, nível e informe cargo de
                   administração/chefia e previsão de licença no próximo semestre.
                 </p>
-                <div className="font-bold border-b-2 border-[#265C43] pb-1">
+                <div className="font-bold border-b-2 border-[var(--brand)] pb-1">
                   2. Disciplinas da Graduação
                 </div>
                 <p>
@@ -2986,14 +3005,14 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                   A critério da Comissão de Planejamento), ou acione Dispensa por Cargo de Chefia /
                   Dispensa por Licença. Orientações de TCC e optativas são ocultadas desta lista.
                 </p>
-                <div className="font-bold border-b-2 border-[#265C43] pb-1">
+                <div className="font-bold border-b-2 border-[var(--brand)] pb-1">
                   3. Optativas &amp; 4. Orientação
                 </div>
                 <p>
                   Em Optativas, consulte a Fila &amp; Critérios SSN e confirme ciência caso informe
                   interesse. Em Orientação, informe vagas, orientandos atuais e temas de pesquisa.
                 </p>
-                <div className="font-bold border-b-2 border-[#265C43] pb-1">
+                <div className="font-bold border-b-2 border-[var(--brand)] pb-1">
                   {isSegundoSemestre
                     ? '5. Pesquisa, 6. Extensão & 7. Sugestões'
                     : '5. Pesquisa, 6. Extensão, 7. Licença & 8. Sugestões'}
@@ -3023,7 +3042,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                     'portrait'
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#265C43] text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[var(--brand)] text-white text-xs font-semibold cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Imprimir / Salvar como PDF</span>
@@ -3066,14 +3085,14 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
             </div>
             <div className="p-5 overflow-y-auto space-y-4 text-xs">
               <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-1.5">
-                <div className="font-bold uppercase tracking-wider text-[11px] text-[#153827] dark:text-[#A9C78B]">
+                <div className="font-bold uppercase tracking-wider text-[11px] text-[#153827] dark:text-[var(--accent-text)]">
                   Critérios Ativos ({(state.criteriosOptativas || []).filter((c) => c.ativo).length})
                 </div>
                 {(state.criteriosOptativas || [])
                   .filter((c) => c.ativo)
                   .map((c) => (
                     <div key={c.id} className="border-t border-[var(--hairline)] pt-1.5">
-                      <span className="font-mono-code font-semibold text-[#153827] dark:text-[#A9C78B]">
+                      <span className="font-mono-code font-semibold text-[#153827] dark:text-[var(--accent-text)]">
                         [{c.codigo}]
                       </span>{' '}
                       <strong>{c.titulo}:</strong> {c.descricao}
@@ -3081,7 +3100,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                   ))}
               </div>
               <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] overflow-hidden">
-                <div className="px-3.5 py-2.5 bg-[var(--paper-2)] font-bold uppercase tracking-wider text-[11px] text-[#153827] dark:text-[#A9C78B] flex items-center justify-between">
+                <div className="px-3.5 py-2.5 bg-[var(--paper-2)] font-bold uppercase tracking-wider text-[11px] text-[#153827] dark:text-[var(--accent-text)] flex items-center justify-between">
                   <span>Posicionamento Atual na Fila ({state.filaOptativas.length} docentes)</span>
                   <span>Previsão: {state.qtdOptativasPlanejada ?? 7} vagas no semestre</span>
                 </div>
@@ -3103,9 +3122,9 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
                           key={f.id}
                           className={`border-t border-[var(--hairline)] ${
                             isMe
-                              ? 'bg-[#E4EFE8] dark:bg-[#173D2B] font-semibold'
+                              ? 'bg-[var(--brand-soft)] dark:bg-[var(--brand-2)] font-semibold'
                               : dentro
-                              ? 'bg-[#FBF4DB]/40 dark:bg-[#2F2508]/30'
+                              ? 'bg-[var(--gold-soft)]/40 dark:bg-[#2F2508]/30'
                               : ''
                           }`}
                         >
@@ -3137,7 +3156,7 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadFilaTxt}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#265C43] text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[var(--brand)] text-white text-xs font-semibold cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Baixar Resumo (TXT)</span>

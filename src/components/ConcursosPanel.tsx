@@ -254,7 +254,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
   if (!certame) {
     return (
       <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-8 text-center space-y-3">
-        <div className="mx-auto w-11 h-11 rounded-xl bg-[#EBF0E8] text-[#245A1F] flex items-center justify-center">
+        <div className="mx-auto w-11 h-11 rounded-xl bg-[var(--brand-soft)] text-[var(--accent-text)] flex items-center justify-center">
           <Award className="w-5 h-5" />
         </div>
         <h3 className="font-serif-editorial text-lg font-semibold text-[var(--ink-0)]">
@@ -269,7 +269,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
               <button
                 type="button"
                 onClick={handleCreateNewCertame}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>+ Novo Certame</span>
@@ -304,7 +304,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
       <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
           <div className="flex items-center gap-1.5">
-            <FolderOpen className="w-3.5 h-3.5 text-[#3F7A2E] dark:text-[#A9C78B]" />
+            <FolderOpen className="w-3.5 h-3.5 text-[#3F7A2E] dark:text-[var(--accent-text)]" />
             <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
               SEI
             </span>
@@ -322,7 +322,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <CalendarDays className="w-3.5 h-3.5 text-[#3F7A2E] dark:text-[#A9C78B]" />
+            <CalendarDays className="w-3.5 h-3.5 text-[#3F7A2E] dark:text-[var(--accent-text)]" />
             <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
               Período
             </span>
@@ -331,11 +331,11 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5 text-[#3F7A2E] dark:text-[#A9C78B]" />
+            <FileText className="w-3.5 h-3.5 text-[#3F7A2E] dark:text-[var(--accent-text)]" />
             <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
               Certame
             </span>
-            <span className="font-mono-code font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+            <span className="font-mono-code font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
               {certame.edital}
             </span>
           </div>
@@ -352,11 +352,11 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
             className="w-28 h-2 rounded-full bg-[var(--paper-2)] overflow-hidden"
           >
             <div
-              className="h-full bg-[#3F7A2E] transition-all"
+              className="h-full bg-[var(--brand)] transition-all"
               style={{ width: `${statsCertame.pct}%` }}
             />
           </div>
-          <span className="font-semibold tabular-nums text-[#245A1F] dark:text-[#A9C78B]">
+          <span className="font-semibold tabular-nums text-[var(--accent-text)] dark:text-[var(--accent-text)]">
             {statsCertame.pct}% ({statsCertame.concluidos}/{statsCertame.totalItens})
           </span>
           <button
@@ -377,7 +377,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
           {/* Card 1: Filtrar por Responsável */}
           <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5 space-y-2.5">
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
-              <Filter className="w-3.5 h-3.5 text-[#3F7A2E] dark:text-[#A9C78B]" />
+              <Filter className="w-3.5 h-3.5 text-[#3F7A2E] dark:text-[var(--accent-text)]" />
               <span>Filtrar por Responsável</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Filtro por responsável">
@@ -398,8 +398,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                     p.full ? 'col-span-2' : ''
                   } px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
                     papelFilter === p.id
-                      ? 'bg-[#245A1F] border-[#245A1F] text-white'
-                      : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-1)] hover:border-[#3F7A2E]/50'
+                      ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
+                      : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-1)] hover:border-[var(--brand)]/50'
                   }`}
                 >
                   {p.label}
@@ -414,7 +414,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
             className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3 space-y-2"
           >
             <div className="flex items-center gap-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-2)]">
-              <ListChecks className="w-3.5 h-3.5 text-[#3F7A2E] dark:text-[#A9C78B]" />
+              <ListChecks className="w-3.5 h-3.5 text-[#3F7A2E] dark:text-[var(--accent-text)]" />
               <span>Módulos do Concurso</span>
             </div>
             <ul className="space-y-1 text-xs">
@@ -424,7 +424,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   onClick={() => setActiveSection('dashboard')}
                   className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg font-medium cursor-pointer ${
                     activeSection === 'dashboard'
-                      ? 'bg-[#245A1F] text-white font-semibold'
+                      ? 'bg-[var(--brand)] text-white font-semibold'
                       : 'text-[var(--ink-1)] hover:bg-[var(--paper-0)]'
                   }`}
                 >
@@ -440,7 +440,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   onClick={() => setActiveSection('papeis')}
                   className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg font-medium cursor-pointer ${
                     activeSection === 'papeis'
-                      ? 'bg-[#245A1F] text-white font-semibold'
+                      ? 'bg-[var(--brand)] text-white font-semibold'
                       : 'text-[var(--ink-1)] hover:bg-[var(--paper-0)]'
                   }`}
                 >
@@ -464,7 +464,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                       onClick={() => setActiveSection(f.id as ConcursoSectionId)}
                       className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left font-medium cursor-pointer ${
                         active
-                          ? 'bg-[#245A1F] text-white font-semibold'
+                          ? 'bg-[var(--brand)] text-white font-semibold'
                           : 'text-[var(--ink-1)] hover:bg-[var(--paper-0)]'
                       }`}
                     >
@@ -524,7 +524,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                     onClick={() => setActiveSection(item.id)}
                     className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left font-medium cursor-pointer ${
                       activeSection === item.id
-                        ? 'bg-[#245A1F] text-white font-semibold'
+                        ? 'bg-[var(--brand)] text-white font-semibold'
                         : 'text-[var(--ink-1)] hover:bg-[var(--paper-0)]'
                     }`}
                   >
@@ -545,7 +545,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
               {/* Hero Botânico */}
               <div className="rounded-xl bg-gradient-to-br from-[#0F2E12] via-[#245A1F] to-[#3F7A2E] text-white p-5 relative overflow-hidden shadow-sm">
                 <div className="relative z-10 space-y-2 max-w-3xl">
-                  <span className="inline-block text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-[#D4A017] text-[#111D13]">
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-[var(--gold)] text-[#111D13]">
                     Guia Operacional Normativo
                   </span>
                   <h3 className="font-serif-editorial text-xl font-semibold">
@@ -578,7 +578,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   <div className="text-[11px] font-semibold text-[var(--ink-2)]">
                     Tarefas Concluídas
                   </div>
-                  <div className="mt-1 font-serif-editorial text-2xl font-bold text-[#245A1F] dark:text-[#A9C78B] tabular-nums">
+                  <div className="mt-1 font-serif-editorial text-2xl font-bold text-[var(--accent-text)] dark:text-[var(--accent-text)] tabular-nums">
                     {statsCertame.concluidos} / {statsCertame.totalItens}
                   </div>
                 </div>
@@ -586,7 +586,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   <div className="text-[11px] font-semibold text-[var(--ink-2)]">
                     Candidatos Inscritos
                   </div>
-                  <div className="mt-1 font-serif-editorial text-2xl font-bold text-[#9A6E00] dark:text-[#F4CB56] tabular-nums">
+                  <div className="mt-1 font-serif-editorial text-2xl font-bold text-[var(--gold-ink)] dark:text-[var(--gold-ink)] tabular-nums">
                     {certame.candidatos.length}
                   </div>
                 </div>
@@ -622,7 +622,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                       <button
                         type="button"
                         onClick={handleCreateNewCertame}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Novo Certame</span>
@@ -708,8 +708,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                           }}
                           className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
                             selected
-                              ? 'bg-[#245A1F] border-[#245A1F] text-white'
-                              : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-1)] hover:border-[#3F7A2E]/50'
+                              ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
+                              : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-1)] hover:border-[var(--brand)]/50'
                           }`}
                         >
                           {c.edital} · {c.modalidade === 'substituto' ? 'Substituto' : 'Efetivo'}
@@ -724,7 +724,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
               <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-3">
                   <div className="flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-[#245A1F] dark:text-[#A9C78B]" />
+                    <Sliders className="w-4 h-4 text-[var(--accent-text)] dark:text-[var(--accent-text)]" />
                     <div>
                       <div className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
                         Parâmetros do Certame Vigente
@@ -746,8 +746,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                     }
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                       certame.parametersConfirmed
-                        ? 'bg-[#245A1F] text-white'
-                        : 'bg-[#D4A017] text-[#111D13]'
+                        ? 'bg-[var(--brand)] text-white'
+                        : 'bg-[var(--gold)] text-[#111D13]'
                     }`}
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
@@ -994,7 +994,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
 
                 {/* Pesos Internos Barema G1-G4 */}
                 <div className="pt-3 border-t border-dashed border-[var(--hairline)] space-y-2">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#9A6E00] dark:text-[#F4CB56]">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
                     Pesos Internos da Prova de Títulos (Grupos do Barema)
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -1033,8 +1033,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   role="status"
                   className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
                     certame.parametersConfirmed
-                      ? 'border-[#3F7A2E]/40 bg-[#EBF0E8] text-[#245A1F] dark:bg-[#245A1F]/25 dark:text-[#A9C78B]'
-                      : 'border-[#D4A017]/50 bg-[#F7ECC8]/70 text-[#8A6500] dark:bg-[#D4A017]/15 dark:text-[#F4CB56]'
+                      ? 'border-[var(--brand)]/40 bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand)]/25 dark:text-[var(--accent-text)]'
+                      : 'border-[var(--gold)]/50 bg-[var(--gold-soft)]/70 text-[var(--gold-ink)] dark:bg-[var(--gold)]/15 dark:text-[var(--gold-ink)]'
                   }`}
                 >
                   {certame.parametersConfirmed
@@ -1061,9 +1061,9 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                         key={f.id}
                         type="button"
                         onClick={() => setActiveSection(f.id as ConcursoSectionId)}
-                        className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:border-[#3F7A2E] p-3 text-left space-y-1 cursor-pointer"
+                        className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:border-[var(--brand)] p-3 text-left space-y-1 cursor-pointer"
                       >
-                        <div className="flex items-center justify-between text-[#245A1F] dark:text-[#A9C78B]">
+                        <div className="flex items-center justify-between text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                           {phaseIcons[f.id]}
                           <span className="font-mono-code text-[11px] font-semibold">
                             {done}/{f.itens.length}
@@ -1091,8 +1091,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   Atribuições individuais conforme regramento da UFF
                 </p>
               </div>
-              <div className="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 text-xs space-y-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">
+              <div className="rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)]/55 dark:bg-[var(--brand-soft)] p-3 text-xs space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   Manual da Seção · Papéis &amp; Atribuições
                 </div>
                 <div className="text-[var(--ink-0)]">
@@ -1126,7 +1126,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                 </div>
 
                 <div className="rounded-[var(--radius-card)] border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2">
-                  <div className="font-semibold text-sm text-[#9A6E00] dark:text-[#F4CB56]">
+                  <div className="font-semibold text-sm text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
                     Fiscal de Prova
                   </div>
                   <ul className="list-disc pl-4 space-y-1 text-[var(--ink-1)]">
@@ -1181,9 +1181,9 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
               return (
                 <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">
                   {/* Cabeçalho da Etapa conforme layout original com paleta botânica SSN */}
-                  <div className="px-5 py-3.5 bg-[#EBF0E8]/75 dark:bg-[#193B16]/45 border-b border-[var(--hairline)] flex flex-wrap items-center justify-between gap-3">
+                  <div className="px-5 py-3.5 bg-[var(--brand-soft)]/75 dark:bg-[var(--brand-soft)] border-b border-[var(--hairline)] flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-[#245A1F] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-9 h-9 rounded-lg bg-[var(--brand)] text-white flex items-center justify-center shrink-0 shadow-xs">
                         {phaseIcons[activePhase.id] || <ClipboardList className="w-4 h-4" />}
                       </div>
                       <div className="min-w-0">
@@ -1198,7 +1198,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs font-semibold tabular-nums px-2.5 py-1 rounded-lg bg-[var(--paper-1)] border border-[var(--hairline)] text-[#245A1F] dark:text-[#A9C78B]">
+                      <span className="text-xs font-semibold tabular-nums px-2.5 py-1 rounded-lg bg-[var(--paper-1)] border border-[var(--hairline)] text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                         {activePhase.itens.filter((i) => i.concluido || activePhase.waived).length} /{' '}
                         {activePhase.itens.length} itens
                       </span>
@@ -1215,7 +1215,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
 
                   <div className="p-5 space-y-4">
                     {/* Barra Âmbar Orientadora no topo */}
-                    <div className="rounded-lg border border-[#D4A017]/55 bg-[#FBF4DB] dark:bg-[#D4A017]/15 px-4 py-2.5 text-xs text-[#7A5600] dark:text-[#F4CB56] flex flex-wrap items-center justify-between gap-2">
+                    <div className="rounded-lg border border-[var(--gold)]/55 bg-[var(--gold-soft)] dark:bg-[var(--gold)]/15 px-4 py-2.5 text-xs text-[var(--gold-ink)] dark:text-[var(--gold-ink)] flex flex-wrap items-center justify-between gap-2">
                       <span className="leading-relaxed">
                         <strong>Antes de avançar, confira:</strong> {guidanceParts.join(' · ')}. O aviso orienta a sequência, mas não bloqueia o registro.
                       </span>
@@ -1237,7 +1237,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                           }
                           className={`px-3 py-1 rounded-md border font-semibold cursor-pointer transition-colors ${
                             activePhase.waived
-                              ? 'border-[#245A1F] bg-[#245A1F] text-white'
+                              ? 'border-[var(--brand)] bg-[var(--brand)] text-white'
                               : 'border-[#D4A017] bg-white text-[#111D13] hover:bg-[#F5DF95]'
                           }`}
                         >
@@ -1250,10 +1250,10 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
 
                     {/* Card Explicador da Etapa no topo conforme layout dos prints */}
                     {activePhase.explainer && (
-                      <div className="rounded-xl border border-[#3F7A2E]/25 bg-[#F2F6F0] dark:bg-[#193B16]/45 p-4 space-y-3 text-xs">
+                      <div className="rounded-xl border border-[var(--brand)]/25 bg-[#F2F6F0] dark:bg-[var(--brand-soft)] p-4 space-y-3 text-xs">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                           <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-[#9A6E00] dark:text-[#DFC67A]">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--gold-ink)] dark:text-[#DFC67A]">
                               OBJETIVO
                             </div>
                             <div className="mt-1 text-[var(--ink-0)] leading-relaxed">
@@ -1261,7 +1261,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                             </div>
                           </div>
                           <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-[#9A6E00] dark:text-[#DFC67A]">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--gold-ink)] dark:text-[#DFC67A]">
                               RESPONSÁVEIS
                             </div>
                             <div className="mt-1 font-medium text-[var(--ink-0)] leading-relaxed">
@@ -1269,7 +1269,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                             </div>
                           </div>
                           <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-[#9A6E00] dark:text-[#DFC67A]">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--gold-ink)] dark:text-[#DFC67A]">
                               PRAZOS / CRONOGRAMA
                             </div>
                             <div className="mt-1 text-[var(--ink-0)] leading-relaxed">
@@ -1278,7 +1278,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                           </div>
                         </div>
 
-                        <div className="border-t border-dashed border-[#3F7A2E]/25 pt-3 space-y-1.5">
+                        <div className="border-t border-dashed border-[var(--brand)]/25 pt-3 space-y-1.5">
                           <div className="text-[var(--ink-0)] leading-relaxed">
                             <strong>Como funciona a etapa:</strong>{' '}
                             {interpolateCertameText(activePhase.explainer.comoFunciona, certame)}
@@ -1289,7 +1289,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                           </div>
                         </div>
 
-                        <div className="border-l-[3px] border-l-[#9A6E00] bg-[#FBF4DB] dark:bg-[#D4A017]/15 rounded-r-md px-3 py-2 text-[11px] text-[#7A5600] dark:text-[#F4CB56]">
+                        <div className="border-l-[3px] border-l-[#9A6E00] bg-[var(--gold-soft)] dark:bg-[var(--gold)]/15 rounded-r-md px-3 py-2 text-[11px] text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
                           <strong>Ponto de atenção normativo:</strong>{' '}
                           {interpolateCertameText(activePhase.explainer.alerta, certame)}
                         </div>
@@ -1324,7 +1324,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                         className="w-full text-left flex items-start gap-2.5 cursor-pointer"
                       >
                         {it.concluido || activePhase.waived ? (
-                          <CheckSquare className="w-4 h-4 text-[#245A1F] dark:text-[#A9C78B] shrink-0 mt-0.5" />
+                          <CheckSquare className="w-4 h-4 text-[var(--accent-text)] dark:text-[var(--accent-text)] shrink-0 mt-0.5" />
                         ) : (
                           <Square className="w-4 h-4 text-[var(--ink-2)] shrink-0 mt-0.5" />
                         )}
@@ -1339,7 +1339,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                             {interpolateCertameText(it.titulo, certame)}
                           </div>
                           <div className="text-[11px] text-[var(--ink-2)] mt-0.5">
-                            <span className="font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                            <span className="font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                               {it.papel}
                             </span>{' '}
                             · {interpolateCertameText(it.detalhe, certame)}
@@ -1412,8 +1412,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   Procedimentos operacionais padronizados por etapa · {certame.edital}
                 </p>
               </div>
-              <div className="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 space-y-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">
+              <div className="rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)]/55 dark:bg-[var(--brand-soft)] p-3 space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   Manual da Seção · Rotinas CPD &amp; SEI
                 </div>
                 <div className="text-[var(--ink-0)]">
@@ -1433,7 +1433,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   </thead>
                   <tbody className="divide-y divide-[var(--hairline)]">
                     <tr>
-                      <td className="py-2.5 pr-3 font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                      <td className="py-2.5 pr-3 font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                         CPD
                       </td>
                       <td className="py-2.5 pr-3 font-semibold">Inscrições &amp; Deferimento</td>
@@ -1443,7 +1443,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                       <td className="py-2.5">Chefia do Departamento</td>
                     </tr>
                     <tr>
-                      <td className="py-2.5 pr-3 font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                      <td className="py-2.5 pr-3 font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                         CPD
                       </td>
                       <td className="py-2.5 pr-3 font-semibold">Lançamento de Notas</td>
@@ -1453,7 +1453,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                       <td className="py-2.5">Secretaria do Certame</td>
                     </tr>
                     <tr>
-                      <td className="py-2.5 pr-3 font-semibold text-[#9A6E00] dark:text-[#F4CB56]">
+                      <td className="py-2.5 pr-3 font-semibold text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
                         SEI
                       </td>
                       <td className="py-2.5 pr-3 font-semibold">Abertura e Estrutura</td>
@@ -1463,7 +1463,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                       <td className="py-2.5">Chefia do Departamento</td>
                     </tr>
                     <tr>
-                      <td className="py-2.5 pr-3 font-semibold text-[#9A6E00] dark:text-[#F4CB56]">
+                      <td className="py-2.5 pr-3 font-semibold text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
                         SEI
                       </td>
                       <td className="py-2.5 pr-3 font-semibold">Cronologia e Despacho</td>
@@ -1490,8 +1490,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   {certame.processoSei}
                 </p>
               </div>
-              <div className="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 space-y-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">
+              <div className="rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)]/55 dark:bg-[var(--brand-soft)] p-3 space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   Manual da Seção · Matriz de Documentos (27 peças)
                 </div>
                 <div className="text-[var(--ink-0)]">
@@ -1550,8 +1550,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                     Títulos ({certame.pesoTi})
                   </p>
                 </div>
-                <div className="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 text-xs space-y-1">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">
+                <div className="rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)]/55 dark:bg-[var(--brand-soft)] p-3 text-xs space-y-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                     Manual da Seção · Candidatos, Média Ponderada &amp; Barema
                   </div>
                   <div className="text-[var(--ink-0)]">
@@ -1603,7 +1603,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                         setNovoCandNome('');
                         setNovoCandInsc('');
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold cursor-pointer"
                     >
                       + Adicionar Candidato
                     </button>
@@ -1612,7 +1612,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                       onClick={() => setBatchCandOpen((v) => !v)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
                         batchCandOpen
-                          ? 'bg-[#EBF0E8] border-[#245A1F] text-[#245A1F] dark:bg-[#193B16]/50 dark:text-[#A9C78B]'
+                          ? 'bg-[var(--brand-soft)] border-[var(--brand)] text-[var(--accent-text)] dark:bg-[var(--brand-soft)] dark:text-[var(--accent-text)]'
                           : 'border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)]'
                       }`}
                     >
@@ -1622,7 +1622,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   </div>
 
                   {batchCandOpen && (
-                    <div className="rounded-xl border border-[#3F7A2E]/40 bg-[var(--paper-0)] p-4 space-y-2.5 text-xs">
+                    <div className="rounded-xl border border-[var(--brand)]/40 bg-[var(--paper-0)] p-4 space-y-2.5 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="font-semibold text-[var(--ink-0)]">
@@ -1632,7 +1632,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                             Cole 1 candidato por linha: apenas o nome, ou &ldquo;Inscrição ; Nome&rdquo;, &ldquo;Nome ; Inscrição&rdquo; ou colunas copiadas da planilha/PASUFF (TAB).
                           </div>
                         </div>
-                        <span className="font-mono-code text-[11px] font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                        <span className="font-mono-code text-[11px] font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                           {batchCandParsed.length} identificado(s)
                         </span>
                       </div>
@@ -1650,7 +1650,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                         <div className="max-h-28 overflow-y-auto rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-2 space-y-1 text-[11px]">
                           {batchCandParsed.slice(0, 8).map((item, i) => (
                             <div key={`${item.inscricao}-${i}`} className="flex items-center gap-2">
-                              <span className="font-mono-code font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                              <span className="font-mono-code font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                                 {item.inscricao}
                               </span>
                               <span className="text-[var(--ink-0)] truncate">{item.nome}</span>
@@ -1708,7 +1708,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                             setBatchCandText('');
                             setBatchCandOpen(false);
                           }}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold hover:bg-[#0F2E12] disabled:opacity-50 cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold hover:bg-[var(--brand-2)] disabled:opacity-50 cursor-pointer"
                         >
                           Importar Lista ({batchCandParsed.length})
                         </button>
@@ -1814,7 +1814,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                                 media === null
                                   ? 'text-[var(--ink-2)]'
                                   : habilitado
-                                  ? 'text-[#245A1F] dark:text-[#A9C78B]'
+                                  ? 'text-[var(--accent-text)] dark:text-[var(--accent-text)]'
                                   : 'text-[#B91C1C] dark:text-[#FCA5A5]'
                               }`}
                             >
@@ -1904,7 +1904,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                             <td className="py-2 pr-3 font-semibold">{val.total.toFixed(2)}</td>
                             <td className="py-2 text-[11px]">
                               {val.erros.length === 0 ? (
-                                <span className="text-[#245A1F] dark:text-[#A9C78B] font-semibold">
+                                <span className="text-[var(--accent-text)] dark:text-[var(--accent-text)] font-semibold">
                                   Conforme
                                 </span>
                               ) : (
@@ -1932,8 +1932,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   Registro cronológico de incidentes e providências adotadas
                 </p>
               </div>
-              <div className="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 space-y-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">
+              <div className="rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)]/55 dark:bg-[var(--brand-soft)] p-3 space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   Manual da Seção · Ocorrências
                 </div>
                 <div className="text-[var(--ink-0)]">
@@ -1941,7 +1941,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   <strong>Como opera:</strong> Marque a declaração negativa caso o certame transcorra sem incidentes, ou registre cada ocorrência por etapa com horário.
                 </div>
               </div>
-              <label className="inline-flex items-center gap-2 font-semibold cursor-pointer rounded-lg border border-[#D4A017]/40 bg-[var(--gold-soft)] px-3 py-2">
+              <label className="inline-flex items-center gap-2 font-semibold cursor-pointer rounded-lg border border-[var(--gold)]/40 bg-[var(--gold-soft)] px-3 py-2">
                 <input
                   type="checkbox"
                   checked={certame.noOccurrences}
@@ -2007,7 +2007,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                         );
                         setNovaOcorrenciaDesc('');
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold cursor-pointer"
                     >
                       Registrar Ocorrência na Ata
                     </button>
@@ -2055,15 +2055,15 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setPrintPreviewOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#245A1F] text-white text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--brand)] text-white text-xs font-semibold cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Imprimir Dossiê Consolidado</span>
                 </button>
               </div>
 
-              <div className="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 text-xs space-y-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">
+              <div className="rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)]/55 dark:bg-[var(--brand-soft)] p-3 text-xs space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   Manual da Seção · Checklists Consolidados
                 </div>
                 <div className="text-[var(--ink-0)]">
@@ -2084,7 +2084,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                       className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-4 space-y-2"
                     >
                       <div className="flex items-center justify-between">
-                        <div className="font-semibold text-xs text-[#245A1F] dark:text-[#A9C78B]">
+                        <div className="font-semibold text-xs text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                           {f.titulo}
                         </div>
                         <div className="text-[11px] font-mono-code font-semibold tabular-nums">
@@ -2114,7 +2114,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                             className="w-full text-left flex items-center gap-2 py-1 text-xs cursor-pointer"
                           >
                             {it.concluido || f.waived ? (
-                              <CheckSquare className="w-3.5 h-3.5 text-[#245A1F] shrink-0" />
+                              <CheckSquare className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
                             ) : (
                               <Square className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
                             )}
@@ -2172,7 +2172,7 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                       'portrait'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#245A1F] text-white text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--brand)] text-white text-xs font-semibold cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Imprimir documento</span>

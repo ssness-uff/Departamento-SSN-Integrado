@@ -59,7 +59,7 @@ export const ColarLinhasMapaModal: React.FC<{
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
     >
       <div className="w-full max-w-2xl rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 bg-[#0F2E12] text-white flex items-center justify-between">
+        <div className="px-5 py-4 bg-[var(--brand-2)] text-white flex items-center justify-between">
           <div>
             <h3 className="font-serif-editorial text-base font-semibold">
               Colar Linhas em Lote · Mapa {semestre}
@@ -91,7 +91,7 @@ export const ColarLinhasMapaModal: React.FC<{
             <button
               type="button"
               onClick={() => setRawText(placeholders[target])}
-              className="text-[11px] font-semibold text-[#245A1F] hover:underline cursor-pointer"
+              className="text-[11px] font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
             >
               Preencher exemplo
             </button>
@@ -126,7 +126,7 @@ export const ColarLinhasMapaModal: React.FC<{
               setRawText('');
               onClose();
             }}
-            className="rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-4 py-1.5 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            className="rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-4 py-1.5 text-xs font-semibold disabled:opacity-50 cursor-pointer"
           >
             Importar {parsedRows.length} linha(s)
           </button>
@@ -157,7 +157,7 @@ export const BaseDocentesMapaModal: React.FC<{
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
     >
       <div className="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 bg-[#0F2E12] text-white flex items-center justify-between">
+        <div className="px-5 py-4 bg-[var(--brand-2)] text-white flex items-center justify-between">
           <div>
             <h3 className="font-serif-editorial text-base font-semibold">
               Base Oficial de Docentes · Efetivos & Substitutos ({state.docentes.length})
@@ -199,7 +199,7 @@ export const BaseDocentesMapaModal: React.FC<{
                 onClick={() => onToggleAtivo(d.id)}
                 className={`rounded px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
                   d.ativo
-                    ? 'bg-[#EBF0E8] text-[#245A1F]'
+                    ? 'bg-[var(--brand-soft)] text-[var(--accent-text)]'
                     : 'bg-red-100 text-red-700'
                 }`}
               >
@@ -949,7 +949,7 @@ export const MapaPrintPreviewModal: React.FC<{
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
     >
       <div className="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
-        <div className="px-5 py-3.5 bg-[#0F2E12] text-white flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3.5 bg-[var(--brand-2)] text-white flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-serif-editorial text-base font-semibold">{titleLabel}</h3>
             <p className="text-[11px] text-[#DCE9DC]">
@@ -961,7 +961,7 @@ export const MapaPrintPreviewModal: React.FC<{
               aria-label="Escopo de impressão do Mapa"
               value={scope}
               onChange={(e) => setScope(e.target.value as typeof scope)}
-              className="rounded-lg border border-white/25 bg-[#173D2B] text-white px-2.5 py-1.5 text-xs font-semibold"
+              className="rounded-lg border border-white/25 bg-[var(--brand-2)] text-white px-2.5 py-1.5 text-xs font-semibold"
             >
               <option value="aba-atual">Aba Atual ({sectionLabels[activeSection] || activeSection})</option>
               <option value="docente">Por Docente (Dossiê Individual)</option>
@@ -980,7 +980,7 @@ export const MapaPrintPreviewModal: React.FC<{
                 onChange={(e) =>
                   setOrientacaoFilter(e.target.value as 'todos' | 'com_vagas' | 'sem_vagas')
                 }
-                className="rounded-lg border border-white/25 bg-[#173D2B] text-white px-2.5 py-1.5 text-xs font-semibold"
+                className="rounded-lg border border-white/25 bg-[var(--brand-2)] text-white px-2.5 py-1.5 text-xs font-semibold"
               >
                 <option value="todos">3. Orientação: Geral (3a + 3b)</option>
                 <option value="com_vagas">3a. Disponíveis para Orientação</option>
@@ -997,7 +997,7 @@ export const MapaPrintPreviewModal: React.FC<{
                 onChange={(e) =>
                   setDossieFilter(e.target.value as 'todos' | 'pesquisa' | 'extensao')
                 }
-                className="rounded-lg border border-white/25 bg-[#173D2B] text-white px-2.5 py-1.5 text-xs font-semibold"
+                className="rounded-lg border border-white/25 bg-[var(--brand-2)] text-white px-2.5 py-1.5 text-xs font-semibold"
               >
                 <option value="todos">4. Dossiê: Geral (4a + 4b)</option>
                 <option value="pesquisa">4a. Dossiê de Pesquisa</option>
@@ -1010,7 +1010,7 @@ export const MapaPrintPreviewModal: React.FC<{
                 aria-label="Filtrar docente na impressão"
                 value={selectedDocente}
                 onChange={(e) => setSelectedDocente(e.target.value)}
-                className="rounded-lg border border-white/25 bg-[#173D2B] text-white px-2.5 py-1.5 text-xs"
+                className="rounded-lg border border-white/25 bg-[var(--brand-2)] text-white px-2.5 py-1.5 text-xs"
               >
                 <option value="">Todos os docentes</option>
                 {state.docentes.map((d) => (
@@ -1024,7 +1024,7 @@ export const MapaPrintPreviewModal: React.FC<{
             <button
               type="button"
               onClick={() => executeElementPrint('ssn-mapa-print-sheet', titleLabel, 'portrait')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--gold)] hover:opacity-90 text-[#111D13] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Imprimir documento</span>
@@ -1059,7 +1059,7 @@ export const MapaPrintPreviewModal: React.FC<{
               <div className="space-y-4">
                 {state.manuaisVivos.map((m) => (
                   <div key={m.id} className="border border-gray-300 rounded p-3 space-y-1.5">
-                    <div className="font-bold text-xs text-[#0F2E12]">
+                    <div className="font-bold text-xs text-[var(--accent-text)]">
                       {m.codigo} · {m.titulo} ({m.publicoAlvo})
                     </div>
                     <p className="text-[11px] text-gray-700">{m.resumo}</p>
@@ -1069,7 +1069,7 @@ export const MapaPrintPreviewModal: React.FC<{
                       ))}
                     </ul>
                     {m.regrasSemestre2 && (
-                      <div className="text-[10px] font-semibold text-[#7A5600] bg-amber-50 p-1.5 rounded">
+                      <div className="text-[10px] font-semibold text-[var(--gold-ink)] bg-amber-50 p-1.5 rounded">
                         {m.regrasSemestre2}
                       </div>
                     )}
@@ -1083,8 +1083,8 @@ export const MapaPrintPreviewModal: React.FC<{
                 {state.respostasFormulario
                   .filter((r) => r.semestre === semestre && docMatch(r.docenteNome))
                   .map((r) => (
-                    <div key={r.id} className="border border-[#DFC67A] rounded p-3 space-y-2">
-                      <div className="font-bold text-xs text-[#173D2B]">
+                    <div key={r.id} className="border border-[var(--gold)] rounded p-3 space-y-2">
+                      <div className="font-bold text-xs text-[var(--accent-text)]">
                         {r.docenteNome} · {r.cargoFuncao || 'Sem cargo administrativo'}
                       </div>
                       <div className="text-[10px]">

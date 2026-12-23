@@ -93,6 +93,10 @@ interface WorkspaceIntegracaoViewProps {
   onRequestPushPatrimonio?: () => void;
   onRequestPushSei?: () => void;
   onRequestPushDts?: () => void;
+  onRequestPushScdp?: () => void;
+  onRequestPushPlenarias?: () => void;
+  onRequestPushEmentas?: () => void;
+  onRequestPushFuncional?: () => void;
   onRequestPushMapa?: () => void;
   onRequestCreateMasterSheet?: () => void;
   onRequestPushMasterSheet?: () => void;
@@ -168,6 +172,10 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
   onRequestPushPatrimonio,
   onRequestPushSei,
   onRequestPushDts,
+  onRequestPushScdp,
+  onRequestPushPlenarias,
+  onRequestPushEmentas,
+  onRequestPushFuncional,
   onRequestPushMapa,
   onRequestCreateMasterSheet,
   onRequestPushMasterSheet,
@@ -338,7 +346,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
       }
       const blob = await resp.blob();
       triggerZipBlobDownload(blob, 'gas_app_12bancos_ssn.zip');
-      onNotify('Pacote gas_app_12bancos_ssn.zip (Código.gs, Setup.gs, Database.gs, Index.html, JavaScript.html) baixado com sucesso.');
+      onNotify('Pacote gas_app_12bancos_ssn.zip (9 arquivos: appsscript.json, Código.gs, Setup.gs, Database.gs, FirestoreSync.gs, Index.html, AppAssets.html, AppStyles.html, AppBundle.html) baixado com sucesso.');
     } catch (err) {
       onNotify(
         err instanceof Error
@@ -420,7 +428,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
             type="button"
             onClick={() => setCurrentSubTab('workspace')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-              currentSubTab === 'workspace' ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+              currentSubTab === 'workspace' ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
             }`}
           >
             <FolderOpen className="w-3.5 h-3.5" />
@@ -430,7 +438,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
             type="button"
             onClick={() => setCurrentSubTab('manuais')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-              currentSubTab === 'manuais' ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+              currentSubTab === 'manuais' ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -472,7 +480,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     className={`mt-2 inline-flex items-center gap-1.5 text-xs font-semibold ${
                       /^erro/i.test(syncStatusMessage.trim())
                         ? 'text-red-700 dark:text-red-300'
-                        : 'text-[#245A1F] dark:text-[#A9C78B]'
+                        : 'text-[var(--accent-text)] dark:text-[var(--accent-text)]'
                     }`}
                   >
                     {/^erro/i.test(syncStatusMessage.trim()) ? (
@@ -500,7 +508,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                       type="button"
                       onClick={onRequestIntegrateAllToMaster || onSyncSheets}
                       disabled={isSyncingSheets}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-60 cursor-pointer"
                     >
                       <ArrowDownToLine className="w-3.5 h-3.5" />
                       <span>{isSyncingSheets ? 'Lendo Planilhas...' : 'Planilha → Sistema'}</span>
@@ -520,7 +528,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   <button
                     type="button"
                     onClick={onOpenUnificacaoModal}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[#245A1F] text-[#245A1F] dark:text-[#A9C78B] hover:bg-[var(--paper-0)] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--brand)] text-[var(--accent-text)] dark:text-[var(--accent-text)] hover:bg-[var(--paper-0)] cursor-pointer"
                   >
                     <GitMerge className="w-3.5 h-3.5" />
                     <span>Unificar Cadastros</span>
@@ -540,9 +548,9 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
             </div>
 
             {!hasToken ? (
-              <div className="rounded-lg border border-[#D4A017]/50 bg-[#FBF4DB]/80 dark:bg-[#D4A017]/10 p-3.5 flex items-start gap-2.5 text-xs">
-                <AlertTriangle className="w-4 h-4 text-[#9A6E00] dark:text-[#F4CB56] shrink-0 mt-0.5" />
-                <div className="space-y-1 text-[#5C4600] dark:text-[#EAD89C]">
+              <div className="rounded-lg border border-[var(--gold)]/50 bg-[var(--gold-soft)]/80 dark:bg-[var(--gold)]/10 p-3.5 flex items-start gap-2.5 text-xs">
+                <AlertTriangle className="w-4 h-4 text-[var(--gold-ink)] dark:text-[var(--gold-ink)] shrink-0 mt-0.5" />
+                <div className="space-y-1 text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
                   <div className="font-semibold">
                     Sessão Google Drive/Sheets ainda não autenticada nesta aba do navegador
                   </div>
@@ -569,7 +577,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     <button
                       type="button"
                       onClick={onRequestPushMapa}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
                     >
                       <UploadCloud className="w-3.5 h-3.5" />
                       <span>Salvar Mapa (Validações)</span>
@@ -579,7 +587,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     <button
                       type="button"
                       onClick={onRequestPushPlanejamento}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
                     >
                       <UploadCloud className="w-3.5 h-3.5" />
                       <span>Salvar Planejamento (Base + Fila)</span>
@@ -589,7 +597,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     <button
                       type="button"
                       onClick={onRequestPushPatrimonio}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
                     >
                       <UploadCloud className="w-3.5 h-3.5" />
                       <span>Salvar Patrimônio &amp; Compras</span>
@@ -599,7 +607,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     <button
                       type="button"
                       onClick={onRequestPushSei}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
                     >
                       <UploadCloud className="w-3.5 h-3.5" />
                       <span>Salvar Processos SEI</span>
@@ -609,10 +617,50 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     <button
                       type="button"
                       onClick={onRequestPushDts}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
                     >
                       <UploadCloud className="w-3.5 h-3.5" />
                       <span>Salvar DTSs &amp; Comissões</span>
+                    </button>
+                  )}
+                  {onRequestPushScdp && (
+                    <button
+                      type="button"
+                      onClick={onRequestPushScdp}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Salvar SCDP</span>
+                    </button>
+                  )}
+                  {onRequestPushPlenarias && (
+                    <button
+                      type="button"
+                      onClick={onRequestPushPlenarias}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Salvar Plenárias</span>
+                    </button>
+                  )}
+                  {onRequestPushEmentas && (
+                    <button
+                      type="button"
+                      onClick={onRequestPushEmentas}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Salvar Ementas</span>
+                    </button>
+                  )}
+                  {onRequestPushFuncional && (
+                    <button
+                      type="button"
+                      onClick={onRequestPushFuncional}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Salvar Funcional</span>
                     </button>
                   )}
                   <button
@@ -632,7 +680,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                         key={item.key}
                         className={`rounded-md border px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 ${
                           item.ok
-                            ? 'border-[#245A1F]/30 bg-[#EBF0E8]/60 dark:bg-[#193B16]/40 text-[#111D13] dark:text-[#DCE9DC]'
+                            ? 'border-[var(--brand)]/30 bg-[var(--brand-soft)]/60 dark:bg-[var(--brand-soft)] text-[#111D13] dark:text-[var(--ink-1)]'
                             : 'border-red-300 bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-300'
                         }`}
                       >
@@ -664,7 +712,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   type="button"
                   onClick={onPushAllToFirestore}
                   disabled={isCloudSyncing || !hasCloudAuth}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-50 cursor-pointer"
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>{isCloudSyncing ? 'Sincronizando...' : 'Publicar Base no Firestore'}</span>
@@ -685,10 +733,10 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
           </div>
 
           {/* Planilha Google Mestre Única (38 Abas Relacionais · Centro de Informações SSN & Apps Script) */}
-          <div className="rounded-xl border-2 border-[#245A1F]/40 bg-[var(--paper-1)] p-5 space-y-4">
+          <div className="rounded-xl border-2 border-[var(--brand)]/40 bg-[var(--paper-1)] p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   <Database className="w-3.5 h-3.5" />
                   <span>Banco de Dados Relacional Único · Zero Perda de Dados · Zero-PII</span>
                 </div>
@@ -728,7 +776,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                 <button
                   type="button"
                   onClick={handleDownloadGas12BancosZip}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:opacity-90 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Web App GAS 12 Bancos (.zip)</span>
@@ -753,7 +801,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[#245A1F]/40 bg-[#EBF0E8]/70 dark:bg-[#193B16]/40 text-[#111D13] dark:text-[#DCE9DC] hover:underline whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)]/70 dark:bg-[var(--brand-soft)] text-[#111D13] dark:text-[var(--ink-1)] hover:underline whitespace-nowrap"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>Abrir Planilha Mestre</span>
@@ -768,7 +816,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     type="button"
                     onClick={onRequestIntegrateAllToMaster}
                     disabled={!hasToken || isSyncingSheets}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#0F2E12] text-[#F7ECC8] border border-[#D4A017]/60 hover:bg-[#193B16] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--brand-2)] text-[#F7ECC8] border border-[var(--gold)]/60 hover:bg-[#193B16] disabled:opacity-50 cursor-pointer"
                   >
                     <GitMerge className="w-3.5 h-3.5 text-[#D4A017]" />
                     <span>Planilha → Sistema &amp; Mestre (sem testes)</span>
@@ -779,7 +827,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     type="button"
                     onClick={onRequestDistributeMasterToLinked}
                     disabled={!hasToken || isSyncingSheets}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-[#245A1F] bg-[var(--paper-0)] text-[#245A1F] dark:text-[#A9C78B] hover:bg-[var(--paper-2)] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-[var(--brand)] bg-[var(--paper-0)] text-[var(--accent-text)] dark:text-[var(--accent-text)] hover:bg-[var(--paper-2)] disabled:opacity-50 cursor-pointer"
                   >
                     <ArrowUpFromLine className="w-3.5 h-3.5" />
                     <span>Dashboard → Planilhas do Projeto</span>
@@ -790,7 +838,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     type="button"
                     onClick={onRequestCreateMasterSheet}
                     disabled={!hasToken}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-50 cursor-pointer"
                   >
                     <FilePlus2 className="w-3.5 h-3.5" />
                     <span>Criar Planilha Mestre no Drive (38 Abas)</span>
@@ -801,7 +849,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     type="button"
                     onClick={onRequestPushMasterSheet}
                     disabled={!hasToken || !extractGoogleResourceId(state.sheetIds.masterId || '')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                   >
                     <UploadCloud className="w-3.5 h-3.5" />
                     <span>Atualizar Planilha Mestre</span>
@@ -869,7 +917,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                                 </div>
                               )}
                             </td>
-                            <td className="py-1.5 pr-2 font-mono-code text-[10px] text-[#245A1F] dark:text-[#A9C78B]">
+                            <td className="py-1.5 pr-2 font-mono-code text-[10px] text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                               {spec.dominioFirestore}
                             </td>
                             <td className="py-1.5 pr-2 text-right font-mono-code">{spec.colunas.length}</td>
@@ -886,8 +934,8 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
 
 
           {/* Bidirectional Workspace Sync Protection Summary */}
-          <div className="rounded-xl border border-[#3F7A2E]/35 bg-[#EBF0E8]/60 dark:bg-[#193B16]/45 p-4 flex flex-col sm:flex-row sm:items-start gap-3 text-xs">
-            <ShieldCheck className="w-5 h-5 text-[#245A1F] dark:text-[#A9C78B] shrink-0 mt-0.5" />
+          <div className="rounded-xl border border-[var(--brand)]/35 bg-[var(--brand-soft)]/60 dark:bg-[var(--brand-soft)] p-4 flex flex-col sm:flex-row sm:items-start gap-3 text-xs">
+            <ShieldCheck className="w-5 h-5 text-[var(--accent-text)] dark:text-[var(--accent-text)] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <div className="font-semibold text-[#111D13] dark:text-[#F7ECC8]">
                 Proteção da Sincronização Bidirecional (Drive / Sheets / Docs)
@@ -907,10 +955,10 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
           </div>
 
           {/* Checklist de Conectividade: 5 IDs pendentes, Trigger 30 min, Cabeçalhos Padrão & Webhook AS-01–AS-13 */}
-          <div className="rounded-xl border border-[#D4A017]/45 bg-[var(--paper-1)] p-5 space-y-4">
+          <div className="rounded-xl border border-[var(--gold)]/45 bg-[var(--paper-1)] p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>
                     Conectividade &amp; Padronização · {connectivityChecklist.connectedCount}/{connectivityChecklist.total} Planilhas Vinculadas
@@ -935,7 +983,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                 <button
                   type="button"
                   onClick={handleCopyWebhookClient}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>Copiar WebhookClient.gs</span>
@@ -949,7 +997,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   5 planilhas recomendadas ({connectivityChecklist.recommendedConnectedCount}/{connectivityChecklist.recommendedTotal} conectadas)
                 </span>
                 {connectivityChecklist.recommendedPendingKeys.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-[#F4CB56]">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-[var(--gold-ink)]">
                     <AlertTriangle className="w-3.5 h-3.5" />
                     <span>{connectivityChecklist.recommendedPendingKeys.length} pendente(s) — clique para vincular</span>
                   </span>
@@ -975,7 +1023,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors ${
                         connected
                           ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300'
-                          : 'border-amber-300 bg-[#F7ECC8]/60 dark:bg-amber-950/30 text-[#111D13] dark:text-[#F4CB56] hover:bg-[#F7ECC8]'
+                          : 'border-amber-300 bg-[var(--gold-soft)]/60 dark:bg-amber-950/30 text-[#111D13] dark:text-[var(--gold-ink)] hover:bg-[var(--gold-soft)]'
                       }`}
                     >
                       <span>{shortLabel}</span>
@@ -1058,7 +1106,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   <button
                     type="button"
                     onClick={onRequestCreateBaseSheet}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#245A1F] text-[#245A1F] dark:text-[#A9C78B] hover:bg-[var(--paper-0)] cursor-pointer whitespace-nowrap"
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--brand)] text-[var(--accent-text)] dark:text-[var(--accent-text)] hover:bg-[var(--paper-0)] cursor-pointer whitespace-nowrap"
                   >
                     + Criar Planilha Base
                   </button>
@@ -1084,7 +1132,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                               currentVal.trim()
                                 ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
                                 : (RECOMMENDED_PENDING_SHEET_KEYS as readonly string[]).includes(field.key)
-                                ? 'bg-[#F7ECC8] dark:bg-amber-950/40 text-[#111D13] dark:text-[#F4CB56]'
+                                ? 'bg-[var(--gold-soft)] dark:bg-amber-950/40 text-[#111D13] dark:text-[var(--gold-ink)]'
                                 : 'bg-[var(--paper-2)] text-[var(--ink-2)]'
                             }`}
                           >
@@ -1217,7 +1265,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                               }
                               className={`px-2.5 py-1 text-[11px] font-semibold rounded-md cursor-pointer ${
                                 compatible
-                                  ? 'bg-[#245A1F] text-white hover:bg-[#0F2E12]'
+                                  ? 'bg-[var(--brand)] text-white hover:bg-[var(--brand-2)]'
                                   : 'border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-2)] hover:bg-[var(--paper-2)]'
                               }`}
                             >
@@ -1269,7 +1317,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
               <button
                 type="button"
                 onClick={handleCreateOperationalSummaryDoc}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
                 <span>Gerar Relatório no Google Docs</span>
@@ -1345,7 +1393,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                       );
                       setAppendText('');
                     }}
-                    className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
                     Anexar ao Doc
                   </button>
@@ -1399,7 +1447,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                     onNotify('Copie manualmente o bloco HTML de incorporação abaixo.');
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>Copiar HTML para Google Sites</span>
@@ -1431,7 +1479,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   <div className="font-semibold text-[var(--ink-0)]">{item.title}</div>
                   <div className="text-[11px] text-[var(--ink-2)]">{item.desc}</div>
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="truncate font-mono-code text-[10px] text-[#245A1F] dark:text-[#A9C78B]">
+                    <span className="truncate font-mono-code text-[10px] text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                       {item.url}
                     </span>
                     <button
@@ -1504,7 +1552,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                             {ep.id}
                           </span>
                           {ep.nome}
-                          <div className="text-[10px] font-mono-code text-[#245A1F] dark:text-[#A9C78B] mt-0.5">
+                          <div className="text-[10px] font-mono-code text-[var(--accent-text)] dark:text-[var(--accent-text)] mt-0.5">
                             Módulo: {ep.modulo}
                           </div>
                         </td>
@@ -1518,7 +1566,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                                   href={sanitizeHttpUrl(lnk.url, '#')}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#245A1F]/35 bg-[#EBF0E8]/70 dark:bg-[#193B16]/40 text-[11px] font-semibold text-[#111D13] dark:text-[#DCE9DC] hover:underline"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--brand)]/35 bg-[var(--brand-soft)]/70 dark:bg-[var(--brand-soft)] text-[11px] font-semibold text-[#111D13] dark:text-[var(--ink-1)] hover:underline"
                                 >
                                   <ExternalLink className="w-2.5 h-2.5" />
                                   <span>{lnk.label}</span>
@@ -1560,7 +1608,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                               href={sanitizeHttpUrl(ep.execUrl, '#')}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#245A1F] text-white hover:bg-[#0F2E12]"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--brand)] text-white hover:bg-[var(--brand-2)]"
                             >
                               <ExternalLink className="w-3 h-3" />
                               <span>Apps Script</span>
@@ -1598,7 +1646,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                 <button
                   type="button"
                   onClick={handleExportBundleZip}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Exportar ZIP</span>

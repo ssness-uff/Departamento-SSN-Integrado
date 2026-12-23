@@ -25,6 +25,7 @@ import {
   buildPatrimonioReplicationBens,
   buildPatrimonioReplicationCompras,
 } from '../domain/legacyModules';
+import { useUrlTab } from '../hooks/useUrlTab';
 
 interface PatrimonioViewProps {
   state: UnifiedOperationsState;
@@ -52,7 +53,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
   onCommitState,
   onSendCrossDraft,
 }) => {
-  const [subTab, setSubTab] = useState<'bens' | 'compras'>('bens');
+  const [subTab, setSubTab] = useUrlTab<'bens' | 'compras'>(['bens', 'compras'], 'bens');
   const [search, setSearch] = useState('');
   const [localFilter, setLocalFilter] = useState('TODOS');
   const [anoFilter, setAnoFilter] = useState('2026');
@@ -180,7 +181,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
               type="button"
               onClick={() => setSubTab('bens')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-                subTab === 'bens' ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+                subTab === 'bens' ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
               }`}
             >
               Bens Patrimoniais ({bens.length})
@@ -189,7 +190,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
               type="button"
               onClick={() => setSubTab('compras')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-                subTab === 'compras' ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+                subTab === 'compras' ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
               }`}
             >
               Lista de Compras ({compras.length})
@@ -201,8 +202,8 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
           <span
             className={`rounded-md px-2 py-1 text-[11px] font-semibold ${
               lastSyncAt
-                ? 'bg-[#EBF0E8] text-[#245A1F] dark:bg-[#193B16]/50 dark:text-[#A9C78B]'
-                : 'bg-[#FBF4DB] text-[#6E4D00] dark:bg-[#D4A017]/15 dark:text-[#F4CB56]'
+                ? 'bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand-soft)] dark:text-[var(--accent-text)]'
+                : 'bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:bg-[var(--gold)]/15 dark:text-[var(--gold-ink)]'
             }`}
           >
             {lastSyncAt ? 'Sincronizado Sheets' : 'Base Local'}
@@ -211,7 +212,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
             <button
               type="button"
               onClick={onGoogleSignIn}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
             >
               <ArrowDownToLine className="w-3.5 h-3.5" />
               <span>Conectar &amp; Ler Planilha</span>
@@ -223,7 +224,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                   type="button"
                   onClick={onPullFromSheets}
                   disabled={isSyncingSheets}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-60 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-spin' : ''}`} />
                   <span>{isSyncingSheets ? 'Recebendo...' : 'Receber do Sheets'}</span>
@@ -233,7 +234,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                 <button
                   type="button"
                   onClick={onRequestPushPatrimonio}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>Salvar no Sheets</span>
@@ -278,7 +279,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                   },
                 });
               }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#D4A017]/60 bg-[#F7ECC8] text-[#6E4D00] hover:bg-[#F5DF95] cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--gold)]/60 bg-[var(--gold-soft)] text-[var(--gold-ink)] hover:bg-[#F5DF95] cursor-pointer"
             >
               <ArrowRightLeft className="w-3.5 h-3.5" />
               <span>Enviar Pendentes à Plenária</span>
@@ -295,7 +296,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{subTab === 'bens' ? 'Novo Bem' : 'Novo Pedido'}</span>
@@ -327,7 +328,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                   type="button"
                   onClick={() => setLocalFilter(loc)}
                   className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
-                    localFilter === loc ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+                    localFilter === loc ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
                   }`}
                 >
                   {loc}
@@ -350,7 +351,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                   `Inventário de ${atualizados} bem(ns) replicado para o exercício ${targetYear}.`
                 );
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#245A1F]/40 bg-[#EBF3EA] text-[#245A1F] hover:bg-[#DCEAD9] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--brand)]/40 bg-[#EBF3EA] text-[var(--accent-text)] hover:bg-[#DCEAD9] cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>Replicar para Próximo Ano</span>
@@ -365,7 +366,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                   type="button"
                   onClick={() => setAnoFilter(ano)}
                   className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer tabular-nums ${
-                    anoFilter === ano ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+                    anoFilter === ano ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
                   }`}
                 >
                   {ano}
@@ -405,7 +406,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                 );
                 setAnoFilter(targetYear);
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#245A1F]/40 bg-[#EBF3EA] text-[#245A1F] hover:bg-[#DCEAD9] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--brand)]/40 bg-[#EBF3EA] text-[var(--accent-text)] hover:bg-[#DCEAD9] cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>Replicar para Próximo Ano</span>
@@ -516,8 +517,8 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                           b.estadoConservacao === 'Quebrado'
                             ? 'text-[#B91C1C] dark:text-[#FCA5A5]'
                             : b.estadoConservacao === 'Atenção'
-                            ? 'text-[#B45309] dark:text-[#F4CB56]'
-                            : 'text-[#245A1F] dark:text-[#A9C78B]'
+                            ? 'text-[#B45309] dark:text-[var(--gold-ink)]'
+                            : 'text-[var(--accent-text)] dark:text-[var(--accent-text)]'
                         }`}
                       >
                         <option value="Normal">Normal</option>
@@ -931,7 +932,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold cursor-pointer"
               >
                 Salvar
               </button>
@@ -975,7 +976,7 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                       'landscape'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#245A1F] text-white text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--brand)] text-white text-xs font-semibold cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Imprimir documento</span>

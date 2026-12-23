@@ -182,7 +182,7 @@ export const MapaDisciplinasTable: React.FC<{
   return (
     <div className="space-y-4">
       {/* Dark Green Banner matching screenshot 4 */}
-      <div className="rounded-xl bg-[#0F2E12] text-white p-4 sm:px-5 border-b-2 border-[#D4A017]">
+      <div className="rounded-xl bg-[var(--brand-2)] text-white p-4 sm:px-5 border-b-2 border-[var(--gold)]">
         <h3 className="font-serif-editorial text-lg font-semibold">Disciplinas da Graduação</h3>
         <p className="text-xs text-[#DCE9DC] mt-0.5">
           Clique em qualquer célula para editar diretamente. Use o <strong>+</strong> ao lado do nome do docente para criar uma linha nova agrupada por rowSpan.
@@ -310,7 +310,7 @@ export const MapaDisciplinasTable: React.FC<{
                   diaPreferido: newDia,
                 });
               }}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Adicionar Linha</span>
@@ -320,7 +320,7 @@ export const MapaDisciplinasTable: React.FC<{
 
         {/* Batch Bar */}
         {selectedKeys.length > 0 && (
-          <div className="bg-[var(--gold-soft)] border-b border-[#D4A017]/50 px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="bg-[var(--gold-soft)] border-b border-[var(--gold)]/50 px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-[#111D13] dark:text-[#F7ECC8]">
               {selectedKeys.length} linha(s) selecionada(s)
             </span>
@@ -429,7 +429,7 @@ export const MapaDisciplinasTable: React.FC<{
                               onClick={() => onAddDiscRowForDocente(group.respId, group.docenteNome)}
                               title={`Adicionar disciplina para ${group.docenteNome}`}
                               aria-label={`Adicionar linha de disciplina para ${group.docenteNome}`}
-                              className="rounded border border-[#A9C78B] bg-[#EBF0E8] hover:bg-[#DCE9DC] text-[#245A1F] px-1.5 py-0.5 text-xs font-bold cursor-pointer shrink-0"
+                              className="rounded border border-[#A9C78B] bg-[var(--brand-soft)] hover:bg-[#DCE9DC] text-[var(--accent-text)] px-1.5 py-0.5 text-xs font-bold cursor-pointer shrink-0"
                             >
                               +
                             </button>
@@ -445,7 +445,7 @@ export const MapaDisciplinasTable: React.FC<{
                               codigo: e.target.value.toUpperCase(),
                             })
                           }
-                          className="w-20 rounded border border-transparent hover:border-[var(--hairline)] focus:border-[#245A1F] bg-transparent px-1 py-1 font-mono-code text-xs"
+                          className="w-20 rounded border border-transparent hover:border-[var(--hairline)] focus:border-[var(--brand)] bg-transparent px-1 py-1 font-mono-code text-xs"
                         />
                       </td>
                       <td className="py-1.5 px-1.5">
@@ -467,7 +467,7 @@ export const MapaDisciplinasTable: React.FC<{
                                   onUpdateDiscCell(row.respId, row.discIdx, { nome: e.target.value })
                                 }
                                 placeholder="Nome da disciplina..."
-                                className="w-full min-w-[180px] rounded border border-[var(--hairline)] focus:border-[#245A1F] bg-[var(--paper-0)] px-2 py-1 text-xs"
+                                className="w-full min-w-[180px] rounded border border-[var(--hairline)] focus:border-[var(--brand)] bg-[var(--paper-0)] px-2 py-1 text-xs"
                               />
                               <button
                                 type="button"
@@ -755,7 +755,7 @@ export const MapaAbasEditaveis: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-[#0F2E12] text-white p-4 sm:px-5 border-b-2 border-[#D4A017]">
+      <div className="rounded-xl bg-[var(--brand-2)] text-white p-4 sm:px-5 border-b-2 border-[var(--gold)]">
         <h3 className="font-serif-editorial text-lg font-semibold">{metaMap[tab].titulo}</h3>
         <p className="text-xs text-[#DCE9DC] mt-0.5">{metaMap[tab].desc}</p>
       </div>
@@ -784,7 +784,7 @@ export const MapaAbasEditaveis: React.FC<{
             <button
               type="button"
               onClick={handleAdd}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Nova linha
             </button>
@@ -1156,7 +1156,7 @@ export const MapaAbasEditaveis: React.FC<{
                           className="w-56 rounded border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 text-xs font-semibold"
                         />
                         {p.grupoVisualId && (
-                          <div className="mt-0.5 text-[10px] font-semibold text-[#245A1F]">
+                          <div className="mt-0.5 text-[10px] font-semibold text-[var(--accent-text)]">
                             Agrupado ({p.grupoVisualId})
                           </div>
                         )}

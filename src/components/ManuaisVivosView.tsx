@@ -81,7 +81,7 @@ export const ManuaisVivosView: React.FC<ManuaisVivosViewProps> = ({
             <button
               type="button"
               onClick={() => onExportManualToDoc(manualAtivo, itensManual)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5" />
               <span>Exportar para Google Docs</span>
@@ -90,7 +90,7 @@ export const ManuaisVivosView: React.FC<ManuaisVivosViewProps> = ({
           <button
             type="button"
             onClick={() => onSwitchRouteMode('gestao-manual')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>Dashboard Exclusivo de Gestores</span>
@@ -114,7 +114,7 @@ export const ManuaisVivosView: React.FC<ManuaisVivosViewProps> = ({
             type="button"
             onClick={() => setCatFilter(cat.id)}
             className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
-              catFilter === cat.id ? 'bg-[#245A1F] text-white' : 'text-[var(--ink-2)]'
+              catFilter === cat.id ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
             }`}
           >
             {cat.label}
@@ -135,12 +135,12 @@ export const ManuaisVivosView: React.FC<ManuaisVivosViewProps> = ({
                 onClick={() => setSelectedManualId(m.id)}
                 className={`w-full text-left rounded-xl border p-4 transition-colors cursor-pointer ${
                   active
-                    ? 'border-[#245A1F] bg-[var(--paper-1)]'
-                    : 'border-[var(--hairline)] bg-[var(--paper-1)] hover:border-[#3F7A2E]/40'
+                    ? 'border-[var(--brand)] bg-[var(--paper-1)]'
+                    : 'border-[var(--hairline)] bg-[var(--paper-1)] hover:border-[var(--brand)]/40'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs text-[var(--ink-2)] tabular-nums">
-                  <span className="font-mono-code font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                  <span className="font-mono-code font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                     {m.codigo} · {m.versao}
                   </span>
                   <span>{mStat?.percentual ?? 100}%</span>
@@ -162,7 +162,7 @@ export const ManuaisVivosView: React.FC<ManuaisVivosViewProps> = ({
             <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-6 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <div className="text-xs font-mono-code font-semibold text-[#3F7A2E] dark:text-[#A9C78B]">
+                  <div className="text-xs font-mono-code font-semibold text-[#3F7A2E] dark:text-[var(--accent-text)]">
                     {manualAtivo.codigo} · {manualAtivo.categoria} · {manualAtivo.publicoAlvo} · Atualizado em {manualAtivo.atualizadoEm}
                   </div>
                   <h4 className="font-serif-editorial text-lg font-semibold text-[var(--ink-0)] mt-1">
@@ -183,7 +183,7 @@ export const ManuaisVivosView: React.FC<ManuaisVivosViewProps> = ({
               </p>
 
               {manualAtivo.regrasSemestre2 && (
-                <div className="rounded-lg border border-[#D4A017]/50 bg-[var(--gold-soft)] p-3.5 text-xs text-[var(--ink-0)]">
+                <div className="rounded-lg border border-[var(--gold)]/50 bg-[var(--gold-soft)] p-3.5 text-xs text-[var(--ink-0)]">
                   <span className="font-semibold">Regra Operacional &amp; Semestral: </span>
                   {manualAtivo.regrasSemestre2}
                 </div>
@@ -224,10 +224,10 @@ export const ManuaisVivosView: React.FC<ManuaisVivosViewProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => onToggleChecklist(item.id)}
-                      className="w-full text-left rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 hover:border-[#3F7A2E]/50 transition-colors flex items-start gap-3 cursor-pointer"
+                      className="w-full text-left rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 hover:border-[var(--brand)]/50 transition-colors flex items-start gap-3 cursor-pointer"
                     >
                       {item.concluido ? (
-                        <CheckSquare className="w-4 h-4 text-[#245A1F] dark:text-[#A9C78B] shrink-0 mt-0.5" />
+                        <CheckSquare className="w-4 h-4 text-[var(--accent-text)] dark:text-[var(--accent-text)] shrink-0 mt-0.5" />
                       ) : (
                         <Square className="w-4 h-4 text-[var(--ink-2)] shrink-0 mt-0.5" />
                       )}
@@ -288,7 +288,7 @@ export const ManuaisVivosView: React.FC<ManuaisVivosViewProps> = ({
                       'portrait'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#245A1F] text-white text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--brand)] text-white text-xs font-semibold cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Imprimir documento</span>
@@ -321,7 +321,7 @@ export const ManuaisVivosView: React.FC<ManuaisVivosViewProps> = ({
                 <p className="text-[11px] leading-relaxed mb-3">{manualAtivo.resumo}</p>
 
                 {manualAtivo.regrasSemestre2 && (
-                  <div className="rounded border border-[#DFC67A] bg-[#F7ECC8] p-2.5 text-[10px] mb-3">
+                  <div className="rounded border border-[var(--gold)] bg-[var(--gold-soft)] p-2.5 text-[10px] mb-3">
                     <strong>Regra Operacional:</strong> {manualAtivo.regrasSemestre2}
                   </div>
                 )}

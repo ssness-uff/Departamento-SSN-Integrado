@@ -127,7 +127,7 @@ export const ConcursosView: React.FC<ConcursosViewProps> = ({
       {/* Header exclusivo do módulo Concursos & Seleções + Pontes GEDOC */}
       <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-lg bg-[#245A1F]/10 text-[#245A1F] dark:text-[#A9C78B]">
+          <div className="p-2.5 rounded-lg bg-[var(--brand)]/10 text-[var(--accent-text)] dark:text-[var(--accent-text)]">
             <Award className="w-5 h-5" />
           </div>
           <div>
@@ -145,7 +145,7 @@ export const ConcursosView: React.FC<ConcursosViewProps> = ({
             <button
               type="button"
               onClick={handlePrepararListaLa1}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#D4A017]/60 bg-[#F7ECC8] text-[#6E4D00] hover:bg-[#F5DF95] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--gold)]/60 bg-[var(--gold-soft)] text-[var(--gold-ink)] hover:bg-[#F5DF95] cursor-pointer"
             >
               <ArrowRightLeft className="w-3.5 h-3.5" />
               <span>Preparar Lista LA-1 no Gerador</span>
@@ -155,13 +155,13 @@ export const ConcursosView: React.FC<ConcursosViewProps> = ({
               onClick={handlePrepararDtsBanca}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] cursor-pointer"
             >
-              <FileText className="w-3.5 h-3.5 text-[#245A1F]" />
+              <FileText className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               <span>Preparar DTS de Banca no Gerador</span>
             </button>
             <button
               type="button"
               onClick={handlePrepararAtaFinal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
             >
               <ArrowRightLeft className="w-3.5 h-3.5" />
               <span>Preparar Ata Final no Gerador</span>

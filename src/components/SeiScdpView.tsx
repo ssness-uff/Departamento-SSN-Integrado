@@ -37,7 +37,9 @@ import {
   parseBlocoSeiImport,
 } from '../domain/legacyModules';
 import { executeElementPrint } from '../utils/printSheet';
+import { useUrlTab } from '../hooks/useUrlTab';
 import { DocenteSelectField } from './shared/EntityPickers';
+import { EmptyState } from './shared/EmptyState';
 
 interface SeiScdpViewProps {
   state: UnifiedOperationsState;
@@ -48,6 +50,7 @@ interface SeiScdpViewProps {
   onGoogleSignIn?: () => void;
   onPullFromSheets?: () => void;
   onRequestPushSei?: () => void;
+  onRequestPushScdp?: () => void;
   onAdvanceSei: (
     processoId: number,
     field: 'vistoSSN' | 'cienciaChefia' | 'cienciaInteressado' | 'encaminhado'
@@ -76,11 +79,15 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
   onGoogleSignIn,
   onPullFromSheets,
   onRequestPushSei,
+  onRequestPushScdp,
   onAdvanceSei,
   onCommitState,
   onNotify,
 }) => {
-  const [tab, setTab] = useState<'sei' | 'scdp' | 'afastamentos'>('sei');
+  const [tab, setTab] = useUrlTab<'sei' | 'scdp' | 'afastamentos'>(
+    ['sei', 'scdp', 'afastamentos'],
+    'sei'
+  );
 
   // SEI states
   const [seiSubView, setSeiSubView] = useState<SeiSubView>('ativos');
@@ -555,7 +562,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
               onClick={() => setTab(t.id as typeof tab)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer transition-colors whitespace-nowrap ${
                 tab === t.id
-                  ? 'bg-[#245A1F] text-white'
+                  ? 'bg-[var(--brand)] text-white'
                   : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
               }`}
             >
@@ -569,7 +576,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
             <button
               type="button"
               onClick={onGoogleSignIn}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
             >
               <ArrowDownToLine className="w-3.5 h-3.5" />
               <span>Conectar &amp; Ler SEI</span>
@@ -581,20 +588,30 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                   type="button"
                   onClick={onPullFromSheets}
                   disabled={isSyncingSheets}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-60 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-spin' : ''}`} />
                   <span>{isSyncingSheets ? 'Recebendo...' : 'Receber SEI/SCDP'}</span>
                 </button>
               )}
-              {onRequestPushSei && (
+              {tab === 'sei' && onRequestPushSei && (
                 <button
                   type="button"
                   onClick={onRequestPushSei}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>Salvar SEI no Sheets</span>
+                </button>
+              )}
+              {tab === 'scdp' && onRequestPushScdp && (
+                <button
+                  type="button"
+                  onClick={onRequestPushScdp}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>Salvar SCDP no Sheets</span>
                 </button>
               )}
             </>
@@ -639,13 +656,13 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
             </div>
             <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5">
               <div className="text-[11px] text-[var(--ink-2)]">Urgentes / Sem Ciência</div>
-              <div className="font-serif-editorial text-xl font-semibold text-[#B45309] dark:text-[#F4CB56] tabular-nums">
+              <div className="font-serif-editorial text-xl font-semibold text-[#B45309] dark:text-[var(--gold-ink)] tabular-nums">
                 {seiKpis.urgentes}
               </div>
             </div>
             <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5">
               <div className="text-[11px] text-[var(--ink-2)]">Prontos p/ Encaminhar</div>
-              <div className="font-serif-editorial text-xl font-semibold text-[#245A1F] dark:text-[#A9C78B] tabular-nums">
+              <div className="font-serif-editorial text-xl font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)] tabular-nums">
                 {seiKpis.prontos}
               </div>
             </div>
@@ -678,7 +695,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                     }}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
                       seiSubView === sv.id
-                        ? 'bg-[#245A1F] text-white'
+                        ? 'bg-[var(--brand)] text-white'
                         : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
                     }`}
                   >
@@ -691,7 +708,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowNewSeiModal(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Novo SEI</span>
@@ -715,7 +732,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowRascunhoModal(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[#D4A017] text-[#111D13] hover:bg-[#BE8E12] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
                 >
                   <ClipboardCheck className="w-3.5 h-3.5" />
                   <span>Rascunho Semanal</span>
@@ -750,7 +767,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
 
             {/* Bulk Selection Bar */}
             {selectedSeiIds.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D4A017]/50 bg-[var(--gold-soft)] px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--gold)]/50 bg-[var(--gold-soft)] px-3 py-2 text-xs">
                 <span className="font-semibold text-[var(--ink-0)] tabular-nums">
                   {selectedSeiIds.length} processo(s) selecionado(s)
                 </span>
@@ -759,7 +776,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleBulkAction('desarquivar')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#245A1F] text-white font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--brand)] text-white font-semibold cursor-pointer"
                     >
                       <ArchiveRestore className="w-3.5 h-3.5" />
                       <span>Desarquivar / Reativar</span>
@@ -788,21 +805,21 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleBulkAction('vistoSSN')}
-                        className="px-2.5 py-1 rounded-md bg-[#245A1F] text-white font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-md bg-[var(--brand)] text-white font-semibold cursor-pointer"
                       >
                         Visto SSN
                       </button>
                       <button
                         type="button"
                         onClick={() => handleBulkAction('cienciaChefia')}
-                        className="px-2.5 py-1 rounded-md bg-[#245A1F] text-white font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-md bg-[var(--brand)] text-white font-semibold cursor-pointer"
                       >
                         Ciência Chefia
                       </button>
                       <button
                         type="button"
                         onClick={() => handleBulkAction('encaminhar')}
-                        className="px-2.5 py-1 rounded-md bg-[#D4A017] text-[#111D13] font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-md bg-[var(--gold)] text-[#111D13] font-semibold cursor-pointer"
                       >
                         Encaminhar Lote
                       </button>
@@ -895,7 +912,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                           <td className="py-3 pr-3">
                             <div className="font-semibold text-[var(--ink-0)]">{proc.interessado}</div>
                             <div className="text-[11px] text-[var(--ink-2)]">{proc.assunto}</div>
-                            <div className="text-[11px] text-[#245A1F] dark:text-[#A9C78B] font-medium">
+                            <div className="text-[11px] text-[var(--accent-text)] dark:text-[var(--accent-text)] font-medium">
                               {proc.situacao}
                             </div>
                           </td>
@@ -953,7 +970,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                                 onClick={() => onAdvanceSei(proc.id, 'vistoSSN')}
                                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${
                                   proc.vistoSSN
-                                    ? 'bg-[#245A1F] text-white border-[#245A1F]'
+                                    ? 'bg-[var(--brand)] text-white border-[var(--brand)]'
                                     : 'bg-[var(--paper-0)] text-[var(--ink-2)] border-[var(--hairline)]'
                                 }`}
                               >
@@ -965,7 +982,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                                 onClick={() => onAdvanceSei(proc.id, 'cienciaChefia')}
                                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${
                                   proc.cienciaChefia
-                                    ? 'bg-[#245A1F] text-white border-[#245A1F]'
+                                    ? 'bg-[var(--brand)] text-white border-[var(--brand)]'
                                     : 'bg-[var(--paper-0)] text-[var(--ink-2)] border-[var(--hairline)]'
                                 }`}
                               >
@@ -977,7 +994,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                                 onClick={() => onAdvanceSei(proc.id, 'cienciaInteressado')}
                                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${
                                   proc.cienciaInteressado
-                                    ? 'bg-[#3F7A2E] text-white border-[#3F7A2E]'
+                                    ? 'bg-[var(--brand)] text-white border-[var(--brand)]'
                                     : 'bg-[var(--paper-0)] text-[var(--ink-2)] border-[var(--hairline)]'
                                 }`}
                               >
@@ -987,7 +1004,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onAdvanceSei(proc.id, 'encaminhado')}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[#D4A017] hover:text-[#111D13] text-[11px] font-semibold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--gold)] hover:text-[#111D13] text-[11px] font-semibold cursor-pointer"
                               >
                                 <ArrowRightCircle className="w-3 h-3" />
                                 Encaminhar
@@ -1013,8 +1030,12 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                     })}
                     {seiAtivos.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="py-6 text-center text-xs text-[var(--ink-2)]">
-                          Nenhum processo SEI ativo corresponde aos filtros aplicados.
+                        <td colSpan={6} className="py-4">
+                          <EmptyState
+                            compact
+                            title="Nenhum processo SEI ativo encontrado"
+                            description="Ajuste a busca ou o filtro de pendência para visualizar outros registros."
+                          />
                         </td>
                       </tr>
                     )}
@@ -1148,7 +1169,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                                   'Processo desarquivado e reativado'
                                 )
                               }
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#245A1F] text-white text-xs font-semibold hover:bg-[#0F2E12] cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--brand)] text-white text-xs font-semibold hover:bg-[var(--brand-2)] cursor-pointer"
                             >
                               <ArchiveRestore className="w-3 h-3" />
                               <span>Desarquivar / Reativar</span>
@@ -1159,8 +1180,12 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                     })}
                     {seiArquivados.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="py-6 text-center text-xs text-[var(--ink-2)]">
-                          Nenhum processo SEI arquivado. Use o botão Arquivar ou a comparação com a Caixa SEI para mover processos concluídos ou ausentes.
+                        <td colSpan={5} className="py-4">
+                          <EmptyState
+                            compact
+                            title="Nenhum processo SEI arquivado"
+                            description="Use o botão Arquivar ou a comparação com a Caixa SEI para mover processos concluídos."
+                          />
                         </td>
                       </tr>
                     )}
@@ -1179,7 +1204,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-xs text-[var(--ink-0)]">{interessado}</span>
-                      <span className="text-[11px] font-semibold text-[#245A1F] dark:text-[#A9C78B] tabular-nums">
+                      <span className="text-[11px] font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)] tabular-nums">
                         {list.length} processo(s)
                       </span>
                     </div>
@@ -1217,7 +1242,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                       <div key={b.label} className="flex flex-col items-center gap-1">
                         <span className="text-[11px] font-semibold tabular-nums">{b.count}</span>
                         <div
-                          className="w-6 rounded-t bg-[#3F7A2E]"
+                          className="w-6 rounded-t bg-[var(--brand)]"
                           style={{ height: `${h}px` }}
                           title={`${b.label}: ${b.count}`}
                         />
@@ -1297,7 +1322,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                       onClick={() => setScdpFilter(f.id as typeof scdpFilter)}
                       className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
                         scdpFilter === f.id
-                          ? 'bg-[#245A1F] text-white'
+                          ? 'bg-[var(--brand)] text-white'
                           : 'text-[var(--ink-2)]'
                       }`}
                     >
@@ -1309,7 +1334,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                 <button
                   type="button"
                   onClick={() => openScdpModal('create')}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Novo SCDP</span>
@@ -1360,8 +1385,8 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                               countdown.nivel === 'critico'
                                 ? 'text-[#B91C1C] dark:text-[#FCA5A5]'
                                 : countdown.nivel === 'atencao'
-                                ? 'text-[#B45309] dark:text-[#F4CB56]'
-                                : 'text-[#245A1F] dark:text-[#A9C78B]'
+                                ? 'text-[#B45309] dark:text-[var(--gold-ink)]'
+                                : 'text-[var(--accent-text)] dark:text-[var(--accent-text)]'
                             }`}
                           >
                             {countdown.label}
@@ -1468,7 +1493,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                       {a.inicio} → {a.termino}
                     </td>
                     <td className="py-2.5 pr-3">{a.instituicao}</td>
-                    <td className="py-2.5 font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                    <td className="py-2.5 font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                       {a.status}
                     </td>
                   </tr>
@@ -1485,7 +1510,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
           <div className="w-full max-w-xl rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4 shadow-xl">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-mono-code text-xs font-semibold text-[#245A1F] dark:text-[#A9C78B]">
+                <div className="font-mono-code text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   SEI {detailProc.numero}
                 </div>
                 <h4 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
@@ -1633,7 +1658,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white cursor-pointer"
+                className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white cursor-pointer"
               >
                 Salvar Processo
               </button>
@@ -1675,7 +1700,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                   <div key={i} className="flex items-center justify-between gap-2">
                     <span className="font-mono-code">{r.numero}</span>
                     <span className="truncate flex-1">{r.assunto} · {r.interessado}</span>
-                    <span className={r.jaExiste ? 'text-[#B45309]' : 'text-[#245A1F] font-semibold'}>
+                    <span className={r.jaExiste ? 'text-[#B45309]' : 'text-[var(--accent-text)] font-semibold'}>
                       {r.jaExiste ? 'Já cadastrado' : 'Novo'}
                     </span>
                   </div>
@@ -1694,7 +1719,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                 type="button"
                 disabled={lotePreview.filter((r) => !r.jaExiste).length === 0}
                 onClick={handleConfirmLoteImport}
-                className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white disabled:opacity-50 cursor-pointer"
+                className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white disabled:opacity-50 cursor-pointer"
               >
                 Importar ({lotePreview.filter((r) => !r.jaExiste).length})
               </button>
@@ -1766,7 +1791,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                 )}
               </div>
               <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3">
-                <div className="font-semibold text-[#245A1F] mb-1">
+                <div className="font-semibold text-[var(--accent-text)] mb-1">
                   Em Ambos ({caixaDiff.emAmbos.length})
                 </div>
                 <div className="max-h-32 overflow-y-auto font-mono-code space-y-0.5 text-[11px]">
@@ -1811,7 +1836,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                     onNotify?.('Selecione o texto para copiar.');
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>Copiar Rascunho</span>
@@ -1995,7 +2020,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white cursor-pointer"
+                className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white cursor-pointer"
               >
                 Salvar SCDP
               </button>

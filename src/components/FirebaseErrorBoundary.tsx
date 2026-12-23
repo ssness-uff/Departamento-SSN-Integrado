@@ -69,7 +69,7 @@ export class FirebaseErrorBoundary extends React.Component<
               href={this.state.quotaUpgradeUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-block text-xs font-semibold text-[#245A1F] underline"
+              className="inline-block text-xs font-semibold text-[var(--accent-text)] underline"
             >
               Abrir console do Firestore para detalhes de cota
             </a>
@@ -78,7 +78,7 @@ export class FirebaseErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-4 py-2 text-xs font-semibold cursor-pointer"
             >
               <RotateCw className="w-3.5 h-3.5" />
               <span>Recarregar Aplicação</span>

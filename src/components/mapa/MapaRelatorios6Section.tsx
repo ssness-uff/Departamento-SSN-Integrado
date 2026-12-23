@@ -84,7 +84,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-[#0F2E12] text-white p-4 sm:px-5 border-b-2 border-[#D4A017] flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl bg-[var(--brand-2)] text-white p-4 sm:px-5 border-b-2 border-[var(--gold)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-serif-editorial text-lg font-semibold flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-[#D4A017]" />
@@ -113,7 +113,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
           <button
             type="button"
             onClick={() => onPrintRelatorio('all')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--gold)] hover:opacity-90 text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Imprimir todos</span>
@@ -136,7 +136,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
             onClick={() => setActiveReport(rt.id)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
               activeReport === rt.id
-                ? 'bg-[#245A1F] text-white'
+                ? 'bg-[var(--brand)] text-white'
                 : 'text-[var(--ink-2)] hover:text-[var(--ink-0)] hover:bg-[var(--paper-0)]'
             }`}
           >
@@ -169,7 +169,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
               <tbody className="divide-y divide-[var(--hairline)]">
                 {alocacao.grupos.map((g, i) => (
                   <tr key={`${g.codigo}-${g.turno}-${i}`} className="hover:bg-[var(--paper-0)]/60">
-                    <td className="py-2 px-4 font-mono-code font-semibold text-[#245A1F]">
+                    <td className="py-2 px-4 font-mono-code font-semibold text-[var(--accent-text)]">
                       {g.codigo}
                     </td>
                     <td className="py-2 px-4 font-medium">{g.disciplina}</td>
@@ -179,7 +179,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
                       <span
                         className={`rounded px-2 py-0.5 font-semibold ${
                           g.codigo !== 'DISPENSADO' && g.docentes.length > 1
-                            ? 'bg-[#F7ECC8] text-[#111D13]'
+                            ? 'bg-[var(--gold-soft)] text-[#111D13]'
                             : 'bg-[var(--paper-0)] text-[var(--ink-1)]'
                         }`}
                       >
@@ -249,7 +249,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
                 onClick={() => setCoberturaFilter(k)}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
                   coberturaFilter === k
-                    ? 'border-[#245A1F] bg-[#EBF0E8] text-[#245A1F]'
+                    ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--accent-text)]'
                     : 'border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-2)]'
                 }`}
               >
@@ -279,8 +279,8 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
                           it.statusKey === 'sem'
                             ? 'bg-red-100 text-red-800'
                             : it.statusKey === 'multiplo'
-                            ? 'bg-[#F7ECC8] text-[#111D13]'
-                            : 'bg-[#EBF0E8] text-[#245A1F]'
+                            ? 'bg-[var(--gold-soft)] text-[#111D13]'
+                            : 'bg-[var(--brand-soft)] text-[var(--accent-text)]'
                         }`}
                       >
                         {it.statusLbl}
@@ -324,7 +324,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
                   onClick={() => setOrientacaoFilter(k)}
                   className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
                     orientacaoFilter === k
-                      ? 'border-[#245A1F] bg-[#EBF0E8] text-[#245A1F]'
+                      ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--accent-text)]'
                       : 'border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-2)]'
                   }`}
                 >
@@ -336,7 +336,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
               <button
                 type="button"
                 onClick={() => onPrintRelatorio('orientacao', 'com_vagas')}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#245A1F] bg-[#EBF0E8] hover:bg-[#DCE9DC] text-[#245A1F] px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--brand)] bg-[var(--brand-soft)] hover:bg-[#DCE9DC] text-[var(--accent-text)] px-2.5 py-1 text-xs font-semibold cursor-pointer"
               >
                 <Printer className="w-3 h-3" />
                 <span>3a. Imprimir Disponíveis para Orientação</span>
@@ -344,7 +344,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
               <button
                 type="button"
                 onClick={() => onPrintRelatorio('orientacao', 'sem_vagas')}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#D4A017] bg-[#FBF4DB] hover:bg-[#F4E4AD] text-[#111D13] px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--gold)] bg-[var(--gold-soft)] hover:bg-[#F4E4AD] text-[#111D13] px-2.5 py-1 text-xs font-semibold cursor-pointer"
               >
                 <Printer className="w-3 h-3" />
                 <span>3b. Imprimir Indisponíveis &amp; Justificativas</span>
@@ -359,7 +359,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
           >
             {orientacaoFilter !== 'sem_vagas' && (
               <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">
-                <div className="px-4 py-2.5 bg-[#EBF0E8] text-[#245A1F] text-xs font-semibold">
+                <div className="px-4 py-2.5 bg-[var(--brand-soft)] text-[var(--accent-text)] text-xs font-semibold">
                   Docentes com Vagas para Orientação ({orientacao.comV.length})
                 </div>
                 <table className="w-full border-collapse text-left text-xs tabular-nums">
@@ -377,7 +377,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
                       return (
                         <tr key={item.docente}>
                           <td className="py-2 px-3 font-semibold">{item.docente}</td>
-                          <td className="py-2 px-3 font-bold text-[#245A1F]">{item.vagas}</td>
+                          <td className="py-2 px-3 font-bold text-[var(--accent-text)]">{item.vagas}</td>
                           <td className="py-2 px-3 whitespace-nowrap">
                             {rawRow ? `${rawRow.orientandosGraduacao}G · ${rawRow.orientandosPos}P` : '—'}
                           </td>
@@ -392,7 +392,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
 
             {orientacaoFilter !== 'com_vagas' && (
               <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">
-                <div className="px-4 py-2.5 bg-[#F7ECC8] text-[#111D13] text-xs font-semibold">
+                <div className="px-4 py-2.5 bg-[var(--gold-soft)] text-[#111D13] text-xs font-semibold">
                   Sem Vagas &amp; Justificativas ({orientacao.indisp.length})
                 </div>
                 <table className="w-full border-collapse text-left text-xs">
@@ -432,7 +432,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
                     key={`tpd-${item.docente}`}
                     className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 flex flex-wrap items-baseline gap-x-2"
                   >
-                    <strong className="text-[#173D2B] dark:text-[#A9C78B]">
+                    <strong className="text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                       {item.docente} ({item.vagas} vaga{Number(item.vagas) === 1 ? '' : 's'}):
                     </strong>
                     <span className="text-[var(--ink-1)]">{item.temasLine}</span>
@@ -469,7 +469,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
                   onClick={() => setDossieFilter(k)}
                   className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
                     dossieFilter === k
-                      ? 'border-[#245A1F] bg-[#EBF0E8] text-[#245A1F]'
+                      ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--accent-text)]'
                       : 'border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-2)]'
                   }`}
                 >
@@ -481,7 +481,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
               <button
                 type="button"
                 onClick={() => onPrintRelatorio('dossie', undefined, 'pesquisa')}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#245A1F] bg-[#EBF0E8] hover:bg-[#DCE9DC] text-[#245A1F] px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--brand)] bg-[var(--brand-soft)] hover:bg-[#DCE9DC] text-[var(--accent-text)] px-2.5 py-1 text-xs font-semibold cursor-pointer"
               >
                 <Printer className="w-3 h-3" />
                 <span>4a. Imprimir Dossiê de Pesquisa</span>
@@ -489,7 +489,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
               <button
                 type="button"
                 onClick={() => onPrintRelatorio('dossie', undefined, 'extensao')}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#D4A017] bg-[#FBF4DB] hover:bg-[#F4E4AD] text-[#111D13] px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--gold)] bg-[var(--gold-soft)] hover:bg-[#F4E4AD] text-[#111D13] px-2.5 py-1 text-xs font-semibold cursor-pointer"
               >
                 <Printer className="w-3 h-3" />
                 <span>4b. Imprimir Dossiê de Extensão</span>
@@ -499,7 +499,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
 
           {dossieFilter !== 'extensao' && (
             <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-x-auto">
-              <div className="px-4 py-2.5 bg-[#0F2E12] text-white text-xs font-semibold">
+              <div className="px-4 py-2.5 bg-[var(--brand-2)] text-white text-xs font-semibold">
                 4a. Pesquisa — Grupo / Núcleo (1º) acima de Projeto Isolado (2º) · Ordem Alfabética (A–Z)
               </div>
               <table className="w-full border-collapse text-left text-xs min-w-[820px]">
@@ -520,7 +520,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
                           className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
                             p.modalidade === 'Projeto Isolado'
                               ? 'bg-slate-100 text-slate-700'
-                              : 'bg-[#EBF0E8] text-[#245A1F]'
+                              : 'bg-[var(--brand-soft)] text-[var(--accent-text)]'
                           }`}
                         >
                           {p.modalidade || 'Grupo / Núcleo'}
@@ -541,7 +541,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
 
           {dossieFilter !== 'pesquisa' && (
             <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-x-auto">
-              <div className="px-4 py-2.5 bg-[#245A1F] text-white text-xs font-semibold">
+              <div className="px-4 py-2.5 bg-[var(--brand)] text-white text-xs font-semibold">
                 4b. Extensão — Docentes em Ordem Alfabética (A–Z) · Programa → Projeto → Curso
               </div>
               <table className="w-full border-collapse text-left text-xs min-w-[760px]">
@@ -557,7 +557,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
                   {dossie.extensoes.map((e) => (
                     <tr key={e.id}>
                       <td className="py-2 px-3 font-semibold">{e.coordenacao.join(', ')}</td>
-                      <td className="py-2 px-3 font-semibold text-[#245A1F]">{e.tipo}</td>
+                      <td className="py-2 px-3 font-semibold text-[var(--accent-text)]">{e.tipo}</td>
                       <td className="py-2 px-3 font-semibold">{e.tituloAcao}</td>
                       <td className="py-2 px-3">
                         {e.periodoAcao} · {e.possuiBolsistas === 'Sim' ? e.tipoBolsa || 'Com bolsa' : 'Sem bolsa'}
@@ -620,7 +620,7 @@ export const MapaRelatorios6Section: React.FC<MapaRelatorios6SectionProps> = ({
                         <span
                           className={`rounded px-2 py-0.5 font-semibold ${
                             l.cls === 'ok'
-                              ? 'bg-[#EBF0E8] text-[#245A1F]'
+                              ? 'bg-[var(--brand-soft)] text-[var(--accent-text)]'
                               : l.cls === 'warn'
                               ? 'bg-red-100 text-red-800'
                               : 'bg-[var(--paper-0)] text-[var(--ink-2)]'
@@ -683,9 +683,9 @@ const MetricBox: React.FC<{
 }> = ({ label, value, tone = 'default' }) => {
   const color =
     tone === 'green'
-      ? 'text-[#245A1F]'
+      ? 'text-[var(--accent-text)]'
       : tone === 'gold'
-      ? 'text-[#9A6E00]'
+      ? 'text-[var(--gold-ink)]'
       : tone === 'danger'
       ? 'text-red-700'
       : 'text-[var(--ink-0)]';
