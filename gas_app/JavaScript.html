@@ -889,9 +889,9 @@
     emailInstitucional: 'ssn.ess@id.uff.br',
     endereco: 'Rua Professor Marcos Waldemar de Freitas Reis, s/nº, Campus do Gragoatá, Bloco E, Sala 516 — São Domingos, Niterói/RJ — CEP 24210-201',
     telefone: '(21) 2629-2800',
-    rodapeInstitucional: 'Departamento de Serviço Social de Niterói — SSN/ESS/UFF',
+    rodape: 'Departamento de Serviço Social de Niterói — SSN/ESS/UFF',
     classificacaoPadrao: 'Público',
-    seiPrefixoPadrao: '23069.'
+    prefixoSei: '23069.'
   };
 
   const FALLBACK_SISTEMAS_UFF_10 = [
@@ -909,7 +909,10 @@
 
   function getGedocParams() {
     const saved = (APP.state && APP.state.gedocParams) || (APP.session && APP.session.gedocParams) || {};
-    return Object.assign({}, DEFAULT_GEDOC_PARAMS_CLIENT, saved);
+    const merged = Object.assign({}, DEFAULT_GEDOC_PARAMS_CLIENT, saved);
+    if (!saved.rodape && saved.rodapeInstitucional) merged.rodape = saved.rodapeInstitucional;
+    if (!saved.prefixoSei && saved.seiPrefixoPadrao) merged.prefixoSei = saved.seiPrefixoPadrao;
+    return merged;
   }
 
   function getFormExternalUrl() {
@@ -4948,26 +4951,158 @@
     );
   }
 
-  function openConcursoPrintModal() {
+  function buildConcursoSectionA4Html(cert, sec) {
+    if (!cert) return { title: 'Concurso', subtitle: '', body: '' };
+    const section = (!sec || sec === 'painel') ? 'dashboard' : sec;
+    const baseSub = (cert.unidade || 'SSN/ESS/UFF') + ' · Edital ' + (cert.edital || '—') + ' · Processo SEI ' + (cert.processoSei || '—');
+    const fasesEnriched = (cert.fases || []).map(getEnrichedFase);
+    const phaseMatch = fasesEnriched.find(function (f) { return f.id === section; });
+
+    if (section === 'dashboard') {
+      const bancaList = Array.isArray(cert.bancaEmails) ? cert.bancaEmails : [];
+      return {
+        title: 'Painel & Parâmetros · ' + (cert.edital || ''),
+        subtitle: baseSub,
+        body:
+          '<table><thead><tr><th>Parâmetro</th><th>Valor</th></tr></thead><tbody>' +
+            '<tr><td class="dn">Área de Conhecimento</td><td>' + escHtml(cert.area || '—') + '</td></tr>' +
+            '<tr><td class="dn">Modalidade / Vagas</td><td>' + (cert.modalidade === 'substituto' ? 'Seleção Simplificada — Substituto (3 membros)' : 'Concurso Público — Efetivo (5 membros)') + ' · ' + Number(cert.vagas || 1) + ' vaga(s)</td></tr>' +
+            '<tr><td class="dn">Período / Janela da Banca</td><td>' + escHtml(cert.datasPeriodo || '—') + ' (' + escHtml(cert.dataInicio || '—') + ' a ' + escHtml(cert.dataFim || '—') + ')</td></tr>' +
+            '<tr><td class="dn">Local / Salas</td><td>' + escHtml((cert.localGeral || '') + ' · Escrita: ' + (cert.salaEscrita || '') + ' · Didática: ' + (cert.salaDidatica || '') + ' · Banca: ' + (cert.salaBanca || '')) + '</td></tr>' +
+            '<tr><td class="dn">Pesos das Etapas</td><td>PE: ' + Number(cert.pesoPe || 4) + ' · DI: ' + Number(cert.pesoDi || 3) + ' · TI: ' + Number(cert.pesoTi || 3) + '</td></tr>' +
+            '<tr><td class="dn">Barema (G1–G4)</td><td>G1: ' + Number(cert.pesoTiG1 !== undefined ? cert.pesoTiG1 : 4) + ' · G2: ' + Number(cert.pesoTiG2 !== undefined ? cert.pesoTiG2 : 3) + ' · G3: ' + Number(cert.pesoTiG3 !== undefined ? cert.pesoTiG3 : 2) + ' · G4: ' + Number(cert.pesoTiG4 !== undefined ? cert.pesoTiG4 : 1) + '</td></tr>' +
+            '<tr><td class="dn">Contatos Oficiais</td><td>SSN: ' + escHtml(cert.emailSsn || 'ssn.ess@id.uff.br') + ' · DGLD/CPD: ' + escHtml(cert.emailCpd || '—') + '</td></tr>' +
+            '<tr><td class="dn">E-mails da Banca (' + bancaList.length + ')</td><td>' + (bancaList.length ? escHtml(bancaList.join(', ')) : 'Não informados') + '</td></tr>' +
+          '</tbody></table>'
+      };
+    }
+
+    if (section === 'papeis') {
+      return {
+        title: 'Matriz de Papéis & Atribuições · ' + (cert.edital || ''),
+        subtitle: baseSub,
+        body:
+          '<table><thead><tr><th>Papel</th><th>Atribuições Normativas Principais</th></tr></thead><tbody>' +
+            '<tr><td class="dn">Chefia SSN</td><td>Portarias/DTS de designação da banca, abertura SEI, conferência PASUFF, impedimentos e despacho à DGLD/PROGEPE.</td></tr>' +
+            '<tr><td class="dn">Secretaria</td><td>Logística Dia 0, operação CPD, digitalização PDF p/ SEI e Drive, vistas de prova e Caixa-Arquivo.</td></tr>' +
+            '<tr><td class="dn">Fiscal de Prova</td><td>Controle de horários/acessos, identificação de candidatos, apoio à desidentificação e Ficha de Ocorrências.</td></tr>' +
+            '<tr><td class="dn">Banca Examinadora</td><td>' + (cert.modalidade === 'substituto' ? '3 membros' : '5 membros') + ' — elaboração de questões, correção cega, Barema, Didática e julgamento de recursos.</td></tr>' +
+          '</tbody></table>'
+      };
+    }
+
+    if (phaseMatch) {
+      const done = (phaseMatch.itens || []).filter(function (i) { return i.concluido || phaseMatch.waived; }).length;
+      return {
+        title: interpolateCertameText(phaseMatch.titulo, cert) + ' · ' + (cert.edital || ''),
+        subtitle: baseSub + ' · Progresso da etapa: ' + done + '/' + (phaseMatch.itens || []).length,
+        body:
+          (phaseMatch.explainer ? '<div class="rel-sum"><strong>Objetivo:</strong> ' + escHtml(interpolateCertameText(phaseMatch.explainer.objetivo, cert)) + '</div>' : '') +
+          '<table><thead><tr><th style="width:36px">OK</th><th>Item / Verificação</th><th>Responsável</th><th>Prazo</th><th>Observações</th></tr></thead><tbody>' +
+            (phaseMatch.itens || []).map(function (it) {
+              const ok = Boolean(it.concluido || phaseMatch.waived);
+              return '<tr><td style="text-align:center">' + (ok ? '☑' : '☐') + '</td><td>' + escHtml(interpolateCertameText(it.titulo, cert)) + '</td><td>' + escHtml(it.papel || '—') + '</td><td>' + escHtml(it.prazo || '—') + '</td><td>' + escHtml(it.obs || '—') + '</td></tr>';
+            }).join('') +
+          '</tbody></table>'
+      };
+    }
+
+    if (section === 'cpdsei') {
+      return {
+        title: 'Rotinas CPD & Instrução SEI · ' + (cert.edital || ''),
+        subtitle: baseSub,
+        body:
+          '<table><thead><tr><th>Sistema</th><th>Etapa / Ação</th><th>Procedimento</th><th>Responsável</th></tr></thead><tbody>' +
+            '<tr><td class="dn">CPD</td><td>Inscrições &amp; Deferimento</td><td>Conferir pagamentos/isenções no PASUFF e homologar inscritos.</td><td>Chefia</td></tr>' +
+            '<tr><td class="dn">CPD</td><td>Lançamento de Notas</td><td>Digitar PE, DI e Títulos gerando o Mapa Final.</td><td>Secretaria</td></tr>' +
+            '<tr><td class="dn">SEI</td><td>Abertura e Estrutura</td><td>Autuar ' + escHtml(cert.processoSei || '—') + ' anexando Edital e portarias.</td><td>Chefia</td></tr>' +
+            '<tr><td class="dn">SEI</td><td>Cronologia e Despacho</td><td>Anexar atas, portarias e mapas em ordem e despachar à DGLD.</td><td>Chefia</td></tr>' +
+          '</tbody></table>'
+      };
+    }
+
+    if (section === 'documentos') {
+      const checkMap = cert.documentosChecklist || {};
+      return {
+        title: 'Matriz de Documentos (27 peças) · ' + (cert.edital || ''),
+        subtitle: baseSub,
+        body:
+          '<table><thead><tr><th>Documento / Formulário</th>' +
+            CONCURSO_DOC_STAGES.map(function (st) { return '<th style="text-align:center">' + escHtml(st.label) + '</th>'; }).join('') +
+          '</tr></thead><tbody>' +
+            CONCURSO_DOCS_MATRIX_ROWS.map(function (docTitle, idx) {
+              return '<tr><td>' + (idx + 1) + '. ' + escHtml(docTitle) + '</td>' +
+                CONCURSO_DOC_STAGES.map(function (st) {
+                  return '<td style="text-align:center">' + (checkMap['doc_' + idx + '_' + st.key] ? '☑' : '☐') + '</td>';
+                }).join('') + '</tr>';
+            }).join('') +
+          '</tbody></table>'
+      };
+    }
+
+    if (section === 'candidatos') {
+      const rows = (cert.candidatos || []).map(function (c) { return { c: c, r: calcularMediaCandidato(c, cert) }; })
+        .sort(function (a, b) { return (b.r.media !== null ? b.r.media : -1) - (a.r.media !== null ? a.r.media : -1); });
+      return {
+        title: 'Candidatos, Média Ponderada & Barema · ' + (cert.edital || ''),
+        subtitle: baseSub,
+        body:
+          '<table><thead><tr><th>Class.</th><th>Candidato(a)</th><th>Inscrição</th><th>Situação</th><th class="num">PE</th><th class="num">DI</th><th class="num">TI</th><th class="num">Média</th><th>Habilitação</th></tr></thead><tbody>' +
+            (rows.length ? rows.map(function (x, i) {
+              return '<tr><td>' + (i + 1) + 'º</td><td class="dn">' + escHtml(x.c.nome) + '</td><td>' + escHtml(x.c.inscricao || '—') + '</td><td>' + escHtml(x.c.situacao || 'Inscrito') + '</td><td class="num">' + (x.c.nPe !== undefined ? x.c.nPe : '—') + '</td><td class="num">' + (x.c.nDi !== undefined ? x.c.nDi : '—') + '</td><td class="num">' + (x.c.nTi !== undefined ? x.c.nTi : '—') + '</td><td class="num font-semibold">' + (x.r.media !== null ? x.r.media.toFixed(2) : '—') + '</td><td>' + (x.r.media === null ? 'Aguardando' : (x.r.habilitado ? 'Habilitado' : 'Não habilitado')) + '</td></tr>';
+            }).join('') : '<tr><td colspan="9" style="text-align:center">Nenhum candidato inscrito.</td></tr>') +
+          '</tbody></table>'
+      };
+    }
+
+    if (section === 'ocorrencias') {
+      const ocs = cert.ocorrencias || [];
+      return {
+        title: 'Ficha de Ocorrências · ' + (cert.edital || ''),
+        subtitle: baseSub,
+        body: cert.noOccurrences
+          ? '<div class="rel-sum"><strong>Declaração expressa em ata:</strong> Não houve qualquer ocorrência registrada neste certame.</div>'
+          : '<table><thead><tr><th>Data / Hora</th><th>Fase</th><th>Responsável</th><th>Descrição</th></tr></thead><tbody>' +
+              (ocs.length ? ocs.map(function (oc) { return '<tr><td>' + escHtml(oc.dataHora || '—') + '</td><td>' + escHtml(oc.fase || '—') + '</td><td>' + escHtml(oc.responsavel || '—') + '</td><td>' + escHtml(oc.descricao || '—') + '</td></tr>'; }).join('') : '<tr><td colspan="4" style="text-align:center">Nenhuma ocorrência registrada até o momento.</td></tr>') +
+            '</tbody></table>'
+      };
+    }
+
+    return null; // consolidados uses full Dossiê
+  }
+
+  function openConcursoSectionPrintModal(sec) {
     const res = getScopedCertamesAndActive();
     const cert = res.cert;
     if (!cert) return;
-    const html =
-      '<div class="space-y-4 text-xs">' +
-        '<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0F2E12] px-4 py-3 text-white">' +
-          '<div class="text-[11px] text-[#DCE9DC]">Consolidação completa: parâmetros, classificação ponderada, barema e fases do certame</div>' +
-          '<div class="flex flex-wrap items-center gap-2">' +
-            '<button type="button" data-action="conc-print-preset" data-mode="color" class="rounded-lg border border-white/25 bg-white/10 hover:bg-white/20 px-2.5 py-1.5 font-semibold">Colorido</button>' +
-            '<button type="button" data-action="conc-print-preset" data-mode="gray" class="rounded-lg border border-white/25 bg-white/10 hover:bg-white/20 px-2.5 py-1.5 font-semibold">P&amp;B econômico</button>' +
-            '<button type="button" data-action="conc-download-html" class="rounded-lg border border-white/25 bg-white/10 hover:bg-white/20 px-3 py-1.5 font-semibold">Baixar HTML</button>' +
-            '<button type="button" data-action="conc-print-exec" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] font-semibold"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir documento</span></button>' +
+    const targetSec = (!sec || sec === 'painel') ? 'dashboard' : sec;
+    if (targetSec === 'consolidados') {
+      const html =
+        '<div class="space-y-4 text-xs">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0F2E12] px-4 py-3 text-white">' +
+            '<div class="text-[11px] text-[#DCE9DC]">Dossiê Consolidado completo: parâmetros, classificação ponderada, barema e fases do certame</div>' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<button type="button" data-action="conc-print-preset" data-mode="color" class="rounded-lg border border-white/25 bg-white/10 hover:bg-white/20 px-2.5 py-1.5 font-semibold">Colorido</button>' +
+              '<button type="button" data-action="conc-print-preset" data-mode="gray" class="rounded-lg border border-white/25 bg-white/10 hover:bg-white/20 px-2.5 py-1.5 font-semibold">P&amp;B econômico</button>' +
+              '<button type="button" data-action="conc-download-html" class="rounded-lg border border-white/25 bg-white/10 hover:bg-white/20 px-3 py-1.5 font-semibold">Baixar HTML</button>' +
+              '<button type="button" data-action="conc-print-exec" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D4A017] hover:bg-[#BE8E12] text-[#111D13] font-semibold"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir documento</span></button>' +
+            '</div>' +
           '</div>' +
-        '</div>' +
-        '<div class="p-4 bg-[var(--paper-2)] rounded-xl overflow-auto max-h-[70vh]">' +
-          buildConcursosA4SheetHtml(cert) +
-        '</div>' +
-      '</div>';
-    openModal('Pré-visualização A4 · Dossiê ' + cert.edital, html, 'max-w-5xl');
+          '<div class="p-4 bg-[var(--paper-2)] rounded-xl overflow-auto max-h-[70vh]">' +
+            buildConcursosA4SheetHtml(cert) +
+          '</div>' +
+        '</div>';
+      openModal('Pré-visualização A4 · Dossiê Consolidado ' + cert.edital, html, 'max-w-5xl');
+      return;
+    }
+    const built = buildConcursoSectionA4Html(cert, targetSec);
+    if (!built) return openConcursoSectionPrintModal('consolidados');
+    const orient = (targetSec === 'documentos' || targetSec === 'candidatos') ? 'landscape' : 'portrait';
+    openFlexiblePrintModal(built.title, built.subtitle, built.body, orient, true);
+  }
+
+  function openConcursoPrintModal() {
+    openConcursoSectionPrintModal('consolidados');
   }
 
   function renderConcursosTab() {
@@ -5082,8 +5217,8 @@
             '<button type="button" data-action="dossier-certame" data-id="' + escHtml(cert.id) + '" ' + (APP.ui.concDossierBusy ? 'disabled ' : '') + 'class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#245A1F]/40 bg-[#245A1F]/10 hover:bg-[#245A1F]/20 text-[#0F2E12] dark:text-[#A9C78B] font-semibold cursor-pointer">' +
               '<i data-lucide="folder-plus" class="w-3.5 h-3.5"></i><span>' + (APP.ui.concDossierBusy ? 'Gerando…' : 'Pasta Drive + Dossiê Doc') + '</span>' +
             '</button>' +
-            '<button type="button" data-action="conc-print-modal" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold hover:bg-[#0F2E12] cursor-pointer">' +
-              '<i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir A4</span>' +
+            '<button type="button" data-action="conc-print-section" data-sec="' + escHtml(sec) + '" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold hover:bg-[#0F2E12] cursor-pointer">' +
+              '<i data-lucide="printer" class="w-3.5 h-3.5"></i><span>' + (sec === 'consolidados' ? 'Imprimir Dossiê A4' : 'Imprimir aba') + '</span>' +
             '</button>' +
           '</div>' +
         '</div>' +
@@ -5214,9 +5349,12 @@
                 '<div class="text-[11px] text-[var(--ink-2)]">Alterações propagam automaticamente para o manual, textos das fases e checklists</div>' +
               '</div>' +
             '</div>' +
-            '<button type="button" data-action="conc-confirm-params" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ' + (cert.parametersConfirmed ? 'bg-[#245A1F] text-white' : 'bg-[#D4A017] text-[#111D13]') + '">' +
-              '<i data-lucide="shield-check" class="w-3.5 h-3.5"></i><span>' + (cert.parametersConfirmed ? 'Parâmetros Confirmados' : 'Confirmar Parâmetros') + '</span>' +
-            '</button>' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<button type="button" data-action="conc-print-section" data-sec="dashboard" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] text-xs font-semibold cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir aba</span></button>' +
+              '<button type="button" data-action="conc-confirm-params" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ' + (cert.parametersConfirmed ? 'bg-[#245A1F] text-white' : 'bg-[#D4A017] text-[#111D13]') + '">' +
+                '<i data-lucide="shield-check" class="w-3.5 h-3.5"></i><span>' + (cert.parametersConfirmed ? 'Parâmetros Confirmados' : 'Confirmar Parâmetros') + '</span>' +
+              '</button>' +
+            '</div>' +
           '</div>' +
 
           '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">' +
@@ -5241,6 +5379,10 @@
                 '<input type="number" step="0.5" min="1" aria-label="Peso Prova Didática" data-action="conc-param-change" data-field="pesoDi" value="' + Number(cert.pesoDi || 3) + '" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1.5 text-center font-semibold" />' +
                 '<input type="number" step="0.5" min="1" aria-label="Peso Prova de Títulos" data-action="conc-param-change" data-field="pesoTi" value="' + Number(cert.pesoTi || 3) + '" class="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1.5 text-center font-semibold" />' +
               '</div>' +
+            '</div>' +
+            '<div class="sm:col-span-2 lg:col-span-3"><label class="block text-[11px] font-semibold text-[var(--ink-2)] mb-1">E-mails da Banca Examinadora (exatamente 3 para Substituto ou 5 para Efetivo — acesso restrito à janela Início–Término)</label>' +
+              '<textarea rows="2" data-action="conc-param-banca-emails" placeholder="1 e-mail por linha (@id.uff.br ou institucional)..." class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5 font-mono-code">' + escHtml((Array.isArray(cert.bancaEmails) ? cert.bancaEmails : []).join('\n')) + '</textarea>' +
+              '<div class="text-[10px] text-[var(--ink-2)] mt-0.5">Cadastrados: ' + (Array.isArray(cert.bancaEmails) ? cert.bancaEmails.length : 0) + ' membro(s) · Exigido: ' + (cert.modalidade === 'substituto' ? '3' : '5') + ' (acesso automático entre ' + escHtml(cert.dataInicio || 'data início') + ' e ' + escHtml(cert.dataFim || 'data fim') + ').</div>' +
             '</div>' +
           '</div>' +
 
@@ -5278,7 +5420,10 @@
   function renderConcPapeis() {
     return (
       '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4">' +
-        '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Matriz de Papéis e Responsabilidades Normativas</h3><p class="text-xs text-[var(--ink-2)]">Atribuições individuais conforme regramento da UFF</p></div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Matriz de Papéis e Responsabilidades Normativas</h3><p class="text-xs text-[var(--ink-2)]">Atribuições individuais conforme regramento da UFF</p></div>' +
+          '<button type="button" data-action="conc-print-section" data-sec="papeis" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] text-xs font-semibold cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir aba</span></button>' +
+        '</div>' +
         '<div class="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 text-xs space-y-1">' +
           '<div class="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">Manual da Seção · Papéis &amp; Atribuições</div>' +
           '<div class="text-[var(--ink-0)]"><strong>Objetivo:</strong> Delimitar com clareza as competências da Chefia, Secretaria, Fiscais e Banca Examinadora. <strong>Como opera:</strong> Use o filtro de papel no topo para destacar apenas os itens do seu perfil nas etapas e checklists consolidados.</div>' +
@@ -5331,7 +5476,7 @@
           '</div>' +
           '<div class="flex items-center gap-2 shrink-0">' +
             '<span class="text-xs font-semibold tabular-nums px-2.5 py-1 rounded-lg bg-[var(--paper-1)] border border-[var(--hairline)] text-[#245A1F] dark:text-[#A9C78B]">' + doneCount + ' / ' + (activePhase.itens || []).length + ' itens</span>' +
-            '<button type="button" data-action="conc-print-modal" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] hover:bg-[var(--paper-0)] text-xs font-semibold text-[var(--ink-0)] cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir módulo</span></button>' +
+            '<button type="button" data-action="conc-print-section" data-sec="' + escHtml(activePhase.id) + '" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] hover:bg-[var(--paper-0)] text-xs font-semibold text-[var(--ink-0)] cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir aba</span></button>' +
           '</div>' +
         '</div>' +
 
@@ -5384,7 +5529,10 @@
   function renderConcCpdSei(cert) {
     return (
       '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-3 text-xs">' +
-        '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Rotinas do Sistema CPD &amp; Instrução do Processo SEI</h3><p class="text-[var(--ink-2)]">Procedimentos operacionais padronizados por etapa · ' + escHtml(cert.edital) + '</p></div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Rotinas do Sistema CPD &amp; Instrução do Processo SEI</h3><p class="text-[var(--ink-2)]">Procedimentos operacionais padronizados por etapa · ' + escHtml(cert.edital) + '</p></div>' +
+          '<button type="button" data-action="conc-print-section" data-sec="cpdsei" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] text-xs font-semibold cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir aba</span></button>' +
+        '</div>' +
         '<div class="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 space-y-1">' +
           '<div class="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">Manual da Seção · Rotinas CPD &amp; SEI</div>' +
           '<div class="text-[var(--ink-0)]"><strong>Objetivo:</strong> Sincronizar lançamentos no sistema de concursos (CPD/PASUFF) com a cronologia documental do SEI. <strong>Como opera:</strong> Siga a sequência de instrução antes do despacho final à DGLD/PROGEPE para evitar devolução por diligência.</div>' +
@@ -5406,7 +5554,10 @@
     const checkMap = cert.documentosChecklist || {};
     return (
       '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-3 text-xs">' +
-        '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Matriz de Controle e Rastreabilidade Documental</h3><p class="text-[var(--ink-2)]">Acompanhamento do ciclo de vida de cada documento institucional · SEI ' + escHtml(cert.processoSei) + '</p></div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Matriz de Controle e Rastreabilidade Documental</h3><p class="text-[var(--ink-2)]">Acompanhamento do ciclo de vida de cada documento institucional · SEI ' + escHtml(cert.processoSei) + '</p></div>' +
+          '<button type="button" data-action="conc-print-section" data-sec="documentos" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] text-xs font-semibold cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir aba</span></button>' +
+        '</div>' +
         '<div class="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 space-y-1">' +
           '<div class="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">Manual da Seção · Matriz de Documentos (27 peças)</div>' +
           '<div class="text-[var(--ink-0)]"><strong>Objetivo:</strong> Rastrear os 27 formulários e atas oficiais desde a emissão até o arquivamento físico e digital (salvo diretamente no DB10). <strong>Como opera:</strong> Marque cada coluna (Produzido, Conferido, Assinado, Digitalizado, SEI e Caixa-Arquivo) conforme a evolução do certame.</div>' +
@@ -5443,7 +5594,10 @@
     return (
       '<div class="space-y-4">' +
         '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4">' +
-          '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Mapa de Candidatos e Calculadora Média Final</h3><p class="text-xs text-[var(--ink-2)]">Média ponderada — Escrita (' + Number(cert.pesoPe || 4) + ') · Didática (' + Number(cert.pesoDi || 3) + ') · Títulos (' + Number(cert.pesoTi || 3) + ')</p></div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Mapa de Candidatos e Calculadora Média Final</h3><p class="text-xs text-[var(--ink-2)]">Média ponderada — Escrita (' + Number(cert.pesoPe || 4) + ') · Didática (' + Number(cert.pesoDi || 3) + ') · Títulos (' + Number(cert.pesoTi || 3) + ')</p></div>' +
+            '<button type="button" data-action="conc-print-section" data-sec="candidatos" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] text-xs font-semibold cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir aba</span></button>' +
+          '</div>' +
           '<div class="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 text-xs space-y-1">' +
             '<div class="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">Manual da Seção · Candidatos, Média Ponderada &amp; Barema</div>' +
             '<div class="text-[var(--ink-0)]"><strong>Objetivo:</strong> Calcular automaticamente a média ponderada e validar a pontuação dos grupos G1–G4 da Prova de Títulos. <strong>Como opera:</strong> Insira os candidatos e suas notas (0 a 10); a tabela ordena a classificação e destaca habilitação (&ge; 7,0).</div>' +
@@ -5531,7 +5685,10 @@
   function renderConcOcorrencias(cert) {
     return (
       '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4 text-xs">' +
-        '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Ficha e Registro de Ocorrências</h3><p class="text-[var(--ink-2)]">Registro cronológico de incidentes e providências adotadas</p></div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Ficha e Registro de Ocorrências</h3><p class="text-[var(--ink-2)]">Registro cronológico de incidentes e providências adotadas</p></div>' +
+          '<button type="button" data-action="conc-print-section" data-sec="ocorrencias" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] text-xs font-semibold cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir aba</span></button>' +
+        '</div>' +
         '<div class="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 space-y-1">' +
           '<div class="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">Manual da Seção · Ocorrências</div>' +
           '<div class="text-[var(--ink-0)]"><strong>Objetivo:</strong> Formalizar intercorrências presenciais ou atestar a inexistência de incidentes em ata oficial. <strong>Como opera:</strong> Marque a declaração negativa caso o certame transcorra sem incidentes, ou registre cada ocorrência por etapa com horário.</div>' +
@@ -5573,7 +5730,7 @@
       '<div class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-4">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div><h3 class="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">Visão Global de Checklists Consolidados</h3><p class="text-xs text-[var(--ink-2)]">Todas as etapas do certame em uma única leitura (' + stats.concluidos + '/' + stats.totalItens + ' concluídos)</p></div>' +
-          '<button type="button" data-action="conc-print-modal" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#245A1F] text-white text-xs font-semibold cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir Dossiê Consolidado</span></button>' +
+          '<button type="button" data-action="conc-print-section" data-sec="consolidados" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#245A1F] text-white text-xs font-semibold cursor-pointer"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir Dossiê Consolidado</span></button>' +
         '</div>' +
         '<div class="rounded-lg border border-[#3F7A2E]/30 bg-[#EBF0E8]/55 dark:bg-[#193B16]/45 p-3 text-xs space-y-1">' +
           '<div class="text-[10px] font-bold uppercase tracking-wider text-[#245A1F] dark:text-[#A9C78B]">Manual da Seção · Checklists Consolidados</div>' +
@@ -6068,9 +6225,22 @@
     const semSet = new Set((s.ementas || []).map(function (e) { return e.semestre; }).filter(Boolean));
     if (s.semestreAtivo) semSet.add(s.semestreAtivo);
     const semestres = Array.from(semSet).sort().reverse();
-    const sem = APP.ui.ementasSemestre && semSet.has(APP.ui.ementasSemestre) ? APP.ui.ementasSemestre : (APP.ui.ementasSemestre || s.semestreAtivo || semestres[0] || '2026.2');
+    const sem = APP.ui.ementasSemestre && semSet.has(APP.ui.ementasSemestre) ? APP.ui.ementasSemestre : (APP.ui.ementasSemestre || s.semestreAtivo || semestres[0] || '2027.1');
     const stFilter = APP.ui.ementasStatusFilter || 'todos';
     const docFilter = String(APP.filters && APP.filters.docente || '').toLowerCase();
+
+    const cargaMap = {};
+    (computeDocentesCargaGrade(sem) || []).forEach(function (cg) {
+      const k = chaveNormalizada(normalizarDocenteNome(cg.docente && cg.docente.nome || ''));
+      if (!k) return;
+      const turnos = Array.from(new Set((cg.alocacoes || []).map(function (a) { return a.turno === 'Noite' ? 'Noite' : 'Tarde'; })));
+      cargaMap[k] = {
+        chTotal: cg.chTotal,
+        chMax: cg.chMax,
+        turmasGrade: (cg.alocacoes || []).length,
+        turnosGrade: turnos
+      };
+    });
 
     const statsBySem = {};
     semestres.forEach(function (sm) { statsBySem[sm] = { total: 0, enviadas: 0, conformes: 0 }; });
@@ -6103,7 +6273,8 @@
     filtered.forEach(function (e) {
       const lbl = nomeVisivelDocente(normalizarDocenteNome(e.docente || '')) || 'Docente não informado';
       const k = chaveNormalizada(lbl);
-      if (!grpMap[k]) grpMap[k] = { docenteLabel: lbl, turmas: [], itens: [] };
+      const cg = cargaMap[k] || { chTotal: 0, chMax: 12, turmasGrade: 0, turnosGrade: [] };
+      if (!grpMap[k]) grpMap[k] = { docenteLabel: lbl, turmas: [], itens: [], chSemanal: cg.chTotal, chMax: cg.chMax, turmasGrade: cg.turmasGrade, turnosGrade: cg.turnosGrade };
       const tm = String(e.turma || '').trim();
       if (tm && grpMap[k].turmas.indexOf(tm) === -1) grpMap[k].turmas.push(tm);
       grpMap[k].itens.push(e);
@@ -6117,12 +6288,72 @@
     return { semestres: semestres, sem: sem, statsBySem: statsBySem, filtered: filtered, agrupadas: agrupadas };
   }
 
-  function getFuncionalFiltered() {
+  function getFuncionalBaseEfetivos() {
     const s = APP.state || {};
+    const sem = s.semestreAtivo || '2027.1';
+    const substitutoKeys = new Set();
+    const efetivoMap = {};
+    (getVisibleDocentes() || []).forEach(function (d) {
+      if (d.ativo === false) return;
+      const canon = normalizarDocenteNome(d.nome);
+      const k = chaveNormalizada(canon);
+      if (!k) return;
+      if (d.vinculo === 'substituto') {
+        substitutoKeys.add(k);
+      } else {
+        efetivoMap[k] = { nome: canon, nivel: d.nivel || '' };
+      }
+    });
+
+    const formNivelByKey = {};
+    (getDeduplicatedRespostas(sem) || []).forEach(function (r) {
+      const rk = chaveNormalizada(normalizarDocenteNome(r.docenteNome || ''));
+      const nv = String(r.nivel || r.nivelCarreira || '').trim();
+      if (rk && nv) formNivelByKey[rk] = nv;
+    });
+
+    const byKey = {};
+    (s.funcional || []).forEach(function (f) {
+      const canon = normalizarDocenteNome(f.nome || '');
+      const k = chaveNormalizada(canon);
+      if (!k || substitutoKeys.has(k)) return;
+      byKey[k] = Object.assign({}, f, { nome: canon });
+    });
+
+    Object.keys(efetivoMap).forEach(function (k) {
+      if (!byKey[k]) {
+        const niv = efetivoMap[k].nivel || 'ADJUNTO I - B1';
+        byKey[k] = {
+          id: 'FN-AUTO-' + k.replace(/[^a-z0-9]/g, '').slice(0, 14),
+          nome: efetivoMap[k].nome,
+          nivelAtual: niv,
+          proximoNivel: nextFuncionalLevel(niv),
+          ultimaProgr: '',
+          proximaProgr: '',
+          vencimento: /TITULAR/i.test(niv) ? 'TETO' : 'EM ANDAMENTO',
+          isAutoSynced: true
+        };
+      }
+    });
+
+    return Object.keys(byKey).map(function (k) {
+      const item = byKey[k];
+      const formNivel = formNivelByKey[k] || '';
+      const hasFormConflict = Boolean(formNivel && chaveNormalizada(formNivel) !== chaveNormalizada(item.nivelAtual || ''));
+      return Object.assign({}, item, {
+        formNivel: formNivel,
+        hasFormConflict: hasFormConflict
+      });
+    }).sort(function (a, b) {
+      return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
+    });
+  }
+
+  function getFuncionalFiltered() {
     const docFilter = String(APP.filters && APP.filters.docente || '').toLowerCase();
     const catF = APP.ui.funcCatFilter || 'TODAS';
     const vencF = APP.ui.funcVencFilter || 'TODOS';
-    return (s.funcional || []).filter(function (f) {
+    return getFuncionalBaseEfetivos().filter(function (f) {
       if (docFilter && String(f.nome || '').toLowerCase().indexOf(docFilter) === -1) return false;
       if (vencF !== 'TODOS' && String(f.vencimento || 'EM ANDAMENTO').toUpperCase() !== vencF) return false;
       if (catF !== 'TODAS' && String(f.nivelAtual || '').toUpperCase().indexOf(catF) === -1) return false;
@@ -6191,8 +6422,9 @@
     const s = APP.state;
     const em = getEmentasDataForView();
     const emStats = em.statsBySem[em.sem] || { total: 0, enviadas: 0, conformes: 0 };
-    const funcAll = s.funcional || [];
+    const funcAll = getFuncionalBaseEfetivos();
     const funcStats = computeFuncionalStats(funcAll);
+    const funcConflitos = funcAll.filter(function (f) { return f.hasFormConflict; }).length;
     const funcFiltrados = getFuncionalFiltered();
     const docsEfetivos = getVisibleDocentes().filter(function (d) { return d.ativo !== false && d.vinculo !== 'substituto'; }).slice().sort(function (a, b) {
       return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR');
@@ -6253,6 +6485,8 @@
                         '<div class="flex items-center justify-between gap-2 border-b border-[var(--hairline)] pb-2">' +
                           '<div class="min-w-0 flex flex-wrap items-center gap-1.5">' +
                             '<span class="text-xs font-semibold text-[var(--ink-0)]">' + escHtml(grupo.docenteLabel) + '</span>' +
+                            '<span class="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-[#245A1F]/10 text-[#245A1F] dark:text-[#A9C78B]">CH ' + escHtml(String(grupo.chSemanal || 0)) + '/' + escHtml(String(grupo.chMax || 12)) + 'h</span>' +
+                            (grupo.turnosGrade && grupo.turnosGrade.length ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper-2)] text-[var(--ink-2)]">' + escHtml(grupo.turnosGrade.join('/')) + '</span>' : '') +
                             (grupo.turmas.length ? '<span class="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-[var(--paper-2)] text-[var(--ink-2)]">Turmas: ' + escHtml(grupo.turmas.join(' · ')) + '</span>' : '') +
                           '</div>' +
                           '<div class="text-[11px] font-semibold tabular-nums text-[#245A1F] dark:text-[#A9C78B] shrink-0">' + okCount + '/' + grupo.itens.length + ' conformes</div>' +
@@ -6294,6 +6528,7 @@
                       }).join('') +
                     '</div>' +
                   '</div>' +
+                  '<div class="text-[11px] text-[var(--ink-2)]">Docentes efetivos em ordem alfabética (substitutos excluídos)' + (funcConflitos > 0 ? ' · <strong class="text-amber-700 dark:text-amber-300">' + funcConflitos + ' divergência(s) com o Formulário</strong>' : '') + '</div>' +
                   '<button type="button" data-action="export-func-csv" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)]"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Exportar CSV</span></button>' +
                 '</div>' +
                 '<form id="form-add-funcional" class="grid grid-cols-1 sm:grid-cols-12 gap-2 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3 text-xs items-center">' +
@@ -6307,8 +6542,8 @@
                 '</form>' +
                 '<div class="overflow-x-auto"><table class="w-full text-left text-xs tabular-nums">' +
                   '<thead><tr class="border-b border-[var(--hairline)] text-[var(--ink-2)]">' +
-                    '<th class="py-2 pr-3 font-semibold">Docente</th>' +
-                    '<th class="py-2 pr-3 font-semibold">Nível Atual</th>' +
+                    '<th class="py-2 pr-3 font-semibold">Docente (Efetivo)</th>' +
+                    '<th class="py-2 pr-3 font-semibold">Nível Atual / Formulário</th>' +
                     '<th class="py-2 pr-3 font-semibold">Próximo Nível</th>' +
                     '<th class="py-2 pr-3 font-semibold">Última (MM/AAAA)</th>' +
                     '<th class="py-2 pr-3 font-semibold">Próxima (MM/AAAA)</th>' +
@@ -6319,14 +6554,18 @@
                     (funcFiltrados.length
                       ? funcFiltrados.map(function (f) {
                           const hasOpt = FUNCIONAL_NIVEL_OPTIONS.indexOf(f.nivelAtual) !== -1;
-                          const proxInvalid = !isValidMesAno(f.proximaProgr || '');
+                          const proxInvalid = f.proximaProgr ? !isValidMesAno(f.proximaProgr) : false;
                           const vencCls = f.vencimento === 'VENCIDA' ? 'text-[#B91C1C] dark:text-[#FCA5A5]' : (f.vencimento === 'EM ANDAMENTO' ? 'text-[#245A1F] dark:text-[#A9C78B]' : 'text-[var(--ink-2)]');
-                          return '<tr class="hover:bg-[var(--paper-0)]">' +
-                            '<td class="py-2 pr-3 font-medium text-[var(--ink-0)]">' + escHtml(nomeVisivelDocente(f.nome)) + '</td>' +
-                            '<td class="py-2 pr-3"><select data-action="edit-funcional-field" data-id="' + escHtml(f.id) + '" data-field="nivelAtual" class="rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 text-[11px]">' +
+                          return '<tr class="hover:bg-[var(--paper-0)] ' + (f.hasFormConflict ? 'bg-amber-500/5' : '') + '">' +
+                            '<td class="py-2 pr-3 font-medium text-[var(--ink-0)]">' + escHtml(nomeVisivelDocente(f.nome)) + (f.isAutoSynced ? ' <span class="text-[9px] uppercase px-1 py-0.5 rounded bg-[var(--paper-2)] text-[var(--ink-2)]">Cadastro</span>' : '') + '</td>' +
+                            '<td class="py-2 pr-3"><div class="flex flex-col gap-1"><select data-action="edit-funcional-field" data-id="' + escHtml(f.id) + '" data-field="nivelAtual" class="rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 text-[11px]">' +
                               (!hasOpt && f.nivelAtual ? '<option value="' + escHtml(f.nivelAtual) + '" selected>' + escHtml(f.nivelAtual) + '</option>' : '') +
                               FUNCIONAL_NIVEL_OPTIONS.map(function (n) { return '<option value="' + escHtml(n) + '"' + (f.nivelAtual === n ? ' selected' : '') + '>' + escHtml(n) + '</option>'; }).join('') +
-                            '</select></td>' +
+                            '</select>' +
+                            (f.hasFormConflict
+                              ? '<div class="flex flex-wrap items-center gap-1 text-[10px]"><span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-semibold">Conflito Form.: ' + escHtml(f.formNivel) + '</span><button type="button" data-action="apply-func-form-nivel" data-id="' + escHtml(f.id) + '" data-nome="' + escHtml(f.nome) + '" data-nivel="' + escHtml(f.formNivel) + '" class="px-1.5 py-0.5 rounded bg-[#245A1F] text-white font-semibold cursor-pointer">Aplicar nível do Form</button></div>'
+                              : (f.formNivel ? '<span class="text-[10px] text-[#245A1F] dark:text-[#A9C78B]">Confirmado no Form.</span>' : '')) +
+                            '</div></td>' +
                             '<td class="py-2 pr-3">' + escHtml(f.proximoNivel || '—') + '</td>' +
                             '<td class="py-2 pr-3"><input type="text" data-action="edit-funcional-field" data-id="' + escHtml(f.id) + '" data-field="ultimaProgr" value="' + escHtml(f.ultimaProgr || '') + '" placeholder="MM/AAAA" class="w-24 rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 text-[11px] font-mono-code" /></td>' +
                             '<td class="py-2 pr-3"><input type="text" data-action="edit-funcional-field" data-id="' + escHtml(f.id) + '" data-field="proximaProgr" value="' + escHtml(f.proximaProgr || '') + '" placeholder="MM/AAAA" class="w-24 rounded-md border px-2 py-1 text-[11px] font-mono-code ' + (proxInvalid ? 'border-red-500 bg-red-500/10' : 'border-[var(--hairline)] bg-[var(--paper-0)]') + '" /></td>' +
@@ -6336,7 +6575,7 @@
                             '<td class="py-2 text-right"><button type="button" data-action="delete-funcional" data-id="' + escHtml(f.id) + '" aria-label="Remover ' + escHtml(f.nome) + '" class="p-1 rounded-md text-[#B91C1C] hover:bg-red-500/10"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>' +
                           '</tr>';
                         }).join('')
-                      : '<tr><td colspan="7" class="py-6 text-center text-[var(--ink-2)]">Nenhum docente encontrado para os filtros atuais.</td></tr>') +
+                      : '<tr><td colspan="7" class="py-6 text-center text-[var(--ink-2)]">Nenhum docente efetivo encontrado para os filtros atuais.</td></tr>') +
                   '</tbody>' +
                 '</table></div>' +
               '</div>' +
@@ -6415,15 +6654,21 @@
   }
 
   function buildGedocSheetHtml(d) {
+    const gp = getGedocParams();
     const sp = GEDOC_ESPECIES.find(function (e) { return e.id === d.especie; }) || GEDOC_ESPECIES[0];
     const isDts = d.especie === 'dts';
     const isLista = String(d.especie || '').indexOf('lista_') === 0;
     const isOficio = d.especie === 'oficio' || d.especie === 'carta';
-    const signLimpo = stripAcademicTitles(d.signatario);
+    const signLimpo = stripAcademicTitles(d.signatario || gp.chefeNome);
     const docMatch = (APP.state && APP.state.docentes || []).find(function (doc) {
       return String(doc.nome || '').toLowerCase() === signLimpo.toLowerCase();
     });
-    const siapeTxt = isDts && docMatch && docMatch.siape && getRolePolicy().canViewSiapeInDts ? docMatch.siape : '';
+    let siapeTxt = '';
+    if (isDts && getRolePolicy().canViewSiapeInDts) {
+      if (docMatch && docMatch.siape) siapeTxt = docMatch.siape;
+      else if (chaveNormalizada(signLimpo) === chaveNormalizada(gp.chefeNome)) siapeTxt = gp.chefeSiape;
+      else if (chaveNormalizada(signLimpo) === chaveNormalizada(gp.subchefeNome)) siapeTxt = gp.subchefeSiape;
+    }
     const dtsClauses = buildDtsClauses(d.corpo);
     const itensObj = getGedocListItemsObj(d);
     const colunasNotas = Array.isArray(d.colunasNotas) && d.colunasNotas.length ? d.colunasNotas : ['Av. 1', 'Av. 2', 'Média'];
@@ -6431,13 +6676,13 @@
     const listChunks = d.duasColunas ? [itensObj.slice(0, half), itensObj.slice(half)] : [itensObj];
 
     return (
-      '<div class="flex justify-end text-[9.5px] text-neutral-600 mb-1"><span>Classificação Documental: Público</span></div>' +
+      '<div class="flex justify-end text-[9.5px] text-neutral-600 mb-1"><span>Classificação Documental: ' + escHtml(gp.classificacaoPadrao || 'Público') + '</span></div>' +
       '<div class="flex flex-col items-center text-center pb-3 mb-5 border-b border-neutral-300" style="font-family:Calibri,Roboto,sans-serif;font-size:12pt;line-height:1.15;">' +
         '<img src="' + SSN_BRASAO_DATA_URI + '" alt="Brasão de Armas da República Federativa do Brasil" class="w-16 h-16 object-contain mb-1.5" style="width:64px;height:64px;object-fit:contain;" />' +
         '<div class="font-bold tracking-wide uppercase text-[#111D13]">MINISTÉRIO DA EDUCAÇÃO</div>' +
         '<div class="font-bold tracking-wide uppercase text-[#111D13]">UNIVERSIDADE FEDERAL FLUMINENSE</div>' +
         (!isDts
-          ? '<div class="text-[11pt] font-semibold uppercase text-neutral-800">ESCOLA DE SERVIÇO SOCIAL</div><div class="text-[11pt] font-semibold uppercase text-neutral-800">DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI (SSN)</div>'
+          ? '<div class="text-[11pt] font-semibold uppercase text-neutral-800">' + escHtml(gp.unidade || 'ESCOLA DE SERVIÇO SOCIAL') + '</div><div class="text-[11pt] font-semibold uppercase text-neutral-800">' + escHtml(gp.departamento || 'DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI (SSN)') + '</div>'
           : '') +
       '</div>' +
       (isDts
@@ -6445,7 +6690,7 @@
             '<div class="text-center font-normal uppercase tracking-wide text-[12px]">' + escHtml(formatDtsEpigrafeFormal(d.numero, d.data)) + '</div>' +
             (d.seiReferencia ? '<div class="text-center text-[10.5px] font-mono-code text-neutral-700">Processo SEI nº ' + escHtml(d.seiReferencia) + '</div>' : '') +
             '<div class="ml-auto w-[9cm] max-w-full text-justify font-normal text-[11.5px] leading-snug">' + escHtml(d.assunto) + '</div>' +
-            '<p class="text-justify leading-relaxed" style="text-indent:2.5cm;"><strong class="font-bold uppercase">O CHEFE DO DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI DA UNIVERSIDADE FEDERAL FLUMINENSE</strong>, no uso de suas atribuições legais e regimentais,</p>' +
+            '<p class="text-justify leading-relaxed" style="text-indent:2.5cm;"><strong class="font-bold uppercase">O CHEFE DO ' + escHtml((gp.departamento || 'DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI').toUpperCase()) + ' DA UNIVERSIDADE FEDERAL FLUMINENSE</strong>, no uso de suas atribuições legais e regimentais,</p>' +
             '<div class="font-bold uppercase tracking-wide" style="text-indent:2.5cm;">RESOLVE:</div>' +
             '<div class="space-y-2 text-justify">' +
               dtsClauses.map(function (cl) { return '<p style="text-indent:2.5cm;">' + escHtml(cl) + '</p>'; }).join('') +
@@ -6492,25 +6737,31 @@
         '<div class="uppercase font-normal tracking-wide text-[#111D13]">' + escHtml(signLimpo.toUpperCase()) + '</div>' +
         '<div class="text-[11px] font-normal text-neutral-700">' + escHtml(d.cargoSignatario) + '</div>' +
         (siapeTxt ? '<div class="text-[10.5px] font-normal text-neutral-700">SIAPE ' + escHtml(siapeTxt) + '</div>' : '') +
+      '</div>' +
+      '<div class="mt-8 pt-2 border-t border-neutral-200 text-center text-[9px] text-neutral-500">' +
+        '<div>' + escHtml(gp.rodape || 'Departamento de Serviço Social de Niterói — SSN/ESS/UFF') + '</div>' +
+        '<div>' + escHtml([gp.endereco, gp.telefone, gp.emailInstitucional].filter(Boolean).join(' · ')) + '</div>' +
       '</div>'
     );
   }
 
   function buildGedocStandaloneHtml(d) {
+    const gp = getGedocParams();
     const sp = GEDOC_ESPECIES.find(function (e) { return e.id === d.especie; }) || GEDOC_ESPECIES[0];
     const isDts = d.especie === 'dts';
     const isLista = String(d.especie || '').indexOf('lista_') === 0;
     const isOficio = d.especie === 'oficio' || d.especie === 'carta';
-    const signLimpo = stripAcademicTitles(d.signatario);
+    const signLimpo = stripAcademicTitles(d.signatario || gp.chefeNome);
     const orient = d.orientacao === 'landscape' ? 'landscape' : 'portrait';
     const safeDocTitle = escHtml(isDts ? formatDtsEpigrafeFormal(d.numero, d.data) : (sp.siglaPadrao + ' ' + d.numero));
-    const timbreExtra = !isDts ? '<div class="timbre-sub">ESCOLA DE SERVIÇO SOCIAL</div><div class="timbre-sub">DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI (SSN)</div>' : '';
+    const timbreExtra = !isDts ? '<div class="timbre-sub">' + escHtml(gp.unidade || 'ESCOLA DE SERVIÇO SOCIAL') + '</div><div class="timbre-sub">' + escHtml(gp.departamento || 'DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI (SSN)') + '</div>' : '';
     const dtsClauses = buildDtsClauses(d.corpo);
+    const rodapeHtml = '<div class="rodape"><div>' + escHtml(gp.rodape || 'Departamento de Serviço Social de Niterói — SSN/ESS/UFF') + '</div><div>' + escHtml([gp.endereco, gp.telefone, gp.emailInstitucional].filter(Boolean).join(' · ')) + '</div></div>';
     const corpoHtml = isDts
       ? '<div class="epigrafe">' + escHtml(formatDtsEpigrafeFormal(d.numero, d.data)) + '</div>' +
         (d.seiReferencia ? '<div class="sei-ref center">Processo SEI nº ' + escHtml(d.seiReferencia) + '</div>' : '') +
         '<div class="ementa">' + escHtml(d.assunto) + '</div>' +
-        '<p class="recuo"><strong>O CHEFE DO DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI DA UNIVERSIDADE FEDERAL FLUMINENSE</strong>, no uso de suas atribuições legais e regimentais,</p>' +
+        '<p class="recuo"><strong>O CHEFE DO ' + escHtml((gp.departamento || 'DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI').toUpperCase()) + ' DA UNIVERSIDADE FEDERAL FLUMINENSE</strong>, no uso de suas atribuições legais e regimentais,</p>' +
         '<div class="recuo resolve">RESOLVE:</div>' +
         dtsClauses.map(function (cl) { return '<p class="recuo">' + escHtml(cl) + '</p>'; }).join('') +
         '<p class="recuo">Esta DTS entra em vigor na data de sua publicação.</p>'
@@ -6521,7 +6772,7 @@
         (!isLista
           ? '<div>' + escHtml(d.vocativo) + '</div><div class="body-text">' + escHtml(d.corpo).replace(/\n/g, '<br/>') + '</div><div class="fecho">' + escHtml(d.fecho || 'Atenciosamente,') + '</div>'
           : '<pre style="white-space:pre-wrap;font-family:inherit">' + escHtml(buildGedocPlainText(d)) + '</pre>');
-    return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + safeDocTitle + '</title><style>@page{size:A4 ' + orient + ';margin:2cm 1.5cm 2cm 3cm;}body{font-family:Calibri,Roboto,Arial,sans-serif;font-size:12pt;line-height:1.35;color:#111D13;max-width:210mm;margin:0 auto;padding:2cm 1.5cm 2cm 3cm;box-sizing:border-box;}.classif{text-align:right;font-size:9.5pt;color:#525252;margin-bottom:6px;}.timbre{text-align:center;font-family:Calibri,Roboto,sans-serif;font-size:12pt;line-height:1.15;padding-bottom:10px;margin-bottom:18px;border-bottom:1px solid #d4d4d4;}.timbre-main{font-weight:700;text-transform:uppercase;letter-spacing:0.04em;}.timbre-sub{font-weight:600;font-size:11pt;text-transform:uppercase;}.epigrafe{text-align:center;text-transform:uppercase;margin-bottom:12px;}.sei-ref{font-size:10.5pt;color:#404040;margin-bottom:12px;}.sei-ref.center{text-align:center;}.ementa{margin-left:auto;width:9cm;max-width:100%;text-align:justify;font-size:11.5pt;line-height:1.25;margin-bottom:16px;}.recuo{text-indent:2.5cm;text-align:justify;margin:0 0 8px 0;}.resolve{font-weight:700;text-transform:uppercase;margin:12px 0;}.meta-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}.specie-num{font-weight:700;font-size:13pt;}.assunto,.dest{margin-bottom:10px;}.body-text{text-align:justify;margin-top:12px;}.fecho{margin-top:18px;}.sig{margin-top:38px;text-align:center;line-height:1.25;}.sig-name{text-transform:uppercase;}</style></head><body><div class="classif">Classificação Documental: Público</div><div class="timbre"><img src="' + SSN_BRASAO_DATA_URI + '" width="64" height="64" alt="Brasão de Armas da República Federativa do Brasil" style="display:block;margin:0 auto 6px auto;object-fit:contain;" /><div class="timbre-main">MINISTÉRIO DA EDUCAÇÃO</div><div class="timbre-main">UNIVERSIDADE FEDERAL FLUMINENSE</div>' + timbreExtra + '</div>' + corpoHtml + '<div class="sig"><div class="sig-name">' + escHtml(signLimpo.toUpperCase()) + '</div><div>' + escHtml(d.cargoSignatario) + '</div></div></body></html>';
+    return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + safeDocTitle + '</title><style>@page{size:A4 ' + orient + ';margin:2cm 1.5cm 2cm 3cm;}body{font-family:Calibri,Roboto,Arial,sans-serif;font-size:12pt;line-height:1.35;color:#111D13;max-width:210mm;margin:0 auto;padding:2cm 1.5cm 2cm 3cm;box-sizing:border-box;}.classif{text-align:right;font-size:9.5pt;color:#525252;margin-bottom:6px;}.timbre{text-align:center;font-family:Calibri,Roboto,sans-serif;font-size:12pt;line-height:1.15;padding-bottom:10px;margin-bottom:18px;border-bottom:1px solid #d4d4d4;}.timbre-main{font-weight:700;text-transform:uppercase;letter-spacing:0.04em;}.timbre-sub{font-weight:600;font-size:11pt;text-transform:uppercase;}.epigrafe{text-align:center;text-transform:uppercase;margin-bottom:12px;}.sei-ref{font-size:10.5pt;color:#404040;margin-bottom:12px;}.sei-ref.center{text-align:center;}.ementa{margin-left:auto;width:9cm;max-width:100%;text-align:justify;font-size:11.5pt;line-height:1.25;margin-bottom:16px;}.recuo{text-indent:2.5cm;text-align:justify;margin:0 0 8px 0;}.resolve{font-weight:700;text-transform:uppercase;margin:12px 0;}.meta-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}.specie-num{font-weight:700;font-size:13pt;}.assunto,.dest{margin-bottom:10px;}.body-text{text-align:justify;margin-top:12px;}.fecho{margin-top:18px;}.sig{margin-top:38px;text-align:center;line-height:1.25;}.sig-name{text-transform:uppercase;}.rodape{margin-top:34px;padding-top:8px;border-top:1px solid #d4d4d4;text-align:center;font-size:8.5pt;color:#666;}</style></head><body><div class="classif">Classificação Documental: ' + escHtml(gp.classificacaoPadrao || 'Público') + '</div><div class="timbre"><img src="' + SSN_BRASAO_DATA_URI + '" width="64" height="64" alt="Brasão de Armas da República Federativa do Brasil" style="display:block;margin:0 auto 6px auto;object-fit:contain;" /><div class="timbre-main">MINISTÉRIO DA EDUCAÇÃO</div><div class="timbre-main">UNIVERSIDADE FEDERAL FLUMINENSE</div>' + timbreExtra + '</div>' + corpoHtml + '<div class="sig"><div class="sig-name">' + escHtml(signLimpo.toUpperCase()) + '</div><div>' + escHtml(d.cargoSignatario) + '</div></div>' + rodapeHtml + '</body></html>';
   }
 
   function downloadGedocHtml() {
@@ -6595,6 +6846,32 @@
             '<button type="button" data-action="gedoc-export-gdocs" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#245A1F] text-white hover:bg-[#0F2E12]"><i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i><span>Exportar Google Docs</span></button>' +
           '</div>' +
         '</div>' +
+
+        '<details class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">' +
+          '<summary class="px-4 py-2.5 text-xs font-semibold cursor-pointer flex items-center justify-between gap-2 bg-[var(--paper-0)]">' +
+            '<span class="inline-flex items-center gap-2"><i data-lucide="settings" class="w-3.5 h-3.5 text-[#245A1F] dark:text-[#A9C78B]"></i>Parâmetros do Gerador (Timbre, Chefia, Endereço, Rodapé &amp; SEI)</span>' +
+            '<span class="text-[10px] font-mono-code text-[var(--ink-2)]">' + escHtml(getGedocParams().departamento || 'SSN') + ' · ' + escHtml(getGedocParams().municipioUf || 'Niterói/RJ') + '</span>' +
+          '</summary>' +
+          (function () {
+            const gp = getGedocParams();
+            return '<form id="form-gedoc-params" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs border-t border-[var(--hairline)]">' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Unidade</label><input name="unidade" value="' + escHtml(gp.unidade || '') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5" /></div>' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Departamento</label><input name="departamento" value="' + escHtml(gp.departamento || '') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5" /></div>' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Município / UF</label><input name="municipioUf" value="' + escHtml(gp.municipioUf || '') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5" /></div>' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Chefe (Nome Completo)</label><input name="chefeNome" value="' + escHtml(gp.chefeNome || '') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5" /></div>' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">SIAPE Chefe (DTS restrita)</label><input name="chefeSiape" value="' + escHtml(getRolePolicy().canViewSiapeInDts ? (gp.chefeSiape || '') : '•••••••') + '" ' + (getRolePolicy().canViewSiapeInDts ? '' : 'readonly ') + 'class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 font-mono-code" /></div>' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Subchefe (Nome Completo)</label><input name="subchefeNome" value="' + escHtml(gp.subchefeNome || '') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5" /></div>' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">SIAPE Subchefe (DTS restrita)</label><input name="subchefeSiape" value="' + escHtml(getRolePolicy().canViewSiapeInDts ? (gp.subchefeSiape || '') : '•••••••') + '" ' + (getRolePolicy().canViewSiapeInDts ? '' : 'readonly ') + 'class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 font-mono-code" /></div>' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">E-mail Institucional</label><input name="emailInstitucional" value="' + escHtml(gp.emailInstitucional || '') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 font-mono-code" /></div>' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Telefone</label><input name="telefone" value="' + escHtml(gp.telefone || '') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5" /></div>' +
+              '<div class="sm:col-span-2"><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Endereço Institucional</label><input name="endereco" value="' + escHtml(gp.endereco || '') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5" /></div>' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Classificação Padrão</label><input name="classificacaoPadrao" value="' + escHtml(gp.classificacaoPadrao || 'Público') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5" /></div>' +
+              '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Prefixo SEI</label><input name="prefixoSei" value="' + escHtml(gp.prefixoSei || '23069.') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 font-mono-code" /></div>' +
+              '<div class="sm:col-span-2"><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Texto do Rodapé</label><input name="rodape" value="' + escHtml(gp.rodape || '') + '" class="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5" /></div>' +
+              '<div class="sm:col-span-2 lg:col-span-3 flex justify-end"><button type="submit" class="px-4 py-1.5 rounded-lg bg-[#245A1F] text-white font-semibold hover:bg-[#0F2E12]">Salvar Parâmetros GEDOC</button></div>' +
+            '</form>';
+          })() +
+        '</details>' +
 
         '<div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">' +
           '<div class="xl:col-span-5 space-y-4">' +
@@ -6822,12 +7099,20 @@
                 }).join('') +
               '</div>' +
               '<div class="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
-                '<thead class="bg-[var(--paper-2)] text-[10px] uppercase"><tr><th class="px-3 py-2">Tombamento</th><th class="px-3 py-2">Descrição</th><th class="px-3 py-2">Local (Regra Estrita)</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2">Observação</th></tr></thead>' +
+                '<thead class="bg-[var(--paper-2)] text-[10px] uppercase"><tr><th class="px-3 py-2">Tombamento</th><th class="px-3 py-2">Descrição</th><th class="px-3 py-2">Local (Regra Estrita)</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2">Observação</th><th class="px-3 py-2 text-right">Ações</th></tr></thead>' +
                 '<tbody class="divide-y divide-[var(--hairline)]">' +
                   bens.map(function (b) {
+                    const normEst = (function (st) {
+                      if (st === 'Bom' || st === 'Normal' || !st) return 'Em Uso';
+                      if (st === 'Regular' || st === 'Manutenção') return 'Precisa de Manutenção';
+                      if (st === 'Baixado') return 'Inutilizado';
+                      return st;
+                    })(b.estadoConservacao);
+                    const estOpts = ['Em Uso', 'Precisa de Manutenção', 'Precisa de Troca', 'Inutilizado'];
                     return '<tr><td class="px-3 py-2 font-mono-code font-bold">' + escHtml(b.tombamento) + '</td><td class="px-3 py-2 font-semibold">' + escHtml(b.descricao) + '</td><td class="px-3 py-2">' + escHtml(b.local) + '</td><td class="px-3 py-2"><select data-action="edit-bem-estado" data-id="' + escHtml(b.id) + '" class="rounded border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 text-[11px] font-bold">' +
-                      ['Bom', 'Regular', 'Manutenção', 'Baixado'].map(function (st) { return '<option value="' + st + '"' + (b.estadoConservacao === st ? ' selected' : '') + '>' + st + '</option>'; }).join('') +
-                    '</select></td><td class="px-3 py-2 text-[var(--ink-2)]">' + escHtml(b.observacao || '—') + '</td></tr>';
+                      estOpts.map(function (st) { return '<option value="' + st + '"' + (normEst === st ? ' selected' : '') + '>' + st + '</option>'; }).join('') +
+                    '</select></td><td class="px-3 py-2 text-[var(--ink-2)]">' + escHtml(b.observacao || '—') + '</td>' +
+                    '<td class="px-3 py-2 text-right whitespace-nowrap"><button type="button" data-action="open-edit-bem" data-id="' + escHtml(b.id) + '" class="px-2 py-1 rounded border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] text-[11px] font-semibold mr-1">Editar</button><button type="button" data-action="del-bem" data-id="' + escHtml(b.id) + '" class="px-2 py-1 rounded border border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 text-[11px] font-semibold">Excluir / Baixa</button></td></tr>';
                   }).join('') +
                 '</tbody>' +
               '</table></div></div>' +
@@ -7258,9 +7543,10 @@
   // =========================================================================
 
   function renderSistemasUffTab() {
-    const all = APP.state.sistemasUffLinks || [];
+    const raw = (APP.state && Array.isArray(APP.state.sistemasUffLinks) && APP.state.sistemasUffLinks.length) ? APP.state.sistemasUffLinks : FALLBACK_SISTEMAS_UFF_10;
+    const all = raw;
     const links = all.filter(function (l) {
-      if (APP.ui.sistemasCatFilter !== 'Todos' && l.cat !== APP.ui.sistemasCatFilter) return false;
+      if (APP.ui.sistemasCatFilter && APP.ui.sistemasCatFilter !== 'Todos' && l.cat !== APP.ui.sistemasCatFilter) return false;
       if (APP.ui.sistemasSearch && chaveNormalizada(l.titulo + ' ' + l.desc + ' ' + l.cat).indexOf(chaveNormalizada(APP.ui.sistemasSearch)) === -1) return false;
       return true;
     });
@@ -7269,24 +7555,31 @@
     return (
       '<div class="space-y-5">' +
         '<div class="flex flex-wrap items-center justify-between gap-3">' +
-          '<div><h1 class="text-2xl font-bold">Sistemas Institucionais UFF</h1><p class="text-xs text-[var(--ink-2)]">Acesso direto aos ' + all.length + ' portais oficiais da UFF (IdUFF, SEI, SCDP, Siga, Cegraf, etc.)</p></div>' +
-          '<button type="button" data-action="print-sistemas-uff" class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] hover:bg-[var(--paper-2)] px-3 py-1.5 text-xs font-semibold"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir Catálogo A4</span></button>' +
+          '<div><h1 class="text-2xl font-bold">Sistemas Institucionais UFF</h1><p class="text-xs text-[var(--ink-2)]">Acesso direto aos ' + all.length + ' portais oficiais da UFF (IdUFF, SEI, SCDP, Boletim, CITSmart, etc.)</p></div>' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<button type="button" data-action="open-sistemas-modal" data-id="" class="inline-flex items-center gap-1.5 rounded-lg bg-[#245A1F] hover:bg-[#0F2E12] text-white px-3 py-1.5 text-xs font-semibold"><i data-lucide="plus" class="w-3.5 h-3.5"></i><span>+ Novo Link</span></button>' +
+            '<button type="button" data-action="print-sistemas-uff" class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] hover:bg-[var(--paper-2)] px-3 py-1.5 text-xs font-semibold"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Imprimir Catálogo A4</span></button>' +
+          '</div>' +
         '</div>' +
         '<div class="flex flex-wrap gap-2 text-xs">' +
-          '<input type="text" placeholder="Filtrar sistema…" value="' + escHtml(APP.ui.sistemasSearch) + '" data-action="search-sistemas" class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-1.5 w-64" />' +
+          '<input type="text" placeholder="Filtrar sistema…" value="' + escHtml(APP.ui.sistemasSearch || '') + '" data-action="search-sistemas" class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-1.5 w-64" />' +
           cats.map(function (c) {
-            return '<button type="button" data-action="filter-sistemas-cat" data-cat="' + escHtml(c) + '" class="rounded-xl px-3 py-1.5 font-bold ' + (APP.ui.sistemasCatFilter === c ? 'bg-[#0F2E12] text-white' : 'bg-[var(--paper-1)] border border-[var(--hairline)]') + '">' + escHtml(c) + '</button>';
+            return '<button type="button" data-action="filter-sistemas-cat" data-cat="' + escHtml(c) + '" class="rounded-xl px-3 py-1.5 font-bold ' + ((APP.ui.sistemasCatFilter || 'Todos') === c ? 'bg-[#0F2E12] text-white' : 'bg-[var(--paper-1)] border border-[var(--hairline)]') + '">' + escHtml(c) + '</button>';
           }).join('') +
         '</div>' +
         '<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">' +
           links.map(function (lk) {
             return '<div class="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 flex flex-col justify-between gap-3">' +
               '<div>' +
-                '<div class="flex items-center justify-between gap-2"><span class="rounded-lg bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-bold uppercase">' + escHtml(lk.cat) + '</span><span class="text-[10px] text-[var(--ink-2)]">' + escHtml(lk.freq) + '</span></div>' +
+                '<div class="flex items-center justify-between gap-2"><span class="rounded-lg bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-bold uppercase">' + escHtml(lk.cat) + '</span><span class="text-[10px] text-[var(--ink-2)]">' + escHtml(lk.freq || 'Contínuo') + '</span></div>' +
                 '<h3 class="mt-2 font-bold text-sm">' + escHtml(lk.titulo) + '</h3>' +
-                '<p class="mt-1 text-xs text-[var(--ink-2)]">' + escHtml(lk.desc) + '</p>' +
+                '<p class="mt-1 text-xs text-[var(--ink-2)]">' + escHtml(lk.desc || '') + '</p>' +
               '</div>' +
-              '<a href="' + escHtml(lk.link) + '" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-[#0F2E12] hover:bg-[#245A1F] text-white px-3 py-2 text-xs font-bold text-center">Acessar Portal ↗</a>' +
+              '<div class="flex items-center gap-2">' +
+                '<a href="' + escHtml(lk.link) + '" target="_blank" rel="noopener noreferrer" class="flex-1 rounded-xl bg-[#0F2E12] hover:bg-[#245A1F] text-white px-3 py-2 text-xs font-bold text-center">Acessar Portal ↗</a>' +
+                '<button type="button" data-action="open-sistemas-modal" data-id="' + escHtml(lk.id) + '" class="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] px-2.5 py-2 text-[11px] font-semibold">Editar</button>' +
+                '<button type="button" data-action="del-sistemas-link" data-id="' + escHtml(lk.id) + '" class="rounded-xl border border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 px-2.5 py-2 text-[11px] font-semibold">Excluir</button>' +
+              '</div>' +
             '</div>';
           }).join('') +
         '</div>' +
@@ -7762,7 +8055,9 @@
 
   function getFormDisciplinasVisiveis() {
     return getVisibleDisciplinas(false)
-      .filter(function (dc) { return dc.tipo !== 'optativa'; })
+      .filter(function (dc) {
+        return dc.tipo !== 'optativa' && !isEventoNaoCurricularDisciplina(dc);
+      })
       .slice()
       .sort(function (a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); });
   }
@@ -9045,6 +9340,119 @@
       };
     }
 
+    if (reportId === 'orientacao_vagas' || reportId === 'orientacao_sem_vagas') {
+      const onlyWithVagas = reportId === 'orientacao_vagas';
+      const allOr = (s.mapaOrientacoes || []).filter(function (x) { return x.semestre === sem; });
+      const filteredOr = allOr.filter(function (x) {
+        const v = Number(x.vagasProximoPeriodo) || 0;
+        return onlyWithVagas ? v > 0 : v <= 0;
+      });
+      const totVagas = filteredOr.reduce(function (a, x) { return a + (Number(x.vagasProximoPeriodo) || 0); }, 0);
+      return {
+        title: onlyWithVagas
+          ? ('Orientações TCC & Pós — Respondentes com Vagas · ' + sem)
+          : ('Orientações TCC & Pós — Respondentes sem Vagas e Justificativa · ' + sem),
+        subtitle: 'Recorte oficial filtrado a partir das declarações do Formulário Semestral (' + filteredOr.length + ' docente(s))',
+        orientation: 'landscape',
+        body:
+          '<div class="rel-kpis">' +
+            '<div class="rel-kpi"><div class="k-lbl">Docentes neste Recorte</div><div class="k-val">' + filteredOr.length + '</div></div>' +
+            '<div class="rel-kpi"><div class="k-lbl">Total Respondentes</div><div class="k-val">' + allOr.length + '</div></div>' +
+            '<div class="rel-kpi"><div class="k-lbl">Vagas Disponíveis</div><div class="k-val">' + totVagas + '</div></div>' +
+          '</div>' +
+          '<table><thead><tr><th>Docente</th><th>Vagas</th><th>Grad.</th><th>Pós</th><th>' + (onlyWithVagas ? 'Temas / Linhas de Orientação' : 'Justificativa Declarada') + '</th></tr></thead><tbody>' +
+            (filteredOr.length
+              ? filteredOr.map(function (x) {
+                  return '<tr><td class="dn">' + escHtml(nomeVisivelDocente(x.docente)) + '</td><td>' + escHtml(x.vagasProximoPeriodo || 0) + '</td><td>' + escHtml(x.orientandosGraduacao || 0) + '</td><td>' + escHtml(x.orientandosPos || 0) + '</td><td>' + escHtml((onlyWithVagas ? x.temas : x.justificativa) || '—') + '</td></tr>';
+                }).join('')
+              : '<tr><td colspan="5" style="text-align:center;color:#586A5B">Nenhum docente encontrado para este recorte em ' + escHtml(sem) + '.</td></tr>') +
+          '</tbody></table>'
+      };
+    }
+
+    if (String(reportId || '').indexOf('mapa_aba_') === 0) {
+      const subAba = String(reportId).replace('mapa_aba_', '');
+      const subLabels = {
+        painel: 'Painel & Entregas',
+        validacoes: 'Validações & Inconsistências',
+        optativas: 'Propostas de Optativas',
+        orientacoes: 'Orientações TCC & Pós',
+        pesquisa: 'Pesquisa & Grupos',
+        extensao: 'Extensão',
+        licencas: 'Programação de Licenças',
+        sugestoes: 'Sugestões Docentes'
+      };
+      if (subAba === 'orientacoes') return buildMapaReportPrint('orientacao', sem);
+      if (subAba === 'optativas') {
+        const opts = (s.mapaOptativas || []).filter(function (x) { return x.semestre === sem; });
+        return {
+          title: 'Mapa & Formulário — ' + (subLabels[subAba] || subAba) + ' · ' + sem,
+          subtitle: 'Impressão direta da sub-aba ativa (' + opts.length + ' registro(s))',
+          orientation: 'landscape',
+          body: '<table><thead><tr><th>Docente</th><th>Optativa Proposta</th><th>Núcleo</th><th>Turno</th><th>Ementa / Obs.</th></tr></thead><tbody>' +
+            (opts.length ? opts.map(function (o) { return '<tr><td class="dn">' + escHtml(nomeVisivelDocente(o.docente)) + '</td><td>' + escHtml(o.disciplinaOptativa || '—') + '</td><td>' + escHtml(o.nucleo || '—') + '</td><td>' + escHtml(o.turno || '—') + '</td><td>' + escHtml(o.observacao || '—') + '</td></tr>'; }).join('') : '<tr><td colspan="5" style="text-align:center">Sem propostas de optativas em ' + escHtml(sem) + '.</td></tr>') +
+            '</tbody></table>'
+        };
+      }
+      if (subAba === 'pesquisa') {
+        const rows = (s.mapaPesquisas || []).filter(function (x) { return x.semestre === sem; });
+        return {
+          title: 'Mapa & Formulário — Pesquisa & Grupos · ' + sem,
+          subtitle: 'Impressão direta da sub-aba ativa (' + rows.length + ' registro(s))',
+          orientation: 'landscape',
+          body: '<table><thead><tr><th>Docente</th><th>Projeto / Grupo</th><th>Tipo</th><th>Situação</th></tr></thead><tbody>' +
+            (rows.length ? rows.map(function (r) { return '<tr><td class="dn">' + escHtml(nomeVisivelDocente(r.docente)) + '</td><td>' + escHtml(r.titulo || r.projeto || '—') + '</td><td>' + escHtml(r.tipo || '—') + '</td><td>' + escHtml(r.status || 'Ativo') + '</td></tr>'; }).join('') : '<tr><td colspan="4" style="text-align:center">Sem registros de pesquisa em ' + escHtml(sem) + '.</td></tr>') +
+            '</tbody></table>'
+        };
+      }
+      if (subAba === 'extensao') {
+        const rows = (s.mapaExtensoes || []).filter(function (x) { return x.semestre === sem; });
+        return {
+          title: 'Mapa & Formulário — Extensão · ' + sem,
+          subtitle: 'Impressão direta da sub-aba ativa (' + rows.length + ' registro(s))',
+          orientation: 'landscape',
+          body: '<table><thead><tr><th>Docente</th><th>Ação / Projeto de Extensão</th><th>Tipo</th><th>Situação</th></tr></thead><tbody>' +
+            (rows.length ? rows.map(function (r) { return '<tr><td class="dn">' + escHtml(nomeVisivelDocente(r.docente)) + '</td><td>' + escHtml(r.titulo || r.projeto || '—') + '</td><td>' + escHtml(r.tipo || '—') + '</td><td>' + escHtml(r.status || 'Ativo') + '</td></tr>'; }).join('') : '<tr><td colspan="4" style="text-align:center">Sem registros de extensão em ' + escHtml(sem) + '.</td></tr>') +
+            '</tbody></table>'
+        };
+      }
+      if (subAba === 'licencas') {
+        const rows = isSemestreSegundo(sem) ? [] : (s.mapaLicencas || []).filter(function (x) { return x.semestre === sem; });
+        return {
+          title: 'Mapa & Formulário — Programação de Licenças · ' + sem,
+          subtitle: isSemestreSegundo(sem) ? 'Etapa não aplicável a semestres terminados em .2' : ('Impressão direta da sub-aba ativa (' + rows.length + ' registro(s))'),
+          orientation: 'portrait',
+          body: isSemestreSegundo(sem)
+            ? '<div class="rel-sum">A etapa Programação de Licenças é desabilitada automaticamente em semestres .2 (' + escHtml(sem) + ').</div>'
+            : '<table><thead><tr><th>Docente</th><th>Tipo / Período</th><th>Observações</th></tr></thead><tbody>' +
+                (rows.length ? rows.map(function (r) { return '<tr><td class="dn">' + escHtml(nomeVisivelDocente(r.docente)) + '</td><td>' + escHtml(r.tipo || r.periodo || '—') + '</td><td>' + escHtml(r.observacoes || '—') + '</td></tr>'; }).join('') : '<tr><td colspan="3" style="text-align:center">Nenhuma programação de licença registrada em ' + escHtml(sem) + '.</td></tr>') +
+              '</tbody></table>'
+        };
+      }
+      if (subAba === 'sugestoes') {
+        const rows = (s.mapaSugestoes || []).filter(function (x) { return x.semestre === sem; });
+        return {
+          title: 'Mapa & Formulário — Sugestões Docentes · ' + sem,
+          subtitle: 'Impressão direta da sub-aba ativa (' + rows.length + ' registro(s))',
+          orientation: 'portrait',
+          body: '<table><thead><tr><th>Docente</th><th>Sugestão / Contribuição</th></tr></thead><tbody>' +
+            (rows.length ? rows.map(function (r) { return '<tr><td class="dn">' + escHtml(nomeVisivelDocente(r.docente)) + '</td><td>' + escHtml(r.sugestao || '—') + '</td></tr>'; }).join('') : '<tr><td colspan="2" style="text-align:center">Sem sugestões registradas em ' + escHtml(sem) + '.</td></tr>') +
+            '</tbody></table>'
+        };
+      }
+      if (subAba === 'validacoes') {
+        return {
+          title: 'Mapa & Formulário — Validações & Alertas · ' + sem,
+          subtitle: 'Impressão direta da sub-aba ativa (' + alerts.length + ' alerta(s))',
+          orientation: 'landscape',
+          body: '<table><thead><tr><th>Severidade</th><th>Tipo</th><th>Docente</th><th>Detalhe</th></tr></thead><tbody>' +
+            (alerts.length ? alerts.map(function (al) { return '<tr><td>' + escHtml(al.severidade || 'media') + '</td><td>' + escHtml(al.tipo || '—') + '</td><td class="dn">' + escHtml(nomeVisivelDocente(al.docente || '—')) + '</td><td>' + escHtml(al.mensagem || al.detalhe || '—') + '</td></tr>'; }).join('') : '<tr><td colspan="4" style="text-align:center">Sem alertas de inconsistência em ' + escHtml(sem) + '.</td></tr>') +
+            '</tbody></table>'
+        };
+      }
+      return buildMapaReportPrint('cobertura', sem);
+    }
+
     if (reportId === 'orientacao') {
       const orients = (s.mapaOrientacoes || []).filter(function (x) { return x.semestre === sem; });
       const totVagas = orients.reduce(function (a, x) { return a + (Number(x.vagasProximoPeriodo) || 0); }, 0);
@@ -9348,8 +9756,45 @@
         return;
       }
       if (action === 'switch-mode') {
-        APP.mode = btn.getAttribute('data-mode') || 'hub';
+        const targetMode = btn.getAttribute('data-mode') || 'hub';
+        if (targetMode === 'form') {
+          openFormInNewTab();
+          APP.ui.mobileNavOpen = false;
+          return;
+        }
+        APP.mode = targetMode;
         APP.ui.mobileNavOpen = false;
+        renderApp();
+        return;
+      }
+      if (action === 'open-form-new-tab') {
+        openFormInNewTab();
+        APP.ui.mobileNavOpen = false;
+        return;
+      }
+      if (action === 'nav-tab-sub') {
+        const tab = btn.getAttribute('data-tab') || 'overview';
+        const sub = btn.getAttribute('data-sub') || '';
+        if (hasTabAccess(tab)) {
+          APP.activeTab = tab;
+          if (sub) {
+            APP.subTabs[tab] = sub;
+            if (tab === 'concursos') APP.ui.concSection = sub;
+          }
+          APP.ui.mobileNavOpen = false;
+          renderApp();
+        }
+        return;
+      }
+      if (action === 'google-signout-local') {
+        if (APP.session) {
+          APP.session.email = '';
+          APP.session.role = 'docente_respondente';
+          APP.session.connected = false;
+        }
+        APP.role = 'docente_respondente';
+        closeModal();
+        toast('Sessão Google desconectada localmente.', 'info');
         renderApp();
         return;
       }
@@ -9396,9 +9841,15 @@
         return;
       }
       if (action === 'switch-mode-close') {
-        APP.mode = btn.getAttribute('data-mode') || 'hub';
-        APP.ui.mobileNavOpen = false;
+        const targetMode = btn.getAttribute('data-mode') || 'hub';
         closeModal();
+        if (targetMode === 'form') {
+          openFormInNewTab();
+          APP.ui.mobileNavOpen = false;
+          return;
+        }
+        APP.mode = targetMode;
+        APP.ui.mobileNavOpen = false;
         renderApp();
         return;
       }
@@ -9925,6 +10376,11 @@
         return;
       }
 
+      if (action === 'conc-print-section') {
+        openConcursoSectionPrintModal(btn.getAttribute('data-sec') || APP.ui.concSection || 'dashboard');
+        return;
+      }
+
       if (action === 'print-overview' || action === 'print-grade' || action === 'print-mapa-report' || action === 'print-ata-concurso' || action === 'print-dts-list' || action === 'gedoc-print' || action === 'conc-print-modal') {
         if (action === 'print-grade') {
           openPlanejamentoPrintModal();
@@ -9936,7 +10392,7 @@
         } else if (action === 'print-dts-list') {
           openDtsPrintModal();
         } else if (action === 'print-ata-concurso' || action === 'conc-print-modal') {
-          openConcursoPrintModal();
+          openConcursoSectionPrintModal(APP.ui.concSection || 'consolidados');
         } else if (action === 'gedoc-print') {
           openGedocPrintModal();
         } else {
@@ -10445,10 +10901,102 @@
           '<input name="edital" placeholder="Edital nº (ex: Edital nº 12/2027)" required class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2" />' +
           '<input name="processoSei" placeholder="Processo SEI 23069.XXXXXX/2027-XX" required class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2" />' +
           '<input name="area" placeholder="Área / Disciplina do Certame" required class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2" />' +
-          '<select name="modalidade" class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2"><option value="substituto">Professor Substituto</option><option value="efetivo">Professor Efetivo</option></select>' +
+          '<select name="modalidade" class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2"><option value="substituto">Professor Substituto (banca de 3 membros)</option><option value="efetivo">Professor Efetivo (banca de 5 membros)</option></select>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Início da Janela da Banca</label><input type="date" name="dataInicio" class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2" /></div>' +
+            '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">Término da Janela da Banca</label><input type="date" name="dataFim" class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2" /></div>' +
+          '</div>' +
+          '<div><label class="block text-[10px] font-semibold text-[var(--ink-2)] mb-0.5">E-mails da Banca Examinadora (1 por linha — 3 p/ Substituto ou 5 p/ Efetivo)</label><textarea name="bancaEmails" rows="3" placeholder="membro1@id.uff.br&#10;membro2@id.uff.br&#10;membro3@id.uff.br" class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-2.5 font-mono-code"></textarea></div>' +
           '<button type="submit" class="rounded-xl bg-[#0F2E12] text-white px-4 py-2 font-bold">Criar Certame (8 Fases)</button>' +
         '</form>';
         openModal('Novo Concurso / Seleção Docente', html, 'max-w-md');
+        return;
+      }
+
+      if (action === 'apply-func-form-nivel') {
+        const fid = btn.getAttribute('data-id');
+        const nome = normalizarDocenteNome(btn.getAttribute('data-nome') || '');
+        const novoNivel = String(btn.getAttribute('data-nivel') || '').trim();
+        if (!nome || !novoNivel) return;
+        pushUndoSnapshot('Aplicar nível do formulário');
+        s.funcional = s.funcional || [];
+        const k = chaveNormalizada(nome);
+        let found = s.funcional.find(function (f) { return f.id === fid || chaveNormalizada(normalizarDocenteNome(f.nome || '')) === k; });
+        if (!found) {
+          found = { id: 'FN-' + Date.now(), nome: nome, nivelAtual: novoNivel, proximoNivel: nextFuncionalLevel(novoNivel), ultimaProgr: '', proximaProgr: '', vencimento: /TITULAR/i.test(novoNivel) ? 'TETO' : 'EM ANDAMENTO' };
+          s.funcional.push(found);
+        } else {
+          found.nivelAtual = novoNivel;
+          found.proximoNivel = nextFuncionalLevel(novoNivel);
+          if (/TITULAR/i.test(novoNivel)) found.vencimento = 'TETO';
+        }
+        scheduleSaveTo12Dbs('Nível atualizado via Formulário: ' + nome + ' → ' + novoNivel, ['DB09']);
+        toast('Nível de ' + nome + ' atualizado para ' + novoNivel + '!', 'ok');
+        renderApp();
+        return;
+      }
+
+      if (action === 'open-edit-bem') {
+        const bid = btn.getAttribute('data-id');
+        const bem = (s.patrimonioBens || []).find(function (x) { return x.id === bid; });
+        if (!bem) return;
+        const normEst = (bem.estadoConservacao === 'Bom' || bem.estadoConservacao === 'Normal' || !bem.estadoConservacao) ? 'Em Uso' : (bem.estadoConservacao === 'Regular' || bem.estadoConservacao === 'Manutenção') ? 'Precisa de Manutenção' : (bem.estadoConservacao === 'Baixado') ? 'Inutilizado' : bem.estadoConservacao;
+        const html = '<form id="form-edit-bem" class="space-y-3 text-xs">' +
+          '<input type="hidden" name="id" value="' + escHtml(bem.id) + '" />' +
+          '<div><label class="block font-semibold mb-1">Tombamento</label><input name="tombamento" value="' + escHtml(bem.tombamento || '') + '" required class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 font-mono-code" /></div>' +
+          '<div><label class="block font-semibold mb-1">Descrição</label><input name="descricao" value="' + escHtml(bem.descricao || '') + '" required class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2" /></div>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<div><label class="block font-semibold mb-1">Local</label><select name="local" class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2"><option value="Sala 516"' + (bem.local === 'Sala 516' ? ' selected' : '') + '>Sala 516</option><option value="Sala da Chefia SSN"' + (bem.local === 'Sala da Chefia SSN' ? ' selected' : '') + '>Sala da Chefia SSN</option></select></div>' +
+            '<div><label class="block font-semibold mb-1">Estado</label><select name="estadoConservacao" class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2">' +
+              ['Em Uso', 'Precisa de Manutenção', 'Precisa de Troca', 'Inutilizado'].map(function (st) { return '<option value="' + st + '"' + (normEst === st ? ' selected' : '') + '>' + st + '</option>'; }).join('') +
+            '</select></div>' +
+          '</div>' +
+          '<div><label class="block font-semibold mb-1">Observação</label><input name="observacao" value="' + escHtml(bem.observacao || '') + '" class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2" /></div>' +
+          '<div class="flex justify-end gap-2"><button type="button" data-action="close-modal" class="rounded-xl border border-[var(--hairline)] px-3 py-2 font-semibold">Cancelar</button><button type="submit" class="rounded-xl bg-[#0F2E12] text-white px-4 py-2 font-bold">Salvar Alterações</button></div>' +
+        '</form>';
+        openModal('Editar Bem Tombado · ' + bem.tombamento, html, 'max-w-md');
+        return;
+      }
+
+      if (action === 'del-bem') {
+        const bid = btn.getAttribute('data-id');
+        const bem = (s.patrimonioBens || []).find(function (x) { return x.id === bid; });
+        if (!bem) return;
+        pushUndoSnapshot('Excluir / dar baixa em bem');
+        s.patrimonioBens = (s.patrimonioBens || []).filter(function (x) { return x.id !== bid; });
+        scheduleSaveTo12Dbs('Bem removido/baixado: ' + bem.tombamento, ['DB11']);
+        toast('Bem ' + bem.tombamento + ' removido (Ctrl+Z para desfazer).', 'info');
+        renderApp();
+        return;
+      }
+
+      if (action === 'open-sistemas-modal') {
+        const sid = btn.getAttribute('data-id') || '';
+        const base = (Array.isArray(s.sistemasUffLinks) && s.sistemasUffLinks.length) ? s.sistemasUffLinks : FALLBACK_SISTEMAS_UFF_10;
+        const item = sid ? base.find(function (x) { return x.id === sid; }) : null;
+        const html = '<form id="form-sistemas-link" class="space-y-3 text-xs">' +
+          '<input type="hidden" name="id" value="' + escHtml(sid) + '" />' +
+          '<div><label class="block font-semibold mb-1">Título do Sistema / Portal</label><input name="titulo" value="' + escHtml(item ? item.titulo : '') + '" required class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2" /></div>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<div><label class="block font-semibold mb-1">Categoria</label><input name="cat" value="' + escHtml(item ? item.cat : 'Sistemas UFF') + '" required class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2" /></div>' +
+            '<div><label class="block font-semibold mb-1">Frequência</label><input name="freq" value="' + escHtml(item ? item.freq : 'Contínuo') + '" class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2" /></div>' +
+          '</div>' +
+          '<div><label class="block font-semibold mb-1">URL (https://...)</label><input name="link" type="url" value="' + escHtml(item ? item.link : 'https://') + '" required class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 font-mono-code" /></div>' +
+          '<div><label class="block font-semibold mb-1">Descrição</label><textarea name="desc" rows="2" class="w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-2.5">' + escHtml(item ? item.desc : '') + '</textarea></div>' +
+          '<div class="flex justify-end gap-2"><button type="button" data-action="close-modal" class="rounded-xl border border-[var(--hairline)] px-3 py-2 font-semibold">Cancelar</button><button type="submit" class="rounded-xl bg-[#0F2E12] text-white px-4 py-2 font-bold">' + (item ? 'Salvar Link' : 'Adicionar Link') + '</button></div>' +
+        '</form>';
+        openModal(item ? 'Editar Sistema UFF' : 'Novo Link · Sistemas UFF', html, 'max-w-md');
+        return;
+      }
+
+      if (action === 'del-sistemas-link') {
+        const sid = btn.getAttribute('data-id');
+        const base = (Array.isArray(s.sistemasUffLinks) && s.sistemasUffLinks.length) ? s.sistemasUffLinks.slice() : FALLBACK_SISTEMAS_UFF_10.slice();
+        pushUndoSnapshot('Remover link Sistemas UFF');
+        s.sistemasUffLinks = base.filter(function (x) { return x.id !== sid; });
+        scheduleSaveTo12Dbs('Link removido de Sistemas UFF', ['DB12']);
+        toast('Link removido (Ctrl+Z para desfazer).', 'info');
+        renderApp();
         return;
       }
 
@@ -12402,12 +12950,29 @@
         if (prev) prev.style.transform = 'scale(' + z + ')';
         const lbl = el.parentElement && el.parentElement.querySelector('label');
         if (lbl) lbl.textContent = 'Zoom (' + Math.round(z * 100) + '%)';
+      } else if (action === 'filter-afast-ano') {
+        APP.ui.afastAnoFilter = el.value;
+        renderApp();
+      } else if (action === 'conc-param-banca-emails') {
+        const cert = getScopedCertamesAndActive().cert;
+        if (cert) {
+          const emails = String(el.value || '').split(/[\r\n,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+          const uniqueEmails = Array.from(new Set(emails));
+          if (uniqueEmails.length !== 0 && uniqueEmails.length !== 3 && uniqueEmails.length !== 5) {
+            toast('A banca deve ter exatamente 3 (substituto) ou 5 (efetivo) e-mails. Informados: ' + uniqueEmails.length + '.', 'warn');
+          } else {
+            cert.bancaEmails = uniqueEmails;
+            scheduleSaveTo12Dbs('E-mails da banca atualizados: ' + cert.edital + ' (' + uniqueEmails.length + ')', ['DB10']);
+            toast(uniqueEmails.length + ' e-mail(s) da banca salvo(s)!', 'ok');
+            renderApp();
+          }
+        }
       } else if (action === 'edit-bem-estado') {
         const bem = (s.patrimonioBens || []).find(function (x) { return x.id === el.getAttribute('data-id'); });
         if (bem) {
           pushUndoSnapshot('Alterar estado do bem');
           bem.estadoConservacao = el.value;
-          scheduleSaveTo12Dbs('Bem ' + bem.tombamento + ' → ' + el.value);
+          scheduleSaveTo12Dbs('Bem ' + bem.tombamento + ' → ' + el.value, ['DB11']);
           renderApp();
         }
       } else if (action === 'edit-compra-qtd') {
@@ -12950,18 +13515,70 @@
           toast('Parâmetros do certame atualizados!', 'ok');
           renderApp();
         }
+      } else if (form.id === 'form-rbac-emails') {
+        const adminRaw = String(fd.get('adminEmails') || '').split(/[\r\n,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+        const comRaw = String(fd.get('comissaoEmails') || '').split(/[\r\n,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+        const admins = Array.from(new Set(adminRaw)).slice(0, 5);
+        const comissao = Array.from(new Set(comRaw)).filter(function (e) { return admins.indexOf(e) === -1; }).slice(0, 7);
+        if (adminRaw.length > 5) toast('Limite de 5 contas Departamento aplicado (excedentes ignorados).', 'warn');
+        if (comRaw.length > 7) toast('Limite de +7 contas Comissão aplicado (excedentes ignorados).', 'warn');
+        s.adminEmails = admins;
+        s.comissaoEmails = comissao;
+        if (APP.session) {
+          APP.session.adminEmails = admins;
+          APP.session.comissaoEmails = comissao;
+        }
+        if (isGasEnvironment()) {
+          gasCall('saveRuntimeConfigToGas', { adminEmails: admins, comissaoEmails: comissao }).catch(function () {});
+        }
+        scheduleSaveTo12Dbs('Perfis RBAC atualizados (' + admins.length + ' dept · ' + comissao.length + ' comissão)', ['DB01']);
+        closeModal();
+        toast('Lista de acessos RBAC salva com sucesso!', 'ok');
+        renderApp();
+      } else if (form.id === 'form-gedoc-params') {
+        const gpCur = getGedocParams();
+        const nextGp = {
+          unidade: String(fd.get('unidade') || '').trim() || gpCur.unidade,
+          departamento: String(fd.get('departamento') || '').trim() || gpCur.departamento,
+          municipioUf: String(fd.get('municipioUf') || '').trim() || gpCur.municipioUf,
+          chefeNome: String(fd.get('chefeNome') || '').trim() || gpCur.chefeNome,
+          chefeSiape: getRolePolicy().canViewSiapeInDts ? (String(fd.get('chefeSiape') || '').trim() || gpCur.chefeSiape) : gpCur.chefeSiape,
+          subchefeNome: String(fd.get('subchefeNome') || '').trim() || gpCur.subchefeNome,
+          subchefeSiape: getRolePolicy().canViewSiapeInDts ? (String(fd.get('subchefeSiape') || '').trim() || gpCur.subchefeSiape) : gpCur.subchefeSiape,
+          emailInstitucional: String(fd.get('emailInstitucional') || '').trim() || gpCur.emailInstitucional,
+          telefone: String(fd.get('telefone') || '').trim() || gpCur.telefone,
+          endereco: String(fd.get('endereco') || '').trim() || gpCur.endereco,
+          classificacaoPadrao: String(fd.get('classificacaoPadrao') || '').trim() || 'Público',
+          prefixoSei: String(fd.get('prefixoSei') || '').trim() || '23069.',
+          rodape: String(fd.get('rodape') || '').trim() || gpCur.rodape
+        };
+        s.gedocParams = nextGp;
+        if (APP.session) APP.session.gedocParams = nextGp;
+        if (isGasEnvironment()) {
+          gasCall('saveRuntimeConfigToGas', { gedocParams: nextGp }).catch(function () {});
+        }
+        scheduleSaveTo12Dbs('Parâmetros GEDOC atualizados', ['DB01']);
+        toast('Parâmetros do Gerador GEDOC salvos!', 'ok');
+        renderApp();
       } else if (form.id === 'form-new-certame') {
+        const mod = String(fd.get('modalidade') || 'substituto');
+        const bancaList = Array.from(new Set(String(fd.get('bancaEmails') || '').split(/[\r\n,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean)));
+        if (bancaList.length !== 0 && bancaList.length !== 3 && bancaList.length !== 5) {
+          toast('Informe exatamente 3 (substituto) ou 5 (efetivo) e-mails para a banca, ou deixe em branco para preencher depois.', 'warn');
+          return;
+        }
         pushUndoSnapshot('Criar certame');
         const id = 'CERT-' + Date.now();
         s.concursosCertames.push({
-          id: id, edital: fd.get('edital'), processoSei: fd.get('processoSei'), modalidade: fd.get('modalidade'), area: fd.get('area'),
+          id: id, edital: fd.get('edital'), processoSei: fd.get('processoSei'), modalidade: mod, area: fd.get('area'),
+          dataInicio: String(fd.get('dataInicio') || ''), dataFim: String(fd.get('dataFim') || ''), bancaEmails: bancaList,
           vagas: 1, pesoPe: 4, pesoDi: 3, pesoTi: 3, pesoTiG1: 4, pesoTiG2: 3, pesoTiG3: 2, pesoTiG4: 1,
           status: 'Em andamento', fases: createConcursoFasesTemplateClient(), candidatos: [], barema: [], ocorrencias: [], documentosChecklist: {},
           atualizadoEm: new Date().toISOString().slice(0, 10)
         });
         APP.ui.activeCertameId = id;
         closeModal();
-        scheduleSaveTo12Dbs('Novo certame criado: ' + fd.get('edital'));
+        scheduleSaveTo12Dbs('Novo certame criado: ' + fd.get('edital'), ['DB10']);
         renderApp();
       } else if (form.id === 'form-add-candidato') {
         const cert = (s.concursosCertames || []).find(function (c) { return c.id === APP.ui.activeCertameId; });
@@ -13113,8 +13730,49 @@
       } else if (form.id === 'form-add-bem') {
         pushUndoSnapshot('Tombar bem');
         const loc = /chefia/i.test(String(fd.get('local') || '')) ? 'Sala da Chefia SSN' : 'Sala 516';
-        s.patrimonioBens.unshift({ id: 'PAT-' + Date.now(), tombamento: fd.get('tombamento'), descricao: fd.get('descricao'), local: loc, estadoConservacao: 'Bom', observacao: fd.get('observacao') || '' });
-        scheduleSaveTo12Dbs('Bem tombado em ' + loc + ': ' + fd.get('tombamento'));
+        s.patrimonioBens.unshift({ id: 'PAT-' + Date.now(), tombamento: fd.get('tombamento'), descricao: fd.get('descricao'), local: loc, estadoConservacao: 'Em Uso', observacao: fd.get('observacao') || '' });
+        scheduleSaveTo12Dbs('Bem tombado em ' + loc + ': ' + fd.get('tombamento'), ['DB11']);
+        renderApp();
+      } else if (form.id === 'form-edit-bem') {
+        const bid = String(fd.get('id') || '');
+        const bem = (s.patrimonioBens || []).find(function (x) { return x.id === bid; });
+        if (bem) {
+          pushUndoSnapshot('Editar bem tombado');
+          bem.tombamento = String(fd.get('tombamento') || '').trim() || bem.tombamento;
+          bem.descricao = String(fd.get('descricao') || '').trim() || bem.descricao;
+          bem.local = /chefia/i.test(String(fd.get('local') || '')) ? 'Sala da Chefia SSN' : 'Sala 516';
+          bem.estadoConservacao = String(fd.get('estadoConservacao') || 'Em Uso');
+          bem.observacao = String(fd.get('observacao') || '').trim();
+          closeModal();
+          scheduleSaveTo12Dbs('Bem atualizado: ' + bem.tombamento, ['DB11']);
+          toast('Bem atualizado com sucesso!', 'ok');
+          renderApp();
+        }
+      } else if (form.id === 'form-sistemas-link') {
+        const sid = String(fd.get('id') || '').trim();
+        const base = (Array.isArray(s.sistemasUffLinks) && s.sistemasUffLinks.length) ? s.sistemasUffLinks.slice() : FALLBACK_SISTEMAS_UFF_10.slice();
+        const payload = {
+          id: sid || ('uff-' + Date.now()),
+          titulo: String(fd.get('titulo') || '').trim(),
+          cat: String(fd.get('cat') || 'Sistemas UFF').trim(),
+          freq: String(fd.get('freq') || 'Contínuo').trim(),
+          link: String(fd.get('link') || '').trim(),
+          desc: String(fd.get('desc') || '').trim(),
+          status: 'on'
+        };
+        if (!payload.titulo || !payload.link) return;
+        pushUndoSnapshot(sid ? 'Editar link Sistemas UFF' : 'Adicionar link Sistemas UFF');
+        if (sid) {
+          const idx = base.findIndex(function (x) { return x.id === sid; });
+          if (idx !== -1) base[idx] = Object.assign({}, base[idx], payload);
+          else base.push(payload);
+        } else {
+          base.push(payload);
+        }
+        s.sistemasUffLinks = base;
+        closeModal();
+        scheduleSaveTo12Dbs((sid ? 'Link atualizado: ' : 'Link adicionado: ') + payload.titulo, ['DB12']);
+        toast('Catálogo Sistemas UFF salvo!', 'ok');
         renderApp();
       } else if (form.id === 'form-add-compra') {
         pushUndoSnapshot('Solicitar compra');
