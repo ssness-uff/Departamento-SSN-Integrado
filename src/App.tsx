@@ -445,6 +445,8 @@ export default function App() {
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const [lastSyncReport, setLastSyncReport] = useState<LinkedSheetSyncReportItem[]>([]);
   const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [isBackgroundSaving, setIsBackgroundSaving] = useState(false);
   const [activeDocPreview, setActiveDocPreview] = useState<GoogleDocPreview | null>(null);
   const [isDocLoading, setIsDocLoading] = useState(false);
 
@@ -538,6 +540,7 @@ export default function App() {
         setPastStates((hist) => [...hist.slice(-14), prev]);
         return next;
       });
+      setPendingSyncCount((c) => c + 1);
       if (toastMsg) pushToast(toastMsg, true);
     },
     [pushToast]
@@ -845,6 +848,7 @@ export default function App() {
       }
       if (dirtyDbSet.size === 0) return;
       const dirtyDbs = Array.from(dirtyDbSet);
+      setIsBackgroundSaving(true);
       void gasSaveDirtyDomains(stateRef.current, dirtyDbs)
         .then((res) => {
           if (res?.ok !== false) {
@@ -853,10 +857,14 @@ export default function App() {
               baselineLocalHashesRef.current[id] = fp;
             });
             setLastSyncAt(new Date().toISOString());
+            setPendingSyncCount(0);
           }
         })
         .catch(() => {
           // Mantém cópia local e permite sincronizar manualmente na aba Workspace
+        })
+        .finally(() => {
+          setIsBackgroundSaving(false);
         });
     }, 1400);
     return () => window.clearTimeout(timer);
@@ -883,6 +891,7 @@ export default function App() {
 
       if (dirtyDomains.length === 0) return;
 
+      setIsBackgroundSaving(true);
       void (async () => {
         for (const domainId of dirtyDomains) {
           const fp = computePayloadFingerprint(payloads[domainId]);
@@ -904,14 +913,19 @@ export default function App() {
             await syncPublicFormCatalog(cloudUser, stateRef.current);
           }
         }
-      })().catch((err) => {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('Quota exceeded')) {
-          setFatalCloudError(err instanceof Error ? err : new Error(msg));
-        } else {
-          pushToast('Alteração salva localmente; sincronização Firestore pendente.');
-        }
-      });
+        setPendingSyncCount(0);
+      })()
+        .catch((err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes('Quota exceeded')) {
+            setFatalCloudError(err instanceof Error ? err : new Error(msg));
+          } else {
+            pushToast('Alteração salva localmente; sincronização Firestore pendente.');
+          }
+        })
+        .finally(() => {
+          setIsBackgroundSaving(false);
+        });
     }, 1400);
 
     return () => window.clearTimeout(timer);
@@ -2205,6 +2219,36 @@ export default function App() {
       setActiveModule('workspace');
       return;
     }
+    if (item.action === 'open-sei') {
+      setActiveModule('sei-scdp');
+      return;
+    }
+    if (item.action === 'view-sala-207') {
+      setActiveModule('planejamento');
+      const u = new URL(window.location.href);
+      u.searchParams.set('modulo', 'planejamento');
+      u.searchParams.set('tab', 'ensalamento');
+      window.history.replaceState(null, '', u.toString());
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      pushToast('Abrindo Ensalamento & Infraestrutura (Sala 207 — 62 lugares).');
+      return;
+    }
+    if (item.action === 'new-dts') {
+      setActiveModule('dts');
+      pushToast('Abrindo DTSs & Comissões Departamentais.');
+      return;
+    }
+    if (item.action === 'filter-aperto-2027') {
+      setState((prev) => ({ ...prev, semestreAtivo: '2027.1' }));
+      setActiveModule('planejamento');
+      const u = new URL(window.location.href);
+      u.searchParams.set('modulo', 'planejamento');
+      u.searchParams.set('tab', 'grade');
+      window.history.replaceState(null, '', u.toString());
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      pushToast('Planejamento 2027.1 aberto — clique em "Carregar 73 sugestões 2027.1" para revisar APERTO.');
+      return;
+    }
     if (item.docenteFilter) {
       setDocenteFilter(item.docenteFilter);
     }
@@ -2786,6 +2830,63 @@ export default function App() {
               <span>{isSyncingSheets ? 'Sincronizando...' : 'Planilha → Sistema'}</span>
             </button>
 
+            {/* Indicador "Do Casarão à Grade": linha e nós dourados de sincronização */}
+            <div
+              role="status"
+              aria-live="polite"
+              title={
+                isSyncingSheets || isBackgroundSaving || isCloudSyncing
+                  ? 'Gravando alterações...'
+                  : pendingSyncCount > 0
+                  ? `${pendingSyncCount} alteração(ões) pendente(s) de sincronização`
+                  : lastSyncAt
+                  ? `Gravado às ${new Date(lastSyncAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                  : 'Estado local pronto para sincronizar'
+              }
+              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-control)] border border-[var(--hairline)] bg-[var(--paper-1)] text-[10px] font-semibold text-[var(--ink-2)] tabular-nums"
+            >
+              <span
+                className={`ssn-sync-node ${
+                  pendingSyncCount > 0 || isSyncingSheets || isBackgroundSaving || isCloudSyncing
+                    ? 'is-filled'
+                    : lastSyncAt
+                    ? 'is-saved'
+                    : ''
+                }`}
+              />
+              <span className="ssn-sync-track" aria-hidden="true">
+                <span
+                  className="ssn-sync-track-fill"
+                  style={{
+                    width:
+                      isSyncingSheets || isBackgroundSaving || isCloudSyncing
+                        ? '65%'
+                        : pendingSyncCount > 0
+                        ? '35%'
+                        : lastSyncAt
+                        ? '100%'
+                        : '18%',
+                  }}
+                />
+              </span>
+              <span
+                className={`ssn-sync-node ${
+                  isSyncingSheets || isBackgroundSaving || isCloudSyncing
+                    ? 'is-filled'
+                    : lastSyncAt && pendingSyncCount === 0
+                    ? 'is-saved'
+                    : ''
+                }`}
+              />
+              <span className="ml-0.5 text-[var(--ink-1)]">
+                {isSyncingSheets || isBackgroundSaving || isCloudSyncing
+                  ? 'Gravando'
+                  : pendingSyncCount > 0
+                  ? `${pendingSyncCount} pend.`
+                  : 'Gravado'}
+              </span>
+            </div>
+
             <button
               type="button"
               onClick={() => {
@@ -2798,10 +2899,15 @@ export default function App() {
               disabled={isSyncingSheets}
               aria-label="Dashboard para Planilhas"
               title="Enviar dados do Dashboard e Planilha Mestre de volta para as planilhas vinculadas (com confirmação)"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--gold)] bg-[var(--gold-soft)] text-[var(--ink-0)] hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className="ssn-btn-press inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--gold)] bg-[var(--gold-soft)] text-[var(--ink-0)] hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap"
             >
               <ArrowUpFromLine className="w-3.5 h-3.5" />
               <span>Dashboard → Planilha</span>
+              {pendingSyncCount > 0 && (
+                <span className="font-mono-code text-[10px] px-1.5 py-0.2 rounded bg-[var(--gold)] text-[#111D13] font-bold tabular-nums">
+                  {pendingSyncCount}
+                </span>
+              )}
             </button>
           </div>
         </div>

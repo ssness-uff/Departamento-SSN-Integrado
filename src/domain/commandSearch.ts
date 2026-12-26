@@ -15,7 +15,15 @@ export interface CommandSearchItem {
     | 'Ação Rápida';
   modulo?: ModuloHubId;
   docenteFilter?: string;
-  action?: 'open-form-link' | 'open-manager-link' | 'toggle-theme' | 'sync-google';
+  action?:
+    | 'open-form-link'
+    | 'open-manager-link'
+    | 'toggle-theme'
+    | 'sync-google'
+    | 'open-sei'
+    | 'view-sala-207'
+    | 'new-dts'
+    | 'filter-aperto-2027';
 }
 
 export function buildCommandSearchIndex(state: UnifiedOperationsState): CommandSearchItem[] {
@@ -131,6 +139,34 @@ export function buildCommandSearchIndex(state: UnifiedOperationsState): CommandS
       subtitulo: 'Modo diurno papel ou modo noturno botânico',
       categoria: 'Ação Rápida',
       action: 'toggle-theme',
+    },
+    {
+      id: 'act-open-sei',
+      titulo: 'Abrir SEI',
+      subtitulo: 'Ir direto para Processos SEI & SCDP',
+      categoria: 'Ação Rápida',
+      action: 'open-sei',
+    },
+    {
+      id: 'act-sala-207',
+      titulo: 'Ver sala 207',
+      subtitulo: 'Abrir Ensalamento & Infraestrutura (62 lug. · maior sala)',
+      categoria: 'Ação Rápida',
+      action: 'view-sala-207',
+    },
+    {
+      id: 'act-new-dts',
+      titulo: 'Nova DTS',
+      subtitulo: 'Abrir DTSs & Comissões Departamentais',
+      categoria: 'Ação Rápida',
+      action: 'new-dts',
+    },
+    {
+      id: 'act-aperto-2027',
+      titulo: 'Filtrar APERTO 2027.1',
+      subtitulo: 'Abrir Grade 2027.1 para revisar sugestões e alertas APERTO',
+      categoria: 'Ação Rápida',
+      action: 'filter-aperto-2027',
     },
   ];
 

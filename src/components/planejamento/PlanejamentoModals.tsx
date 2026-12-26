@@ -141,28 +141,41 @@ export const AlocacaoEditModal: React.FC<{
     setDraft((prev) => ({ ...prev, turma: code, isOptativa: true, periodoCodigo: 'OP' }));
   };
 
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex justify-end bg-black/45"
       role="dialog"
       aria-modal="true"
       aria-label={isNew ? 'Nova Alocação na Grade' : 'Editar Alocação da Grade'}
+      onClick={onClose}
     >
-      <div className="animate-modal-settle w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--brand-2)] px-5 py-3.5 text-white">
+      <div
+        className="animate-drawer-in w-full max-w-xl h-full overflow-y-auto border-l border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--gold)]/40 bg-[var(--brand-2)] px-5 py-3.5 text-white">
           <div>
             <h3 className="font-serif-editorial text-base font-semibold">
               {isNew ? 'Nova Alocação na Grade' : `Editar Alocação · ${draft.disciplinaCodigo}`}
             </h3>
-            <div className="text-[11px] text-[#A9C78B]">
-              Semestre {semestre} · Edição sincronizada com Lista, Ensalamento e CH Docente
+            <div className="text-[11px] text-[#C2DBC9]">
+              Semestre {semestre} · Gaveta lateral (Esc para fechar sem perder a rolagem)
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar modal de alocação"
-            className="rounded-lg p-1.5 text-[#A9C78B] hover:bg-white/10 cursor-pointer"
+            aria-label="Fechar gaveta de alocação"
+            className="ssn-btn-press rounded-lg p-1.5 text-[#C2DBC9] hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

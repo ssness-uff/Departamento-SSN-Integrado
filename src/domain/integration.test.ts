@@ -2176,13 +2176,16 @@ test('Plenárias 2026 parser (resumos, colunas vazias, Zero-PII SIAPE e SUBSTITU
 
   assert.ok(parsed['2026'], 'Ano 2026 deve ser detectado mesmo em aba com nome "Lista 2026"');
   assert.equal(parsed['2026'].datas.length, 3, 'Coluna em branco não deve interromper varredura de reuniões');
-  assert.equal(parsed['2026'].membros.length, 3, 'Deve conter 2 efetivos + 1 substituto sem linhas de resumo ou vazias');
+  assert.equal(parsed['2026'].docentes.length, 3, 'Deve conter 2 efetivos + 1 substituto sem linhas de resumo ou vazias');
   assert.ok(
-    parsed['2026'].membros.every((m) => !/siape/i.test(m.nome)),
+    parsed['2026'].docentes.every((m) => !/siape/i.test(m.nome)),
     'Zero-PII: nenhum nome pode manter sufixo SIAPE'
   );
-  const sub = parsed['2026'].membros.find((m) => m.nome.includes('Carol Vazquez'));
+  const sub = parsed['2026'].docentes.find(
+    (m) => m.nome.includes('Ana Carolina') || m.nome.includes('Carol Vazquez')
+  );
   assert.ok(sub?.substituto, 'Docente abaixo de SUBSTITUTO deve ser marcado como substituto');
+  assert.equal(sub?.nome, 'Ana Carolina Brandao Vazquez', 'Alias Carol Vazquez deve ser canonicalizado');
 
   // RBAC com nome + e-mail @id.uff.br
   const keyEmail = await createAccessKeyRecord({

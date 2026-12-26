@@ -1,15 +1,31 @@
 import React, { useMemo, useState } from 'react';
-import { Info, Plus } from 'lucide-react';
-import { AlocacaoGrade, UnifiedOperationsState } from '../../domain/types';
+import { Info, Mic, Plus } from 'lucide-react';
+import {
+  AlocacaoGrade,
+  EnsalamentoParams,
+  SalaRegistro,
+  UnifiedOperationsState,
+} from '../../domain/types';
+import {
+  DEFAULT_ENSALAMENTO_PARAMS,
+  isEspacoAvancado,
+  isSalaTerceiroAndar,
+} from '../../domain/ensalamento2027';
 import { chaveNormalizada } from '../../domain/normalization';
+import { Previsao2027Panel } from './Previsao2027Panel';
 
 interface EnsalamentoInfraTabProps {
   state: UnifiedOperationsState;
   semestre: string;
   alocacoesSemestre: AlocacaoGrade[];
+  ensalamentoParams?: EnsalamentoParams;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onUpdateEspacoAvancado: (modulacao: 20 | 60 | 80) => void;
+  onUpdateEnsalamentoParams?: (patch: Partial<EnsalamentoParams>) => void;
+  onUpdateSalaMicrofone?: (salaId: string, status: SalaRegistro['microfone']) => void;
+  onCarregarSugestoes73?: () => void;
+  onGerarDistribuicaoAuto?: () => void;
   onEditAlocacao: (alocacao: AlocacaoGrade) => void;
   onNewAlocacao: (preset?: { salaId?: string }) => void;
 }
@@ -36,9 +52,14 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
   state,
   semestre,
   alocacoesSemestre,
+  ensalamentoParams,
   searchQuery,
   onSearchChange,
   onUpdateEspacoAvancado,
+  onUpdateEnsalamentoParams,
+  onUpdateSalaMicrofone,
+  onCarregarSugestoes73,
+  onGerarDistribuicaoAuto,
   onEditAlocacao,
   onNewAlocacao,
 }) => {
@@ -46,6 +67,10 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
   const [expandedInfoSala, setExpandedInfoSala] = useState<string | null>(null);
 
   const espacoAvancado = state.salas.find((s) => s.codigo === 'AV');
+  const effectiveParams: EnsalamentoParams = ensalamentoParams || {
+    ...DEFAULT_ENSALAMENTO_PARAMS,
+    ...(state.ensalamentoParams || {}),
+  };
 
   const visibleSalas = useMemo(() => {
     const q = chaveNormalizada(searchQuery);
@@ -68,7 +93,21 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Modulação Espaço Avançado */}
+      {onUpdateEnsalamentoParams &&
+        onUpdateSalaMicrofone &&
+        onCarregarSugestoes73 &&
+        onGerarDistribuicaoAuto && (
+          <Previsao2027Panel
+            state={state}
+            params={effectiveParams}
+            onUpdateParams={onUpdateEnsalamentoParams}
+            onUpdateSalaMicrofone={onUpdateSalaMicrofone}
+            onCarregarSugestoes73={onCarregarSugestoes73}
+            onGerarDistribuicaoAuto={onGerarDistribuicaoAuto}
+          />
+        )}
+
+      {/* Modulação Espaço Avançado (limite rígido 60 · sem cadeiras extras) */}
       {espacoAvancado && (
         <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -76,22 +115,22 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
               Modulação do Espaço Avançado (Anexo ESS · Código AV)
             </div>
             <div className="text-xs text-[var(--ink-2)]">
-              Alternância não-bloqueante: 20 cadeiras brancas com mesa · 60 cadeiras pretas · 80 completo.
+              20 cadeiras brancas com mesa · 60 cadeiras pretas (limite rígido). Evitar uso · sem cadeiras extras.
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-            {([20, 60, 80] as const).map((mod) => (
+            {([20, 60] as const).map((mod) => (
               <button
                 key={mod}
                 type="button"
                 onClick={() => onUpdateEspacoAvancado(mod)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer tabular-nums ${
-                  (espacoAvancado.modulacaoEspacoAvancado ?? 60) === mod
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer tabular-nums ssn-btn-press ${
+                  Math.min(60, espacoAvancado.modulacaoEspacoAvancado ?? 60) === mod
                     ? 'bg-[var(--brand)] text-white border-[var(--brand)]'
                     : 'bg-[var(--paper-0)] text-[var(--ink-1)] border-[var(--hairline)] hover:bg-[var(--paper-2)]'
                 }`}
               >
-                {mod} lugares
+                {mod} lugares{mod === 60 ? ' (máx.)' : ''}
               </button>
             ))}
           </div>
@@ -192,16 +231,37 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
                     .join(' · ');
 
                 const isOpen = expandedInfoSala === sala.id;
+                const isAv = isEspacoAvancado(sala);
+                const capTolerancia = isAv ? 60 : Math.floor(capEfetiva * 1.1);
+                const onlyTue = Boolean(sala.somenteTerca || isSalaTerceiroAndar(sala.codigo));
+                const micLabel =
+                  sala.microfone === 'sim'
+                    ? 'Microfone: Sim'
+                    : sala.microfone === 'nao'
+                    ? 'Microfone: Não'
+                    : 'Microfone: A confirmar';
 
                 return (
                   <tr key={sala.id} className="align-top hover:bg-[var(--paper-0)]/60">
                     <td className="p-3 border-r border-[var(--hairline)]">
                       <div className="font-bold text-sm text-[var(--ink-0)]">{sala.codigo}</div>
                       <div className="text-[11px] text-[var(--ink-2)]">{sala.bloco}</div>
+                      {onlyTue && (
+                        <span className="mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold bg-[var(--gold-soft)] text-[var(--gold-ink)]">
+                          Só terça
+                        </span>
+                      )}
+                      {isAv && (
+                        <span className="mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                          Evitar · s/ extras
+                        </span>
+                      )}
                     </td>
 
                     <td className="p-3 border-r border-[var(--hairline)]">
-                      <div className="font-bold text-[var(--ink-0)]">{capEfetiva} lug.</div>
+                      <div className="font-bold text-[var(--ink-0)]">
+                        {isAv ? Math.min(60, capEfetiva) : capEfetiva} lug.
+                      </div>
                       <button
                         type="button"
                         onClick={() => setExpandedInfoSala(isOpen ? null : sala.id)}
@@ -212,13 +272,19 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
                       </button>
                       {isOpen && (
                         <div className="mt-1 text-[10px] text-[var(--ink-2)]">
-                          Máx. com tolerância +8: {capEfetiva + 8} lugares.
+                          {isAv
+                            ? 'Máximo rígido: 60 lugares (AV sem cadeiras extras).'
+                            : `Máx. com tolerância +10%: ${capTolerancia} lugares.`}
                         </div>
                       )}
                     </td>
 
                     <td className="p-3 border-r border-[var(--hairline)] text-[var(--ink-1)]">
                       <div>{infraLabel}</div>
+                      <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-[var(--ink-2)]">
+                        <Mic className="w-3 h-3" />
+                        <span>{micLabel}</span>
+                      </div>
                       {sala.observacao && (
                         <div className="mt-1 text-[11px] text-[var(--ink-2)]">{sala.observacao}</div>
                       )}

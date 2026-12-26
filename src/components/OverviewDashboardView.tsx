@@ -4,6 +4,7 @@ import {
   CheckSquare,
   Copy,
   ExternalLink,
+  Flame,
   Printer,
   Square,
   Workflow,
@@ -15,6 +16,11 @@ import {
   UnifiedOperationsState,
 } from '../domain/types';
 import { computeChecklistDashboardStats } from '../domain/integration';
+import {
+  buildSugestoes20271,
+  computeRoomHeatmap,
+  HEATMAP_DIAS,
+} from '../domain/ensalamento2027';
 import { computeOverviewBarSeries } from '../utils/designAndPrint';
 
 interface OverviewDashboardViewProps {
@@ -72,10 +78,107 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
       .slice(0, 6);
   }, [state.checklists]);
 
+  // Sugestões 2027.1 para Meu dia e Mapa de Calor Semanal (quando semestre 2027.1 estiver vazio na grade real)
+  const sugestoes20271 = useMemo(() => buildSugestoes20271(state), [state]);
+  const heatmapSource = useMemo(() => {
+    const semAlocs = state.alocacoesGrade.filter((a) => a.semestre === state.semestreAtivo);
+    if (semAlocs.length >= 10) {
+      return { alocs: semAlocs, isPreview2027: false };
+    }
+    return { alocs: sugestoes20271, isPreview2027: true };
+  }, [state.alocacoesGrade, state.semestreAtivo, sugestoes20271]);
+
+  const heatmapRows = useMemo(
+    () => computeRoomHeatmap(heatmapSource.alocs, state.salas),
+    [heatmapSource.alocs, state.salas]
+  );
+
+  const terNoiteTotal = useMemo(() => {
+    return heatmapRows.filter((r) => (r.cells['Ter_N'] || 0) > 0 && r.codigo !== 'AV').length;
+  }, [heatmapRows]);
+
+  const sala207Row = useMemo(
+    () => heatmapRows.find((r) => r.codigo === '207'),
+    [heatmapRows]
+  );
+  const sala207Ociosos = sala207Row ? Math.max(0, 10 - sala207Row.total) : 0;
+
+  const meuDiaItems = useMemo(() => {
+    const items: Array<{
+      id: string;
+      tipo: 'APERTO' | 'Inativo' | 'Alerta' | 'Checklist';
+      titulo: string;
+      detalhe: string;
+      actionLabel: string;
+      onAction: () => void;
+    }> = [];
+
+    const apertos = sugestoes20271.filter((s) => s.sugestaoStatus === 'aperto');
+    if (apertos.length > 0) {
+      items.push({
+        id: 'md-aperto',
+        tipo: 'APERTO',
+        titulo: `${apertos.length} turma(s) em APERTO na prévia 2027.1`,
+        detalhe: apertos
+          .slice(0, 2)
+          .map((a) => `${a.disciplinaCodigo} (${a.salaId.replace('SALA-', '')})`)
+          .join(' · '),
+        actionLabel: 'Revisar',
+        onAction: () => onNavigateModule('planejamento'),
+      });
+    }
+
+    const inativos = sugestoes20271.filter((s) =>
+      (s.alertasValidacao || []).some((m) => m.toLowerCase().includes('inativo'))
+    );
+    if (inativos.length > 0) {
+      items.push({
+        id: 'md-inativo',
+        tipo: 'Inativo',
+        titulo: `${inativos.length} alocação(ões) 2027.1 com docente inativo`,
+        detalhe: `Ex.: ${inativos[0].docenteNome} (${inativos[0].disciplinaCodigo})`,
+        actionLabel: 'Tratar',
+        onAction: () => onNavigateModule('planejamento'),
+      });
+    }
+
+    for (const al of alerts.slice(0, 2)) {
+      if (items.length >= 5) break;
+      items.push({
+        id: `md-al-${al.id}`,
+        tipo: 'Alerta',
+        titulo: al.titulo,
+        detalhe: al.detalhe,
+        actionLabel: 'Abrir',
+        onAction: () => onNavigateModule(al.modulo),
+      });
+    }
+
+    const pendingChks = state.checklists
+      .filter((c) => !c.concluido)
+      .sort((a, b) => {
+        const prioScore = { critica: 0, alta: 1, media: 2 };
+        return prioScore[a.prioridade] - prioScore[b.prioridade];
+      });
+    for (const c of pendingChks) {
+      if (items.length >= 5) break;
+      items.push({
+        id: `md-chk-${c.id}`,
+        tipo: 'Checklist',
+        titulo: c.titulo,
+        detalhe: `${c.setor} · Prazo ${c.prazo}`,
+        actionLabel: 'Concluir',
+        onAction: () => onToggleChecklist(c.id),
+      });
+    }
+
+    return items.slice(0, 5);
+  }, [sugestoes20271, alerts, state.checklists, onNavigateModule, onToggleChecklist]);
+
   return (
     <div id="ssn-overview-print" className="space-y-6">
-      {/* Institutional Tab Header with Official SSN/ESS/UFF Crest */}
-      <div className="ssn-tab-head">
+      {/* Institutional Tab Header with Official SSN/ESS/UFF Crest & Casarão Arch */}
+      <div className="ssn-tab-head ssn-casarao-arch-top">
         <div className="flex items-center gap-3.5 min-w-0">
           <div className="ssn-brand-crest-frame w-14 h-14 shadow-xs">
             <img
@@ -256,6 +359,158 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Painel Gestor</span>
             </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Meu Dia (até 5 pendências reais) + Mapa de Calor Semanal (Salas × Dia/Turno) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="xl:col-span-5 rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                Meu dia
+              </h3>
+              <p className="text-[11px] text-[var(--ink-2)]">
+                Até 5 pendências prioritárias reais do departamento
+              </p>
+            </div>
+            <span className="font-mono-code text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--gold-soft)] text-[var(--gold-ink)] tabular-nums">
+              {meuDiaItems.length}/5
+            </span>
+          </div>
+
+          {meuDiaItems.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-[var(--hairline)] p-4 text-xs text-[var(--ink-2)]">
+              Nenhuma pendência crítica no momento.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {meuDiaItems.map((it) => {
+                const badgeCls =
+                  it.tipo === 'APERTO' || it.tipo === 'Inativo'
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+                    : it.tipo === 'Alerta'
+                    ? 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200'
+                    : 'bg-[var(--brand-soft)] text-[var(--accent-text)]';
+                return (
+                  <div
+                    key={it.id}
+                    className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${badgeCls}`}>
+                          {it.tipo}
+                        </span>
+                        <span className="text-xs font-semibold text-[var(--ink-0)] truncate">
+                          {it.titulo}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-2)] truncate mt-0.5">
+                        {it.detalhe}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={it.onAction}
+                      className="shrink-0 rounded-md border border-[var(--hairline)] bg-[var(--paper-1)] hover:border-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-text)] cursor-pointer ssn-btn-press"
+                    >
+                      {it.actionLabel}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="xl:col-span-7 rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)] inline-flex items-center gap-1.5">
+                <Flame className="w-4 h-4 text-[var(--gold)]" />
+                <span>Mapa de Calor Semanal</span>
+              </h3>
+              <p className="text-[11px] text-[var(--ink-2)]">
+                Salas × Dia/Turno ({heatmapSource.isPreview2027 ? 'prévia 2027.1 · 73 turmas' : state.semestreAtivo})
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold tabular-nums">
+              <span className="px-2 py-0.5 rounded bg-[var(--gold-soft)] text-[var(--gold-ink)]">
+                Terça noite: {terNoiteTotal}/17 salas
+              </span>
+              {sala207Row && (
+                <span className="px-2 py-0.5 rounded bg-[var(--brand-soft)] text-[var(--accent-text)]">
+                  Sala 207 livre: {sala207Ociosos}/10 turnos
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto max-h-56 overflow-y-auto">
+            <table className="w-full text-[10px] border-collapse tabular-nums min-w-[500px]">
+              <thead className="sticky top-0 bg-[var(--paper-1)] z-10">
+                <tr className="text-[var(--ink-2)] border-b border-[var(--hairline)]">
+                  <th className="py-1 pr-2 text-left font-semibold">Sala</th>
+                  {HEATMAP_DIAS.map((d) => (
+                    <th key={d} colSpan={2} className="py-1 px-1 text-center font-semibold border-l border-[var(--hairline)]">
+                      {d}
+                    </th>
+                  ))}
+                </tr>
+                <tr className="text-[9px] text-[var(--ink-2)] border-b border-[var(--hairline)]">
+                  <th className="py-0.5 pr-2 text-left font-normal">Cap.</th>
+                  {HEATMAP_DIAS.map((d) => (
+                    <React.Fragment key={`${d}-sub`}>
+                      <th className="py-0.5 text-center border-l border-[var(--hairline)] font-normal">T</th>
+                      <th className="py-0.5 text-center font-normal">N</th>
+                    </React.Fragment>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {heatmapRows.map((row) => (
+                  <tr
+                    key={row.salaId}
+                    className={`border-b border-[var(--hairline)]/60 ${
+                      row.codigo === '207' ? 'bg-[var(--brand-soft)]/30' : ''
+                    }`}
+                  >
+                    <td className="py-1 pr-2 font-mono-code font-semibold text-[var(--ink-0)] whitespace-nowrap">
+                      {row.codigo} <span className="text-[var(--ink-2)] font-normal">({row.capacidade})</span>
+                    </td>
+                    {HEATMAP_DIAS.map((d) => {
+                      const tVal = row.cells[`${d}_T`] || 0;
+                      const nVal = row.cells[`${d}_N`] || 0;
+                      const blocked = row.somenteTerca && d !== 'Ter';
+                      const cellClass = (val: number, isTueNight: boolean) => {
+                        if (blocked) return 'bg-[var(--paper-2)]/50 text-[var(--ink-2)]/40';
+                        if (val === 0) return 'bg-[var(--paper-0)] text-[var(--ink-2)]/50';
+                        if (isTueNight) return 'bg-[var(--gold)] text-[#111D13] font-bold';
+                        return 'bg-[var(--brand)] text-white font-semibold';
+                      };
+                      return (
+                        <React.Fragment key={`${row.salaId}-${d}`}>
+                          <td
+                            className={`text-center py-0.5 border-l border-[var(--hairline)] ${cellClass(tVal, false)}`}
+                            title={`${row.codigo} · ${d} Tarde: ${blocked ? 'bloqueada (3xx só terça)' : `${tVal} turma(s)`}`}
+                          >
+                            {blocked ? '—' : tVal || '·'}
+                          </td>
+                          <td
+                            className={`text-center py-0.5 ${cellClass(nVal, d === 'Ter')}`}
+                            title={`${row.codigo} · ${d} Noite: ${blocked ? 'bloqueada (3xx só terça)' : `${nVal} turma(s)`}`}
+                          >
+                            {blocked ? '—' : nVal || '·'}
+                          </td>
+                        </React.Fragment>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

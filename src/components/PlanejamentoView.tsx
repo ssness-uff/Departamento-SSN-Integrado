@@ -24,6 +24,7 @@ import {
   DisciplinaCatalogo,
   DocenteRegraCH,
   DocenteRegistro,
+  EnsalamentoParams,
   FilaOptativaItem,
   OptativaCriterio,
   PredictiveGradeSuggestion,
@@ -33,6 +34,18 @@ import {
   TurnoType,
   UnifiedOperationsState,
 } from '../domain/types';
+import {
+  avaliarCapacidadeEnsalamento2027,
+  buildSugestoes20271,
+  calcComFolga,
+  DEFAULT_ENSALAMENTO_PARAMS,
+  DemandaDistribuicao,
+  distribuirTurmasAutomaticamente,
+  isCodigoExcluidoEnsalamento,
+  isSalaTerceiroAndar,
+  PREVISAO_2027_1_REFERENCE,
+  SUGESTOES_2027_1_RAW,
+} from '../domain/ensalamento2027';
 import {
   aggregateSemestreLacunas,
   computeGradeConflicts,
@@ -165,6 +178,282 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
 
   const sem = state.semestreAtivo;
   const semStatus = state.semestreStatus?.[sem] || 'confirmado';
+
+  // Prévia não-destrutiva das 73 sugestões 2027.1 / distribuição automática
+  const [sugestoesPreview, setSugestoesPreview] = useState<AlocacaoGrade[]>([]);
+  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+
+  const ensalamentoParams: EnsalamentoParams = useMemo(
+    () => ({
+      ...DEFAULT_ENSALAMENTO_PARAMS,
+      ...(state.ensalamentoParams || {}),
+    }),
+    [state.ensalamentoParams]
+  );
+
+  const recomputeCardStatus = (card: AlocacaoGrade, nextSalaId: string): AlocacaoGrade => {
+    const candidate: AlocacaoGrade = { ...card, salaId: nextSalaId };
+    const aval = avaliarCapacidadeEnsalamento2027(candidate, state.salas, ensalamentoParams);
+    return {
+      ...candidate,
+      sugestaoStatus: aval.status,
+      previsaoBase: aval.previsaoBase,
+      previsaoComFolga: aval.previsaoComFolga,
+      cadeirasExtrasNecessarias: aval.cadeirasExtrasNecessarias,
+      alertasValidacao: aval.avisos,
+      alivioSugerido: undefined,
+    };
+  };
+
+  const handleCarregarSugestoes20271 = () => {
+    const built = buildSugestoes20271(state, ensalamentoParams);
+    setSugestoesPreview(built);
+    setPreviewNotice(
+      `Prévia carregada com ${built.length} sugestões tracejadas de 2027.1 (nenhuma alocação manual foi sobrescrita).`
+    );
+    setSubTab('grade');
+  };
+
+  const handleGerarDistribuicaoAuto = () => {
+    const respostasSem = state.respostasFormulario.filter((r) => r.semestre === sem);
+    const refByCod = new Map(PREVISAO_2027_1_REFERENCE.map((r) => [r.codigo, r]));
+    const demandas: DemandaDistribuicao[] = [];
+
+    if (respostasSem.length > 0 && sem !== '2027.1') {
+      respostasSem.forEach((resp) => {
+        (resp.disciplinasSelecionadas || []).forEach((d) => {
+          if (isCodigoExcluidoEnsalamento(d.codigo)) return;
+          const ref = refByCod.get(d.codigo);
+          const base = ref
+            ? ensalamentoParams.overridesPrevisao?.[d.codigo] ?? ref.porTurmaTabela
+            : 30;
+          demandas.push({
+            disciplinaCodigo: d.codigo,
+            disciplinaNome: d.nome || d.codigo,
+            docenteNome: resp.docenteNome || 'A definir',
+            dia: d.diaPreferido || 'Ter',
+            horario: d.horarioPreferido || (d.turno === 'Noite' ? '18-22' : '14-18'),
+            alunosPrevistos: base,
+            isOptativa: ['SSN00280', 'SSN00281', 'SSN00282'].includes(d.codigo),
+          });
+        });
+      });
+    }
+
+    if (demandas.length === 0) {
+      // Base determinística de 2027.1 com os overrides da tabela de previsão
+      SUGESTOES_2027_1_RAW.forEach((row) => {
+        if (isCodigoExcluidoEnsalamento(row.codigo)) return;
+        const overrideBase = ensalamentoParams.overridesPrevisao?.[row.codigo];
+        const base =
+          typeof overrideBase === 'number' && overrideBase > 0 ? overrideBase : row.previsao;
+        demandas.push({
+          disciplinaCodigo: row.codigo,
+          disciplinaNome: row.disciplina,
+          docenteNome: row.docente,
+          dia: row.dia,
+          horario: row.horario,
+          alunosPrevistos: base,
+          isOptativa: ['SSN00280', 'SSN00281', 'SSN00282'].includes(row.codigo),
+        });
+      });
+    }
+
+    const fixas = state.alocacoesGrade.filter((a) => a.semestre === sem && !a.isSugestao);
+    const geradas = distribuirTurmasAutomaticamente(
+      demandas,
+      fixas,
+      state,
+      sem,
+      ensalamentoParams
+    );
+    setSugestoesPreview(geradas);
+    const semSalaCount = geradas.filter((g) => g.sugestaoStatus === 'sem_sala').length;
+    setPreviewNotice(
+      `Distribuição automática gerada: ${geradas.length} turma(s) em prévia (${semSalaCount} sem sala). Revise antes de aceitar.`
+    );
+    setSubTab('grade');
+  };
+
+  const handleAceitarSugestao = (id: string) => {
+    const target = sugestoesPreview.find((s) => s.id === id);
+    if (!target) return;
+    if (target.sugestaoStatus === 'sem_sala') {
+      setPreviewNotice('Atribua uma sala válida antes de aceitar esta sugestão.');
+      return;
+    }
+    const accepted: AlocacaoGrade = { ...target, isSugestao: false };
+    onCommitState((prev) => {
+      if (prev.alocacoesGrade.some((a) => a.id === accepted.id)) return prev;
+      return {
+        ...prev,
+        alocacoesGrade: [...prev.alocacoesGrade, accepted],
+      };
+    }, `Sugestão ${accepted.disciplinaCodigo} aceita e adicionada à Grade.`);
+    setSugestoesPreview((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  const handleAceitarTodasSugestoes = () => {
+    const aceitaveis = sugestoesPreview.filter(
+      (s) => s.sugestaoStatus !== 'sem_sala' && s.sugestaoStatus !== 'bloqueado' && s.salaId !== 'SEM-SALA'
+    );
+    if (aceitaveis.length === 0) return;
+    onCommitState((prev) => {
+      const existingIds = new Set(prev.alocacoesGrade.map((a) => a.id));
+      const novas = aceitaveis
+        .filter((s) => !existingIds.has(s.id))
+        .map((s) => ({ ...s, isSugestao: false }));
+      if (novas.length === 0) return prev;
+      return {
+        ...prev,
+        alocacoesGrade: [...prev.alocacoesGrade, ...novas],
+      };
+    }, `${aceitaveis.length} sugestão(ões) confirmada(s) na Grade (use Ctrl+Z para desfazer).`);
+    const acceptedIds = new Set(aceitaveis.map((a) => a.id));
+    setSugestoesPreview((prev) => prev.filter((s) => !acceptedIds.has(s.id)));
+    setPreviewNotice(null);
+  };
+
+  const handleDescartarSugestao = (id: string) => {
+    setSugestoesPreview((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  const handleDescartarTodasSugestoes = () => {
+    setSugestoesPreview([]);
+    setPreviewNotice(null);
+  };
+
+  const handleAplicarAlivio = (alocacao: AlocacaoGrade) => {
+    const alivio = alocacao.alivioSugerido;
+    if (!alivio) return;
+    setSugestoesPreview((prev) => {
+      if (alivio.tipo === 'mover') {
+        return prev.map((card) =>
+          card.id === alocacao.id ? recomputeCardStatus(card, alivio.salaDestinoId) : card
+        );
+      }
+      // tipo === 'trocar' (ex.: Ter 18-22 201 ↔ 303)
+      const parceiro = prev.find(
+        (c) =>
+          c.id !== alocacao.id &&
+          c.dia === alocacao.dia &&
+          c.horario === alocacao.horario &&
+          c.salaId === alivio.salaDestinoId
+      );
+      if (!parceiro) {
+        return prev.map((card) =>
+          card.id === alocacao.id ? recomputeCardStatus(card, alivio.salaDestinoId) : card
+        );
+      }
+      return prev.map((card) => {
+        if (card.id === alocacao.id) return recomputeCardStatus(card, parceiro.salaId);
+        if (card.id === parceiro.id) return recomputeCardStatus(card, alocacao.salaId);
+        return card;
+      });
+    });
+    setPreviewNotice(
+      alivio.tipo === 'trocar'
+        ? `Troca aplicada na prévia: ${alocacao.disciplinaCodigo} ↔ Sala ${alivio.salaDestinoCodigo}.`
+        : `Alívio aplicado na prévia: ${alocacao.disciplinaCodigo} movida para Sala ${alivio.salaDestinoCodigo}.`
+    );
+  };
+
+  const handleMoverAlocacao = (
+    id: string,
+    isSugestao: boolean,
+    salaDestinoId: string,
+    diaDestino: DiaSemana
+  ) => {
+    const salaDestino = state.salas.find(
+      (s) => s.id === salaDestinoId || s.codigo === salaDestinoId
+    );
+    if (!salaDestino) return;
+    if (
+      (salaDestino.somenteTerca || isSalaTerceiroAndar(salaDestino.codigo)) &&
+      diaDestino !== 'Ter'
+    ) {
+      setPreviewNotice(
+        `Bloqueado: Sala ${salaDestino.codigo} (3º andar) está autorizada somente às terças-feiras.`
+      );
+      return;
+    }
+    if (isSugestao) {
+      setSugestoesPreview((prev) =>
+        prev.map((card) =>
+          card.id === id
+            ? recomputeCardStatus({ ...card, dia: diaDestino }, salaDestino.id)
+            : card
+        )
+      );
+      return;
+    }
+    onCommitState(
+      (prev) => ({
+        ...prev,
+        alocacoesGrade: prev.alocacoesGrade.map((a) =>
+          a.id === id ? { ...a, salaId: salaDestino.id, dia: diaDestino } : a
+        ),
+      }),
+      `Turma movida para Sala ${salaDestino.codigo} (${diaDestino}).`
+    );
+  };
+
+  const handleUpdateEnsalamentoParams = (patch: Partial<EnsalamentoParams>) => {
+    const nextParams: EnsalamentoParams = {
+      ...ensalamentoParams,
+      ...patch,
+    };
+    onCommitState(
+      (prev) => ({
+        ...prev,
+        ensalamentoParams: nextParams,
+      }),
+      'Parâmetros de previsão 2027.1 atualizados.'
+    );
+    // Recalcula status da prévia aberta com nova folga/overrides
+    if (sugestoesPreview.length > 0) {
+      setSugestoesPreview((prev) =>
+        prev.map((card) => {
+          const overrideBase = nextParams.overridesPrevisao?.[card.disciplinaCodigo];
+          const base =
+            typeof overrideBase === 'number' && overrideBase > 0
+              ? overrideBase
+              : card.previsaoBase ?? card.alunosPrevistos;
+          const folgaCalc = calcComFolga(
+            base,
+            card.disciplinaCodigo,
+            nextParams,
+            card.alunosInscritosReais
+          );
+          const updated: AlocacaoGrade = {
+            ...card,
+            previsaoBase: folgaCalc.base,
+            previsaoComFolga: folgaCalc.comFolga,
+            alunosPrevistos: folgaCalc.base,
+          };
+          const aval = avaliarCapacidadeEnsalamento2027(updated, state.salas, nextParams);
+          return {
+            ...updated,
+            sugestaoStatus: aval.status,
+            previsaoBase: aval.previsaoBase,
+            previsaoComFolga: aval.previsaoComFolga,
+            cadeirasExtrasNecessarias: aval.cadeirasExtrasNecessarias,
+            alertasValidacao: aval.avisos,
+          };
+        })
+      );
+    }
+  };
+
+  const handleUpdateSalaMicrofone = (salaId: string, status: SalaRegistro['microfone']) => {
+    onCommitState(
+      (prev) => ({
+        ...prev,
+        salas: prev.salas.map((s) => (s.id === salaId ? { ...s, microfone: status } : s)),
+      }),
+      'Status de microfone atualizado.'
+    );
+  };
 
   const alocacoesSemestre = useMemo(() => {
     return state.alocacoesGrade.filter((a) => {
@@ -624,10 +913,28 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             </div>
           )}
 
+          {previewNotice && (
+            <div
+              role="status"
+              className="rounded-xl border border-[var(--gold)]/60 bg-[var(--gold-soft)]/70 px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-[var(--ink-0)]"
+            >
+              <span>{previewNotice}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewNotice(null)}
+                className="text-[11px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink-0)] cursor-pointer shrink-0"
+              >
+                Dispensar aviso
+              </button>
+            </div>
+          )}
+
           <GradeUnificadaTab
             state={state}
             semestre={sem}
             alocacoesSemestre={alocacoesSemestre}
+            sugestoesPreview={sugestoesPreview}
+            ensalamentoParams={ensalamentoParams}
             conflictingIds={conflictingIdSet}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -639,6 +946,13 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             onNewAlocacao={(preset) =>
               setAlocModalState({ open: true, alocacao: null, preset: preset || null })
             }
+            onCarregarSugestoes20271={handleCarregarSugestoes20271}
+            onAceitarSugestao={handleAceitarSugestao}
+            onAceitarTodasSugestoes={handleAceitarTodasSugestoes}
+            onDescartarSugestao={handleDescartarSugestao}
+            onDescartarTodasSugestoes={handleDescartarTodasSugestoes}
+            onAplicarAlivio={handleAplicarAlivio}
+            onMoverAlocacao={handleMoverAlocacao}
           />
         </div>
       )}
@@ -648,9 +962,14 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           state={state}
           semestre={sem}
           alocacoesSemestre={alocacoesSemestre}
+          ensalamentoParams={ensalamentoParams}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onUpdateEspacoAvancado={onUpdateEspacoAvancado}
+          onUpdateEnsalamentoParams={handleUpdateEnsalamentoParams}
+          onUpdateSalaMicrofone={handleUpdateSalaMicrofone}
+          onCarregarSugestoes73={handleCarregarSugestoes20271}
+          onGerarDistribuicaoAuto={handleGerarDistribuicaoAuto}
           onEditAlocacao={(alocacao) =>
             setAlocModalState({ open: true, alocacao, preset: null })
           }

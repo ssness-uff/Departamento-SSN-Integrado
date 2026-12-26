@@ -17,7 +17,12 @@ import { FormRespostaMapa, UnifiedOperationsState } from '../domain/types';
 import { getDisciplinasVisiveisCatalogo, getDocentesElegiveisFormulario } from '../domain/integration';
 import { stripPiiFields } from '../domain/normalization';
 import { ensureUniqueDocentes } from '../domain/unification';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  db,
+  handleFirestoreError,
+  isFirestoreOfflineError,
+  OperationType,
+} from '../firebase';
 import {
   BLUEPRINT_DISPLAY_NAME_MAX_LEN,
   BLUEPRINT_EMAIL_MAX_LEN,
@@ -235,6 +240,12 @@ export async function ensureUserAccountRecords(user: User): Promise<FirestoreUse
       }
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      console.warn(
+        `[Firestore offline] Não foi possível ler/atualizar ${userDocPath}; mantendo perfil local (${resolvedRole}).`
+      );
+      return resolvedRole;
+    }
     handleFirestoreError(error, OperationType.WRITE, userDocPath);
   }
 
@@ -262,6 +273,10 @@ export async function ensureUserAccountRecords(user: User): Promise<FirestoreUse
         }
       }
     } catch (error) {
+      if (isFirestoreOfflineError(error)) {
+        console.warn(`[Firestore offline] Perfil privado pendente em ${privPath}.`);
+        return resolvedRole;
+      }
       handleFirestoreError(error, OperationType.WRITE, privPath);
     }
   }
@@ -291,6 +306,10 @@ export function subscribeDomainSnapshots(
         onDomainSnapshot(domainId, data.payload || null, Number(data.version || 1));
       },
       (error) => {
+        if (isFirestoreOfflineError(error)) {
+          console.warn(`[Firestore offline] Listener pausado em ${path}.`);
+          return;
+        }
         handleFirestoreError(error, OperationType.GET, path);
       }
     );
@@ -533,6 +552,10 @@ export async function loadPublicFormCatalog(): Promise<{
     };
     return data;
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      console.warn(`[Firestore offline] Catálogo público indisponível (${path}); usando cache local.`);
+      return null;
+    }
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
@@ -595,6 +618,10 @@ export function subscribePendingMapaSubmissions(
       onPending(items);
     },
     (error) => {
+      if (isFirestoreOfflineError(error)) {
+        console.warn(`[Firestore offline] Fila de submissões aguardando reconexão (${path}).`);
+        return;
+      }
       handleFirestoreError(error, OperationType.LIST, path);
     }
   );

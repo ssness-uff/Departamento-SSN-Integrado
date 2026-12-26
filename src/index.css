@@ -20,17 +20,17 @@
   --ink-3: #6B7A6E;
   --line-1: #D9E3D3;
   --line-2: #B9C7B2;
-  --brand: #2F6B4F;
+  --brand: #2E6B4F;
   --brand-2: #1B4332;
   --brand-soft: #DCEFE2;
-  --gold: #D4A017;
-  --gold-ink: #8A6A0C;
-  --gold-soft: #FBEFC9;
+  --gold: #D4A019;
+  --gold-ink: #82600A;
+  --gold-soft: #FBF0CC;
 
   /* Backward-compatible semantic aliases */
   --deep-moss: var(--brand-2);
   --hunter-green: var(--brand);
-  --forest-green: #2F6B4F;
+  --forest-green: #2E6B4F;
   --leaf-green: #4E8A6C;
   --tea-green: #A9C78B;
   --hairline: var(--line-1);
@@ -43,7 +43,7 @@
   --accent-text: var(--brand);
   --accent-soft: var(--brand-soft);
 
-  --rail-bg: linear-gradient(180deg, #1B4332 0%, #245740 58%, #2F6B4F 100%);
+  --rail-bg: #1B4332;
   --rail-border: rgba(255, 255, 255, 0.12);
   --rail-ink: #F2F7F3;
   --rail-muted: #C2DBC9;
@@ -548,11 +548,22 @@
 @keyframes viewEnter {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes drawerSlideIn {
+  from {
+    opacity: 0.6;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
@@ -584,7 +595,11 @@
 }
 
 .animate-view-enter {
-  animation: viewEnter 165ms var(--ease-out) both;
+  animation: viewEnter 200ms var(--ease-out) both;
+}
+
+.animate-drawer-in {
+  animation: drawerSlideIn 210ms var(--ease-drawer) both;
 }
 
 .animate-modal-settle {
@@ -593,6 +608,77 @@
 
 .animate-toast-enter {
   animation: toastEnter 180ms var(--ease-out) both;
+}
+
+/* Conceito "Do Casarão à Grade": arco discreto, linha e nós dourados, grade tracejada */
+.ssn-casarao-arch-top {
+  border-top: 2px solid var(--gold);
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+}
+
+.ssn-btn-press {
+  transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+.ssn-btn-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.ssn-sync-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 2px;
+  width: 44px;
+  background: var(--line-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.ssn-sync-track-fill {
+  height: 100%;
+  background: var(--gold);
+  transition: width 220ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+.ssn-sync-node {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--gold);
+  background: var(--paper-1);
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+  flex-shrink: 0;
+}
+.ssn-sync-node.is-filled {
+  background: var(--gold);
+}
+.ssn-sync-node.is-saved {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+
+.ssn-suggestion-card {
+  border-style: dashed;
+  border-width: 1.5px;
+  transition: transform 150ms var(--ease-out), border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+.ssn-suggestion-card[draggable="true"] {
+  cursor: grab;
+}
+.ssn-suggestion-card[draggable="true"]:active {
+  cursor: grabbing;
+  transform: scale(0.985);
+}
+
+.ssn-drop-target-valid {
+  background-color: color-mix(in srgb, var(--brand) 10%, transparent) !important;
+  outline: 1.5px dashed var(--brand);
+  outline-offset: -3px;
+}
+.ssn-drop-target-invalid {
+  background-color: rgba(220, 38, 38, 0.08) !important;
+  outline: 1.5px dashed rgba(220, 38, 38, 0.65);
+  outline-offset: -3px;
 }
 
 .ssn-skeleton {

@@ -54,10 +54,22 @@ export interface SalaRegistro {
   datashowSom: boolean;
   datashowSemHdmi?: boolean;
   caixaSom?: boolean;
+  microfone?: 'sim' | 'nao' | 'nao_confirmado';
+  somenteTerca?: boolean;
+  naoContingencial?: boolean;
+  maxAbsoluto?: number;
+  foraEnsalamento20271?: boolean;
   infraResumo?: string;
   modulacaoEspacoAvancado?: 20 | 60 | 80;
   observacao?: string;
 }
+
+export type SugestaoEnsalamentoStatus =
+  | 'ok'
+  | 'extras'
+  | 'aperto'
+  | 'bloqueado'
+  | 'sem_sala';
 
 export interface AlocacaoGrade {
   id: string;
@@ -73,10 +85,36 @@ export interface AlocacaoGrade {
   chSemanal: 2 | 4;
   salaId: string;
   alunosPrevistos: number;
+  alunosInscritosReais?: number;
   isOptativa: boolean;
   periodoCodigo?: string;
   isEvento?: boolean;
   enfase?: string;
+  isSugestao?: boolean;
+  sugestaoStatus?: SugestaoEnsalamentoStatus;
+  sugestaoOrigem?: '2027_1_oficial' | 'motor_auto';
+  previsaoBase?: number;
+  previsaoComFolga?: number;
+  cadeirasExtrasNecessarias?: number;
+  motivoSemSala?: string;
+  observacaoEnsalamento?: string;
+  alertasValidacao?: string[];
+  alivioSugerido?: {
+    tipo: 'mover' | 'trocar';
+    salaDestinoCodigo: string;
+    salaDestinoId: string;
+    trocarComCodigo?: string;
+    trocarComDocente?: string;
+    descricao: string;
+  };
+}
+
+export interface EnsalamentoParams {
+  folgaPercentual: number; // 10..15, default 15
+  limiteOfertaCheia: number; // default 65
+  limiteExtrasPercentual: number; // default 10
+  ingressantesSemestreAnterior?: number;
+  overridesPrevisao?: Record<string, number>;
 }
 
 export interface ProjecaoTurma {
@@ -859,6 +897,7 @@ export interface UnifiedOperationsState {
   sheetIds: SheetIdsConfig;
   alertasConferidos: string[];
   accessControl?: AccessControlState;
+  ensalamentoParams?: EnsalamentoParams;
 }
 
 export interface CrossAlert {

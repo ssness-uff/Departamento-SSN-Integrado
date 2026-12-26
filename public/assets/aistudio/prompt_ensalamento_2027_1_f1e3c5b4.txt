@@ -1,0 +1,115 @@
+DISTRIBUIÇÃO DE TURMAS EM SALAS COM PREVISÃO DE ALUNOS - SSN, 2027.1
+
+CONTEXTO
+Sistema do Departamento SSN (ESS/UFF) em Google Apps Script. As respostas do
+formulário caem todas numa só sala. Quero distribuição automática com prévia.
+Não altere regras, telas, estrutura das planilhas, identidade visual, Gerador de
+Documentos, "Salvar no Sheets" nem "Desfazer". Leia o projeto inteiro, apresente
+o plano e aguarde aprovação. Trabalhe numa cópia.
+
+DADOS
+- Relatórios de turmas 2024.2 a 2026.2 (anexar): inscritos = VRU + VVU.
+- Ensalamentos 2026.1 e 2026.2. O CSV de 2026.2 repete linhas: remover duplicatas.
+- Ignorar TCC (SSN00303-305) e estágio supervisionado (SSN00286-288): sem sala.
+- Eventos (plenária, Círculo de Cultura, pré-vestibular, grupos) bloqueiam a sala.
+- Salas do 3º andar são salas normais, usadas na terça. Nenhuma é contingencial.
+- Capacidades: 201: 51; 203: 49; 205: 49; 207: 62; 214: 45; 216: 45; 218: 51; 401: 52; 410: 33; 414: 55; 303: 55; 310: 30; 312: 20; 313: 16; 315: 18; 317: 15; 319: 33; Espaço Avançado: 60 (Espaço Avançado modular de 20 a 60, evitar).
+- Salas 3xx só na terça. Microfone: sem dado, confirmar.
+
+TAMANHO DE CADA TURMA
+- Mostrar sempre o número cheio: vagas oferecidas (55-60) e limite de 65.
+- Há inscritos de outros cursos. Somar folga de 10% a 15% (ajustável, inicial 15%)
+  à previsão, sem passar de 65.
+- Se a turma já tiver mais inscritos que a previsão, vale o número real.
+- Sala: BLOQUEAR se capacidade + cadeiras extras (até 10%) não comportar a
+  previsão com folga. ALERTAR se não comportar 65.
+
+PREVISÃO
+- Método base: mesmo semestre do ano anterior (menor erro no teste dos semestres passados: 18 alunos
+  por disciplina, em média). Permitir ajuste manual.
+- Fundamentos I: calcular sobre os ingressantes do semestre anterior.
+- Semestres .2 recebem mais ingressantes (260-300) que os .1 (166-170).
+- Optativas e disciplinas novas: marcar como "estimativa fraca".
+- Número de turmas é sugestão; a comissão decide.
+
+ENSALAMENTO PREVISTO 2027.1 (carregar como SUGESTÃO, para revisão)
+Dia | Horário | Sala | Código | Disciplina | Docente | Previsão | Com folga | Observação
+Segunda | 14-18 | 205 | SSN00296 | Introdução à Crítica da Economia Política | FRANCINE HELFREICH | 32 | 37 | 
+Segunda | 14-18 | 214 | SSN00315 | Relações Sociais de Gênero, Questão Social e  | ANA CRISTINA | 34 | 40 | 
+Segunda | 14-18 | 216 | SSN00281 | Tópicos variáveis em fundamentos do Serviço S | LUCÍLIA CARVALHO | 35 | 41 | 
+Segunda | 14-18 | 218 | SSN00301 | OTP I | TATIANA REIS | 22 | 26 | 
+Segunda | 14-18 | 414 | SSN00300 | Movimentos Sociais e Serviço Social | JULIANO ZANCANELO | 22 | 26 | 
+Segunda | 18-22 | 201 | SSN00313 | Questão étnico-racial no Brasil e Serviço Soc | JACQUELINE BOTELHO | 32 | 37 | 
+Segunda | 18-22 | 203 | SSN00285 | Direitos Humanos e Legislação Social | A definir | 34 | 40 | 
+Segunda | 18-22 | 205 | SSN00302 | OTP II | LUCÍLIA CARVALHO | 22 | 26 | 
+Segunda | 18-22 | 214 | SSN00290 | Formação Social Brasileira | IVAN DUCATTI | 39 | 45 | 
+Segunda | 18-22 | 216 | SSN00280 | Tópicos variáveis da vida social e da formaçã | FÁBIO SIMAS | 35 | 41 | 
+Segunda | 18-22 | 218 | SSN00307 | Pesquisa Social e Serviço Social | ETHIENE SANTOS | 44 | 51 | 
+Segunda | 18-22 | 401 | SSN00296 | Introdução à Crítica da Economia Política | PROFA. ORIUNDA DO CONCURSO | 32 | 37 | 
+Segunda | 18-22 | 410 | SSN00282 | Tópicos variáveis da vida social e da formaçã | KÁTIA LIMA | 25 | 29 | 
+Segunda | 18-22 | 414 | SSN00307 | Pesquisa Social e Serviço Social* | A definir | 44 | 51 | 
+Terça | 14-18 | 214 | SSN00280 | Tópicos variáveis da vida social e da formaçã | LUIZ MARCOS | 35 | 41 | 
+Terça | 14-18 | 310 | SSN00311 | Pensamento Social II | JAVIER BLANK | 24 | 28 | 
+Terça | 14-18 | 312 | SSN00319 | SAE III | VALÉRIA BICUDO | 15 | 15 | 
+Terça | 14-18 | 315 | SSN00318 | SAE II | FÁBIO SIMAS | 15 | 15 | 
+Terça | 14-18 | 317 | SSN00317 | SAE I | LARISSA DAHMER | 15 | 15 | 
+Terça | 18-22 | 201 | SSN00298 | Introdução ao Serviço Social – A | ADRIANYCE SOUSA | 55 | 64 | APERTO: cabem 56, sem a folga de 64
+Terça | 18-22 | 203 | SSN00319 | SAE III | ÁUREA DIAS | 15 | 15 | 
+Terça | 18-22 | 205 | SSN00322 | Oficina de Supervisão de Estágio I | PAULA KROPF | 15 | 15 | 
+Terça | 18-22 | 207 | SSN00308 | Planejamento Social e Serviço Social | ETHIENE SANTOS | 64 | 65 | +3 cadeiras não comporta 65
+Terça | 18-22 | 214 | SSN00281 | Tópicos variáveis em Fundamentos do Serviço S | PRISCILA KEIKO | 35 | 41 | 
+Terça | 18-22 | 216 | SSN00293 | Fundamentos Hist. E Teórico-Met. do Serviço S | CAROL VAZQUEZ | 30 | 35 | 
+Terça | 18-22 | 218 | SSN00284 | Acumulação Capitalista e Questão Social - A | JAVIER BLANK | 44 | 51 | 
+Terça | 18-22 | 303 | SSN00319 | SAE III | ANGELA VASCONCELOS | 15 | 15 | 
+Terça | 18-22 | 310 | SSN00318 | SAE II | JÚLIA DE PAULA | 15 | 15 | 
+Terça | 18-22 | 312 | SSN00317 | SAE I | ELIANE GUIMARÃES | 15 | 15 | 
+Terça | 18-22 | 313 | SSN00318 | SAE II | LARISSA DAHMER | 15 | 15 | 
+Terça | 18-22 | 315 | SSN00317 | SAE I | EBE CAMPINHA | 15 | 15 | 
+Terça | 18-22 | 317 | SSN00317 | SAE I | ADRIANA RAMOS | 15 | 15 | 
+Terça | 18-22 | 319 | SSN00318 | SAE II | JULIANO ZANCANELO | 15 | 15 | 
+Terça | 18-22 | 401 | SSN00319 | SAE III | PROFA. ORIUNDA DO CONCURSO | 15 | 15 | 
+Terça | 18-22 | 410 | SSN00319 | SAE III | TATIANA DAHMER | 15 | 15 | 
+Terça | 18-22 | 414 | SSN00323 | Oficina de Supervisão de Estágio II | SULAMITA BEZERRA | 15 | 15 | 
+Quarta | 14-18 | 203 | SSN00313 | Questão Étnico-racial no Brasil e Serviço Soc | A definir | 32 | 37 | 
+Quarta | 14-18 | 410 | SSN00302 | OTP II | ELIANE GUIMARẼS | 22 | 26 | 
+Quarta | 14-18 | 414 | SSN00320 | Teoria Política | A definir | 50 | 58 | +3 cadeiras não comporta 65
+Quarta | 18-22 | 203 | SSN00309 | Política Social I | HENRIQUE ROZENDO | 41 | 48 | 
+Quarta | 18-22 | 205 | SSN00289 | Famílias, Políticas Sociais e Serviço Social  | ETHIENE SANTOS | 40 | 46 | 
+Quarta | 18-22 | 216 | SSN00280 | Tópicos variáveis da vida social e da formaçã | JACQUELINE BOTELHO | 35 | 41 | 
+Quarta | 18-22 | 218 | SSN00295 | Fundamentos Ontológicos da ética e ética prof | ADRIANYCE SOUSA | 44 | 51 | 
+Quarta | 18-22 | 401 | SSN00315 | Relações Sociais de Gênero, Questão Social e  | CAMILA CARDUZ | 34 | 40 | 
+Quarta | 18-22 | 410 | SSN00300 | Movimentos Sociais e Serviço Social | A definir | 22 | 26 | 
+Quinta | 14-18 | 203 | SSN00289 | Famílias, Políticas Sociais e Serviço Social  | GLEYCE LIMA | 40 | 46 | 
+Quinta | 14-18 | 205 | SSN00282 | Tópicos variáveis em políticas sociais e Serv | TATIANA REIS | 35 | 41 | 
+Quinta | 14-18 | 214 | SSN00282 | Tópicos variáveis da vida social e da formaçã | CAMILA CARDUZ | 35 | 41 | 
+Quinta | 14-18 | 216 | SSN00293 | Fundamentos Históricos e Teórico- Metodológic | ADRIANA RAMOS | 30 | 35 | 
+Quinta | 14-18 | 218 | SSN00291 | Fundamentos Históricos e Teórico -Metodológic | LUZIA GALAXE | 43 | 50 | 
+Quinta | 14-18 | 410 | SSN00314 | Questão Urbana, Agrária e Ambiental* | IVAN DUCATTI | 26 | 30 | 
+Quinta | 18-22 | 201 | SSN00321 | Universidade e produção do conhecimento | KÁTIA LIMA | 55 | 64 | APERTO: cabem 56, sem a folga de 64
+Quinta | 18-22 | 203 | SSN00302 | OTP II | A definir | 22 | 26 | 
+Quinta | 18-22 | 207 | SSN00306 | Pensamento Social I | A definir | 59 | 65 | +3 cadeiras não comporta 65
+Quinta | 18-22 | 214 | SSN00301 | OTP I | CAROL VAZQUEZ | 22 | 26 | 
+Quinta | 18-22 | 216 | SSN00282 | Tópicos variáveis em políticas sociais e Serv | GLEYCE FIGUEIREDO | 35 | 41 | 
+Quinta | 18-22 | 218 | SSN00291 | Fundamentos Históricos e Teórico Metodológico | PRISCILA KEIKO | 43 | 50 | 
+Quinta | 18-22 | 410 | SSN00311 | Pensamento Social II | ANDRÉA VALE | 24 | 28 | 
+Quinta | 18-22 | 414 | SSN00294 | Fundamentos Hist. Teóricos e Metodológicos do | A definir | 48 | 56 | +1 cadeiras
+Sexta | 14-18 | 201 | SSN00285 | Direitos Humanos e Legislação Social | A definir | 34 | 40 | 
+Sexta | 14-18 | 203 | SSN00280 | Tópicos variáveis da vida social e do formaçã | VALÉRIA BICUDO | 35 | 41 | 
+Sexta | 14-18 | 205 | SSN00310 | Política Social II - A | A definir | 34 | 40 | 
+Sexta | 14-18 | 216 | SSN00290 | FORMAÇÃO SOCIAL BRASILEIRA | LETÍCIA BATISTA | 39 | 45 | 
+Sexta | 14-16 | 410 | SSN00143 | Cidadania, Direitos e Espaços Sócio-Políticos | JÚLIA DE PAULA | 10 | 12 | 
+Sexta | 16-18 | 410 | SSN00143 | Cidadania, Direitos e Espaços Sócio-Políticos | JÚLIA DE PAULA | 10 | 12 | 
+Sexta | 18-22 | 201 | SSN00301 | OTP I | ÁUREA DIAS | 22 | 26 | 
+Sexta | 18-22 | 205 | SSN00282 | Tópicos variáveis em políticas sociais e Serv | LUZIA GALAXE | 35 | 41 | 
+Sexta | 18-22 | 207 | SSN00299 | Introdução aos estudos filosóficos - A | LUIZ MARCOS | 56 | 65 | +3 cadeiras não comporta 65
+Sexta | 18-22 | 214 | SSN00292 | Fundamentos Históricos e Teórico Metodológico | A definir | 38 | 44 | 
+Sexta | 18-22 | 216 | SSN00310 | Política Social II - A | A definir | 34 | 40 | 
+Sexta | 18-22 | 401 | SSN00316 | Serviço Social e os espaços sócio-ocupacionai | LETÍCIA BATISTA | 49 | 57 | +5 cadeiras
+Sexta | 18-22 | 410 | SSN00314 | Questão urbana, agrária e ambiental* | CAROL VAZQUEZ | 26 | 30 | 
+Sexta | 18-22 | 414 | SSN00320 | Teoria Política | ANDRÉA VALE | 50 | 58 | +3 cadeiras não comporta 65
+
+COMO APLICAR
+Carregar as linhas acima como sugestões tracejadas na Grade Unificada, sem gravar
+e sem sobrescrever alocações manuais. Validar choques de sala e docente, mostrar
+as observações e aguardar aprovação antes de "Salvar no Sheets". Ligar cada turma
+ao código do docente pela lista oficial; não inventar códigos.

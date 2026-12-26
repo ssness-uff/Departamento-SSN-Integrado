@@ -956,4 +956,252 @@ function getAccessAuditReport() {
   return getAccessAuditSummary_();
 }
 
+// ============================================================================
+// ENSALAMENTO AUTOMÁTICO 2027.1 — VALIDAÇÃO & COMMIT ATÔMICO (LOCKSERVICE)
+// Espelho 1:1 de src/domain/ensalamento2027.ts (capacidades, +10%, 3xx, AV<=60)
+// ============================================================================
+
+var SSN_ENSALAMENTO_CAPS_20271_ = {
+  '201': 51, '203': 49, '205': 49, '207': 62, '214': 45, '216': 45, '218': 51,
+  '303': 55, '310': 30, '312': 20, '313': 16, '315': 18, '317': 15, '319': 33,
+  '401': 52, '410': 33, '414': 55, 'AV': 60
+};
+
+var SSN_ENSALAMENTO_EXCLUDED_ = {
+  SSN00303: true, SSN00304: true, SSN00305: true,
+  SSN00286: true, SSN00287: true, SSN00288: true,
+  GHT00365: true, GSO00247: true, GSI00253: true
+};
+
+var SSN_ENSALAMENTO_SEM_FOLGA_ = {
+  SSN00317: true, SSN00318: true, SSN00319: true,
+  SSN00301: true, SSN00302: true
+};
+
+var SSN_ENSALAMENTO_ALIASES_ = {
+  'gleyce lima': 'gleyce figueiredo',
+  'gleyce figueiredo de lima': 'gleyce figueiredo',
+  'carol vazquez': 'ana carolina brandao vazquez',
+  'adrianyce sousa': 'adrianyce angelica silva de sousa',
+  'jacqueline botelho': 'jacqueline aline botelho lima barboza',
+  'larissa dahmer': 'larissa dahmer pereira',
+  'eliane guimares': 'eliane guimaraes',
+  'lucilia carvalho da silva': 'lucilia carvalho',
+  'aurea cristina dias': 'aurea cristina',
+  'julia paula': 'julia paula da silva',
+  'ana cristina': 'ana cristina oliveira de oliveira'
+};
+
+function normEnsalDocKeyGas_(name) {
+  var s = String(name || '').toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return SSN_ENSALAMENTO_ALIASES_[s] || s;
+}
+
+function isPlaceholderDocGas_(name) {
+  var k = normEnsalDocKeyGas_(name);
+  return !k || k === 'a definir' || k === 'sem docente' || k.indexOf('oriunda do concurso') !== -1 || k.indexOf('professor substituto') !== -1;
+}
+
+function expandHorarioSlotsGas_(horario) {
+  var h = String(horario || '').replace(/\s+/g, '').replace(/[–—]/g, '-');
+  if (h === '14-18' || h === '14:00-18:00') return ['14-16', '16-18'];
+  if (h === '18-22' || h === '18:00-22:00') return ['18-20', '20-22'];
+  return [h || '18-20'];
+}
+
+function normSalaCodGas_(salaIdOuCod) {
+  return String(salaIdOuCod || '').toUpperCase().replace(/^SALA-/, '').trim();
+}
+
+function isSala3xxGas_(cod) {
+  return /^3\d{2}$/.test(normSalaCodGas_(cod));
+}
+
+function calcComFolgaGas_(base, folgaPct, codigo) {
+  var b = Math.max(0, Number(base) || 0);
+  if (b <= 15 || SSN_ENSALAMENTO_SEM_FOLGA_[String(codigo || '').toUpperCase()]) {
+    return b;
+  }
+  var pct = Math.min(15, Math.max(10, Number(folgaPct) || 15));
+  return Math.ceil(b * (1 + pct / 100));
+}
+
+function validateEnsalamentoBatchGas(alocacoesJson, paramsJson) {
+  var list = typeof alocacoesJson === 'string' ? safeJsonParseGas_(alocacoesJson, []) : (alocacoesJson || []);
+  var params = typeof paramsJson === 'string' ? safeJsonParseGas_(paramsJson, {}) : (paramsJson || {});
+  var folga = Math.min(15, Math.max(10, Number(params.folgaPercentual) || 15));
+  var bloqueadas = [];
+  var apertos = [];
+  var extras = [];
+  var excluidas = [];
+  var terceiroAndarForaTerca = [];
+  var conflitosSala = [];
+  var conflitosDocente = [];
+
+  var occRoom = {};
+  var occDoc = {};
+
+  for (var i = 0; i < list.length; i++) {
+    var a = list[i];
+    if (!a) continue;
+    var cod = String(a.disciplinaCodigo || '').toUpperCase().trim();
+    var dia = String(a.dia || '').trim();
+    var salaCod = normSalaCodGas_(a.salaId || a.sala);
+    var slots = expandHorarioSlotsGas_(a.horario);
+
+    if (SSN_ENSALAMENTO_EXCLUDED_[cod]) {
+      excluidas.push({ id: a.id || '', codigo: cod, motivo: 'Código fora do ensalamento (' + cod + ')' });
+    }
+    if (isSala3xxGas_(salaCod) && dia !== 'Ter') {
+      terceiroAndarForaTerca.push({ id: a.id || '', codigo: cod, sala: salaCod, dia: dia });
+    }
+
+    var cap = SSN_ENSALAMENTO_CAPS_20271_[salaCod];
+    if (typeof cap === 'number') {
+      var isAv = salaCod === 'AV';
+      var base = Math.max(Number(a.previsaoBase || a.alunosPrevistos || 0), Number(a.alunosInscritosReais || 0));
+      var comFolga = calcComFolgaGas_(base, folga, cod);
+      var max10 = isAv ? 60 : Math.floor(cap * 1.1);
+      if (isAv && (base > 60 || comFolga > 60)) {
+        bloqueadas.push({ id: a.id || '', codigo: cod, sala: salaCod, motivo: 'AV possui limite rígido de 60 lugares sem cadeiras extras.' });
+      } else if (max10 < base) {
+        bloqueadas.push({ id: a.id || '', codigo: cod, sala: salaCod, motivo: 'Capacidade +10% (' + max10 + ') menor que base (' + base + ').' });
+      } else if (max10 < comFolga) {
+        apertos.push({ id: a.id || '', codigo: cod, sala: salaCod, base: base, comFolga: comFolga, cap: cap, max10: max10 });
+      } else if (comFolga > cap) {
+        extras.push({ id: a.id || '', codigo: cod, sala: salaCod, extras: comFolga - cap });
+      }
+    }
+
+    for (var sIdx = 0; sIdx < slots.length; sIdx++) {
+      var sh = slots[sIdx];
+      if (salaCod && salaCod !== 'SEM-SALA') {
+        var rKey = dia + '|' + sh + '|' + salaCod;
+        if (occRoom[rKey]) {
+          conflitosSala.push({ key: rKey, a: occRoom[rKey], b: cod });
+        } else {
+          occRoom[rKey] = cod;
+        }
+      }
+      if (!isPlaceholderDocGas_(a.docenteNome) && !a.isEvento) {
+        var dk = normEnsalDocKeyGas_(a.docenteNome);
+        var dKey = dia + '|' + sh + '|' + dk;
+        if (occDoc[dKey]) {
+          conflitosDocente.push({ key: dKey, docente: a.docenteNome, a: occDoc[dKey], b: cod });
+        } else {
+          occDoc[dKey] = cod;
+        }
+      }
+    }
+  }
+
+  var ok = bloqueadas.length === 0 &&
+    excluidas.length === 0 &&
+    terceiroAndarForaTerca.length === 0 &&
+    conflitosSala.length === 0 &&
+    conflitosDocente.length === 0;
+
+  return {
+    ok: ok,
+    total: list.length,
+    bloqueadas: bloqueadas,
+    apertos: apertos,
+    extras: extras,
+    excluidas: excluidas,
+    terceiroAndarForaTerca: terceiroAndarForaTerca,
+    conflitosSala: conflitosSala,
+    conflitosDocente: conflitosDocente
+  };
+}
+
+function commitEnsalamentoSugestoesGas(alocacoesJson, paramsJson) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sess = getSessionContext();
+    var rt = typeof getRuntimeConfig_ === 'function' ? getRuntimeConfig_() : {};
+    var lowerEmail = String(sess.email || '').toLowerCase().trim();
+    var comissaoList = (rt.comissaoEmails || []).map(function (e) { return String(e || '').toLowerCase().trim(); });
+    var canWrite = !lowerEmail || sess.isMasterAdmin || comissaoList.indexOf(lowerEmail) !== -1;
+    if (!canWrite) {
+      return {
+        ok: false,
+        error: 'Permissão negada: apenas Chefia/Departamento ou Comissão de Planejamento podem gravar lotes de ensalamento.'
+      };
+    }
+
+    var incoming = typeof alocacoesJson === 'string' ? safeJsonParseGas_(alocacoesJson, []) : (alocacoesJson || []);
+    if (!Array.isArray(incoming) || incoming.length === 0) {
+      return { ok: false, error: 'Nenhuma alocação informada para gravação.' };
+    }
+
+    var validation = validateEnsalamentoBatchGas(incoming, paramsJson);
+    if (!validation.ok) {
+      return {
+        ok: false,
+        error: 'Validação do servidor bloqueou o lote (choque, 3xx fora de terça, código excluído ou AV > 60).',
+        validation: validation
+      };
+    }
+
+    var currentState = dbReadAll12Databases(true, false);
+    if (!currentState) {
+      return { ok: false, error: 'Falha ao ler banco atual antes de gravar DB03.' };
+    }
+
+    // Salva Cloud Undo snapshot antes de sobrescrever DB03
+    if (typeof saveCloudUndoSnapshot_ === 'function') {
+      saveCloudUndoSnapshot_(
+        'Ensalamento 2027.1 (' + incoming.length + ' itens)',
+        sess.email || 'sessao_local',
+        ['DB03'],
+        currentState
+      );
+    }
+
+    var existentes = Array.isArray(currentState.alocacoesGrade) ? currentState.alocacoesGrade : [];
+    var existingById = {};
+    for (var ei = 0; ei < existentes.length; ei++) {
+      if (existentes[ei] && existentes[ei].id) existingById[existentes[ei].id] = true;
+    }
+
+    var adicionadas = 0;
+    for (var ii = 0; ii < incoming.length; ii++) {
+      var rec = Object.assign({}, incoming[ii], { isSugestao: false });
+      if (!rec.id || existingById[rec.id]) continue;
+      existentes.push(rec);
+      existingById[rec.id] = true;
+      adicionadas++;
+    }
+
+    currentState.alocacoesGrade = existentes;
+    var writeRes = dbSyncDomains(currentState, ['DB03']);
+    if (typeof invalidateBootCache_ === 'function') {
+      invalidateBootCache_();
+    }
+
+    if (typeof logAccessAudit_ === 'function') {
+      logAccessAudit_({
+        email: sess.email || 'sessao_local',
+        role: sess.isMasterAdmin ? 'departamento' : 'comissao_planejamento',
+        action: 'ENSALAMENTO_COMMIT_BATCH',
+        target: 'DB03',
+        detail: 'Recebidas: ' + incoming.length + ' · Adicionadas: ' + adicionadas + ' · APERTOs: ' + validation.apertos.length
+      });
+    }
+
+    return {
+      ok: true,
+      adicionadas: adicionadas,
+      totalGrade: existentes.length,
+      validation: validation,
+      writeRes: writeRes
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (e) { Logger.log('releaseLock aviso: ' + e); }
+  }
+}
+
 
