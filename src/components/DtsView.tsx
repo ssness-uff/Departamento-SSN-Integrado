@@ -609,17 +609,17 @@ export const DtsView: React.FC<DtsViewProps> = ({
         </div>
       </div>
 
-      {/* Modal: Nova / Editar DTS (Zero-PII + Membros não docentes) */}
+      {/* Modal: Nova / Editar DTS (Zero-PII + Membros não docentes) — Ancorado no topo */}
       {dtsModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Cadastro de DTS ou Comissão"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-6 sm:pt-10 overflow-y-auto"
         >
           <form
             onSubmit={handleSaveDts}
-            className="w-full max-w-2xl rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-3 shadow-xl text-xs my-6"
+            className="w-full max-w-2xl rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-3 shadow-2xl text-xs animate-modal-settle"
           >
             <div className="flex items-center justify-between">
               <h4 className="font-serif-editorial text-base font-semibold">

@@ -37,6 +37,7 @@ import {
 import {
   CONCURSO_DOCS_MATRIX_ROWS,
   calcularMediaCandidato,
+  createConcursoFasesTemplate,
   createDefaultConcursoCertame,
   interpolateCertameText,
   parseCandidatosEmLista,
@@ -1248,53 +1249,66 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                       )}
                     </div>
 
-                    {/* Card Explicador da Etapa no topo conforme layout dos prints */}
-                    {activePhase.explainer && (
-                      <div className="rounded-xl border border-[var(--brand)]/25 bg-[#F2F6F0] dark:bg-[var(--brand-soft)] p-4 space-y-3 text-xs">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                          <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--gold-ink)] dark:text-[#DFC67A]">
-                              OBJETIVO
+                    {/* Card Explicador da Etapa com fallback automático 1:1 do template oficial */}
+                    {(() => {
+                      const tplExplainer = createConcursoFasesTemplate()[activePhaseIdx]?.explainer;
+                      const rawExp = activePhase.explainer;
+                      const exp = {
+                        objetivo: rawExp?.objetivo?.trim() || tplExplainer?.objetivo || '',
+                        responsavel: rawExp?.responsavel?.trim() || tplExplainer?.responsavel || '',
+                        cronograma: rawExp?.cronograma?.trim() || tplExplainer?.cronograma || '',
+                        comoFunciona: rawExp?.comoFunciona?.trim() || tplExplainer?.comoFunciona || '',
+                        documentos: rawExp?.documentos?.trim() || tplExplainer?.documentos || '',
+                        alerta: rawExp?.alerta?.trim() || tplExplainer?.alerta || '',
+                      };
+                      if (!exp.objetivo && !exp.comoFunciona && !exp.alerta) return null;
+                      return (
+                        <div className="rounded-xl border border-[var(--brand)]/25 bg-[#F2F6F0] dark:bg-[var(--brand-soft)] p-4 space-y-3 text-xs">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--gold-ink)] dark:text-[#DFC67A]">
+                                OBJETIVO
+                              </div>
+                              <div className="mt-1 text-[var(--ink-0)] leading-relaxed">
+                                {interpolateCertameText(exp.objetivo, certame)}
+                              </div>
                             </div>
-                            <div className="mt-1 text-[var(--ink-0)] leading-relaxed">
-                              {interpolateCertameText(activePhase.explainer.objetivo, certame)}
+                            <div>
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--gold-ink)] dark:text-[#DFC67A]">
+                                RESPONSÁVEIS
+                              </div>
+                              <div className="mt-1 font-medium text-[var(--ink-0)] leading-relaxed">
+                                {interpolateCertameText(exp.responsavel, certame)}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--gold-ink)] dark:text-[#DFC67A]">
+                                PRAZOS / CRONOGRAMA
+                              </div>
+                              <div className="mt-1 text-[var(--ink-0)] leading-relaxed">
+                                {interpolateCertameText(exp.cronograma, certame)}
+                              </div>
                             </div>
                           </div>
-                          <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--gold-ink)] dark:text-[#DFC67A]">
-                              RESPONSÁVEIS
-                            </div>
-                            <div className="mt-1 font-medium text-[var(--ink-0)] leading-relaxed">
-                              {interpolateCertameText(activePhase.explainer.responsavel, certame)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--gold-ink)] dark:text-[#DFC67A]">
-                              PRAZOS / CRONOGRAMA
-                            </div>
-                            <div className="mt-1 text-[var(--ink-0)] leading-relaxed">
-                              {interpolateCertameText(activePhase.explainer.cronograma, certame)}
-                            </div>
-                          </div>
-                        </div>
 
-                        <div className="border-t border-dashed border-[var(--brand)]/25 pt-3 space-y-1.5">
-                          <div className="text-[var(--ink-0)] leading-relaxed">
-                            <strong>Como funciona a etapa:</strong>{' '}
-                            {interpolateCertameText(activePhase.explainer.comoFunciona, certame)}
+                          <div className="border-t border-dashed border-[var(--brand)]/25 pt-3 space-y-1.5">
+                            <div className="text-[var(--ink-0)] leading-relaxed">
+                              <strong>Como funciona a etapa:</strong>{' '}
+                              {interpolateCertameText(exp.comoFunciona, certame)}
+                            </div>
+                            <div className="text-[var(--ink-0)] leading-relaxed">
+                              <strong>Documentos produzidos:</strong>{' '}
+                              {interpolateCertameText(exp.documentos, certame)}
+                            </div>
                           </div>
-                          <div className="text-[var(--ink-0)] leading-relaxed">
-                            <strong>Documentos produzidos:</strong>{' '}
-                            {interpolateCertameText(activePhase.explainer.documentos, certame)}
-                          </div>
-                        </div>
 
-                        <div className="border-l-[3px] border-l-[#9A6E00] bg-[var(--gold-soft)] dark:bg-[var(--gold)]/15 rounded-r-md px-3 py-2 text-[11px] text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
-                          <strong>Ponto de atenção normativo:</strong>{' '}
-                          {interpolateCertameText(activePhase.explainer.alerta, certame)}
+                          <div className="border-l-[3px] border-l-[#9A6E00] bg-[var(--gold-soft)] dark:bg-[var(--gold)]/15 rounded-r-md px-3 py-2 text-[11px] text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
+                            <strong>Ponto de atenção normativo:</strong>{' '}
+                            {interpolateCertameText(exp.alerta, certame)}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
 
               <div className="space-y-2">
                 {activePhase.itens

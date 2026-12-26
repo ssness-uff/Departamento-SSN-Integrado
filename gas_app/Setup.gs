@@ -21,18 +21,18 @@ var SSN_BOOTSTRAP_CONFIG = {
     'larissa.pereira@id.uff.br'
   ],
   APPS_SCRIPT_DEFAULTS: {
-    'AS-01': 'https://script.google.com/macros/s/AKfycbz480BkE8YNXIRKhUxm0VmKl7Rf5mtpxrZxgKCeR4U8_pNd-DyQRxSSbG9-CesxMHA/exec',
-    'AS-02': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyDJFk9hfyC7jpjhzvYgZH53a7DhB46oU7gFu3yo3PyRsvdEeG1yerLJ88U9u0Ey0Tc/exec',
-    'AS-03': 'https://script.google.com/a/macros/id.uff.br/s/AKfycby-VIr76aDGJhnvKyGLqvQrTcA-nwLrJHCREwcHybuI-uto2XEI0NOrm7YN14ddgyA/exec',
-    'AS-04': 'https://script.google.com/macros/s/AKfycbwTTWizk4SbZvzvsW3gsxb_-AkU1GGgmaVIgGrvcJ_peDOf7L0nsEF3mLVQ0UBXzA4/exec',
-    'AS-05': 'https://script.google.com/macros/s/AKfycbxhf9zwpyozMSjp7g2S6rK3s1N3rzAhBaZYnPCHVvpBuWANMMcKdn7TlUfpuG8D9to/exec',
-    'AS-06': 'https://script.google.com/macros/s/AKfycbz1D8Mnath8Wm7Vcz__thArFCmn3X3BtuwxmKOo9Rf0hQ42Hb-XuDtGN_mEvZOebk0/exec',
-    'AS-07': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbzWrJpNp0e2QtSLN6UI-Ckg_nTNcmpTrErDLVozKv2gBK662AMRxs7nBGnbfsE2cE1N/exec',
+    'AS-01': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbzWrJpNp0e2QtSLN6UI-Ckg_nTNcmpTrErDLVozKv2gBK662AMRxs7nBGnbfsE2cE1N/exec',
+    'AS-02': 'https://script.google.com/macros/s/AKfycbwTTWizk4SbZvzvsW3gsxb_-AkU1GGgmaVIgGrvcJ_peDOf7L0nsEF3mLVQ0UBXzA4/exec',
+    'AS-03': 'https://script.google.com/macros/s/AKfycbxhf9zwpyozMSjp7g2S6rK3s1N3rzAhBaZYnPCHVvpBuWANMMcKdn7TlUfpuG8D9to/exec',
+    'AS-04': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyDJFk9hfyC7jpjhzvYgZH53a7DhB46oU7gFu3yo3PyRsvdEeG1yerLJ88U9u0Ey0Tc/exec',
+    'AS-05': 'https://script.google.com/macros/s/AKfycbz1D8Mnath8Wm7Vcz__thArFCmn3X3BtuwxmKOo9Rf0hQ42Hb-XuDtGN_mEvZOebk0/exec',
+    'AS-06': 'https://script.google.com/a/macros/id.uff.br/s/AKfycby-VIr76aDGJhnvKyGLqvQrTcA-nwLrJHCREwcHybuI-uto2XEI0NOrm7YN14ddgyA/exec',
+    'AS-07': 'https://script.google.com/macros/s/AKfycbz480BkE8YNXIRKhUxm0VmKl7Rf5mtpxrZxgKCeR4U8_pNd-DyQRxSSbG9-CesxMHA/exec',
     'AS-08': 'https://script.google.com/macros/s/AKfycbzjlIP-6zA95m1himIWUD-W1KZ8y3ZIr_P40Xg4IHxvl7Q4086JQMaxt0f9R9A4bfs/exec',
-    'AS-09': 'https://script.google.com/macros/s/AKfycbyCOk-xYLGXGnl0q-3amyGBhLhv7gDxKv9hm08sUnLVOTmHeCr8cqqy5tlMJtP9gmk/exec',
-    'AS-10': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbwWWph7k-YFvtm_f2XK7_IOwXm7QsFHsiREQtABOBSprTsUbYe4neLsgekLmlZvSHA/exec',
+    'AS-09': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyCOk-xYLGXGnl0q-3amyGBhLhv7gDxKv9hm08sUnLVOTmHeCr8cqqy5tlMJtP9gmk/exec',
+    'AS-10': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyazuoYa6eDacIIAhxhrxvH0c9HbrXyZJJ3btB6oIQqXGE9q42JdOMLj8KSuOZG6G0/exec',
     'AS-11': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbwHdaQ5iXTI6ty717XfILHQAd46l96bqrIR5-v9tu5KxBRko-cU26pp-OhT9h-aOEQ_/exec',
-    'AS-12': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyazuoYa6eDacIIAhxhrxvH0c9HbrXyZJJ3btB6oIQqXGE9q42JdOMLj8KSuOZG6G0/exec',
+    'AS-12': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbwWWph7k-YFvtm_f2XK7_IOwXm7QsFHsiREQtABOBSprTsUbYe4neLsgekLmlZvSHA/exec',
     'AS-13': 'https://script.google.com/a/macros/id.uff.br/s/AKfycbzjlIP-6zA95m1himIWUD-W1KZ8y3ZIr_P40Xg4IHxvl7Q4086JQMaxt0f9R9A4bfs/exec?page=dashboard'
   },
   LINKED_IDS: {
@@ -995,18 +995,18 @@ function popularSeedsIniciais12Bancos_(ss, locale) {
       rows12.push([au[0], 'AUTOMACAO', 'AUTO', au[1], au[2], au[3], 'Sistema SSN', au[4], 'alta', au[5], au[6], JSON.stringify({ acaoAutomatica: au[7] }), now, now]);
     });
     var asSeeds = [
-      ['AS-01', 'Planejamento Acadêmico, Grade & Salas ESS (v2.9)', 'planejamento', 'Sob demanda', 'https://script.google.com/macros/s/AKfycbz480BkE8YNXIRKhUxm0VmKl7Rf5mtpxrZxgKCeR4U8_pNd-DyQRxSSbG9-CesxMHA/exec', 'filaId', 'v2.9'],
-      ['AS-02', 'Acompanhamento de Processos SEI (Domínio UFF)', 'sei-scdp', 'Contínuo', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyDJFk9hfyC7jpjhzvYgZH53a7DhB46oU7gFu3yo3PyRsvdEeG1yerLJ88U9u0Ey0Tc/exec', 'seiId', 'v2'],
-      ['AS-03', 'SCDP & Afastamentos Docentes (Domínio UFF)', 'sei-scdp', 'Sob demanda', 'https://script.google.com/a/macros/id.uff.br/s/AKfycby-VIr76aDGJhnvKyGLqvQrTcA-nwLrJHCREwcHybuI-uto2XEI0NOrm7YN14ddgyA/exec', 'scdpId', 'v2'],
-      ['AS-04', 'DTSs, Portarias & Comissões Departamentais', 'dts', 'Contínuo', 'https://script.google.com/macros/s/AKfycbwTTWizk4SbZvzvsW3gsxb_-AkU1GGgmaVIgGrvcJ_peDOf7L0nsEF3mLVQ0UBXzA4/exec', 'dtsId', 'v2'],
-      ['AS-05', 'Controle de Ementas & Modelo Padrão', 'colegiado', 'Semestral', 'https://script.google.com/macros/s/AKfycbxhf9zwpyozMSjp7g2S6rK3s1N3rzAhBaZYnPCHVvpBuWANMMcKdn7TlUfpuG8D9to/exec', 'ementasId', 'v2'],
-      ['AS-06', 'Presença em Plenárias & Chamada Rápida', 'plenarias', 'Mensal', 'https://script.google.com/macros/s/AKfycbz1D8Mnath8Wm7Vcz__thArFCmn3X3BtuwxmKOo9Rf0hQ42Hb-XuDtGN_mEvZOebk0/exec', 'plenariasId', 'v2'],
-      ['AS-07', 'Acompanhamento Funcional & Progressões (Domínio UFF)', 'colegiado', 'Contínuo', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbzWrJpNp0e2QtSLN6UI-Ckg_nTNcmpTrErDLVozKv2gBK662AMRxs7nBGnbfsE2cE1N/exec', 'funcionalId', 'v2'],
+      ['AS-01', 'Planejamento Acadêmico, Grade & Salas ESS (v2.9)', 'planejamento', 'Sob demanda', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbzWrJpNp0e2QtSLN6UI-Ckg_nTNcmpTrErDLVozKv2gBK662AMRxs7nBGnbfsE2cE1N/exec', 'filaId', 'v2.9'],
+      ['AS-02', 'Acompanhamento de Processos SEI (Domínio UFF)', 'sei-scdp', 'Contínuo', 'https://script.google.com/macros/s/AKfycbwTTWizk4SbZvzvsW3gsxb_-AkU1GGgmaVIgGrvcJ_peDOf7L0nsEF3mLVQ0UBXzA4/exec', 'seiId', 'v2'],
+      ['AS-03', 'SCDP & Afastamentos Docentes (Domínio UFF)', 'sei-scdp', 'Sob demanda', 'https://script.google.com/macros/s/AKfycbxhf9zwpyozMSjp7g2S6rK3s1N3rzAhBaZYnPCHVvpBuWANMMcKdn7TlUfpuG8D9to/exec', 'scdpId', 'v2'],
+      ['AS-04', 'DTSs, Portarias & Comissões Departamentais', 'dts', 'Contínuo', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyDJFk9hfyC7jpjhzvYgZH53a7DhB46oU7gFu3yo3PyRsvdEeG1yerLJ88U9u0Ey0Tc/exec', 'dtsId', 'v2'],
+      ['AS-05', 'Controle de Ementas & Modelo Padrão', 'colegiado', 'Semestral', 'https://script.google.com/macros/s/AKfycbz1D8Mnath8Wm7Vcz__thArFCmn3X3BtuwxmKOo9Rf0hQ42Hb-XuDtGN_mEvZOebk0/exec', 'ementasId', 'v2'],
+      ['AS-06', 'Presença em Plenárias & Chamada Rápida', 'plenarias', 'Mensal', 'https://script.google.com/a/macros/id.uff.br/s/AKfycby-VIr76aDGJhnvKyGLqvQrTcA-nwLrJHCREwcHybuI-uto2XEI0NOrm7YN14ddgyA/exec', 'plenariasId', 'v2'],
+      ['AS-07', 'Acompanhamento Funcional & Progressões (Domínio UFF)', 'colegiado', 'Contínuo', 'https://script.google.com/macros/s/AKfycbz480BkE8YNXIRKhUxm0VmKl7Rf5mtpxrZxgKCeR4U8_pNd-DyQRxSSbG9-CesxMHA/exec', 'funcionalId', 'v2'],
       ['AS-08', 'Mapa de Produção Docente · Formulário Público', 'mapa-form', 'Semestral', 'https://script.google.com/macros/s/AKfycbzjlIP-6zA95m1himIWUD-W1KZ8y3ZIr_P40Xg4IHxvl7Q4086JQMaxt0f9R9A4bfs/exec', 'mapaId', 'v2'],
-      ['AS-09', 'Gerador de Documentos Oficiais SSN/ESS', 'gedoc', 'Contínuo', 'https://script.google.com/macros/s/AKfycbyCOk-xYLGXGnl0q-3amyGBhLhv7gDxKv9hm08sUnLVOTmHeCr8cqqy5tlMJtP9gmk/exec', 'gedocFolderId', 'v2'],
-      ['AS-10', 'Concursos & Seleções Docentes (8 Fases · v3.2)', 'concursos', 'Por certame', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbwWWph7k-YFvtm_f2XK7_IOwXm7QsFHsiREQtABOBSprTsUbYe4neLsgekLmlZvSHA/exec', '', 'v3.2'],
+      ['AS-09', 'Gerador de Documentos Oficiais SSN/ESS', 'gedoc', 'Contínuo', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyCOk-xYLGXGnl0q-3amyGBhLhv7gDxKv9hm08sUnLVOTmHeCr8cqqy5tlMJtP9gmk/exec', 'gedocFolderId', 'v2'],
+      ['AS-10', 'Concursos & Seleções Docentes (8 Fases · v3.2)', 'concursos', 'Por certame', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyazuoYa6eDacIIAhxhrxvH0c9HbrXyZJJ3btB6oIQqXGE9q42JdOMLj8KSuOZG6G0/exec', '', 'v3.2'],
       ['AS-11', 'Patrimônio & Compras SSN/ESS (Domínio UFF)', 'patrimonio', 'Contínuo', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbwHdaQ5iXTI6ty717XfILHQAd46l96bqrIR5-v9tu5KxBRko-cU26pp-OhT9h-aOEQ_/exec', 'patrimonioId', 'v2'],
-      ['AS-12', 'Preparação para Reuniões Plenárias (Drive & Pauta)', 'plenarias', 'Mensal', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbyazuoYa6eDacIIAhxhrxvH0c9HbrXyZJJ3btB6oIQqXGE9q42JdOMLj8KSuOZG6G0/exec', 'plenariasFolderId', 'v2'],
+      ['AS-12', 'Preparação para Reuniões Plenárias (Drive & Pauta)', 'plenarias', 'Mensal', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbwWWph7k-YFvtm_f2XK7_IOwXm7QsFHsiREQtABOBSprTsUbYe4neLsgekLmlZvSHA/exec', 'plenariasFolderId', 'v2'],
       ['AS-13', 'Painel de Gestão & Relatórios do Mapa (?page=dashboard)', 'mapa-form', 'Contínuo', 'https://script.google.com/a/macros/id.uff.br/s/AKfycbzjlIP-6zA95m1himIWUD-W1KZ8y3ZIr_P40Xg4IHxvl7Q4086JQMaxt0f9R9A4bfs/exec?page=dashboard', 'mapaId', 'v2']
     ];
     asSeeds.forEach(function (a) {

@@ -549,8 +549,15 @@ export const AfastamentosTab: React.FC<{
     <div className="space-y-4">
       {licencasMapa.length > 0 && (
         <div className="rounded-xl border border-[var(--gold)]/50 bg-[var(--gold-soft)] p-4">
-          <div className="text-xs font-semibold text-[#111D13] dark:text-[#F7ECC8] mb-2">
-            Programação de Licenças vinda do Mapa ({semestre}) · {licencasMapa.length} registro(s)
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <div className="text-xs font-bold text-[#111D13] dark:text-[#F7ECC8]">
+                Possibilidades de Afastamento Futuras (Intenção do Formulário · {semestre}) · {licencasMapa.length} registro(s)
+              </div>
+              <div className="text-[11px] text-[var(--gold-ink)]">
+                Separado da lista oficial abaixo: reúne apenas intenções declaradas no formulário (pós-doutorado, qualificação ou especialização para o ano referido).
+              </div>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             {licencasMapa.map((l) => (
@@ -558,8 +565,8 @@ export const AfastamentosTab: React.FC<{
                 key={l.id}
                 className="rounded-lg border border-[var(--gold)]/40 bg-[var(--paper-1)] px-3 py-1.5 text-xs"
               >
-                <strong>{l.docente}</strong> · {l.modalidade} ({l.ano}) —{' '}
-                <span className="text-[var(--ink-2)]">{l.especificacao}</span>
+                <strong>{l.docente}</strong> · {l.modalidade} ({l.ano || 'Ano previsto'}) —{' '}
+                <span className="text-[var(--ink-2)]">{l.especificacao || 'Intenção registrada'}</span>
               </div>
             ))}
           </div>
@@ -1093,7 +1100,16 @@ export const ProjecaoPendenciasTab: React.FC<{
     conflitosDocente: string[];
     conflitosSala: string[];
     conflitosPeriodo: string[];
+    conflictPairs?: Array<{
+      tipo: 'sala' | 'docente' | 'periodo';
+      label: string;
+      aId: string;
+      bId: string;
+      aLabel: string;
+      bLabel: string;
+    }>;
   };
+  onRemoveAlocacao?: (id: string) => void;
   onUpdateProjecao: (id: string, patch: Partial<ProjecaoTurma>) => void;
   onAddProjecao: () => void;
   onReplicateSemestre: (origem: string, destino: string) => void;
@@ -1103,6 +1119,7 @@ export const ProjecaoPendenciasTab: React.FC<{
   state,
   semestre,
   conflicts,
+  onRemoveAlocacao,
   onUpdateProjecao,
   onAddProjecao,
   onReplicateSemestre,
@@ -1265,6 +1282,36 @@ export const ProjecaoPendenciasTab: React.FC<{
             <p className="text-xs text-[var(--accent-text)] dark:text-[var(--accent-text)]">
               Nenhum choque de sala, docente ou período obrigatório detectado em {semestre}.
             </p>
+          ) : conflicts.conflictPairs && conflicts.conflictPairs.length > 0 && onRemoveAlocacao ? (
+            <ul className="space-y-2 text-xs text-[var(--ink-1)]">
+              {conflicts.conflictPairs.map((pair, i) => (
+                <li
+                  key={`cpair-${pair.tipo}-${pair.aId}-${pair.bId}-${i}`}
+                  className="rounded-lg border border-red-200/80 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20 px-3 py-2 space-y-1.5"
+                >
+                  <div className="font-semibold text-[var(--ink-0)]">
+                    [{pair.tipo === 'sala' ? 'Sala' : pair.tipo === 'docente' ? 'Docente' : 'Período'}]{' '}
+                    {pair.label}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onRemoveAlocacao(pair.aId)}
+                      className="rounded border border-red-300 bg-white dark:bg-[var(--paper-1)] px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                    >
+                      Remover {pair.aLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveAlocacao(pair.bId)}
+                      className="rounded border border-red-300 bg-white dark:bg-[var(--paper-1)] px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                    >
+                      Remover {pair.bLabel}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           ) : (
             <ul className="space-y-1.5 text-xs text-[var(--ink-1)]">
               {conflicts.conflitosSala.map((c, i) => (

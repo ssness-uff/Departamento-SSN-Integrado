@@ -127,6 +127,8 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
   const canEditCadastrosMestres = roleCapabilities?.canEditCadastrosMestres ?? true;
   const [subTab, setSubTab] = useUrlTab<PlanTabId>(PLAN_TABS, 'grade');
   const [sugestoesExpanded, setSugestoesExpanded] = useState(false);
+  const [dismissedSugestaoIds, setDismissedSugestaoIds] = useState<string[]>([]);
+  const [turmaRuleOpen, setTurmaRuleOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [turnoView, setTurnoView] = useState<'Vespertino' | 'Noturno' | 'Todos'>(() =>
     turnoFilter === 'Noite' ? 'Noturno' : turnoFilter === 'Tarde' ? 'Vespertino' : 'Vespertino'
@@ -195,10 +197,15 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
     [state.afastamentos, state.mapaLicencas, sem]
   );
 
-  const sugestoesGrade = useMemo(
+  const sugestoesGradeAll = useMemo(
     () => computeSugestoesAlocacaoGrade(state, sem),
     [state, sem]
   );
+  const sugestoesGrade = useMemo(
+    () => sugestoesGradeAll.filter((s) => !dismissedSugestaoIds.includes(s.id)),
+    [sugestoesGradeAll, dismissedSugestaoIds]
+  );
+  const dispensadasCount = sugestoesGradeAll.length - sugestoesGrade.length;
 
   const handleAplicarSugestoes = (items: PredictiveGradeSuggestion[]) => {
     if (items.length === 0) return;
@@ -466,7 +473,48 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
       {/* Active Tab Content */}
       {subTab === 'grade' && (
         <div className="space-y-4">
-          {sugestoesGrade.length > 0 && (
+          {/* Referência compacta da regra oficial de Códigos de Turma SSN */}
+          <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setTurmaRuleOpen((o) => !o)}
+              className="w-full px-4 py-2 flex items-center justify-between gap-2 text-left text-xs hover:bg-[var(--paper-0)] cursor-pointer"
+            >
+              <span className="font-semibold text-[var(--ink-0)]">
+                Regra Oficial de Códigos de Turma SSN ·{' '}
+                <span className="font-mono-code text-[var(--accent-text)]">A1, A0/B5, M2</span> ·{' '}
+                Substitutos:{' '}
+                <span className="font-mono-code text-[var(--gold-ink)]">S / X (ex.: S3, S4)</span>
+              </span>
+              {turmaRuleOpen ? (
+                <ChevronUp className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
+              )}
+            </button>
+            {turmaRuleOpen && (
+              <div className="border-t border-[var(--hairline)] bg-[var(--paper-0)]/70 px-4 py-3 text-xs text-[var(--ink-1)] space-y-1">
+                <p>
+                  <strong>Padrão adotado no Departamento (ref. 13/07/2026):</strong> cada docente efetivo recebe a{' '}
+                  <strong>inicial do primeiro nome + numeração sequencial</strong> (ex.: Adriana Ramos →{' '}
+                  <span className="font-mono-code font-semibold">A1</span>, Adriana Soares Dutra →{' '}
+                  <span className="font-mono-code font-semibold">A0/B5</span>, Mônica Senna →{' '}
+                  <span className="font-mono-code font-semibold">M2</span>, Robson Roberto →{' '}
+                  <span className="font-mono-code font-semibold">R2</span>, Valéria Rosa →{' '}
+                  <span className="font-mono-code font-semibold">V1</span>).
+                </p>
+                <p>
+                  <strong>Docentes substitutos:</strong> recebem prefixo{' '}
+                  <span className="font-mono-code font-semibold">S</span> ou{' '}
+                  <span className="font-mono-code font-semibold">X</span> (ex.: Carol Vazquez →{' '}
+                  <span className="font-mono-code font-semibold">S3</span>, Ethiene Santos →{' '}
+                  <span className="font-mono-code font-semibold">S4</span>) para separação rápida na Grade e nas listas de chamada.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {(sugestoesGrade.length > 0 || dispensadasCount > 0) && (
             <div className="rounded-xl border border-[var(--gold)]/50 bg-[var(--gold-soft)]/70 dark:bg-[var(--gold)]/10 overflow-hidden">
               <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <button
@@ -477,10 +525,11 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                   <Sparkles className="w-4 h-4 text-[var(--gold-ink)] dark:text-[var(--gold-ink)] shrink-0" />
                   <div>
                     <div className="text-xs font-bold text-[#111D13] dark:text-[#F7ECC8]">
-                      Sugestões Preditivas da Grade ({sugestoesGrade.length} demanda(s) do Mapa ainda não alocadas em {sem})
+                      Sugestões Preditivas da Grade ({sugestoesGrade.length} demanda(s) ativa(s) em {sem})
                     </div>
                     <div className="text-[11px] text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
-                      Modo assistivo não destrutivo: preserva integralmente alocações existentes na Grade.
+                      Modo assistivo não destrutivo: aplique, edite ou dispense sugestões conflitantes para manter a grade limpa.
+                      {dispensadasCount > 0 ? ` (${dispensadasCount} dispensada(s))` : ''}
                     </div>
                   </div>
                   {sugestoesExpanded ? (
@@ -489,25 +538,49 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                     <ChevronDown className="w-4 h-4 text-[var(--gold-ink)] dark:text-[var(--gold-ink)] ml-1" />
                   )}
                 </button>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSugestoesExpanded((e) => !e)}
-                    className="rounded-lg border border-[var(--gold)]/50 bg-[var(--paper-1)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
-                  >
-                    {sugestoesExpanded ? 'Recolher' : 'Visualizar Sugestões'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAplicarSugestoes(sugestoesGrade)}
-                    className="rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1 text-[11px] font-semibold cursor-pointer"
-                  >
-                    Aplicar Todas ({sugestoesGrade.length})
-                  </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {dispensadasCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDismissedSugestaoIds([])}
+                      className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-1)] hover:bg-[var(--paper-2)] cursor-pointer"
+                    >
+                      Restaurar ({dispensadasCount})
+                    </button>
+                  )}
+                  {sugestoesGrade.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setSugestoesExpanded((e) => !e)}
+                        className="rounded-lg border border-[var(--gold)]/50 bg-[var(--paper-1)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+                      >
+                        {sugestoesExpanded ? 'Recolher' : 'Visualizar Sugestões'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDismissedSugestaoIds((prev) => [
+                            ...new Set([...prev, ...sugestoesGrade.map((s) => s.id)]),
+                          ])
+                        }
+                        className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-2)] hover:text-red-700 hover:border-red-300 cursor-pointer"
+                      >
+                        Dispensar Todas
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleAplicarSugestoes(sugestoesGrade)}
+                        className="rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                      >
+                        Aplicar Todas ({sugestoesGrade.length})
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
-              {sugestoesExpanded && (
+              {sugestoesExpanded && sugestoesGrade.length > 0 && (
                 <div className="border-t border-[var(--gold)]/40 bg-[var(--paper-1)]/80 p-3 space-y-2 max-h-64 overflow-y-auto">
                   {sugestoesGrade.map((s) => (
                     <div
@@ -526,13 +599,24 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                           <span>{s.motivo}</span>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleAplicarSugestoes([s])}
-                        className="rounded-lg border border-[var(--brand)] bg-[var(--brand-soft)] hover:bg-[var(--brand-soft)] text-[var(--accent-text)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer shrink-0"
-                      >
-                        Aplicar Sugestão
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDismissedSugestaoIds((prev) => [...prev, s.id])
+                          }
+                          className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] hover:border-red-300 hover:text-red-700 text-[var(--ink-2)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Dispensar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAplicarSugestoes([s])}
+                          className="rounded-lg border border-[var(--brand)] bg-[var(--brand-soft)] hover:bg-[var(--brand-soft)] text-[var(--accent-text)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Aplicar Sugestão
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -783,6 +867,15 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           state={state}
           semestre={sem}
           conflicts={conflicts}
+          onRemoveAlocacao={(id) =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                alocacoesGrade: prev.alocacoesGrade.filter((a) => a.id !== id),
+              }),
+              'Alocação conflitante removida da Grade (use Ctrl+Z para desfazer).'
+            )
+          }
           onUpdateProjecao={(id, patch: Partial<ProjecaoTurma>) =>
             onCommitState((prev) => ({
               ...prev,

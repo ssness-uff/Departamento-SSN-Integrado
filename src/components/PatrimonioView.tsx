@@ -495,7 +495,15 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                     <td className="py-2.5 pr-3">
                       <select
                         aria-label={`Conservação de ${b.tombamento}`}
-                        value={b.estadoConservacao}
+                        value={
+                          b.estadoConservacao === 'Normal'
+                            ? 'Em Uso'
+                            : b.estadoConservacao === 'Atenção'
+                            ? 'Para Manutenção'
+                            : b.estadoConservacao === 'Quebrado'
+                            ? 'Inutilizado'
+                            : b.estadoConservacao
+                        }
                         onChange={(e) =>
                           onCommitState(
                             (prev) => ({
@@ -514,16 +522,17 @@ export const PatrimonioView: React.FC<PatrimonioViewProps> = ({
                           )
                         }
                         className={`rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 text-[11px] font-semibold ${
-                          b.estadoConservacao === 'Quebrado'
+                          b.estadoConservacao === 'Quebrado' || b.estadoConservacao === 'Inutilizado'
                             ? 'text-[#B91C1C] dark:text-[#FCA5A5]'
-                            : b.estadoConservacao === 'Atenção'
+                            : b.estadoConservacao === 'Atenção' || b.estadoConservacao === 'Para Manutenção' || b.estadoConservacao === 'Obsoleto'
                             ? 'text-[#B45309] dark:text-[var(--gold-ink)]'
                             : 'text-[var(--accent-text)] dark:text-[var(--accent-text)]'
                         }`}
                       >
-                        <option value="Normal">Normal</option>
-                        <option value="Atenção">Atenção</option>
-                        <option value="Quebrado">Quebrado</option>
+                        <option value="Em Uso">Em Uso</option>
+                        <option value="Para Manutenção">Para Manutenção</option>
+                        <option value="Obsoleto">Obsoleto</option>
+                        <option value="Inutilizado">Inutilizado</option>
                       </select>
                     </td>
                     <td className="py-2.5 pr-3">

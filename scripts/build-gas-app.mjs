@@ -110,17 +110,17 @@ function buildIndexHtml() {
     <meta name="theme-color" content="#1B4332" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
     <?!= include('AppStyles'); ?>
   </head>
   <body>
     <div id="root">
-      <div id="ssn-gas-boot-loader" style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F3F6F1;color:#111D13;font-family:'Inter',system-ui,sans-serif;padding:24px;">
+      <div id="ssn-gas-boot-loader" style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F3F6F1;color:#111D13;font-family:'Barlow',system-ui,sans-serif;padding:24px;">
         <div style="text-align:center;max-width:420px;">
-          <div style="font-family:'Source Serif 4',Georgia,serif;font-size:20px;font-weight:600;color:#0F2E12;margin-bottom:6px;">
+          <div style="font-family:'Barlow',system-ui,sans-serif;font-size:22px;font-weight:800;color:#0F2E12;margin-bottom:6px;letter-spacing:-0.02em;">
             Departamento SSN Integrado
           </div>
-          <div style="font-size:13px;color:#586A5B;">
+          <div style="font-size:14px;font-weight:500;color:#586A5B;">
             Carregando interface 1:1 e os 12 Bancos de Dados...
           </div>
         </div>

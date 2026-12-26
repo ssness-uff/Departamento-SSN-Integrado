@@ -1,17 +1,26 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BarChart3,
+  Briefcase,
   Building2,
+  CalendarDays,
   Edit3,
   ExternalLink,
   FileSignature,
+  FolderOpen,
   FolderTree,
   GraduationCap,
   IdCard,
   MailOpen,
+  Megaphone,
+  Monitor,
   Newspaper,
   Plane,
   Plus,
+  Receipt,
   Search,
+  Target,
+  Timer,
   Trash2,
   Users,
   Wrench,
@@ -32,6 +41,8 @@ const renderLinkIcon = (fa: string) => {
   switch (fa) {
     case 'fa-folder-tree':
       return <FolderTree className="w-5 h-5" />;
+    case 'fa-folder-open':
+      return <FolderOpen className="w-5 h-5" />;
     case 'fa-envelope-open':
       return <MailOpen className="w-5 h-5" />;
     case 'fa-newspaper':
@@ -40,10 +51,26 @@ const renderLinkIcon = (fa: string) => {
       return <Wrench className="w-5 h-5" />;
     case 'fa-id-card':
       return <IdCard className="w-5 h-5" />;
+    case 'fa-calendar-days':
+      return <CalendarDays className="w-5 h-5" />;
+    case 'fa-desktop':
+      return <Monitor className="w-5 h-5" />;
     case 'fa-file-signature':
       return <FileSignature className="w-5 h-5" />;
     case 'fa-plane-departure':
       return <Plane className="w-5 h-5" />;
+    case 'fa-suitcase-rolling':
+      return <Briefcase className="w-5 h-5" />;
+    case 'fa-bullseye':
+      return <Target className="w-5 h-5" />;
+    case 'fa-chart-simple':
+      return <BarChart3 className="w-5 h-5" />;
+    case 'fa-bullhorn':
+      return <Megaphone className="w-5 h-5" />;
+    case 'fa-receipt':
+      return <Receipt className="w-5 h-5" />;
+    case 'fa-stopwatch':
+      return <Timer className="w-5 h-5" />;
     case 'fa-graduation-cap':
       return <GraduationCap className="w-5 h-5" />;
     case 'fa-building-columns':

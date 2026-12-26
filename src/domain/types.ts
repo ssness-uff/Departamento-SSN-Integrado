@@ -226,6 +226,7 @@ export interface FuncionalRegistro {
   ultimaProgr: string;
   proximaProgr: string;
   vencimento: 'EM ANDAMENTO' | 'VENCIDA' | 'TETO';
+  alertaEditavel?: string;
 }
 
 export interface PesquisaRegistro {
@@ -657,7 +658,14 @@ export interface PatrimonioBem {
   tombamento: string;
   descricao: string;
   local: string;
-  estadoConservacao: 'Normal' | 'Atenção' | 'Quebrado';
+  estadoConservacao:
+    | 'Em Uso'
+    | 'Para Manutenção'
+    | 'Obsoleto'
+    | 'Inutilizado'
+    | 'Normal'
+    | 'Atenção'
+    | 'Quebrado';
   observacao: string;
 }
 
@@ -755,6 +763,8 @@ export interface AccessKeyRecord {
   id: string;
   label: string;
   role: AccessRole;
+  docenteNome?: string;
+  email?: string;
   salt: string;
   hashHex: string;
   certameId?: string;

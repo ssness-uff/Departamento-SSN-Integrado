@@ -213,15 +213,52 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
       .sort((a, b) => a.docenteLabel.localeCompare(b.docenteLabel, 'pt-BR'));
   }, [ementasDoSemestre]);
 
-  // Derived Funcional
+  // Derived Funcional (ordem alfabética + cruzamento com respostas do Formulário)
+  const currentYearStr = String(new Date().getFullYear());
   const funcStats = useMemo(() => computeFuncionalStats(state.funcional), [state.funcional]);
+  const previsoesAnoCorrente = useMemo(
+    () =>
+      state.funcional.filter(
+        (f) => f.vencimento !== 'TETO' && String(f.proximaProgr || '').endsWith(`/${currentYearStr}`)
+      ).length,
+    [state.funcional, currentYearStr]
+  );
+
+  const formAlertByDocente = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of state.respostasFormulario || []) {
+      const k = chaveNormalizada(canonicalizarNomeCadastro(r.docenteNome, state.docenteAliasMap));
+      if (!k) continue;
+      if (r.licencaProxSem && r.licencaProxSem !== 'Não') {
+        map.set(k, `Licença no Form (${r.semestre}): ${r.licencaProxSem}`);
+      } else if (r.cargoTipo && r.cargoTipo !== 'Nenhum') {
+        map.set(k, `Cargo no Form (${r.semestre}): ${r.cargoTipo}`);
+      } else if (!map.has(k)) {
+        map.set(k, `Respondido em ${r.semestre}`);
+      }
+    }
+    for (const l of state.mapaLicencas || []) {
+      const k = chaveNormalizada(canonicalizarNomeCadastro(l.docente, state.docenteAliasMap));
+      if (!k) continue;
+      map.set(k, `${l.modalidade} prevista (${l.ano})`);
+    }
+    return map;
+  }, [state.respostasFormulario, state.mapaLicencas, state.docenteAliasMap]);
+
   const funcionalFiltrados = useMemo(() => {
-    return state.funcional.filter((f) => {
-      if (docenteFilter && f.nome.toLowerCase() !== docenteFilter.toLowerCase()) return false;
-      if (vencFilter !== 'TODOS' && f.vencimento !== vencFilter) return false;
-      if (catFilter !== 'TODAS' && !f.nivelAtual.toUpperCase().includes(catFilter)) return false;
-      return true;
-    });
+    return state.funcional
+      .filter((f) => {
+        if (docenteFilter && f.nome.toLowerCase() !== docenteFilter.toLowerCase()) return false;
+        if (vencFilter !== 'TODOS' && f.vencimento !== vencFilter) return false;
+        if (catFilter !== 'TODAS' && !f.nivelAtual.toUpperCase().includes(catFilter)) return false;
+        return true;
+      })
+      .sort((a, b) =>
+        canonicalizarNomeCadastro(nomeVisivelDocente(a.nome)).localeCompare(
+          canonicalizarNomeCadastro(nomeVisivelDocente(b.nome)),
+          'pt-BR'
+        )
+      );
   }, [state.funcional, docenteFilter, vencFilter, catFilter]);
 
   const downloadCsv = (filename: string, rows: string[][]) => {
@@ -588,8 +625,12 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
               </div>
             </div>
             <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5">
-              <div className="text-[11px] text-[var(--ink-2)]">Vencida Mais Antiga</div>
-              <div className="text-xs font-semibold text-[var(--ink-0)] truncate mt-1">
+              <div className="text-[11px] text-[var(--ink-2)]">Previsões em {currentYearStr}</div>
+              <div className="font-serif-editorial text-xl font-extrabold text-[var(--gold-ink)] tabular-nums">
+                {previsoesAnoCorrente}
+              </div>
+              <div className="text-[11px] text-[var(--ink-2)] truncate mt-0.5">
+                Mais antiga:{' '}
                 {funcStats.maisAntigasVencidas[0]
                   ? `${nomeVisivelDocente(funcStats.maisAntigasVencidas[0].nome)} (${funcStats.maisAntigasVencidas[0].proximaProgr})`
                   : 'Nenhuma'}
@@ -739,6 +780,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                     <th className="py-2 pr-3 font-semibold">Última (MM/AAAA)</th>
                     <th className="py-2 pr-3 font-semibold">Próxima (MM/AAAA)</th>
                     <th className="py-2 pr-3 font-semibold">Situação</th>
+                    <th className="py-2 pr-3 font-semibold">Alerta / Formulário</th>
                     <th className="py-2 text-right font-semibold">Remover</th>
                   </tr>
                 </thead>
@@ -847,6 +889,45 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                           <option value="VENCIDA">VENCIDA</option>
                           <option value="TETO">TETO</option>
                         </select>
+                      </td>
+                      <td className="py-2 pr-3 min-w-[180px]">
+                        {(() => {
+                          const docKey = chaveNormalizada(canonicalizarNomeCadastro(f.nome, state.docenteAliasMap));
+                          const formSignal = formAlertByDocente.get(docKey) || '';
+                          return (
+                            <div className="space-y-1">
+                              <select
+                                aria-label={`Alerta funcional de ${f.nome}`}
+                                value={f.alertaEditavel || ''}
+                                onChange={(e) =>
+                                  onCommitState?.(
+                                    (prev) => ({
+                                      ...prev,
+                                      funcional: prev.funcional.map((x) =>
+                                        x.id === f.id ? { ...x, alertaEditavel: e.target.value } : x
+                                      ),
+                                    }),
+                                    `Alerta de ${nomeVisivelDocente(f.nome)} atualizado.`
+                                  )
+                                }
+                                className="w-full rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 text-[11px] font-medium"
+                              >
+                                <option value="">Sem alerta</option>
+                                <option value="Confirmado no Formulário">Confirmado no Formulário</option>
+                                <option value="Em instrução SEI">Em instrução SEI</option>
+                                <option value="Aguardando interstício">Aguardando interstício</option>
+                                <option value="Afastamento / Licença prevista">Afastamento / Licença prevista</option>
+                                <option value="Divergência a conferir">Divergência a conferir</option>
+                                <option value="Teto Titular">Teto Titular</option>
+                              </select>
+                              {formSignal && (
+                                <div className="text-[10.5px] text-[var(--gold-ink)] truncate">
+                                  {formSignal}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="py-2 text-right">
                         {onCommitState && (

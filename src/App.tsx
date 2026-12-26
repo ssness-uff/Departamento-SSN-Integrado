@@ -48,6 +48,7 @@ import {
   ACCESS_ROLE_LABELS,
   BANCA_ALLOWED_MODULES,
   COMISSAO_ALLOWED_MODULES,
+  COMISSAO_EXTRA_MAX,
   DEFAULT_ACCESS_CONTROL_STATE,
   createAccessKeyRecord,
   evaluateRoleCapabilities,
@@ -410,13 +411,25 @@ export default function App() {
   const [testLabOpen, setTestLabOpen] = useState(false);
   const [accessModalOpen, setAccessModalOpen] = useState(false);
   const [accessKeyInput, setAccessKeyInput] = useState('');
+  const [accessEmailInput, setAccessEmailInput] = useState('');
   const [accessAuthError, setAccessAuthError] = useState<string | null>(null);
   const [newKeyLabel, setNewKeyLabel] = useState('');
   const [newKeyRole, setNewKeyRole] = useState<AccessRole>('comissao_planejamento');
+  const [newKeyDocenteNome, setNewKeyDocenteNome] = useState('');
+  const [newKeyEmail, setNewKeyEmail] = useState('');
   const [newKeySecret, setNewKeySecret] = useState('');
   const [newKeyCertameId, setNewKeyCertameId] = useState('');
   const [newKeyFrom, setNewKeyFrom] = useState('');
   const [newKeyTo, setNewKeyTo] = useState('');
+  const [liberatedAccessNotice, setLiberatedAccessNotice] = useState<{
+    role: AccessRole;
+    label: string;
+    docenteNome?: string;
+    email?: string;
+    validFrom?: string;
+    validTo?: string;
+    shareUrl: string;
+  } | null>(null);
   const [crossDraft, setCrossDraft] = useState<SsnCrossModuleDraft | null>(null);
   const [workspaceSubTab, setWorkspaceSubTab] = useState<'workspace' | 'manuais'>('workspace');
 
@@ -2118,24 +2131,45 @@ export default function App() {
     }
   };
 
-  const handleCopyShareLink = async (mode: RouteMode, label: string) => {
-    const url = new URL(window.location.href);
+  const buildShareUrl = (mode: RouteMode, opts?: { respondent?: boolean; role?: AccessRole }) => {
+    const base = isRunningInGas() && getGasSessionContext()?.webAppUrl
+      ? String(getGasSessionContext()?.webAppUrl)
+      : window.location.href;
+    const url = new URL(base);
     if (mode === 'hub') {
       url.searchParams.delete('mode');
       url.searchParams.delete('perfil');
     } else {
       url.searchParams.set('mode', mode);
-      if (mode === 'form') {
+      if (mode === 'form' || opts?.respondent) {
         url.searchParams.set('perfil', 'respondente');
+      } else if (opts?.role) {
+        url.searchParams.set('perfil', opts.role);
       } else {
         url.searchParams.delete('perfil');
       }
     }
+    return url.toString();
+  };
+
+  const openFormInNewTab = () => {
+    const formUrl = buildShareUrl('form', { respondent: true });
+    const win = window.open(formUrl, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      pushToast('Pop-up bloqueado pelo navegador. Use o link do Formulário para abrir em nova aba.');
+      switchRouteMode('form', { respondent: true });
+      return;
+    }
+    pushToast('Formulário de Planejamento aberto em nova aba (preenchimento livre).');
+  };
+
+  const handleCopyShareLink = async (mode: RouteMode, label: string) => {
+    const targetUrl = buildShareUrl(mode, mode === 'form' ? { respondent: true } : undefined);
     try {
-      await navigator.clipboard.writeText(url.toString());
-      pushToast(`${label} copiado: ${url.toString()}`);
+      await navigator.clipboard.writeText(targetUrl);
+      pushToast(`${label} copiado: ${targetUrl}`);
     } catch {
-      pushToast(`URL do ${label}: ${url.toString()}`);
+      pushToast(`URL do ${label}: ${targetUrl}`);
     }
   };
 
@@ -2155,7 +2189,7 @@ export default function App() {
 
   const handleCommandSelect = (item: CommandSearchItem) => {
     if (item.action === 'open-form-link') {
-      switchRouteMode('form');
+      openFormInNewTab();
       return;
     }
     if (item.action === 'open-manager-link') {
@@ -2287,13 +2321,16 @@ export default function App() {
     const result = await verifyAccessKey(
       accessKeyInput,
       accessControl.keys,
-      state.concursosCertames
+      state.concursosCertames,
+      new Date().toISOString().slice(0, 10),
+      accessEmailInput
     );
     if (!result.ok || !result.matchedKey) {
       setAccessAuthError(result.reason || 'Chave inválida.');
       return;
     }
     const matched = result.matchedKey;
+    const win = resolveEffectiveKeyWindow(matched, state.concursosCertames);
     commitState(
       (prev) => ({
         ...prev,
@@ -2301,12 +2338,13 @@ export default function App() {
           ...(prev.accessControl || DEFAULT_ACCESS_CONTROL_STATE),
           activeRole: matched.role,
           activeKeyId: matched.id,
-          activeLabel: matched.label,
+          activeLabel: matched.docenteNome ? `${matched.docenteNome} (${matched.label})` : matched.label,
         },
       }),
-      `Acesso autenticado: ${matched.label} (${ACCESS_ROLE_LABELS[matched.role]}).`
+      `Acesso liberado: ${matched.docenteNome || matched.label} (${ACCESS_ROLE_LABELS[matched.role]}).`
     );
     setAccessKeyInput('');
+    setAccessEmailInput('');
     if (matched.role === 'banca_temporaria' && !BANCA_ALLOWED_MODULES.includes(activeModule)) {
       setActiveModule('concursos');
     } else if (
@@ -2318,12 +2356,44 @@ export default function App() {
       switchRouteMode('form', { respondent: true });
     }
     setAccessModalOpen(false);
+    setLiberatedAccessNotice({
+      role: matched.role,
+      label: matched.label,
+      docenteNome: matched.docenteNome,
+      email: matched.email,
+      validFrom: win.validFrom,
+      validTo: win.validTo,
+      shareUrl: buildShareUrl(matched.role === 'docente_respondente' ? 'form' : 'hub', {
+        respondent: matched.role === 'docente_respondente',
+        role: matched.role,
+      }),
+    });
   };
 
   const handleCreateNewAccessKey = async () => {
     setAccessAuthError(null);
     if (!newKeySecret.trim()) {
       setAccessAuthError('Defina o segredo/código da nova chave antes de gravar.');
+      return;
+    }
+    if (newKeyRole === 'comissao_planejamento') {
+      const ativosComissao = accessControl.keys.filter(
+        (k) => !k.revoked && k.role === 'comissao_planejamento'
+      ).length;
+      if (ativosComissao >= COMISSAO_EXTRA_MAX) {
+        setAccessAuthError(
+          `Limite atingido: a Comissão de Planejamento permite no máximo ${COMISSAO_EXTRA_MAX} perfis extras ativos além das 5 contas da Chefia.`
+        );
+        return;
+      }
+    }
+    if (
+      (newKeyRole === 'banca_temporaria' || newKeyRole === 'comissao_planejamento') &&
+      (!newKeyDocenteNome.trim() || !newKeyEmail.trim() || !newKeyEmail.trim().toLowerCase().endsWith('@id.uff.br'))
+    ) {
+      setAccessAuthError(
+        `Para ${ACCESS_ROLE_LABELS[newKeyRole]}, informe o nome do docente e o e-mail institucional @id.uff.br a ser liberado.`
+      );
       return;
     }
     if (
@@ -2340,10 +2410,13 @@ export default function App() {
       label: newKeyLabel || ACCESS_ROLE_LABELS[newKeyRole],
       role: newKeyRole,
       secret: newKeySecret,
+      docenteNome: newKeyDocenteNome.trim() || undefined,
+      email: newKeyEmail.trim().toLowerCase() || undefined,
       certameId: newKeyCertameId || undefined,
       validFrom: newKeyFrom || undefined,
       validTo: newKeyTo || undefined,
     });
+    const win = resolveEffectiveKeyWindow(created, state.concursosCertames);
     commitState(
       (prev) => ({
         ...prev,
@@ -2352,9 +2425,23 @@ export default function App() {
           keys: [created, ...(prev.accessControl?.keys || [])],
         },
       }),
-      `Chave "${created.label}" registrada com hash SHA-256 + salt.`
+      `Perfil liberado e hash SHA-256 registrado para ${created.docenteNome || created.label}.`
     );
+    setLiberatedAccessNotice({
+      role: created.role,
+      label: created.label,
+      docenteNome: created.docenteNome,
+      email: created.email,
+      validFrom: win.validFrom,
+      validTo: win.validTo,
+      shareUrl: buildShareUrl(created.role === 'docente_respondente' ? 'form' : 'hub', {
+        respondent: created.role === 'docente_respondente',
+        role: created.role,
+      }),
+    });
     setNewKeyLabel('');
+    setNewKeyDocenteNome('');
+    setNewKeyEmail('');
     setNewKeySecret('');
     setNewKeyCertameId('');
     setNewKeyFrom('');
@@ -2374,7 +2461,7 @@ export default function App() {
 
       {/* Adaptable Left Rail (Botânico UFF / Papel Oficial / Grade Técnica) */}
       <aside
-        className={`botanical-rail fixed inset-y-0 left-0 z-50 w-64 shrink-0 flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`botanical-rail fixed inset-y-0 left-0 z-50 w-64 shrink-0 flex flex-col justify-between transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -2470,11 +2557,12 @@ export default function App() {
         >
           <button
             type="button"
-            onClick={() => switchRouteMode('form')}
+            onClick={openFormInNewTab}
             className="rail-footer-secondary w-full flex items-center justify-between px-3 py-2 rounded-[var(--radius-control)] text-xs font-medium cursor-pointer transition-colors"
+            title="Abrir Formulário de Planejamento em nova aba do navegador"
           >
             <span>Link do Formulário</span>
-            <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--rail-muted)]" />
+            <ExternalLink className="w-3.5 h-3.5 text-[var(--rail-muted)]" />
           </button>
           <button
             type="button"
@@ -3190,16 +3278,24 @@ export default function App() {
               {/* Autenticar via chave de acesso */}
               <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-2">
                 <label htmlFor="access-key-unlock-input" className="block font-semibold text-[var(--ink-0)]">
-                  Entrar com Chave de Acesso Criptografada
+                  Entrar com Chave de Acesso (e-mail @id.uff.br quando vinculado)
                 </label>
                 <div className="flex flex-wrap gap-2">
+                  <input
+                    id="access-email-unlock-input"
+                    type="email"
+                    value={accessEmailInput}
+                    onChange={(e) => setAccessEmailInput(e.target.value)}
+                    placeholder="docente@id.uff.br (se exigido)"
+                    className="flex-1 min-w-[180px] rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-1.5 text-xs"
+                  />
                   <input
                     id="access-key-unlock-input"
                     type="password"
                     value={accessKeyInput}
                     onChange={(e) => setAccessKeyInput(e.target.value)}
                     placeholder="Digite sua chave de acesso..."
-                    className="flex-1 min-w-[200px] rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-1.5 text-xs"
+                    className="flex-1 min-w-[180px] rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-1.5 text-xs"
                   />
                   <button
                     type="button"
@@ -3218,8 +3314,15 @@ export default function App() {
               {/* Emissão de novas chaves (somente Departamento / Chefia) */}
               {roleCapabilities.canManageAccessKeys && (
                 <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-0)] p-3.5 space-y-3">
-                  <div className="font-semibold text-[var(--ink-0)]">
-                    Emitir Nova Chave de Acesso (SHA-256 + Salt)
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-semibold text-[var(--ink-0)]">
+                      Emitir Nova Chave de Acesso (SHA-256 + Salt)
+                    </div>
+                    <span className="text-[11px] font-semibold text-[var(--ink-2)]">
+                      Comissão ativa:{' '}
+                      {accessControl.keys.filter((k) => !k.revoked && k.role === 'comissao_planejamento').length}
+                      /{COMISSAO_EXTRA_MAX}
+                    </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <input
@@ -3234,9 +3337,9 @@ export default function App() {
                       onChange={(e) => setNewKeyRole(e.target.value as AccessRole)}
                       className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5"
                     >
-                      <option value="comissao_planejamento">Comissão de Planejamento</option>
+                      <option value="comissao_planejamento">Comissão de Planejamento (máx. +{COMISSAO_EXTRA_MAX})</option>
                       <option value="docente_respondente">Docente Respondente (Formulário)</option>
-                      <option value="banca_temporaria">Banca Temporária</option>
+                      <option value="banca_temporaria">Banca Temporária (janela certame)</option>
                       <option value="departamento">Departamento / Chefia</option>
                     </select>
                     <input
@@ -3248,12 +3351,38 @@ export default function App() {
                     />
                   </div>
 
+                  {(newKeyRole === 'banca_temporaria' || newKeyRole === 'comissao_planejamento') && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        value={newKeyDocenteNome}
+                        onChange={(e) => setNewKeyDocenteNome(e.target.value)}
+                        placeholder="Nome completo do docente liberado *"
+                        className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5"
+                      />
+                      <input
+                        type="email"
+                        value={newKeyEmail}
+                        onChange={(e) => setNewKeyEmail(e.target.value)}
+                        placeholder="E-mail institucional @id.uff.br *"
+                        className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5"
+                      />
+                    </div>
+                  )}
+
                   {newKeyRole === 'banca_temporaria' && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <select
                         aria-label="Vincular certame à chave temporária"
                         value={newKeyCertameId}
-                        onChange={(e) => setNewKeyCertameId(e.target.value)}
+                        onChange={(e) => {
+                          const cid = e.target.value;
+                          setNewKeyCertameId(cid);
+                          const c = (state.concursosCertames || []).find((x) => x.id === cid);
+                          if (c) {
+                            if (c.dataInicio) setNewKeyFrom(c.dataInicio.slice(0, 10));
+                            if (c.dataFim) setNewKeyTo(c.dataFim.slice(0, 10));
+                          }
+                        }}
                         className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-2.5 py-1.5"
                       >
                         <option value="">— Certame vinculado —</option>
@@ -3286,7 +3415,7 @@ export default function App() {
                     className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--gold)] hover:opacity-90 text-[#0C1A10] px-3.5 py-1.5 font-semibold cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Gerar e Armazenar Hash da Chave</span>
+                    <span>Liberar Perfil e Gerar Hash</span>
                   </button>
 
                   {accessControl.keys.length > 0 && (
@@ -3300,11 +3429,11 @@ export default function App() {
                           >
                             <div>
                               <div className="font-semibold">
-                                {k.label} · {ACCESS_ROLE_LABELS[k.role]}{' '}
+                                {k.docenteNome ? `${k.docenteNome} · ` : ''}{k.label} · {ACCESS_ROLE_LABELS[k.role]}{' '}
                                 {k.revoked && <span className="text-red-700">(Revogada)</span>}
                               </div>
                               <div className="text-[11px] text-[var(--ink-2)] font-mono-code">
-                                Hash SHA-256: {k.hashHex.slice(0, 12)}…
+                                {k.email ? `${k.email} · ` : ''}Hash SHA-256: {k.hashHex.slice(0, 12)}…
                                 {k.role === 'banca_temporaria' &&
                                   ` · Janela: ${win.validFrom || '—'} a ${win.validTo || '—'}`}
                               </div>
@@ -3338,6 +3467,85 @@ export default function App() {
                   )}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {liberatedAccessNotice && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirmação de liberação de perfil"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4"
+        >
+          <div className="animate-modal-settle w-full max-w-md rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-[var(--deep-moss)] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2 font-serif-editorial text-base font-bold">
+                <CheckCircle2 className="w-5 h-5 text-[var(--tea-green)]" />
+                <span>Perfil Liberado com Sucesso</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLiberatedAccessNotice(null)}
+                aria-label="Fechar aviso"
+                className="p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs text-[var(--ink-1)]">
+              <p className="text-sm font-semibold text-[var(--ink-0)]">
+                {ACCESS_ROLE_LABELS[liberatedAccessNotice.role]}
+              </p>
+              {liberatedAccessNotice.docenteNome && (
+                <div>
+                  <strong>Docente:</strong> {liberatedAccessNotice.docenteNome}
+                </div>
+              )}
+              {liberatedAccessNotice.email && (
+                <div>
+                  <strong>Chave e-mail (@id.uff.br):</strong>{' '}
+                  <span className="font-mono-code">{liberatedAccessNotice.email}</span>
+                </div>
+              )}
+              {liberatedAccessNotice.role === 'banca_temporaria' && (
+                <div>
+                  <strong>Período autorizado do certame:</strong>{' '}
+                  {liberatedAccessNotice.validFrom || '—'} a {liberatedAccessNotice.validTo || '—'}
+                </div>
+              )}
+              <div className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-2.5 space-y-1">
+                <div className="text-[11px] font-semibold text-[var(--ink-2)]">
+                  Link direto para enviar ao docente (restrito a este perfil):
+                </div>
+                <div className="font-mono-code text-[11px] break-all text-[var(--ink-0)]">
+                  {liberatedAccessNotice.shareUrl}
+                </div>
+              </div>
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(liberatedAccessNotice.shareUrl);
+                      pushToast('Link direto do perfil copiado.');
+                    } catch {
+                      pushToast('Copie o link exibido na caixa.');
+                    }
+                  }}
+                  className="rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3.5 py-2 font-semibold cursor-pointer"
+                >
+                  Copiar Link do Perfil
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLiberatedAccessNotice(null)}
+                  className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3.5 py-2 font-semibold text-[var(--ink-0)] cursor-pointer"
+                >
+                  Fechar
+                </button>
+              </div>
             </div>
           </div>
         </div>

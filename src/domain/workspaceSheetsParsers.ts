@@ -1041,48 +1041,122 @@ export function parsePlenariasSheetTabs(
   aliasMap?: Record<string, string>
 ): Record<string, PlenariaAno> {
   const result: Record<string, PlenariaAno> = {};
+  const isSummaryCol = (up: string) =>
+    [
+      'PRESENÇAS',
+      'PRESENCAS',
+      'PRESENCA',
+      'FALTAS',
+      'FALTA',
+      'JUSTIFICADA',
+      'JUSTIFICADAS',
+      'AUSENCIA JUSTIFICADA',
+      'AUSÊNCIA JUSTIFICADA',
+      'FALTAS TOTAIS',
+      'OBSERVACAO',
+      'OBSERVAÇÃO',
+      'OBS',
+      'TOTAL',
+      'FREQ',
+      'FREQUENCIA',
+      'FREQUÊNCIA',
+    ].includes(up);
+
+  const isSummaryDocRow = (up: string) =>
+    /^(PRESEN[ÇC]AS?|FALTAS|AUS[ÊE]NCIA\s+JUSTIFICADA|FALTAS\s+TOTAIS|TOTAL|LEGENDA)\b/.test(up);
+
   for (const [tabName, rows] of Object.entries(rawTabs || {})) {
-    if (!/^\d{4}$/.test(tabName.trim()) || !rows || rows.length < 2) continue;
-    const headerIdx = rows.findIndex((r) => normTxt(r?.[0]) === 'docente');
+    if (!rows || rows.length < 2) continue;
+    const headerIdx = rows.findIndex((r) => {
+      const c0 = normTxt(r?.[0]);
+      return c0 === 'docente' || c0.startsWith('docente ') || c0.includes('professor') || c0 === 'nome';
+    });
     if (headerIdx < 0) continue;
 
     const header = rows[headerIdx] || [];
     const datas: string[] = [];
     const dateCols: Array<{ label: string; col: number }> = [];
+    let yearMatch = tabName.trim().match(/\b(20\d{2})\b/)?.[1] || '';
+
     for (let c = 1; c < header.length; c++) {
       const label = String(header[c] || '').trim();
       const up = label.toUpperCase();
-      if (!label || ['PRESENÇAS', 'PRESENCAS', 'FALTAS', 'JUSTIFICADA'].includes(up)) break;
+      if (!label) continue;
+      if (isSummaryCol(up)) break;
+      if (!yearMatch) {
+        const yInCol = label.match(/\b(20\d{2})\b/)?.[1];
+        if (yInCol) yearMatch = yInCol;
+      }
       datas.push(label);
       dateCols.push({ label, col: c });
     }
 
+    if (dateCols.length === 0) continue;
+    const anoKey = yearMatch || String(new Date().getFullYear());
+
     const docentes: PlenariaDocentePresenca[] = [];
+    const seenDoc = new Set<string>();
     let substituto = false;
+
     for (let r = headerIdx + 1; r < rows.length; r++) {
-      const rawNome = String(rows[r]?.[0] || '').trim();
+      const row = rows[r] || [];
+      const rawNome = String(row[0] || '').trim();
       if (!rawNome) continue;
-      if (rawNome.toUpperCase().startsWith('SUBSTITUTO')) {
+      const upNome = rawNome.toUpperCase();
+      if (isSummaryDocRow(upNome)) continue;
+      if (/^SUBSTITUT[OA]S?\b/.test(upNome)) {
         substituto = true;
         continue;
       }
+
+      const cleaned = stripSiapeSuffix(rawNome);
+      if (!cleaned) continue;
+      const canonical = canonicalizarNomeCadastro(cleaned, aliasMap) || capitalizarPtBr(cleaned);
+      const dedupKey = `${substituto ? 'S' : 'E'}|${chaveNormalizada(canonical)}`;
+      if (seenDoc.has(dedupKey)) continue;
+      seenDoc.add(dedupKey);
+
       const presencas: Record<string, string> = {};
       for (const dc of dateCols) {
-        const val = String(rows[r]?.[dc.col] || '').trim();
+        const val = String(row[dc.col] || '').trim();
         if (val) presencas[dc.label] = val;
       }
       docentes.push({
-        nome: canonicalizarNomeCadastro(stripSiapeSuffix(rawNome), aliasMap) || capitalizarPtBr(stripSiapeSuffix(rawNome)),
+        nome: canonical,
         substituto,
         presencas,
       });
     }
 
-    result[tabName.trim()] = {
-      ano: tabName.trim(),
-      datas,
-      docentes,
-    };
+    if (docentes.length === 0) continue;
+
+    // Se já existir aba do mesmo ano, mescla sem perder docentes/reuniões.
+    const existing = result[anoKey];
+    if (existing) {
+      const mergedDatas = Array.from(new Set([...existing.datas, ...datas]));
+      const byKey = new Map<string, PlenariaDocentePresenca>();
+      for (const d of [...existing.docentes, ...docentes]) {
+        const k = `${d.substituto ? 'S' : 'E'}|${chaveNormalizada(d.nome)}`;
+        const prev = byKey.get(k);
+        byKey.set(
+          k,
+          prev
+            ? { ...prev, presencas: { ...prev.presencas, ...d.presencas } }
+            : d
+        );
+      }
+      result[anoKey] = {
+        ano: anoKey,
+        datas: mergedDatas,
+        docentes: Array.from(byKey.values()),
+      };
+    } else {
+      result[anoKey] = {
+        ano: anoKey,
+        datas,
+        docentes,
+      };
+    }
   }
   return result;
 }

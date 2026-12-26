@@ -23,6 +23,7 @@ export const ALL_HUB_MODULES: ModuloHubId[] = [
 ];
 
 export const COMISSAO_ALLOWED_MODULES: ModuloHubId[] = ['planejamento', 'mapa-form'];
+export const COMISSAO_EXTRA_MAX = 7;
 
 export const BANCA_ALLOWED_MODULES: ModuloHubId[] = ['concursos', 'gedoc'];
 
@@ -116,15 +117,20 @@ export async function createAccessKeyRecord(params: {
   label: string;
   role: AccessRole;
   secret: string;
+  docenteNome?: string;
+  email?: string;
   certameId?: string;
   validFrom?: string;
   validTo?: string;
 }): Promise<AccessKeyRecord> {
   const { salt, hashHex } = await hashAccessSecret(params.secret);
+  const cleanEmail = params.email ? params.email.trim().toLowerCase() : undefined;
   return {
     id: `KEY-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     label: params.label.trim() || ACCESS_ROLE_LABELS[params.role],
     role: params.role,
+    docenteNome: params.docenteNome?.trim() || undefined,
+    email: cleanEmail || undefined,
     salt,
     hashHex,
     certameId: params.certameId || undefined,
@@ -139,13 +145,15 @@ export async function verifyAccessKey(
   secret: string,
   keys: AccessKeyRecord[],
   certames: ConcursoCertame[] = [],
-  nowIso: string = new Date().toISOString().slice(0, 10)
+  nowIso: string = new Date().toISOString().slice(0, 10),
+  email?: string
 ): Promise<{
   ok: boolean;
   matchedKey?: AccessKeyRecord;
   reason?: string;
 }> {
   const clean = secret.trim();
+  const cleanEmail = (email || '').trim().toLowerCase();
   if (!clean) {
     return { ok: false, reason: 'Informe uma chave de acesso para autenticação.' };
   }
@@ -154,6 +162,13 @@ export async function verifyAccessKey(
     if (key.revoked) continue;
     const { hashHex } = await hashAccessSecret(clean, key.salt);
     if (timingSafeHexEqual(hashHex, key.hashHex)) {
+      if (key.email && cleanEmail !== key.email.trim().toLowerCase()) {
+        return {
+          ok: false,
+          reason:
+            'Esta chave está vinculada a um e-mail institucional @id.uff.br específico. Informe o mesmo e-mail cadastrado.',
+        };
+      }
       if (key.role === 'banca_temporaria') {
         const win = resolveEffectiveKeyWindow(key, certames);
         if (!isDateWithinWindow(nowIso, win.validFrom, win.validTo)) {

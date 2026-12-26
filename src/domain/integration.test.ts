@@ -44,6 +44,7 @@ import {
   parseFilaOptativasMatrix,
   parsePatrimonioSheetRows,
   parsePlanejamentoBaseTabs,
+  parsePlenariasSheetTabs,
   parseSeiSheetMatrix,
   serializeDtsToMatrix,
   serializeFilaOptativasMatrix,
@@ -1496,7 +1497,7 @@ test('Concursos (8 fases/55 etapas e MV-06), ordenação DTS desc/asc, unificaç
   assert.equal(filaAtualizada?.docenteNome, 'Adriana S. Ramos (Unificada)');
 
   // 4. Unidades oficiais de Patrimônio & Compras
-  assert.deepEqual([...PATRIMONIO_UNIDADES_OFICIAIS], ['Unidade', 'Pacote/Caixa']);
+  assert.deepEqual([...PATRIMONIO_UNIDADES_OFICIAIS], ['Unidade', 'Caixa/Pacote']);
 });
 
 test('DTS ordem da Dashboard Apps Script (últimas linhas da planilha no topo) e Concursos candidatos em lista', () => {
@@ -2156,4 +2157,45 @@ test('Sincronização Planilha Mestre sem !A:AZ, fórmulas pt_BR, resize de 42 c
   assert.ok(masterScript.includes("action === 'syncFromLinkedSheets'"));
   assert.ok(masterScript.includes("action === 'pushToLinkedSheets'"));
 });
+
+test('Plenárias 2026 parser (resumos, colunas vazias, Zero-PII SIAPE e SUBSTITUTO) e chave RBAC vinculada a e-mail', async () => {
+  const parsed = parsePlenariasSheetTabs({
+    'Lista 2026': [
+      ['PRESENÇAS', '32', '28', '', '25'],
+      ['FALTAS', '4', '5', '', '2'],
+      ['AUSÊNCIA JUSTIFICADA', '3', '4', '', '1'],
+      ['FALTAS TOTAIS', '7', '9', '', '3'],
+      ['DOCENTE', 'MARÇO - 11.03.2026', 'ABRIL - 08.04.2026', '', 'AGOSTO - 12.06.2026'],
+      ['Adriana Ramos (SIAPE 1234567)', 'PRESENTE', 'AUSENTE', '', 'JUSTIFICADA'],
+      ['Ana Paula Ornellas Mauriel', 'PRESENTE', 'PRESENTE', '', 'PRESENTE'],
+      ['SUBSTITUTO', '', '', '', ''],
+      ['Carol Vazquez (SIAPE 9876543)', 'PRESENTE', 'PRESENTE', '', 'AUSENTE'],
+      ['', '', '', '', ''],
+    ],
+  });
+
+  assert.ok(parsed['2026'], 'Ano 2026 deve ser detectado mesmo em aba com nome "Lista 2026"');
+  assert.equal(parsed['2026'].datas.length, 3, 'Coluna em branco não deve interromper varredura de reuniões');
+  assert.equal(parsed['2026'].membros.length, 3, 'Deve conter 2 efetivos + 1 substituto sem linhas de resumo ou vazias');
+  assert.ok(
+    parsed['2026'].membros.every((m) => !/siape/i.test(m.nome)),
+    'Zero-PII: nenhum nome pode manter sufixo SIAPE'
+  );
+  const sub = parsed['2026'].membros.find((m) => m.nome.includes('Carol Vazquez'));
+  assert.ok(sub?.substituto, 'Docente abaixo de SUBSTITUTO deve ser marcado como substituto');
+
+  // RBAC com nome + e-mail @id.uff.br
+  const keyEmail = await createAccessKeyRecord({
+    label: 'Comissão Planejamento Teste',
+    role: 'comissao_planejamento',
+    secret: 'com-2027-ok',
+    docenteNome: 'Adriana Ramos',
+    email: 'adriana.ramos@id.uff.br',
+  });
+  const wrongEmail = await verifyAccessKey('com-2027-ok', [keyEmail], [], '2026-12-23', 'outro@id.uff.br');
+  assert.equal(wrongEmail.ok, false, 'E-mail divergente deve ser bloqueado');
+  const rightEmail = await verifyAccessKey('com-2027-ok', [keyEmail], [], '2026-12-23', 'Adriana.Ramos@id.uff.br');
+  assert.equal(rightEmail.ok, true, 'E-mail correspondente (case-insensitive) deve liberar o perfil');
+});
+
 

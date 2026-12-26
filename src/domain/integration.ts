@@ -203,17 +203,31 @@ export function splitDocentesCoDocencia(docenteNome: string): string[] {
     .filter((p) => p && !/^sem docente$/i.test(p));
 }
 
+export interface GradeConflictPair {
+  tipo: 'sala' | 'docente' | 'periodo';
+  label: string;
+  aId: string;
+  bId: string;
+  aLabel: string;
+  bLabel: string;
+}
+
 export function computeGradeConflicts(alocacoes: AlocacaoGrade[]): {
   conflitosDocente: string[];
   conflitosSala: string[];
   conflitosPeriodo: string[];
   conflictingIds: string[];
+  conflictPairs: GradeConflictPair[];
 } {
   const conflitosDocente: string[] = [];
   const conflitosSala: string[] = [];
   const conflitosPeriodo: string[] = [];
+  const conflictPairs: GradeConflictPair[] = [];
   const conflictIdSet = new Set<string>();
   const seenPairs = new Set<string>();
+
+  const formatAlocLabel = (x: AlocacaoGrade) =>
+    `${x.disciplinaCodigo}${x.turma ? ` (${x.turma})` : ''} · ${x.docenteNome}`;
 
   for (let i = 0; i < alocacoes.length; i++) {
     for (let j = i + 1; j < alocacoes.length; j++) {
@@ -229,9 +243,16 @@ export function computeGradeConflicts(alocacoes: AlocacaoGrade[]): {
         const key = `sala|${a.id}|${b.id}`;
         if (!seenPairs.has(key)) {
           seenPairs.add(key);
-          conflitosSala.push(
-            `Sala ${a.salaId} ocupada simultaneamente em ${a.dia} ${a.horario} (${a.disciplinaCodigo} × ${b.disciplinaCodigo})`
-          );
+          const label = `Sala ${a.salaId} ocupada simultaneamente em ${a.dia} ${a.horario} (${a.disciplinaCodigo} × ${b.disciplinaCodigo})`;
+          conflitosSala.push(label);
+          conflictPairs.push({
+            tipo: 'sala',
+            label,
+            aId: a.id,
+            bId: b.id,
+            aLabel: formatAlocLabel(a),
+            bLabel: formatAlocLabel(b),
+          });
         }
       }
 
@@ -249,9 +270,16 @@ export function computeGradeConflicts(alocacoes: AlocacaoGrade[]): {
         const key = `doc|${a.id}|${b.id}`;
         if (!seenPairs.has(key)) {
           seenPairs.add(key);
-          conflitosDocente.push(
-            `${a.docenteNome}: choque em ${a.dia} ${a.horario} (${a.turma || a.disciplinaCodigo} × ${b.turma || b.disciplinaCodigo})`
-          );
+          const label = `${a.docenteNome}: choque em ${a.dia} ${a.horario} (${a.turma || a.disciplinaCodigo} × ${b.turma || b.disciplinaCodigo})`;
+          conflitosDocente.push(label);
+          conflictPairs.push({
+            tipo: 'docente',
+            label,
+            aId: a.id,
+            bId: b.id,
+            aLabel: formatAlocLabel(a),
+            bLabel: formatAlocLabel(b),
+          });
         }
       }
 
@@ -268,9 +296,16 @@ export function computeGradeConflicts(alocacoes: AlocacaoGrade[]): {
         const key = `per|${a.id}|${b.id}`;
         if (!seenPairs.has(key)) {
           seenPairs.add(key);
-          conflitosPeriodo.push(
-            `Período ${perA} em ${a.dia} ${a.horario}: ${a.disciplinaCodigo} × ${b.disciplinaCodigo}`
-          );
+          const label = `Período ${perA} em ${a.dia} ${a.horario}: ${a.disciplinaCodigo} × ${b.disciplinaCodigo}`;
+          conflitosPeriodo.push(label);
+          conflictPairs.push({
+            tipo: 'periodo',
+            label,
+            aId: a.id,
+            bId: b.id,
+            aLabel: formatAlocLabel(a),
+            bLabel: formatAlocLabel(b),
+          });
         }
       }
     }
@@ -281,6 +316,7 @@ export function computeGradeConflicts(alocacoes: AlocacaoGrade[]): {
     conflitosSala,
     conflitosPeriodo,
     conflictingIds: Array.from(conflictIdSet),
+    conflictPairs,
   };
 }
 
@@ -644,7 +680,7 @@ export function buildLivingManualSections(
       resumo:
         'Explica o preenchimento do Formulário Semestral (link público separado) e a operação completa do Mapa de Produção Docente: edição inline por aba interna, pendências, alertas de agrupamento, 6 relatórios analíticos e impressão aba por aba.',
       passos: [
-        'Link Público (?mode=form): docente informa e-mail @id.uff.br, identifica-se (Efetivo ou Substituto), cargo administrativo (com dispensa automática para Chefia ou Licença) e escolhe disciplinas obrigatórias/estágios (sem TCC SSN00303–305, optativas SSN00280–282, EV ou DISPENSADO), com opção de turno "A critério da Comissão de Planejamento".',
+        'Link Público em Nova Aba (?mode=form&perfil=respondente): abre fora do painel de gestão e permite preenchimento e envio livres sem exigir login prévio. O docente informa e-mail @id.uff.br, identifica-se (Efetivo ou Substituto), cargo administrativo (com dispensa automática para Chefia ou Licença) e escolhe disciplinas obrigatórias/estágios (sem TCC SSN00303–305, optativas SSN00280–282, EV ou DISPENSADO), com opção de turno "A critério da Comissão de Planejamento".',
         'Etapas 03 a 08 do Formulário: Optativas (com modal de critérios e ordem da fila), Orientação (vagas/justificativa + temas), Pesquisa (Grupo/Núcleo vs Projeto Isolado, tipo de bolsa até 60 caracteres e até 20 bolsistas separados por "; "), Extensão, Licença (oculta em .2) e Sugestões.',
         'No Mapa & Relatórios: use Orientação filtrando "Apenas com vagas" ou "Apenas sem vagas + justificativas", visualize temas consolidados por docente em 1 linha separados por "; ", e em Pesquisa/Extensão visualize Grupo/Núcleo acima de Projeto Isolado em ordem alfabética.',
         'Impressão Aba por Aba: clique em Imprimir dentro de qualquer aba interna do Mapa para abrir a pré-visualização A4 exatamente daquela aba (ou alterne para Por Docente / Relatório Geral).',
@@ -662,14 +698,14 @@ export function buildLivingManualSections(
       categoria: 'planejamento',
       publicoAlvo: 'Docentes e Gestão',
       versao: `v${semestre}`,
-      atualizadoEm: '2026-12-05',
+      atualizadoEm: '2026-12-23',
       resumo:
-        'Controla a Grade Unificada (Salas × 2ª a 6ª nos turnos Vespertino e Noturno), Ensalamento e Infraestrutura, Carga Horária Docente, Lista Editável, Afastamentos, Fila de Optativas (5 a 12 vagas), Projeção e Cadastros Mestres.',
+        'Controla a Grade Unificada (Salas × 2ª a 6ª nos turnos Vespertino e Noturno), Ensalamento e Infraestrutura, Carga Horária Docente, Lista Editável, Afastamentos (separados das intenções futuras do Formulário), Fila de Optativas (5 a 12 vagas), Projeção e Cadastros Mestres.',
       passos: [
-        `Grade Unificada & Atenção: ${salasAtivas} salas oficiais ESS nos turnos Vespertino (14h–18h) e Noturno (18h–22h). O botão azul "Atenção" detalha infraestrutura e tolerância não-bloqueante de +8 lugares.`,
-        'Lista Editável & Demanda do Mapa: nas disciplinas regulares/normais, a edição é direta e manual; a lista suspensa de catálogo com Código — Nome atua exclusivamente nas disciplinas Optativas.',
-        'Fila de Optativas & Decisão SSN/Comissão: ajuste a meta de optativas do semestre (5 a 12), reordene docentes com ↑ / ↓ ou valide na Grade (por linha ou em lote) para girar docentes ofertantes ao final da fila.',
-        'Impressão A4 Paisagem: o botão Imprimir permite alternar entre a Matriz Unificada (Grade Sala × Dia, respeitando Vespertino/Noturno/Todos), o Quadro Ordenado (Lista) e o Ensalamento.',
+        `Grade Unificada & Sugestões Preditivas: ${salasAtivas} salas oficiais ESS nos turnos Vespertino (14h–18h) e Noturno (18h–22h). Cada sugestão preditiva pode ser aplicada ou dispensada individualmente para manter a grade limpa, e conflitos detectados podem ser resolvidos removendo diretamente a alocação em choque.`,
+        'Regra Oficial de Códigos de Turma SSN: inicial do primeiro nome do docente + numeração sequencial (ex.: A1, A0/B5, M2). Docentes substitutos utilizam códigos com S ou X (ex.: S3, S4).',
+        'Afastamentos Oficiais vs Intenções do Formulário: os afastamentos homologados ficam na tabela principal; respostas do Formulário sobre licenças futuras (ex.: pós-doc, qualificação) aparecem em aviso separado como possibilidades de planejamento.',
+        'Fila de Optativas & Impressão A4 Paisagem: ajuste a meta de optativas (5 a 12), reordene com ↑ / ↓ ou valide na Grade para girar docentes ofertantes ao final da fila. Use Imprimir para exportar Grade, Lista ou Ensalamento em A4 paisagem.',
       ],
       regrasSemestre2: isSecond
         ? 'No 2º semestre (.2), conferir programação de licenças diretamente na sub-aba Afastamentos & Licenças (ordenação decrescente por ano).'
@@ -720,12 +756,12 @@ export function buildLivingManualSections(
       categoria: 'colegiado',
       publicoAlvo: 'Apenas Gestores',
       versao: 'Colegiado 2026',
-      atualizadoEm: '2026-12-05',
+      atualizadoEm: '2026-12-23',
       resumo:
-        'Reúne o controle anual de presença em Plenárias (edição inline de datas, exclusão segura de reunião e criação de Plenária Extraordinária) e a Preparação de Reuniões (1ª/2ª chamada, pasta Drive e ponte ao Gerador de Documentos).',
+        'Reúne o controle anual de presença em Plenárias (leitura tolerante a linhas de resumo, colunas em branco, bloco de substitutos e remoção automática de sufixos SIAPE por Zero-PII) e a Preparação de Reuniões (1ª/2ª chamada, pasta Drive e ponte ao Gerador de Documentos).',
       passos: [
         'Em Presença, edite a data diretamente no cabeçalho da coluna, exclua reuniões obsoletas com confirmação ou use "Chamada Rápida" para registrar presenças e justificadas.',
-        'Use "+ Plenária Extraordinária" para criar reunião conectada à aba Preparação e Pauta (já com pauta e chamada) ou isolada manualmente apenas na matriz de presença.',
+        'Sincronização Real com a Planilha: o leitor ignora cabeçalhos de resumo (PRESENÇAS/FALTAS), pula colunas vazias sem interromper a varredura, separa automaticamente o bloco SUBSTITUTO e remove qualquer sufixo (SIAPE ...) antes de gravar.',
         'Clique em "Preparar no Gerador de Documentos" para abrir Convocação, Pauta, Lista LA-3 ou Ata já preenchidos com os dados da reunião selecionada.',
       ],
       indicadorVivo: `${Object.keys(state.plenarias).length} exercícios · ${(state.plenariaPreparacoes || []).length} reuniões preparadas`,
@@ -779,12 +815,12 @@ export function buildLivingManualSections(
       categoria: 'patrimonio',
       publicoAlvo: 'Apenas Gestores',
       versao: 'Inventário SSN',
-      atualizadoEm: '2026-12-05',
+      atualizadoEm: '2026-12-23',
       resumo:
-        'Controla bens patrimoniais tombados exclusivamente nas salas 516 e Sala da Chefia SSN (Normal, Atenção, Quebrado) e pedidos de compras anuais, com envio de itens pendentes à Plenária.',
+        'Controla bens patrimoniais tombados nas salas 516 e Sala da Chefia SSN com os status oficiais (Em Uso, Para Manutenção, Obsoleto, Inutilizado) e pedidos de compras anuais (Unidade ou Caixa/Pacote), com envio de itens pendentes à Plenária.',
       passos: [
-        'Filtre bens entre Sala 516 e Sala da Chefia SSN e registre novos tombamentos ou manutenções necessárias.',
-        'Na aba Pedidos de Compras, acompanhe quantidades solicitadas × recebidas (Pendente, Parcial, Completo).',
+        'Filtre bens entre Sala 516 e Sala da Chefia SSN e atualize o estado de conservação (Em Uso, Para Manutenção, Obsoleto ou Inutilizado).',
+        'Na aba Pedidos de Compras, selecione a unidade oficial (Unidade ou Caixa/Pacote) e acompanhe quantidades solicitadas × recebidas.',
         'Clique em "Enviar Pendentes à Plenária" para incluir automaticamente os itens pendentes na pauta da próxima reunião departamental.',
       ],
       indicadorVivo: `${(state.patrimonioBens || []).length} bens · ${patPend} compra(s) pendente(s)`,
@@ -797,12 +833,12 @@ export function buildLivingManualSections(
       categoria: 'colegiado',
       publicoAlvo: 'Apenas Gestores',
       versao: 'Normativa SSN',
-      atualizadoEm: '2026-12-05',
+      atualizadoEm: '2026-12-23',
       resumo:
-        'Sincroniza turmas e docentes diretamente da Grade de Planejamento preservando status de ementas já entregues e acompanha interstícios de progressão e promoção docente.',
+        'Sincroniza turmas e docentes diretamente da Grade de Planejamento preservando status de ementas já entregues e acompanha interstícios de progressão e promoção docente em ordem alfabética.',
       passos: [
-        'Em Controle de Ementas, use a sincronização automática com a Grade do semestre (mantendo intactos os registros já enviados/validados) ou alterne Enviou e Modelo Padrão.',
-        'Em Carreira Funcional, filtre por classe (Assistente, Adjunto, Associado, Titular) e situação (Vencida, Em Andamento, Teto) e mantenha MM/AAAA atualizado.',
+        'Em Controle de Ementas, use "Sincronizar Grade" para importar exclusivamente as turmas/disciplinas planejadas no semestre ativo, mantendo intactos os registros já enviados.',
+        'Em Carreira Funcional, acompanhe a lista em ordem alfabética, o indicador de previsões no ano corrente e o campo editável de Alerta/Formulário integrado às respostas docentes.',
       ],
       indicadorVivo: `${ementasPendentes} ementas pendentes · ${state.funcional.filter((f) => f.vencimento === 'VENCIDA').length} progressões vencidas`,
       moduloDestino: 'colegiado',
@@ -810,17 +846,17 @@ export function buildLivingManualSections(
     {
       id: 'man-sistemas-workspace',
       codigo: 'MV-10',
-      titulo: 'Sistemas UFF, Google Workspace & Manuais Vivos',
+      titulo: 'Sistemas UFF, Perfis RBAC & Google Workspace',
       categoria: 'workspace',
       publicoAlvo: 'Docentes e Gestão',
       versao: 'Workspace API v2',
-      atualizadoEm: '2026-12-05',
+      atualizadoEm: '2026-12-23',
       resumo:
-        'Centraliza os portais institucionais da UFF (aba Sistemas UFF), a conexão OAuth com Google Drive/Sheets/Docs, os web apps Apps Script e estes Manuais Vivos.',
+        'Centraliza os 16 portais institucionais da UFF (aba Sistemas UFF), a conexão OAuth com Google Drive/Sheets/Docs, os 13 endpoints Apps Script corrigidos, o controle de perfis por chave+e-mail @id.uff.br e estes Manuais Vivos.',
       passos: [
-        'Em Sistemas UFF, pesquise por categoria ou adicione/edite links úteis departamentais com abertura segura em nova aba.',
-        'Em Google Workspace, conecte a conta @id.uff.br, sincronize planilhas com proteção anti-duplicidade, exporte documentos ao Google Docs e gere backups JSON.',
-        'Acesse o Link Exclusivo de Gestores (?mode=gestao-manual) no Painel Central para acompanhar checklists consolidados e exportar relatórios A4.',
+        'Perfis de Acesso (RBAC): Departamento/Chefia (5 contas irrestritas); Comissão de Planejamento (até 7 chaves extras vinculadas a nome + @id.uff.br); Banca Temporária (vinculada ao certame, nome + @id.uff.br e janela de datas).',
+        'Em Sistemas UFF, acesse diretamente Boletim, CITSmart, STI-Id.UFF, Quadro de Horários, Petrvs (PGD), SEI, SCDP, RAD, SisAd, CPD, FEC, Velti, Drive e Mail.',
+        'Em Google Workspace, conecte a conta @id.uff.br, sincronize planilhas com proteção anti-duplicidade e gere backups JSON/ZIP.',
       ],
       indicadorVivo: `${(state.sistemasUffLinks || []).length} portais UFF · ${state.checklists.filter((c) => !c.concluido).length} checklists abertos`,
       moduloDestino: 'workspace',
