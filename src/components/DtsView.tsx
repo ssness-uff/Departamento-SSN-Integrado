@@ -159,30 +159,60 @@ export const DtsView: React.FC<DtsViewProps> = ({
   const dtsAvisos = useMemo(() => detectarAvisosComissao(dtsForm.membros), [dtsForm.membros]);
 
   const formatMembrosParaExibicao = (rawMembros: string): string => {
-    if (!canViewSiapeInDts) return stripSiapeFromText(rawMembros);
+    const stripEmptyParens = (txt: string) =>
+      txt
+        .replace(/\(\s*\)/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .replace(/\s+([,;:–-])/g, ' $1')
+        .trim();
+
+    if (!canViewSiapeInDts) return stripEmptyParens(stripSiapeFromText(rawMembros));
+
+    const normSimple = (txt: string) =>
+      String(txt || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+
     return (rawMembros || '')
       .split(/\r?\n/)
       .map((line) => {
-        const trimmed = line.trim();
-        if (!trimmed || /\bsiape\b/i.test(trimmed)) return trimmed;
-        const baseName = trimmed.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*[-–]\s*$/, '').trim().toLowerCase();
-        const docMatch = state.docentes.find((doc) => doc.nome.trim().toLowerCase() === baseName);
+        const cleaned = stripEmptyParens(line);
+        if (!cleaned) return '';
+        if (/\bsiape\s*[:\-]?\s*\d+/i.test(cleaned)) return cleaned;
+
+        // Extrai apenas o nome base (antes de "(Papel)" ou " - Papel" / " – Papel")
+        const suffixDashMatch = cleaned.match(/\s+[–-]\s+(presidente|suplente|titular|membro|secret[aá]ri[oa]|coordenador[a]?|relator[a]?)\b.*$/i);
+        const suffixParenMatch = !suffixDashMatch ? cleaned.match(/\s*\(([^)]+)\)\s*$/) : null;
+        const rawSuffix = suffixDashMatch
+          ? suffixDashMatch[0].trim()
+          : suffixParenMatch
+          ? `(${suffixParenMatch[1].trim()})`
+          : '';
+        const namePart = suffixDashMatch
+          ? cleaned.slice(0, suffixDashMatch.index).trim()
+          : suffixParenMatch
+          ? cleaned.slice(0, suffixParenMatch.index).trim()
+          : cleaned;
+        const baseKey = normSimple(namePart.replace(/\s*[-–]\s*$/, ''));
+
+        const docMatch = state.docentes.find((doc) => normSimple(doc.nome) === baseKey);
         if (docMatch?.siape) {
-          const roleMatch = trimmed.match(/\(([^)]*)\)\s*$/);
-          return roleMatch
-            ? `${docMatch.nome} - SIAPE ${docMatch.siape} (${roleMatch[1]})`
-            : `${docMatch.nome} - SIAPE ${docMatch.siape}`;
+          return rawSuffix
+            ? `${namePart} (SIAPE ${docMatch.siape}) ${rawSuffix.startsWith('(') ? rawSuffix : rawSuffix}`
+            : `${namePart} (SIAPE ${docMatch.siape})`;
         }
         const mndMatch = (state.membrosNaoDocentes || []).find(
-          (m) => m.nome.trim().toLowerCase() === baseName
+          (m) => normSimple(m.nome) === baseKey
         );
         if (mndMatch?.siape) {
-          const roleMatch = trimmed.match(/\(([^)]*)\)\s*$/);
-          return roleMatch
-            ? `${mndMatch.nome} - SIAPE ${mndMatch.siape} (${roleMatch[1]})`
-            : `${mndMatch.nome} - SIAPE ${mndMatch.siape}`;
+          return rawSuffix
+            ? `${namePart} (SIAPE ${mndMatch.siape}) ${rawSuffix}`
+            : `${namePart} (SIAPE ${mndMatch.siape})`;
         }
-        return trimmed;
+        return cleaned;
       })
       .filter(Boolean)
       .join('\n');

@@ -32,6 +32,7 @@ import {
   allocateUniqueDocenteId,
   canonicalizarNomeCadastro,
   normalizeSalaCode,
+  resolverNomeDocenteCompleto,
 } from './unification';
 
 /**
@@ -379,13 +380,15 @@ export function serializeFilaOptativasMatrix(fila: FilaOptativaItem[]): string[]
 
 export function parseAfastamentosSheetTabs(
   rawTabs: Record<string, string[][]>,
-  aliasMap?: Record<string, string>
+  aliasMap?: Record<string, string>,
+  docentes?: Array<{ nome: string }>
 ): AfastamentoRegistro[] {
   const results: AfastamentoRegistro[] = [];
   const seen = new Set<string>();
 
   for (const [tabName, rows] of Object.entries(rawTabs || {})) {
     if (!rows || rows.length < 2) continue;
+    if (chaveNormalizada(tabName).includes('mestresync')) continue;
 
     let headerIdx = -1;
     for (let i = 0; i < Math.min(5, rows.length); i++) {
@@ -439,7 +442,7 @@ export function parseAfastamentosSheetTabs(
       if (isTestRowForSheet(rows[headerIdx] || [], row)) continue;
       const docRaw = stripSiapeSuffix(String(row[idxDoc] || '').trim());
       if (!docRaw) continue;
-      const docCanon = canonicalizarNomeCadastro(docRaw, aliasMap);
+      const docCanon = resolverNomeDocenteCompleto(docRaw, docentes, aliasMap);
       const tipoStr = idxTipo >= 0 ? String(row[idxTipo] || '') : tabName;
       const inicio = idxInicio >= 0 ? normalizeIsoDate(String(row[idxInicio] || '')) : '';
       const termino = idxTermino >= 0 ? normalizeIsoDate(String(row[idxTermino] || '')) : '';
@@ -467,6 +470,26 @@ export function parseAfastamentosSheetTabs(
   }
 
   return results;
+}
+
+export function serializeAfastamentosToMatrix(
+  afastamentos: AfastamentoRegistro[],
+  aliasMap?: Record<string, string>,
+  docentes?: Array<{ nome: string }>
+): string[][] {
+  return [
+    ['Ano', 'Docente', 'Modalidade', 'Início', 'Término', 'Instituição', 'Plenária / Processo', 'Situação'],
+    ...(afastamentos || []).map((a) => [
+      String(a.ano || ''),
+      resolverNomeDocenteCompleto(a.docenteNome || '', docentes, aliasMap),
+      a.tipo || 'Capacitação',
+      a.inicio || '',
+      a.termino || '',
+      a.instituicao || 'UFF / Externa',
+      a.plenaria || '',
+      a.status || 'Ativo',
+    ]),
+  ];
 }
 
 export function parseCadastroDocentesRows(

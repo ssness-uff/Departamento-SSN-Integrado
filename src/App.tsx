@@ -114,6 +114,7 @@ import {
   listDriveWorkspaceFiles,
   mergeLinkedSpreadsheetsIntoState,
   pullMasterDatabaseFromSheet,
+  pushAfastamentosToSheet,
   pushDtsToSheet,
   pushEmentasToSheet,
   pushFilaOptativasToSheet,
@@ -490,6 +491,7 @@ export default function App() {
       | 'push-sei'
       | 'push-dts'
       | 'push-scdp'
+      | 'push-afastamentos'
       | 'push-plenarias'
       | 'push-ementas'
       | 'push-funcional'
@@ -1447,6 +1449,28 @@ export default function App() {
     }, 'Conecte sua conta Google na janela aberta para enviar o SCDP ao Sheets.');
   };
 
+  const handleRequestPushAfastamentos = () => {
+    void runWithInlineGoogleAuth(() => {
+      const alvo = extractGoogleResourceId(state.sheetIds.afastId || '');
+      if (!alvo) {
+        pushToast('Informe o ID da Planilha de Afastamentos & Licenças na aba Google Workspace.');
+        return;
+      }
+      setConfirmState({
+        open: true,
+        title: 'Equalizar e Salvar Afastamentos no Google Sheets?',
+        description:
+          'Todos os nomes curtos serão substituídos pelo nome completo canônico cadastrado (Zero-PII) na aba principal de Afastamentos.',
+        affectedItems: [
+          `Planilha Afastamentos: ${alvo}`,
+          `${(state.afastamentos || []).length} registro(s) com nomes completos equalizados`,
+        ],
+        actionType: 'push-afastamentos',
+        isBusy: false,
+      });
+    }, 'Conecte sua conta Google na janela aberta para salvar Afastamentos no Sheets.');
+  };
+
   const handleRequestPushPlenarias = () => {
     void runWithInlineGoogleAuth(() => {
       const alvo = extractGoogleResourceId(state.sheetIds.plenariasId || '');
@@ -1867,6 +1891,17 @@ export default function App() {
         setLastSyncAt(new Date().toISOString());
         setSyncStatusMessage('Controle SCDP gravado no Google Sheets.');
         pushToast('Controle SCDP salvo no Google Sheets.');
+      } else if (confirmState.actionType === 'push-afastamentos') {
+        await pushAfastamentosToSheet(
+          token,
+          state.sheetIds.afastId || '',
+          state.afastamentos || [],
+          state.docenteAliasMap,
+          state.docentes
+        );
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatusMessage('Afastamentos & Licenças equalizados e gravados no Google Sheets.');
+        pushToast('Afastamentos salvos no Google Sheets com nomes completos.');
       } else if (confirmState.actionType === 'push-plenarias') {
         const resPlen = await pushPlenariasToSheet(
           token,
@@ -3005,6 +3040,7 @@ export default function App() {
               onPullFromSheets={() => handleSyncSheets()}
               onRequestPushSei={handleRequestPushSei}
               onRequestPushScdp={handleRequestPushScdp}
+              onRequestPushAfastamentos={handleRequestPushAfastamentos}
               onAdvanceSei={handleAdvanceSei}
               onCommitState={commitState}
               onNotify={(msg) => pushToast(msg)}

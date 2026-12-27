@@ -1,4 +1,5 @@
 import {
+  AfastamentoRegistro,
   ChecklistItem,
   DriveWorkspaceFile,
   DtsPublicacaoRegistro,
@@ -33,6 +34,7 @@ import {
   parsePlenariasSheetTabs,
   parseScdpSheetTabs,
   parseSeiSheetMatrix,
+  serializeAfastamentosToMatrix,
   serializeDtsToMatrix,
   serializeEmentasToMatrix,
   serializeFilaOptativasMatrix,
@@ -662,6 +664,30 @@ export async function pushScdpToSheet(
   await writeSheetMatrix(accessToken, cleanId, targetTab, serializeScdpToMatrix(scdp), true);
 }
 
+export async function pushAfastamentosToSheet(
+  accessToken: string,
+  afastSpreadsheetId: string,
+  afastamentos: AfastamentoRegistro[],
+  aliasMap?: Record<string, string>,
+  docentes?: Array<{ nome: string }>
+): Promise<void> {
+  const cleanId = extractGoogleResourceId(afastSpreadsheetId);
+  if (!cleanId) throw new Error('Planilha de Afastamentos & Licenças não configurada.');
+  const meta = await fetchSpreadsheetTabs(accessToken, cleanId);
+  const targetTab =
+    meta.tabs.find((t) => /afastamento|licen[cç]a/i.test(t) && !/mestresync/i.test(t)) ||
+    meta.tabs.find((t) => !/mestresync/i.test(t)) ||
+    meta.tabs[0] ||
+    'Afastamentos';
+  await writeSheetMatrix(
+    accessToken,
+    cleanId,
+    targetTab,
+    serializeAfastamentosToMatrix(afastamentos, aliasMap, docentes),
+    true
+  );
+}
+
 export async function pushPlenariasToSheet(
   accessToken: string,
   plenariasSpreadsheetId: string,
@@ -1218,7 +1244,7 @@ export function mergeLinkedSpreadsheetsIntoState(
   // 5. Afastamentos
   const afastRaw = rawByKey.afastId;
   if (afastRaw && Object.keys(afastRaw).length > 0) {
-    const parsedAfast = parseAfastamentosSheetTabs(afastRaw, next.docenteAliasMap);
+    const parsedAfast = parseAfastamentosSheetTabs(afastRaw, next.docenteAliasMap, next.docentes);
     if (parsedAfast.length > 0) {
       next = { ...next, afastamentos: parsedAfast };
       importedSummaries.push(`Afastamentos (${parsedAfast.length})`);

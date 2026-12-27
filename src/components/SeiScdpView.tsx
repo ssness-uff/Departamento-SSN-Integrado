@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ScdpRegistro, SeiProcesso, UnifiedOperationsState } from '../domain/types';
 import { sortAfastamentosDesc } from '../domain/normalization';
+import { resolverNomeDocenteCompleto } from '../domain/unification';
 import {
   SEI_PENDENCIAS,
   UNIDADES_UFF,
@@ -51,6 +52,7 @@ interface SeiScdpViewProps {
   onPullFromSheets?: () => void;
   onRequestPushSei?: () => void;
   onRequestPushScdp?: () => void;
+  onRequestPushAfastamentos?: () => void;
   onAdvanceSei: (
     processoId: number,
     field: 'vistoSSN' | 'cienciaChefia' | 'cienciaInteressado' | 'encaminhado'
@@ -80,6 +82,7 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
   onPullFromSheets,
   onRequestPushSei,
   onRequestPushScdp,
+  onRequestPushAfastamentos,
   onAdvanceSei,
   onCommitState,
   onNotify,
@@ -266,12 +269,37 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
     [state.scdp]
   );
 
+  const afastamentosCanonicalStats = useMemo(() => {
+    let pendingCount = 0;
+    const mapped = (state.afastamentos || []).map((a) => {
+      const full = resolverNomeDocenteCompleto(a.docenteNome, state.docentes, state.docenteAliasMap);
+      if (full && full !== a.docenteNome) pendingCount += 1;
+      return { ...a, docenteNome: full || a.docenteNome };
+    });
+    return { mapped, pendingCount };
+  }, [state.afastamentos, state.docentes, state.docenteAliasMap]);
+
   const afastamentosOrdenados = useMemo(() => {
-    const list = sortAfastamentosDesc(state.afastamentos);
+    const list = sortAfastamentosDesc(afastamentosCanonicalStats.mapped);
     return docenteFilter
       ? list.filter((a) => a.docenteNome.toLowerCase() === docenteFilter.toLowerCase())
       : list;
-  }, [state.afastamentos, docenteFilter]);
+  }, [afastamentosCanonicalStats, docenteFilter]);
+
+  const handleEqualizarAfastamentos = () => {
+    if (!onCommitState || afastamentosCanonicalStats.pendingCount === 0) return;
+    const n = afastamentosCanonicalStats.pendingCount;
+    onCommitState(
+      (prev) => ({
+        ...prev,
+        afastamentos: prev.afastamentos.map((a) => {
+          const full = resolverNomeDocenteCompleto(a.docenteNome, prev.docentes, prev.docenteAliasMap);
+          return full && full !== a.docenteNome ? { ...a, docenteNome: full } : a;
+        }),
+      }),
+      `${n} nome(s) equalizado(s) para o nome completo canônico em Afastamentos & Licenças.`
+    );
+  };
 
   // Handlers
   const updateSeiField = (id: number, patch: Partial<SeiProcesso>, histDesc?: string) => {
@@ -612,6 +640,16 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>Salvar SCDP no Sheets</span>
+                </button>
+              )}
+              {tab === 'afastamentos' && onRequestPushAfastamentos && (
+                <button
+                  type="button"
+                  onClick={onRequestPushAfastamentos}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] bg-[var(--gold)] text-[#0C1A10] hover:opacity-90 cursor-pointer"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>Salvar Afastamentos no Sheets</span>
                 </button>
               )}
             </>
@@ -1463,13 +1501,25 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
               </span>
             </div>
           )}
-          <div>
-            <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)] mb-1">
-              Afastamentos & Licenças (Ordem Decrescente por Ano)
-            </h3>
-            <p className="text-xs text-[var(--ink-2)]">
-              Exibição priorizada do ano mais recente/futuro para o mais antigo, cruzada com a Grade Horária.
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)] mb-1">
+                Afastamentos & Licenças (Ordem Decrescente por Ano)
+              </h3>
+              <p className="text-xs text-[var(--ink-2)]">
+                Exibição priorizada do ano mais recente/futuro para o mais antigo, com nomes equalizados ao cadastro completo.
+              </p>
+            </div>
+            {canEditAfastamentos && onCommitState && afastamentosCanonicalStats.pendingCount > 0 && (
+              <button
+                type="button"
+                onClick={handleEqualizarAfastamentos}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Equalizar {afastamentosCanonicalStats.pendingCount} nome(s) completo(s)</span>
+              </button>
+            )}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs tabular-nums">

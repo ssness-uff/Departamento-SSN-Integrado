@@ -79,6 +79,24 @@ export const DOCENTE_ALIASES: Record<string, string> = {
   'lucilia carvalho da silva': 'Lucilia Carvalho da Silva',
   'aurea cristina dias': 'Aurea Cristina Santos Dias',
   'julia paula': 'Julia Aparecida Soares de Paula',
+  'emilie giustina': 'Emilie Faedo della Giustina',
+  'emilie della giustina': 'Emilie Faedo della Giustina',
+  'ebe santos': 'Ebe Campinha dos Santos',
+  'luci pinheiro': 'Luci Faria Pinheiro',
+  'lenaura lobato': 'Lenaura de Vasconcelos Costa Lobato',
+  'tathiana gomes': 'Tathiana Meyre da Silva Gomes',
+  'tathiana meyre': 'Tathiana Meyre da Silva Gomes',
+  'joao gois': 'Joao Bosco Hora Gois',
+  'joao bosco gois': 'Joao Bosco Hora Gois',
+  'maria cristina paulo': 'Maria Cristina Paulo Rodrigues',
+  'maria cristina rodrigues': 'Maria Cristina Paulo Rodrigues',
+  'douglas ribeiro': 'Douglas Ribeiro Barboza',
+  'lucia maria': 'Lucia Maria da Silva Soares',
+  'lucia maria soares': 'Lucia Maria da Silva Soares',
+  'valeria rosa': 'Valeria Rosa Bicudo',
+  'monica maia senna': 'Monica de Castro Maia Senna',
+  'andrea araujo': 'Andrea Araujo do Vale',
+  'fabio nascimento simas': 'Fabio do Nascimento Simas',
 };
 
 export function canonicalizarNomeCadastro(
@@ -95,6 +113,55 @@ export function canonicalizarNomeCadastro(
     return extraAliases?.[mappedKey] || mapped;
   }
   return capitalizarPtBr(raw);
+}
+
+const NAME_STOP_WORDS = new Set(['de', 'da', 'do', 'dos', 'das', 'e']);
+
+function extractNameTokens(nome: string): string[] {
+  return chaveNormalizada(nome)
+    .split(' ')
+    .filter((t) => t && !NAME_STOP_WORDS.has(t));
+}
+
+function isNameOrderedSubseq(shortTokens: string[], longTokens: string[]): boolean {
+  if (shortTokens.length < 2 || shortTokens.length >= longTokens.length) return false;
+  if (shortTokens[0] !== longTokens[0]) return false;
+  let j = 0;
+  for (const tok of shortTokens) {
+    while (j < longTokens.length && longTokens[j] !== tok) j += 1;
+    if (j >= longTokens.length) return false;
+    j += 1;
+  }
+  return true;
+}
+
+/**
+ * Resolve versões curtas de nome (ex.: "Emilie Giustina", "Luci Pinheiro", "Lenaura Lobato")
+ * para o nome completo canônico cadastrado, priorizando sempre:
+ * 1) alias explícito (`extraAliases` / `DOCENTE_ALIASES`);
+ * 2) correspondência exata em `docentes`;
+ * 3) subsequência ordenada única (>= 2 tokens, mesmo primeiro nome) em `docentes`.
+ */
+export function resolverNomeDocenteCompleto(
+  nome: string,
+  docentes?: Array<{ nome: string }>,
+  extraAliases?: Record<string, string>
+): string {
+  const canon = canonicalizarNomeCadastro(nome, extraAliases);
+  if (!canon) return '';
+  if (!docentes || docentes.length === 0) return canon;
+
+  const k = chaveNormalizada(canon);
+  const exact = docentes.find((d) => chaveNormalizada(d.nome) === k);
+  if (exact) return exact.nome;
+
+  const shortToks = extractNameTokens(canon);
+  if (shortToks.length >= 2) {
+    const matches = docentes.filter((d) => isNameOrderedSubseq(shortToks, extractNameTokens(d.nome)));
+    if (matches.length === 1) return matches[0].nome;
+  }
+
+  return canon;
 }
 
 export function normalizeSalaCode(codigoOuNome: string): string {
