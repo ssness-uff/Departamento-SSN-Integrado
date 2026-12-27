@@ -1057,7 +1057,13 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                               : 'hover:bg-[var(--paper-0)]'
                           }
                         >
-                          <td className="py-2 pr-3 font-medium text-[var(--ink-0)] whitespace-nowrap sticky left-0 bg-[var(--paper-1)]">
+                          <td
+                            className={`py-2 pr-3 font-medium text-[var(--ink-0)] whitespace-nowrap sticky left-0 ${
+                              isInativo
+                                ? 'bg-[#FDF2F2] dark:bg-[#231414]'
+                                : 'bg-[var(--paper-1)]'
+                            }`}
+                          >
                             <div className="flex items-center justify-between gap-2">
                               <div>
                                 <span className={isInativo ? 'line-through opacity-75' : ''}>
@@ -1076,7 +1082,7 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                               {isInativo ? (
                                 <button
                                   type="button"
-                                  title="Reativar docente na lista"
+                                  title="Reativar docente na lista e no Cadastro Mestre"
                                   aria-label={`Reativar ${nomeVisivelDocente(doc.nome)}`}
                                   onClick={() =>
                                     onCommitState(
@@ -1085,19 +1091,21 @@ export const PlenariasView: React.FC<PlenariasViewProps> = ({
                                       `${nomeVisivelDocente(doc.nome)} reativado(a) na lista e no Cadastro Mestre.`
                                     )
                                   }
-                                  className="p-1 rounded border border-[var(--hairline)] text-[var(--ink-2)] hover:text-[var(--accent-text)] cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-[var(--hairline)] bg-[var(--paper-0)] text-[10px] font-semibold text-[var(--ink-1)] hover:text-[var(--accent-text)] cursor-pointer"
                                 >
                                   <RotateCcw className="w-3 h-3" />
+                                  <span>Reativar</span>
                                 </button>
                               ) : (
                                 <button
                                   type="button"
-                                  title="Registrar Remoção, Aposentadoria ou Fim de Contrato a partir de uma plenária"
-                                  aria-label={`Desativar ${nomeVisivelDocente(doc.nome)}`}
+                                  title="Remover / desativar docente (Fim de Contrato, Aposentadoria ou Remoção) para não aparecer no próximo ano"
+                                  aria-label={`Remover ou desativar ${nomeVisivelDocente(doc.nome)}`}
                                   onClick={() => handleOpenDesativarModal(doc.nome)}
-                                  className="p-1 rounded border border-transparent hover:border-red-300 text-[var(--ink-2)] hover:text-red-700 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-red-200/80 bg-red-50/70 text-[10px] font-semibold text-red-700 hover:bg-red-100 dark:border-red-800/60 dark:bg-red-950/30 dark:text-red-200 cursor-pointer"
                                 >
                                   <UserMinus className="w-3 h-3" />
+                                  <span>Desativar</span>
                                 </button>
                               )}
                             </div>

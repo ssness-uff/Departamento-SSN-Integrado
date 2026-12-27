@@ -75,25 +75,81 @@ export function getDisciplinasGraduacaoFormulario(
   return catalogo.filter((d) => !isDisciplinaOcultaGraduacao(d.codigo));
 }
 
+export const MAX_CODIGOS_TURMA_POR_DOCENTE = 2;
+
+function getNormalizedInitialLetter(nome: string): string {
+  const clean = (nome || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
+  const ch = clean.charAt(0);
+  return /^[A-Z]$/.test(ch) ? ch : 'A';
+}
+
+export function isValidCodigoTurma(code: string): boolean {
+  return /^[A-Z][0-9]$/.test((code || '').trim().toUpperCase());
+}
+
+export function normalizeDocenteCodigosTurma(rawCodes: string[]): {
+  codes: string[];
+  error?: string;
+} {
+  const cleaned = Array.from(
+    new Set((rawCodes || []).map((c) => c.trim().toUpperCase()).filter(Boolean))
+  );
+  if (cleaned.length > MAX_CODIGOS_TURMA_POR_DOCENTE) {
+    return {
+      codes: cleaned.slice(0, MAX_CODIGOS_TURMA_POR_DOCENTE),
+      error: 'Cada docente pode ter no máximo 2 códigos de turma.',
+    };
+  }
+  const invalid = cleaned.find((c) => !isValidCodigoTurma(c));
+  if (invalid) {
+    return {
+      codes: cleaned,
+      error: `Código "${invalid}" inválido. Use 1 letra + 1 dígito de 0 a 9 (ex.: A0, A9, S0, X1).`,
+    };
+  }
+  return { codes: cleaned };
+}
+
 export function gerarCodigoTurmaOptativa(
   docente: DocenteRegistro,
   codigosUsados: string[]
 ): string {
   const usedSet = new Set(codigosUsados.map((c) => c.trim().toUpperCase()));
-  const prefix =
-    docente.vinculo === 'substituto'
-      ? 'S'
-      : (docente.nome.trim().charAt(0).toUpperCase() || 'A').replace(/[^A-Z]/, 'A');
 
-  for (let n = 1; n <= 9; n++) {
-    const candidate = `${prefix}${n}`;
-    if (!usedSet.has(candidate)) return candidate;
+  if (Array.isArray(docente.codigosTurma) && docente.codigosTurma.length > 0) {
+    for (const c of docente.codigosTurma.slice(0, MAX_CODIGOS_TURMA_POR_DOCENTE)) {
+      const up = c.trim().toUpperCase();
+      if (isValidCodigoTurma(up) && !usedSet.has(up)) return up;
+    }
   }
-  for (let n = 1; n <= 99; n++) {
-    const overflow = `X${n}`;
-    if (!usedSet.has(overflow)) return overflow;
+
+  // Substitutos iniciam em S (S0..S9) e, ao esgotar os 10 códigos, avançam para X (X0..X9).
+  if (docente.vinculo === 'substituto') {
+    for (const prefix of ['S', 'X']) {
+      for (let n = 0; n <= 9; n++) {
+        const candidate = `${prefix}${n}`;
+        if (!usedSet.has(candidate)) return candidate;
+      }
+    }
+    return 'X9';
   }
-  return `X${Date.now() % 100}`;
+
+  // Efetivos: inicial do nome + dígito 0..9 (máx. 10 códigos); ao esgotar, avança para a letra subsequente.
+  const startLetter = getNormalizedInitialLetter(docente.nome);
+  const startIdx = startLetter.charCodeAt(0) - 65;
+  for (let offset = 0; offset < 26; offset++) {
+    const letter = String.fromCharCode(65 + ((startIdx + offset) % 26));
+    if (offset > 0 && (letter === 'S' || letter === 'X')) continue;
+    for (let n = 0; n <= 9; n++) {
+      const candidate = `${letter}${n}`;
+      if (!usedSet.has(candidate)) return candidate;
+    }
+  }
+  return 'Z9';
 }
 
 export interface AvaliacaoSalaResult {
@@ -196,11 +252,27 @@ export function duracaoHorasHorario(horario: string, fallback: number = 4): numb
   return Math.max(0, (range[1] - range[0]) / 60);
 }
 
+export function isDocentePlaceholderLabel(nome: string): boolean {
+  const n = chaveNormalizada(nome);
+  return (
+    !n ||
+    n === 'sem docente' ||
+    n === 'a definir' ||
+    n === 'a confirmar' ||
+    n === 'docente a definir' ||
+    n === 'todos os docentes' ||
+    n === 'equipe' ||
+    n.includes('oriunda do concurso') ||
+    n.includes('oriundo do concurso') ||
+    n.includes('professor substituto')
+  );
+}
+
 export function splitDocentesCoDocencia(docenteNome: string): string[] {
   return String(docenteNome || '')
     .split(/\s*[\/;]\s*/)
     .map((p) => p.trim())
-    .filter((p) => p && !/^sem docente$/i.test(p));
+    .filter((p) => p && !isDocentePlaceholderLabel(p));
 }
 
 export interface GradeConflictPair {
@@ -212,12 +284,17 @@ export interface GradeConflictPair {
   bLabel: string;
 }
 
-export function computeGradeConflicts(alocacoes: AlocacaoGrade[]): {
+export function computeGradeConflicts(
+  alocacoes: AlocacaoGrade[],
+  aliasMap?: Record<string, string>
+): {
   conflitosDocente: string[];
   conflitosSala: string[];
   conflitosPeriodo: string[];
   conflictingIds: string[];
   conflictPairs: GradeConflictPair[];
+  uniquePairsCount: number;
+  byTipoCounts: { sala: number; docente: number; periodo: number };
 } {
   const conflitosDocente: string[] = [];
   const conflitosSala: string[] = [];
@@ -225,9 +302,15 @@ export function computeGradeConflicts(alocacoes: AlocacaoGrade[]): {
   const conflictPairs: GradeConflictPair[] = [];
   const conflictIdSet = new Set<string>();
   const seenPairs = new Set<string>();
+  const uniquePairKeys = new Set<string>();
 
   const formatAlocLabel = (x: AlocacaoGrade) =>
     `${x.disciplinaCodigo}${x.turma ? ` (${x.turma})` : ''} · ${x.docenteNome}`;
+
+  const registerUniquePair = (aId: string, bId: string) => {
+    const pairKey = aId < bId ? `${aId}|${bId}` : `${bId}|${aId}`;
+    uniquePairKeys.add(pairKey);
+  };
 
   for (let i = 0; i < alocacoes.length; i++) {
     for (let j = i + 1; j < alocacoes.length; j++) {
@@ -236,10 +319,13 @@ export function computeGradeConflicts(alocacoes: AlocacaoGrade[]): {
       if (a.semestre !== b.semestre || a.dia !== b.dia) continue;
       if (!horariosOverlap(a.horario, b.horario)) continue;
 
-      // 1. Sala collision
-      if (a.salaId && b.salaId && chaveNormalizada(a.salaId) === chaveNormalizada(b.salaId)) {
+      // 1. Sala collision (ignore SEM-SALA / empty)
+      const salaA = chaveNormalizada(a.salaId || '').replace(/[\s_-]+/g, '');
+      const salaB = chaveNormalizada(b.salaId || '').replace(/[\s_-]+/g, '');
+      if (salaA && salaB && salaA !== 'semsala' && salaA === salaB) {
         conflictIdSet.add(a.id);
         conflictIdSet.add(b.id);
+        registerUniquePair(a.id, b.id);
         const key = `sala|${a.id}|${b.id}`;
         if (!seenPairs.has(key)) {
           seenPairs.add(key);
@@ -256,43 +342,52 @@ export function computeGradeConflicts(alocacoes: AlocacaoGrade[]): {
         }
       }
 
-      // 2. Docente collision (handles co-docentes split by "/")
-      const docsA = splitDocentesCoDocencia(a.docenteNome).map((n) =>
-        chaveNormalizada(canonicalizarNomeCadastro(n))
-      );
-      const docsB = splitDocentesCoDocencia(b.docenteNome).map((n) =>
-        chaveNormalizada(canonicalizarNomeCadastro(n))
-      );
-      const sharedDoc = docsA.find((d) => d && docsB.includes(d));
-      if (sharedDoc) {
-        conflictIdSet.add(a.id);
-        conflictIdSet.add(b.id);
-        const key = `doc|${a.id}|${b.id}`;
-        if (!seenPairs.has(key)) {
-          seenPairs.add(key);
-          const label = `${a.docenteNome}: choque em ${a.dia} ${a.horario} (${a.turma || a.disciplinaCodigo} × ${b.turma || b.disciplinaCodigo})`;
-          conflitosDocente.push(label);
-          conflictPairs.push({
-            tipo: 'docente',
-            label,
-            aId: a.id,
-            bId: b.id,
-            aLabel: formatAlocLabel(a),
-            bLabel: formatAlocLabel(b),
-          });
+      // 2. Docente collision (ignore placeholders & eventos, canonicalize with aliasMap)
+      if (!a.isEvento && !b.isEvento) {
+        const docsA = splitDocentesCoDocencia(a.docenteNome).map((n) =>
+          chaveNormalizada(canonicalizarNomeCadastro(n, aliasMap))
+        );
+        const docsB = splitDocentesCoDocencia(b.docenteNome).map((n) =>
+          chaveNormalizada(canonicalizarNomeCadastro(n, aliasMap))
+        );
+        const sharedDoc = docsA.find((d) => d && docsB.includes(d));
+        if (sharedDoc) {
+          conflictIdSet.add(a.id);
+          conflictIdSet.add(b.id);
+          registerUniquePair(a.id, b.id);
+          const key = `doc|${a.id}|${b.id}`;
+          if (!seenPairs.has(key)) {
+            seenPairs.add(key);
+            const label = `${a.docenteNome}: choque em ${a.dia} ${a.horario} (${a.turma || a.disciplinaCodigo} × ${b.turma || b.disciplinaCodigo})`;
+            conflitosDocente.push(label);
+            conflictPairs.push({
+              tipo: 'docente',
+              label,
+              aId: a.id,
+              bId: b.id,
+              aLabel: formatAlocLabel(a),
+              bLabel: formatAlocLabel(b),
+            });
+          }
         }
       }
 
-      // 3. Obligatory period collision (1V..8N)
+      // 3. Obligatory period collision (1V..8N only — OP, EX, EV, SAE I/II/III excluded)
       const perA = String(a.periodoCodigo || '').trim().toUpperCase();
       const perB = String(b.periodoCodigo || '').trim().toUpperCase();
+      const isSae = (x: AlocacaoGrade) =>
+        ['SSN00317', 'SSN00318', 'SSN00319'].includes(toCodCompleto(x.disciplinaCodigo)) ||
+        /\bsae\s*(i|ii|iii)\b/i.test(x.disciplinaNome || '');
       if (
+        !isSae(a) &&
+        !isSae(b) &&
         /^\d{1,2}[VN]$/.test(perA) &&
         perA === perB &&
         toCodCurto(a.disciplinaCodigo) !== toCodCurto(b.disciplinaCodigo)
       ) {
         conflictIdSet.add(a.id);
         conflictIdSet.add(b.id);
+        registerUniquePair(a.id, b.id);
         const key = `per|${a.id}|${b.id}`;
         if (!seenPairs.has(key)) {
           seenPairs.add(key);
@@ -317,6 +412,12 @@ export function computeGradeConflicts(alocacoes: AlocacaoGrade[]): {
     conflitosPeriodo,
     conflictingIds: Array.from(conflictIdSet),
     conflictPairs,
+    uniquePairsCount: uniquePairKeys.size,
+    byTipoCounts: {
+      sala: conflitosSala.length,
+      docente: conflitosDocente.length,
+      periodo: conflitosPeriodo.length,
+    },
   };
 }
 
@@ -1036,10 +1137,8 @@ export function applyFormularioSubmission(
           depto: 'Serviço Social - SSN',
           ativo: true,
         };
-        const usedCodes = state.alocacoesGrade.map((a) => a.turma);
-        const turmaCode = `${
-          docenteObj.vinculo === 'substituto' ? 'S' : docenteObj.nome.charAt(0).toUpperCase()
-        }${usedCodes.length + novasAlocacoes.length + 1}`;
+        // Não inventar códigos sintéticos (C44, J95, L123): deixar em branco para a comissão definir
+        // conforme a capacidade específica do período (.2 tem mais ingressantes que .1).
         novasAlocacoes.push({
           id: `ALOC-${Date.now()}-${cod}`,
           semestre: submission.semestre,
@@ -1047,7 +1146,7 @@ export function applyFormularioSubmission(
           docenteNome: canonDocenteNome,
           disciplinaCodigo: cod,
           disciplinaNome: disc.nome,
-          turma: turmaCode,
+          turma: '',
           dia: disc.diaPreferido,
           horario: disc.horarioPreferido,
           turno:
@@ -1055,9 +1154,12 @@ export function applyFormularioSubmission(
               ? 'Noite'
               : disc.turno,
           chSemanal: 4,
-          salaId: 'SALA-303',
-          alunosPrevistos: 48,
+          salaId: 'SEM-SALA',
+          alunosPrevistos: isSecond ? 58 : 48,
           isOptativa: false,
+          observacaoEnsalamento: isSecond
+            ? 'Semestre .2 (maior volume de ingressantes — conferir vagas e código de turma)'
+            : 'Aguardando distribuição automática de sala e código de turma',
         });
       }
     }
@@ -2366,12 +2468,10 @@ export function computeSugestoesAlocacaoGrade(
         }
       }
 
-      if (!chosenSala) {
-        chosenSala = salasElegiveis[0] || state.salas[0];
+      const chosenSalaId = chosenSala ? chosenSala.id : 'SEM-SALA';
+      if (chosenSala) {
+        occupiedSlots.add(`${chosenSala.id}|${chosenDia}|${turnoSugerido}`);
       }
-      if (!chosenSala) continue;
-
-      occupiedSlots.add(`${chosenSala.id}|${chosenDia}|${turnoSugerido}`);
       occupiedDocSlots.add(`${docKey}|${chosenDia}|${turnoSugerido}`);
 
       const prefix = docObj?.vinculo === 'substituto' || resp.isSubstituto ? 'S' : docCanon.charAt(0).toUpperCase() || 'T';
@@ -2391,10 +2491,10 @@ export function computeSugestoesAlocacaoGrade(
         turno: turnoSugerido,
         dia: chosenDia,
         horario: horarioSugerido,
-        salaId: chosenSala.id,
-        salaLabel: `${chosenSala.codigo} (${chosenSala.capacidade} lug.)`,
+        salaId: chosenSalaId,
+        salaLabel: chosenSala ? `${chosenSala.codigo} (${chosenSala.capacidade} lug.)` : 'Sala Virtual (Em espera)',
         chSemanal: catItem?.chSemanal || 4,
-        alunosPrevistos: Math.min(chosenSala.capacidade, 48),
+        alunosPrevistos: chosenSala ? Math.min(chosenSala.capacidade, 48) : 48,
         motivo: resp.submissaoTardia
           ? `Formulário tardio pendente de inserção manual (${chosenDia} · ${turnoSugerido === 'Tarde' ? 'Vespertino' : 'Noturno'})`
           : `Demanda do Mapa sem choque de docente/sala (${chosenDia} · ${turnoSugerido === 'Tarde' ? 'Vespertino' : 'Noturno'})`,

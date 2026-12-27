@@ -24,6 +24,8 @@ import {
   getDisciplinasGraduacaoFormulario,
   getDisciplinasVisiveisCatalogo,
   getDocentesElegiveisFormulario,
+  isValidCodigoTurma,
+  normalizeDocenteCodigosTurma,
   validateDualFormEmails,
 } from './integration';
 import {
@@ -144,19 +146,36 @@ test('semestre .2 oculta programação de licenças no formulário e adapta Manu
   assert.ok(manuais[0].regrasSemestre2?.includes('.2'));
 });
 
-test('códigos de optativas usam inicial docente e nunca OP genérico', () => {
-  const cod = gerarCodigoTurmaOptativa(
-    { id: 'DOC-01', nome: 'Adriana Ramos', vinculo: 'efetivo', depto: 'SSN', ativo: true },
-    ['A1', 'A2']
-  );
-  assert.equal(cod, 'A3');
-  assert.notEqual(cod, 'OP');
+test('códigos de optativas usam inicial docente, dígitos 0-9, transbordo de letra e substitutos S->X', () => {
+  const docEfetivo = { id: 'DOC-01', nome: 'Adriana Ramos', vinculo: 'efetivo' as const, depto: 'SSN', ativo: true };
+  // Dígito começa em 0
+  assert.equal(gerarCodigoTurmaOptativa(docEfetivo, ['A1', 'A2']), 'A0');
+  assert.equal(gerarCodigoTurmaOptativa(docEfetivo, ['A0', 'A1', 'A2']), 'A3');
+  assert.notEqual(gerarCodigoTurmaOptativa(docEfetivo, []), 'OP');
 
-  const codSub = gerarCodigoTurmaOptativa(
-    { id: 'SUB-05', nome: 'Ethiene Santos', vinculo: 'substituto', depto: 'SSN', ativo: true },
-    ['S1']
+  // Ao esgotar A0..A9 (10 códigos), avança para B0
+  const allA = Array.from({ length: 10 }, (_, i) => `A${i}`);
+  assert.equal(gerarCodigoTurmaOptativa(docEfetivo, allA), 'B0');
+
+  // Substitutos começam em S0..S9 e ao esgotar avançam para X0..X9
+  const docSub = { id: 'SUB-05', nome: 'Ethiene Santos', vinculo: 'substituto' as const, depto: 'SSN', ativo: true };
+  assert.equal(gerarCodigoTurmaOptativa(docSub, []), 'S0');
+  assert.equal(gerarCodigoTurmaOptativa(docSub, ['S0', 'S1']), 'S2');
+  const allS = Array.from({ length: 10 }, (_, i) => `S${i}`);
+  assert.equal(gerarCodigoTurmaOptativa(docSub, allS), 'X0');
+
+  // Máximo de 2 códigos por docente e dígito estritamente 0-9
+  assert.equal(isValidCodigoTurma('A0'), true);
+  assert.equal(isValidCodigoTurma('A9'), true);
+  assert.equal(isValidCodigoTurma('A10'), false);
+  assert.equal(normalizeDocenteCodigosTurma(['a0', 'a9']).error, undefined);
+  assert.deepEqual(normalizeDocenteCodigosTurma(['a0', 'a9']).codes, ['A0', 'A9']);
+  assert.ok(normalizeDocenteCodigosTurma(['A0', 'A1', 'A2']).error?.includes('máximo 2'));
+  assert.ok(normalizeDocenteCodigosTurma(['A10']).error?.includes('0 a 9'));
+  assert.equal(
+    gerarCodigoTurmaOptativa({ ...docEfetivo, codigosTurma: ['M4', 'M5'] }, ['M4']),
+    'M5'
   );
-  assert.equal(codSub, 'S2');
 });
 
 test('regras de CH docente, tolerância +8 de sala, modulação Espaço Avançado e projeção 60/65', () => {
@@ -2200,5 +2219,64 @@ test('Plenárias 2026 parser (resumos, colunas vazias, Zero-PII SIAPE e SUBSTITU
   const rightEmail = await verifyAccessKey('com-2027-ok', [keyEmail], [], '2026-12-23', 'Adriana.Ramos@id.uff.br');
   assert.equal(rightEmail.ok, true, 'E-mail correspondente (case-insensitive) deve liberar o perfil');
 });
+
+test('DTS preserva SIAPE ao ordenar Presidente no topo e ao filtrar por SIAPE', () => {
+  const membros = [
+    'Adriana Ramos - SIAPE 1112223 (Membro)',
+    'Monica de Castro Maia Senna - SIAPE 4445556 (Presidente)',
+  ].join('\n');
+  const ordenado = sortPresidenteNoTopo(membros);
+  const linhas = ordenado.split('\n');
+  assert.ok(linhas[0].includes('Monica') && linhas[0].includes('SIAPE 4445556'));
+  assert.ok(linhas[1].includes('Adriana') && linhas[1].includes('SIAPE 1112223'));
+
+  const found = filterDtsRegistros(
+    [
+      {
+        id: 'DTS-SIAPE-1',
+        dts: 'DTS SSN Nº 10/2026',
+        assunto: 'Comissão Teste',
+        interessado: 'SSN',
+        membros: ordenado,
+        controle: 'EM CONSTRUÇÃO',
+      },
+    ],
+    '4445556',
+    'TODOS'
+  );
+  assert.equal(found.length, 1);
+});
+
+test('Plenárias desativação por data com Fim de Contrato / Aposentadoria / Remoção exclui do próximo ano', () => {
+  const st = desativarDocentePlenaria(
+    {
+      ...INITIAL_STATE,
+      plenarias: {
+        '2026': {
+          ano: '2026',
+          datas: ['MARÇO - 10.03.2026', 'ABRIL - 08.04.2026', 'MAIO - 13.05.2026'],
+          docentes: [
+            { nome: 'Adriana Ramos', substituto: false, presencas: { 'MARÇO - 10.03.2026': 'PRESENTE' } },
+            { nome: 'Ethiene da Purificacao dos Anjos Santos', substituto: true, presencas: { 'MARÇO - 10.03.2026': 'PRESENTE' } },
+          ],
+        },
+      },
+    },
+    '2026',
+    'Ethiene da Purificacao dos Anjos Santos',
+    'Fim de Contrato',
+    'ABRIL - 08.04.2026'
+  );
+  const eth = st.plenarias['2026'].docentes[1];
+  assert.equal(eth.presencas['MARÇO - 10.03.2026'], 'PRESENTE');
+  assert.equal(eth.presencas['ABRIL - 08.04.2026'], 'FIM DE CONTRATO');
+  assert.equal(eth.presencas['MAIO - 13.05.2026'], 'FIM DE CONTRATO');
+
+  const rep = replicarPlenariaProximoAno(st.plenarias, '2026', '2027', st.docentes, st.docenteAliasMap);
+  assert.equal(rep.incluidos, 1);
+  assert.equal(rep.nextPlenarias['2027'].docentes.length, 1);
+  assert.equal(rep.nextPlenarias['2027'].docentes[0].nome, 'Adriana Ramos');
+});
+
 
 

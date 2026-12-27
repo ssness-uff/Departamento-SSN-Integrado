@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Search, X } from 'lucide-react';
 import { DisciplinaCatalogo, DocenteRegistro } from '../../domain/types';
 import { chaveNormalizada, isDisciplinaOcultaTcc, toCodCompleto } from '../../domain/normalization';
 
@@ -26,7 +27,7 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
   onChange,
   docentes,
   label,
-  placeholder = '— Selecionar docente —',
+  placeholder = 'Buscar ou selecionar docente...',
   includeSemDocente = false,
   allowCustom = true,
   allowCoDocencia = false,
@@ -58,6 +59,10 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
 
   const [manualMode, setManualMode] = useState<boolean>(() => allowCustom && !isKnownExact);
   const [coDocentePick, setCoDocentePick] = useState<string>('');
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!trimmedVal) return;
@@ -66,16 +71,86 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
     }
   }, [trimmedVal, isKnownExact, allowCustom]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [open]);
+
   const canonicalValue = useMemo(() => {
     if (!trimmedVal) return '';
     if (includeSemDocente && /^sem docente$/i.test(trimmedVal)) return 'Sem docente';
     return knownMap.get(chaveNormalizada(trimmedVal)) || trimmedVal;
   }, [trimmedVal, knownMap, includeSemDocente]);
 
+  const options = useMemo(() => {
+    const list: Array<{ value: string; label: string; group: string; muted?: boolean }> = [];
+    if (includeSemDocente) {
+      list.push({ value: 'Sem docente', label: 'Sem docente (a definir)', group: 'Geral' });
+    }
+    for (const ex of extraOptions) {
+      list.push({ value: ex, label: ex, group: 'Opções Rápidas' });
+    }
+    for (const d of ativos) {
+      const suffix = `${showSiape && d.siape ? ` - SIAPE ${d.siape}` : ''}${
+        d.vinculo === 'substituto' ? ' (Substituto)' : showSiape ? ' (Docente)' : ''
+      }`;
+      list.push({ value: d.nome, label: `${d.nome}${suffix}`, group: 'Docentes Ativos' });
+    }
+    for (const d of inativos) {
+      list.push({
+        value: d.nome,
+        label: `${d.nome}${showSiape && d.siape ? ` - SIAPE ${d.siape}` : ''} (Inativo)`,
+        group: 'Inativos / Encerrados',
+        muted: true,
+      });
+    }
+    const q = chaveNormalizada(search);
+    if (!q) return list;
+    return list.filter((it) => chaveNormalizada(it.label).includes(q));
+  }, [includeSemDocente, extraOptions, ativos, inativos, showSiape, search]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [search, open]);
+
   const inputPad = compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-sm';
 
+  const commitPick = (picked: string) => {
+    onChange(picked);
+    setOpen(false);
+    setSearch('');
+  };
+
+  const handleComboKeyDown = (e: React.KeyboardEvent) => {
+    if (!open && (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      setOpen(true);
+      return;
+    }
+    if (!open) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.min(options.length - 1, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Enter' && options[activeIdx]) {
+      e.preventDefault();
+      commitPick(options[activeIdx].value);
+    }
+  };
+
   return (
-    <div className={className}>
+    <div className={className} ref={boxRef}>
       {label && (
         <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
           {label}
@@ -84,53 +159,100 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
       )}
 
       {!manualMode ? (
-        <div className="space-y-1.5">
-          <select
-            value={isKnownExact ? canonicalValue : '__custom__'}
+        <div className="space-y-1.5 relative">
+          <button
+            type="button"
             disabled={disabled}
-            required={required}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v === '__custom__') {
-                setManualMode(true);
-                return;
-              }
-              onChange(v);
-            }}
-            className={`w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            onKeyDown={handleComboKeyDown}
+            className={`w-full flex items-center justify-between gap-2 rounded-lg border border-[var(--line-2)] bg-[var(--layer-raised)] text-left text-[var(--ink-0)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/40 cursor-pointer disabled:opacity-60 ssn-btn-press ${inputPad}`}
           >
-            <option value="">{placeholder}</option>
-            {includeSemDocente && <option value="Sem docente">Sem docente (a definir)</option>}
-            {extraOptions.length > 0 && (
-              <optgroup label="Opções Rápidas">
-                {extraOptions.map((ex) => (
-                  <option key={ex} value={ex}>
-                    {ex}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            <optgroup label={`Docentes Ativos (${ativos.length})`}>
-              {ativos.map((d) => (
-                <option key={d.id} value={d.nome}>
-                  {d.nome}
-                  {showSiape && d.siape ? ` - SIAPE ${d.siape}` : ''}
-                  {d.vinculo === 'substituto' ? ' (Substituto)' : showSiape ? ' (Docente)' : ''}
-                </option>
-              ))}
-            </optgroup>
-            {inativos.length > 0 && (
-              <optgroup label={`Inativos / Encerrados (${inativos.length})`}>
-                {inativos.map((d) => (
-                  <option key={d.id} value={d.nome}>
-                    {d.nome}
-                    {showSiape && d.siape ? ` - SIAPE ${d.siape}` : ''} (Inativo)
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {allowCustom && <option value="__custom__">Outro / Digitar manualmente (ou co-docência)...</option>}
-          </select>
+            <span className={`truncate ${canonicalValue ? 'text-[var(--ink-0)] font-medium' : 'text-[var(--ink-3)]'}`}>
+              {canonicalValue || placeholder}
+            </span>
+            <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-[var(--ink-2)] transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
+          </button>
+
+          {open && !disabled && (
+            <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-[var(--line-2)] bg-[var(--layer-raised)] ssn-menu-pop overflow-hidden">
+              <div className="p-2 border-b border-[var(--line-1)] bg-[var(--layer-base)] flex items-center gap-1.5">
+                <Search className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={handleComboKeyDown}
+                  placeholder="Filtrar docente (↑/↓ Enter Esc)..."
+                  aria-label="Filtrar docente"
+                  className="w-full bg-transparent text-xs text-[var(--ink-0)] outline-none"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    aria-label="Limpar busca"
+                    onClick={() => setSearch('')}
+                    className="p-0.5 text-[var(--ink-2)] hover:text-[var(--ink-0)] cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+              <ul role="listbox" className="max-h-56 overflow-y-auto py-1 text-xs">
+                {options.length === 0 && (
+                  <li className="px-3 py-2 text-[var(--ink-2)]">Nenhum docente encontrado.</li>
+                )}
+                {options.map((opt, idx) => {
+                  const isSel = opt.value === canonicalValue;
+                  const isAct = idx === activeIdx;
+                  const showGroup = idx === 0 || options[idx - 1].group !== opt.group;
+                  return (
+                    <React.Fragment key={`${opt.group}-${opt.value}-${idx}`}>
+                      {showGroup && (
+                        <li className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+                          {opt.group}
+                        </li>
+                      )}
+                      <li
+                        role="option"
+                        aria-selected={isSel}
+                        onMouseEnter={() => setActiveIdx(idx)}
+                        onClick={() => commitPick(opt.value)}
+                        className={`px-3 py-1.5 cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                          isAct
+                            ? 'bg-[var(--brand-soft)] text-[var(--brand-2)] dark:text-white'
+                            : isSel
+                            ? 'bg-[var(--paper-2)] font-semibold text-[var(--ink-0)]'
+                            : opt.muted
+                            ? 'text-[var(--ink-2)]'
+                            : 'text-[var(--ink-0)]'
+                        }`}
+                      >
+                        <span className="truncate">{opt.label}</span>
+                        {isSel && <span className="text-[10px] font-bold text-[var(--brand)]">Atual</span>}
+                      </li>
+                    </React.Fragment>
+                  );
+                })}
+                {allowCustom && (
+                  <li className="border-t border-[var(--line-1)] mt-1 pt-1 px-2 pb-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        setManualMode(true);
+                      }}
+                      className="w-full text-left px-2 py-1.5 rounded-lg text-[11px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)] cursor-pointer"
+                    >
+                      Outro / Digitar manualmente (ou co-docência)...
+                    </button>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
 
           {allowCoDocencia && !disabled && (
             <div className="flex items-center gap-1.5">
@@ -145,7 +267,7 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
                   onChange(next);
                   setManualMode(true);
                 }}
-                className="flex-1 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-[11px] px-2.5 py-1 text-slate-600 dark:text-slate-300"
+                className="flex-1 rounded-lg border border-dashed border-[var(--line-2)] bg-[var(--paper-0)] text-[11px] px-2.5 py-1 text-[var(--ink-1)]"
               >
                 <option value="">+ Adicionar co-docente ( / )...</option>
                 {ativos.map((d) => (
@@ -167,13 +289,13 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
               required={required}
               onChange={(e) => onChange(e.target.value)}
               placeholder="Digite o(s) nome(s) — separe co-docência com /"
-              className={`flex-1 min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
+              className={`flex-1 min-w-0 rounded-lg border border-[var(--line-2)] bg-[var(--layer-raised)] text-[var(--ink-0)] outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
             />
             <button
               type="button"
               onClick={() => setManualMode(false)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)] shrink-0"
-              title="Selecionar na lista suspensa de docentes"
+              className="ssn-btn-secondary ssn-btn-press px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[var(--accent-text)] shrink-0 cursor-pointer"
+              title="Selecionar na lista buscável de docentes"
             >
               Lista
             </button>
@@ -188,7 +310,7 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
                 const base = value.trim();
                 onChange(base ? `${base} / ${picked}` : picked);
               }}
-              className="w-full rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-[11px] px-2.5 py-1 text-slate-600 dark:text-slate-300"
+              className="w-full rounded-lg border border-dashed border-[var(--line-2)] bg-[var(--paper-0)] text-[11px] px-2.5 py-1 text-[var(--ink-1)]"
             >
               <option value="">+ Acrescentar docente da lista (co-docência)...</option>
               {ativos.map((d) => (
@@ -227,6 +349,11 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
   label = 'Disciplina / Atividade (Código — Nome)',
   className = '',
 }) => {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const boxRef = useRef<HTMLDivElement>(null);
+
   const visiveis = useMemo(() => {
     const base = hideTcc
       ? disciplinas.filter((d) => !isDisciplinaOcultaTcc(d.codigo))
@@ -234,40 +361,148 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
     return [...base].sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR'));
   }, [disciplinas, hideTcc]);
 
+  const filtered = useMemo(() => {
+    const q = chaveNormalizada(search);
+    if (!q) return visiveis;
+    return visiveis.filter((d) =>
+      chaveNormalizada(`${d.codigo} ${d.nome}`).includes(q)
+    );
+  }, [visiveis, search]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [search, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [open]);
+
   const normalizedCod = toCodCompleto(codigo);
   const selectedMatch = visiveis.find(
     (d) => toCodCompleto(d.codigo) === normalizedCod || d.codigo === codigo
   );
   const inputPad = compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-sm';
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!open && (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      setOpen(true);
+      return;
+    }
+    if (!open) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.min(filtered.length - 1, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Enter' && filtered[activeIdx]) {
+      e.preventDefault();
+      const found = filtered[activeIdx];
+      onSelectDisciplina(found.codigo, found.nome, found);
+      setOpen(false);
+      setSearch('');
+    }
+  };
+
   return (
-    <div className={className}>
+    <div className={className} ref={boxRef}>
       {label && (
         <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
           {label}
         </label>
       )}
-      <select
-        value={selectedMatch ? selectedMatch.codigo : ''}
-        onChange={(e) => {
-          const code = e.target.value;
-          if (!code) return;
-          const found = visiveis.find((d) => d.codigo === code);
-          if (found) {
-            onSelectDisciplina(found.codigo, found.nome, found);
-          }
-        }}
-        className={`w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
-      >
-        <option value="">
-          {codigo ? `Personalizada: ${codigo} — ${nome || 'Sem nome'}` : '— Selecionar disciplina (Código — Nome) —'}
-        </option>
-        {visiveis.map((d) => (
-          <option key={d.codigo} value={d.codigo}>
-            {d.codigo} — {d.nome} ({d.chSemanal}h)
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <button
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          onKeyDown={handleKeyDown}
+          className={`w-full flex items-center justify-between gap-2 rounded-lg border border-[var(--line-2)] bg-[var(--layer-raised)] text-left text-[var(--ink-0)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/40 cursor-pointer ssn-btn-press ${inputPad}`}
+        >
+          <span className="truncate">
+            {selectedMatch
+              ? `${selectedMatch.codigo} — ${selectedMatch.nome} (${selectedMatch.chSemanal}h)`
+              : codigo
+              ? `${codigo} — ${nome || 'Sem nome'}`
+              : 'Buscar ou selecionar disciplina (Código — Nome)...'}
+          </span>
+          <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-[var(--ink-2)] transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
+        </button>
+
+        {open && (
+          <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-[var(--line-2)] bg-[var(--layer-raised)] ssn-menu-pop overflow-hidden">
+            <div className="p-2 border-b border-[var(--line-1)] bg-[var(--layer-base)] flex items-center gap-1.5">
+              <Search className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Buscar código ou nome (↑/↓ Enter Esc)..."
+                aria-label="Filtrar disciplina"
+                className="w-full bg-transparent text-xs text-[var(--ink-0)] outline-none"
+              />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="Limpar busca"
+                  onClick={() => setSearch('')}
+                  className="p-0.5 text-[var(--ink-2)] hover:text-[var(--ink-0)] cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            <ul role="listbox" className="max-h-56 overflow-y-auto py-1 text-xs">
+              {filtered.length === 0 && (
+                <li className="px-3 py-2 text-[var(--ink-2)]">Nenhuma disciplina encontrada.</li>
+              )}
+              {filtered.map((d, idx) => {
+                const isSel = selectedMatch?.codigo === d.codigo;
+                const isAct = idx === activeIdx;
+                return (
+                  <li
+                    key={d.codigo}
+                    role="option"
+                    aria-selected={isSel}
+                    onMouseEnter={() => setActiveIdx(idx)}
+                    onClick={() => {
+                      onSelectDisciplina(d.codigo, d.nome, d);
+                      setOpen(false);
+                      setSearch('');
+                    }}
+                    className={`px-3 py-1.5 cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                      isAct
+                        ? 'bg-[var(--brand-soft)] text-[var(--brand-2)] dark:text-white'
+                        : isSel
+                        ? 'bg-[var(--paper-2)] font-semibold text-[var(--ink-0)]'
+                        : 'text-[var(--ink-0)]'
+                    }`}
+                  >
+                    <span className="truncate">
+                      <span className="font-mono-code font-semibold">{d.codigo}</span> — {d.nome}
+                    </span>
+                    <span className="text-[10.5px] text-[var(--ink-2)] shrink-0 tabular-nums">{d.chSemanal}h</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
 
       {allowManualEdit && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-1.5">
@@ -276,14 +511,14 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
             value={codigo}
             onChange={(e) => onSelectDisciplina(e.target.value.toUpperCase(), nome)}
             placeholder="Código (ex: SSN00308)"
-            className={`rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 font-mono text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
+            className={`rounded-lg border border-[var(--line-1)] bg-[var(--paper-0)] font-mono-code text-[var(--ink-0)] outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
           />
           <input
             type="text"
             value={nome}
             onChange={(e) => onSelectDisciplina(codigo, e.target.value)}
             placeholder="Nome editável da disciplina ou evento"
-            className={`sm:col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
+            className={`sm:col-span-2 rounded-lg border border-[var(--line-1)] bg-[var(--paper-0)] text-[var(--ink-0)] outline-none focus:ring-2 focus:ring-[var(--brand)]/35 ${inputPad}`}
           />
         </div>
       )}

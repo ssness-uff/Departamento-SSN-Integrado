@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
+  Check,
   Download,
+  Pencil,
   Plus,
   Printer,
   Trash2,
@@ -9,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  DocenteRegistro,
   EmentaRegistro,
   FuncionalRegistro,
   UnifiedOperationsState,
@@ -24,7 +27,11 @@ import {
 } from '../domain/legacyModules';
 import { canonicalizarNomeCadastro } from '../domain/unification';
 import { chaveNormalizada } from '../domain/normalization';
-import { syncEmentasFromGrade } from '../domain/integration';
+import {
+  gerarCodigoTurmaOptativa,
+  normalizeDocenteCodigosTurma,
+  syncEmentasFromGrade,
+} from '../domain/integration';
 import { executeElementPrint } from '../utils/printSheet';
 import { escapeCsvCell } from '../utils/security';
 import { useUrlTab } from '../hooks/useUrlTab';
@@ -69,11 +76,14 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
   >('todos');
   const [showAddEmenta, setShowAddEmenta] = useState(false);
   const [newEmenta, setNewEmenta] = useState({
-    turma: 'A1',
+    turma: 'A0',
     docente: state.docentes[0]?.nome || '',
     coddisc: 'SSN00291',
     nomedisc: 'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social I-A',
   });
+  const [editingCodeDocKey, setEditingCodeDocKey] = useState<string | null>(null);
+  const [editingCodeValue, setEditingCodeValue] = useState<string>('');
+  const [editingCodeError, setEditingCodeError] = useState<string | null>(null);
 
   // 2. Carreira Funcional
   const [catFilter, setCatFilter] = useState<
@@ -118,7 +128,98 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
 
   const isTurmaCode = (raw?: string): boolean => {
     const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
-    return Boolean(s) && /^(?:[A-Z]\d{1,2}|VAG|SUB|EXT|TCC)$/.test(s);
+    return Boolean(s) && /^(?:[A-Z]\d|VAG|SUB|EXT|TCC)$/.test(s);
+  };
+
+  const findDocenteByNome = (nomeRaw: string): DocenteRegistro | undefined => {
+    const targetKey = chaveNormalizada(
+      canonicalizarNomeCadastro(nomeVisivelDocente(nomeRaw), state.docenteAliasMap)
+    );
+    if (!targetKey) return undefined;
+    return state.docentes.find(
+      (d) =>
+        chaveNormalizada(canonicalizarNomeCadastro(d.nome, state.docenteAliasMap)) === targetKey
+    );
+  };
+
+  const getAllUsedTurmaCodes = (excludeDocId?: string): string[] => {
+    const used = new Set<string>();
+    for (const d of state.docentes) {
+      if (excludeDocId && d.id === excludeDocId) continue;
+      for (const c of d.codigosTurma || []) {
+        if (c.trim()) used.add(c.trim().toUpperCase());
+      }
+    }
+    for (const e of state.ementas) {
+      if (e.semestre !== ementaSemestre) continue;
+      const t = (e.turma || '').trim().toUpperCase();
+      if (/^[A-Z][0-9]$/.test(t)) used.add(t);
+    }
+    for (const a of state.alocacoesGrade) {
+      if (a.semestre !== ementaSemestre) continue;
+      const t = (a.turma || '').trim().toUpperCase();
+      if (/^[A-Z][0-9]$/.test(t)) used.add(t);
+    }
+    return Array.from(used);
+  };
+
+  const startEditingDocenteCodes = (nomeRaw: string, fallbackCodes: string[] = []) => {
+    const doc = findDocenteByNome(nomeRaw);
+    const key = chaveNormalizada(canonicalizarNomeCadastro(nomeVisivelDocente(nomeRaw), state.docenteAliasMap));
+    const current = (doc?.codigosTurma && doc.codigosTurma.length > 0
+      ? doc.codigosTurma
+      : fallbackCodes.filter((c) => /^[A-Z][0-9]$/i.test(c.trim()))
+    ).slice(0, 2);
+    setEditingCodeDocKey(key);
+    setEditingCodeValue(current.join(', '));
+    setEditingCodeError(null);
+  };
+
+  const saveEditingDocenteCodes = (nomeRaw: string) => {
+    const rawParts = editingCodeValue
+      .split(/[,;/\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const validated = normalizeDocenteCodigosTurma(rawParts);
+    if (validated.error) {
+      setEditingCodeError(validated.error);
+      return;
+    }
+    const targetDoc = findDocenteByNome(nomeRaw);
+    if (!targetDoc) {
+      setEditingCodeError('Docente não encontrado no Cadastro Mestre para vincular códigos.');
+      return;
+    }
+    onCommitState?.(
+      (prev) => ({
+        ...prev,
+        docentes: prev.docentes.map((d) =>
+          d.id === targetDoc.id ? { ...d, codigosTurma: validated.codes } : d
+        ),
+      }),
+      validated.codes.length
+        ? `Códigos de turma de ${targetDoc.nome} atualizados para: ${validated.codes.join(', ')}.`
+        : `Códigos de turma de ${targetDoc.nome} limpos.`
+    );
+    setEditingCodeDocKey(null);
+    setEditingCodeError(null);
+  };
+
+  const suggestNextDocenteCode = (nomeRaw: string) => {
+    const doc = findDocenteByNome(nomeRaw);
+    if (!doc) return;
+    const current = editingCodeValue
+      .split(/[,;/\s]+/)
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
+    if (current.length >= 2) {
+      setEditingCodeError('Limite atingido: cada docente pode ter no máximo 2 códigos.');
+      return;
+    }
+    const used = [...getAllUsedTurmaCodes(doc.id), ...current];
+    const nextCode = gerarCodigoTurmaOptativa({ ...doc, codigosTurma: [] }, used);
+    setEditingCodeValue([...current, nextCode].join(', '));
+    setEditingCodeError(null);
   };
 
   const resolveDisciplinaNome = (cod?: string, fallback?: string): string => {
@@ -502,20 +603,101 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {ementasAgrupadas.map((grupo) => {
               const okCount = grupo.itens.filter((i) => i.enviou === 'Sim' && i.modelo === 'Sim').length;
+              const docReg = findDocenteByNome(grupo.docenteLabel);
+              const docKey = chaveNormalizada(
+                canonicalizarNomeCadastro(nomeVisivelDocente(grupo.docenteLabel), state.docenteAliasMap)
+              );
+              const isEditingCodes = editingCodeDocKey === docKey;
+              const savedCodes = docReg?.codigosTurma || [];
               return (
                 <div
                   key={grupo.docenteLabel}
                   className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 space-y-2.5"
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-[var(--hairline)] pb-2">
-                    <div className="min-w-0 flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-semibold text-[var(--ink-0)]">
-                        {grupo.docenteLabel}
-                      </span>
-                      {grupo.turmas.length > 0 && (
-                        <span className="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-[var(--paper-2)] text-[var(--ink-2)]">
-                          Turmas: {grupo.turmas.join(' · ')}
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--hairline)] pb-2">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-semibold text-[var(--ink-0)]">
+                          {grupo.docenteLabel}
                         </span>
+                        {savedCodes.length > 0 ? (
+                          <span className="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-[var(--brand-soft)] text-[var(--accent-text)] font-semibold">
+                            Códigos: {savedCodes.join(' · ')}
+                          </span>
+                        ) : grupo.turmas.length > 0 ? (
+                          <span className="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-[var(--paper-2)] text-[var(--ink-2)]">
+                            Turmas: {grupo.turmas.join(' · ')}
+                          </span>
+                        ) : null}
+                        {onCommitState && docReg && !isEditingCodes && (
+                          <button
+                            type="button"
+                            onClick={() => startEditingDocenteCodes(grupo.docenteLabel, grupo.turmas)}
+                            title="Editar códigos de turma (máx. 2, dígito 0 a 9)"
+                            aria-label={`Editar códigos de turma de ${grupo.docenteLabel}`}
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-[var(--hairline)] bg-[var(--paper-0)] text-[10px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink-0)] cursor-pointer"
+                          >
+                            <Pencil className="w-2.5 h-2.5" />
+                            <span>Códigos</span>
+                          </button>
+                        )}
+                      </div>
+                      {isEditingCodes && (
+                        <div className="space-y-1 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <input
+                              type="text"
+                              value={editingCodeValue}
+                              onChange={(e) => {
+                                setEditingCodeValue(e.target.value.toUpperCase());
+                                setEditingCodeError(null);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  saveEditingDocenteCodes(grupo.docenteLabel);
+                                } else if (e.key === 'Escape') {
+                                  setEditingCodeDocKey(null);
+                                  setEditingCodeError(null);
+                                }
+                              }}
+                              placeholder="Ex.: A0, A1"
+                              className="w-28 rounded border border-[var(--brand)] bg-[var(--paper-0)] px-2 py-0.5 text-[11px] font-mono-code"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => suggestNextDocenteCode(grupo.docenteLabel)}
+                              title="Sugerir próximo código livre (0–9, S→X para substitutos)"
+                              className="px-1.5 py-0.5 rounded border border-[var(--hairline)] bg-[var(--paper-2)] text-[10px] font-semibold cursor-pointer"
+                            >
+                              Auto
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => saveEditingDocenteCodes(grupo.docenteLabel)}
+                              aria-label="Salvar códigos de turma"
+                              className="p-1 rounded bg-[var(--brand)] text-white cursor-pointer"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCodeDocKey(null);
+                                setEditingCodeError(null);
+                              }}
+                              aria-label="Cancelar edição de códigos"
+                              className="p-1 rounded border border-[var(--hairline)] cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                          {editingCodeError && (
+                            <div className="text-[10px] font-semibold text-[#B91C1C]">
+                              {editingCodeError}
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                     <div className="text-[11px] font-semibold tabular-nums text-[var(--accent-text)] dark:text-[var(--accent-text)] shrink-0">
@@ -536,62 +718,81 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                               {disp.nome}
                             </div>
                           </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (onCommitState) {
-                                onCommitState(
-                                  (prev) => ({
-                                    ...prev,
-                                    ementas: prev.ementas.map((x) =>
-                                      x.id === e.id ? toggleEmentaComRegra(x, 'enviou') : x
-                                    ),
-                                  }),
-                                  'Status de envio atualizado.'
-                                );
-                              } else {
-                                onToggleEmentaField(e.id, 'enviou');
-                              }
-                            }}
-                            className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
-                              e.enviou === 'Sim'
-                                ? 'bg-[var(--brand)] text-white'
-                                : 'bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:bg-amber-950/60 dark:text-amber-300'
-                            }`}
-                          >
-                            Enviou: {e.enviou}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={e.enviou !== 'Sim'}
-                            onClick={() => {
-                              if (onCommitState) {
-                                onCommitState(
-                                  (prev) => ({
-                                    ...prev,
-                                    ementas: prev.ementas.map((x) =>
-                                      x.id === e.id ? toggleEmentaComRegra(x, 'modelo') : x
-                                    ),
-                                  }),
-                                  'Conformidade de modelo atualizada.'
-                                );
-                              } else {
-                                onToggleEmentaField(e.id, 'modelo');
-                              }
-                            }}
-                            className={`px-2 py-1 rounded-md text-[11px] font-semibold ${
-                              e.enviou !== 'Sim'
-                                ? 'opacity-45 cursor-not-allowed bg-[var(--paper-2)] text-[var(--ink-2)]'
-                                : e.modelo === 'Sim'
-                                ? 'bg-[var(--brand)] text-white cursor-pointer'
-                                : 'bg-[var(--paper-2)] text-[var(--ink-1)] cursor-pointer'
-                            }`}
-                          >
-                            Modelo: {e.modelo}
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onCommitState) {
+                                  onCommitState(
+                                    (prev) => ({
+                                      ...prev,
+                                      ementas: prev.ementas.map((x) =>
+                                        x.id === e.id ? toggleEmentaComRegra(x, 'enviou') : x
+                                      ),
+                                    }),
+                                    'Status de envio atualizado.'
+                                  );
+                                } else {
+                                  onToggleEmentaField(e.id, 'enviou');
+                                }
+                              }}
+                              className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                                e.enviou === 'Sim'
+                                  ? 'bg-[var(--brand)] text-white'
+                                  : 'bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:bg-amber-950/60 dark:text-amber-300'
+                              }`}
+                            >
+                              Enviou: {e.enviou}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={e.enviou !== 'Sim'}
+                              onClick={() => {
+                                if (onCommitState) {
+                                  onCommitState(
+                                    (prev) => ({
+                                      ...prev,
+                                      ementas: prev.ementas.map((x) =>
+                                        x.id === e.id ? toggleEmentaComRegra(x, 'modelo') : x
+                                      ),
+                                    }),
+                                    'Conformidade de modelo atualizada.'
+                                  );
+                                } else {
+                                  onToggleEmentaField(e.id, 'modelo');
+                                }
+                              }}
+                              className={`px-2 py-1 rounded-md text-[11px] font-semibold ${
+                                e.enviou !== 'Sim'
+                                  ? 'opacity-45 cursor-not-allowed bg-[var(--paper-2)] text-[var(--ink-2)]'
+                                  : e.modelo === 'Sim'
+                                  ? 'bg-[var(--brand)] text-white cursor-pointer'
+                                  : 'bg-[var(--paper-2)] text-[var(--ink-1)] cursor-pointer'
+                              }`}
+                            >
+                              Modelo: {e.modelo}
+                            </button>
+                            {onCommitState && (
+                              <button
+                                type="button"
+                                title="Excluir disciplina da conferência de ementas"
+                                aria-label={`Excluir disciplina ${disp.cod} de ${grupo.docenteLabel}`}
+                                onClick={() =>
+                                  onCommitState(
+                                    (prev) => ({
+                                      ...prev,
+                                      ementas: prev.ementas.filter((x) => x.id !== e.id),
+                                    }),
+                                    `Disciplina ${disp.cod} (${grupo.docenteLabel}) removida da conferência de ementas.`
+                                  )
+                                }
+                                className="p-1.5 rounded-md text-[#B91C1C] hover:bg-red-500/10 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
                       );
                     })}
                   </div>
@@ -775,6 +976,7 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                 <thead>
                   <tr className="border-b border-[var(--hairline)] text-[var(--ink-2)]">
                     <th className="py-2 pr-3 font-semibold">Docente</th>
+                    <th className="py-2 pr-3 font-semibold">Códigos (máx. 2)</th>
                     <th className="py-2 pr-3 font-semibold">Nível Atual</th>
                     <th className="py-2 pr-3 font-semibold">Próximo Nível</th>
                     <th className="py-2 pr-3 font-semibold">Última (MM/AAAA)</th>
@@ -785,10 +987,93 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--hairline)]">
-                  {funcionalFiltrados.map((f) => (
+                  {funcionalFiltrados.map((f) => {
+                    const docReg = findDocenteByNome(f.nome);
+                    const fDocKey = chaveNormalizada(
+                      canonicalizarNomeCadastro(nomeVisivelDocente(f.nome), state.docenteAliasMap)
+                    );
+                    const isEditingCodes = editingCodeDocKey === fDocKey;
+                    const savedCodes = docReg?.codigosTurma || [];
+                    return (
                     <tr key={f.id} className="hover:bg-[var(--paper-0)]">
                       <td className="py-2 pr-3 font-medium text-[var(--ink-0)]">
                         {nomeVisivelDocente(f.nome)}
+                      </td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        {isEditingCodes ? (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={editingCodeValue}
+                                onChange={(e) => {
+                                  setEditingCodeValue(e.target.value.toUpperCase());
+                                  setEditingCodeError(null);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    saveEditingDocenteCodes(f.nome);
+                                  } else if (e.key === 'Escape') {
+                                    setEditingCodeDocKey(null);
+                                    setEditingCodeError(null);
+                                  }
+                                }}
+                                placeholder="A0, A1"
+                                className="w-24 rounded border border-[var(--brand)] bg-[var(--paper-0)] px-1.5 py-0.5 text-[11px] font-mono-code"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => suggestNextDocenteCode(f.nome)}
+                                title="Sugerir próximo código livre (0–9)"
+                                className="px-1.5 py-0.5 rounded border border-[var(--hairline)] bg-[var(--paper-2)] text-[10px] font-semibold cursor-pointer"
+                              >
+                                Auto
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => saveEditingDocenteCodes(f.nome)}
+                                aria-label="Salvar códigos"
+                                className="p-1 rounded bg-[var(--brand)] text-white cursor-pointer"
+                              >
+                                <Check className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCodeDocKey(null);
+                                  setEditingCodeError(null);
+                                }}
+                                aria-label="Cancelar"
+                                className="p-1 rounded border border-[var(--hairline)] cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                            {editingCodeError && (
+                              <div className="text-[10px] font-semibold text-[#B91C1C]">
+                                {editingCodeError}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            <span className="font-mono-code text-[11px] text-[var(--ink-1)]">
+                              {savedCodes.length > 0 ? savedCodes.join(' · ') : '—'}
+                            </span>
+                            {onCommitState && docReg && (
+                              <button
+                                type="button"
+                                onClick={() => startEditingDocenteCodes(f.nome)}
+                                title="Editar códigos de turma (máx. 2, dígito 0 a 9)"
+                                aria-label={`Editar códigos de ${nomeVisivelDocente(f.nome)}`}
+                                className="p-0.5 rounded border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-2)] hover:text-[var(--ink-0)] cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2 pr-3">
                         <select
@@ -950,7 +1235,8 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

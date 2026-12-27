@@ -14,6 +14,9 @@ export const DEFAULT_ENSALAMENTO_PARAMS: EnsalamentoParams = {
   folgaPercentual: 15,
   limiteOfertaCheia: 65,
   limiteExtrasPercentual: 10,
+  sizingMode: 'folga',
+  comparecimentoPercentual: 85,
+  extrasPosComparecimentoPercentual: 10,
   ingressantesSemestreAnterior: 170,
   overridesPrevisao: {},
 };
@@ -69,9 +72,14 @@ export function isDocentePlaceholder(nome: string): boolean {
   return (
     !n ||
     n === 'a definir' ||
+    n === 'a confirmar' ||
     n === 'sem docente' ||
+    n === 'todos os docentes' ||
+    n === 'docente a definir' ||
+    n === 'equipe' ||
     n.includes('oriunda do concurso') ||
-    n.includes('professor substituto a definir')
+    n.includes('oriundo do concurso') ||
+    n.includes('professor substituto')
   );
 }
 
@@ -91,18 +99,30 @@ export function calcComFolga(
   codigoDisciplina: string,
   params: Partial<EnsalamentoParams> = {},
   alunosReais?: number
-): { base: number; comFolga: number; semFolga: boolean } {
+): { base: number; comFolga: number; semFolga: boolean; formulaLabel: string } {
+  const mode = params.sizingMode || 'folga';
   const folgaPct = Math.min(15, Math.max(10, Number(params.folgaPercentual ?? 15)));
+  const compPct = Math.min(100, Math.max(50, Number(params.comparecimentoPercentual ?? 85)));
+  const extrasCompPct = Math.min(10, Math.max(5, Number(params.extrasPosComparecimentoPercentual ?? 10)));
   const teto = Number(params.limiteOfertaCheia ?? 65);
   const fullCode = toCodCompleto(codigoDisciplina);
   const rawBase = Math.max(0, Math.round(previsaoPorTurma));
   const base = alunosReais && alunosReais > rawBase ? Math.round(alunosReais) : rawBase;
   const semFolga = SEM_FOLGA_CODES.has(fullCode) || base <= SEM_FOLGA_MAX_ALUNOS;
   if (semFolga) {
-    return { base, comFolga: base, semFolga: true };
+    return { base, comFolga: base, semFolga: true, formulaLabel: 'sem folga (<=15)' };
+  }
+  if (mode === 'comparecimento') {
+    const estimado = Math.ceil(base * (compPct / 100) * (1 + extrasCompPct / 100));
+    return {
+      base,
+      comFolga: Math.min(teto, estimado),
+      semFolga: false,
+      formulaLabel: `${compPct}% comp. + ${extrasCompPct}% extras`,
+    };
   }
   const comFolga = Math.min(teto, Math.ceil(base * (1 + folgaPct / 100)));
-  return { base, comFolga, semFolga: false };
+  return { base, comFolga, semFolga: false, formulaLabel: `folga +${folgaPct}%` };
 }
 
 export interface AvaliacaoEnsalamento2027 {
@@ -665,6 +685,11 @@ export function distribuirTurmasAutomaticamente(
     .filter((s) => !s.foraEnsalamento20271)
     .sort((a, b) => {
       if (isEspacoAvancado(a) !== isEspacoAvancado(b)) return isEspacoAvancado(a) ? 1 : -1;
+      const acDiff = Number(Boolean(b.arCondicionado)) - Number(Boolean(a.arCondicionado));
+      if (acDiff !== 0) return acDiff;
+      const micScore = (s: SalaRegistro) => (s.microfone === 'sim' ? 2 : s.microfone === 'nao_confirmado' ? 1 : 0);
+      const micDiff = micScore(b) - micScore(a);
+      if (micDiff !== 0 && Math.abs(a.capacidade - b.capacidade) <= 6) return micDiff;
       return a.capacidade - b.capacidade;
     });
 
@@ -941,4 +966,95 @@ export function computeRoomHeatmap(
       total,
     };
   });
+}
+
+export interface DocenteHistoricoHighlight {
+  docenteNome: string;
+  tipo: 'repeticao' | 'novo_pedido';
+  disciplinas: string[];
+  semestresContados: number;
+  detalhe: string;
+}
+
+/**
+ * Análise exclusivamente informativa (sem troca automática):
+ * destaca docentes repetindo as mesmas 1–2 disciplinas entre semestres
+ * e novos pedidos de disciplina/optativa no formulário do semestre alvo.
+ */
+export function computeDocenteHistoricoHighlights(
+  state: Pick<UnifiedOperationsState, 'alocacoesGrade' | 'respostasFormulario' | 'docenteAliasMap'>,
+  semestreAlvo: string
+): DocenteHistoricoHighlight[] {
+  const aliases = state.docenteAliasMap;
+  const normDoc = (n: string) =>
+    isDocentePlaceholder(n) ? '' : canonicalizarNomeCadastro(n, aliases);
+
+  const histPorDoc = new Map<string, { display: string; codigos: Set<string>; semestres: Set<string> }>();
+  for (const a of state.alocacoesGrade) {
+    if (a.isEvento) continue;
+    const canon = normDoc(a.docenteNome);
+    if (!canon) continue;
+    const key = chaveNormalizada(canon);
+    const entry = histPorDoc.get(key) || { display: canon, codigos: new Set<string>(), semestres: new Set<string>() };
+    const cod = toCodCompleto(a.disciplinaCodigo);
+    if (cod) entry.codigos.add(cod);
+    if (a.semestre) entry.semestres.add(a.semestre);
+    histPorDoc.set(key, entry);
+  }
+
+  const out: DocenteHistoricoHighlight[] = [];
+
+  for (const info of histPorDoc.values()) {
+    if (info.semestres.size >= 2 && info.codigos.size >= 1 && info.codigos.size <= 2) {
+      const list = Array.from(info.codigos);
+      out.push({
+        docenteNome: info.display,
+        tipo: 'repeticao',
+        disciplinas: list,
+        semestresContados: info.semestres.size,
+        detalhe: `Mesma(s) ${list.length} disciplina(s) em ${info.semestres.size} semestres (${list.join(', ')}) — apenas informativo`,
+      });
+    }
+  }
+
+  // Novos pedidos no formulário do semestre alvo que não aparecem em semestres anteriores
+  const histCodesByDoc = new Map<string, Set<string>>();
+  for (const a of state.alocacoesGrade) {
+    if (a.semestre === semestreAlvo || a.isEvento) continue;
+    const canon = normDoc(a.docenteNome);
+    if (!canon) continue;
+    const key = chaveNormalizada(canon);
+    const set = histCodesByDoc.get(key) || new Set<string>();
+    set.add(toCodCompleto(a.disciplinaCodigo));
+    histCodesByDoc.set(key, set);
+  }
+
+  for (const resp of state.respostasFormulario) {
+    if (resp.semestre !== semestreAlvo) continue;
+    const canon = normDoc(resp.docenteNome);
+    if (!canon) continue;
+    const key = chaveNormalizada(canon);
+    const prevCodes = histCodesByDoc.get(key) || new Set<string>();
+    const novos: string[] = [];
+    for (const d of resp.disciplinasSelecionadas) {
+      const cod = toCodCompleto(d.codigo);
+      if (cod && cod !== 'DISPENSADO' && !prevCodes.has(cod)) {
+        novos.push(cod);
+      }
+    }
+    if (resp.interesseOptativa && resp.optativaTema?.trim()) {
+      novos.push(`Optativa: ${resp.optativaTema.trim()}`);
+    }
+    if (novos.length > 0) {
+      out.push({
+        docenteNome: canon,
+        tipo: 'novo_pedido',
+        disciplinas: novos,
+        semestresContados: prevCodes.size > 0 ? 1 : 0,
+        detalhe: `Novo pedido no formulário ${semestreAlvo}: ${novos.join(', ')}`,
+      });
+    }
+  }
+
+  return out;
 }

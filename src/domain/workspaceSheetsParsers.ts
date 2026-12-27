@@ -531,8 +531,8 @@ export function parsePlanejamentoBaseTabs(
       const codRaw = String(r[1] || '').trim();
       if (!sem || !codRaw) continue;
       const cod = toCodCompleto(codRaw);
-      const turma = String(r[2] || 'A1').trim();
-      const salaRaw = String(r[3] || '201').trim();
+      const turma = String(r[2] || '').trim();
+      const salaRaw = String(r[3] || '').trim();
       const dia = parseDiaSemana(String(r[4] || 'Seg'));
       const horario = String(r[5] || '14:00–18:00').trim();
       const docenteNome =
@@ -549,10 +549,25 @@ export function parsePlanejamentoBaseTabs(
           chaveNormalizada(canonicalizarNomeCadastro(d.nome, aliases)) ===
           chaveNormalizada(docenteNome)
       );
-      const salaNorm = normTxt(salaRaw).includes('avanc') || normTxt(salaRaw) === 'av' ? 'AV' : salaRaw.replace(/^sala\s*/i, '').trim();
-      const salaMatch = currentState.salas.find(
-        (s) => s.codigo.toUpperCase() === salaNorm.toUpperCase() || s.id === salaRaw
-      );
+      const salaNormTxt = normTxt(salaRaw);
+      const isSemSalaRaw =
+        !salaRaw ||
+        salaRaw === '-' ||
+        salaNormTxt === 'sem sala' ||
+        salaNormTxt === 'semsala' ||
+        salaNormTxt === 'a definir' ||
+        salaNormTxt === 'virtual' ||
+        salaNormTxt === 'sala virtual';
+      const salaNorm = isSemSalaRaw
+        ? ''
+        : salaNormTxt.includes('avanc') || salaNormTxt === 'av'
+        ? 'AV'
+        : salaRaw.replace(/^sala\s*/i, '').trim();
+      const salaMatch = salaNorm
+        ? currentState.salas.find(
+            (s) => s.codigo.toUpperCase() === salaNorm.toUpperCase() || s.id === salaRaw
+          )
+        : undefined;
       const docFallbackId = docMatch?.id || `DOC-EXT-${chaveNormalizada(docenteNome).slice(0, 12) || i}`;
 
       alocacoesGrade.push({
@@ -567,7 +582,7 @@ export function parsePlanejamentoBaseTabs(
         horario,
         turno: parseTurno(String(r[7] || ''), horario),
         chSemanal: discMatch?.chSemanal || 4,
-        salaId: salaMatch?.id || `SALA-${salaNorm}`,
+        salaId: isSemSalaRaw ? 'SEM-SALA' : salaMatch?.id || `SALA-${salaNorm}`,
         alunosPrevistos: vagas,
         isOptativa:
           discMatch?.tipo === 'optativa' ||

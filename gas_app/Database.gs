@@ -820,6 +820,7 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
         nivel: extra.nivel || '',
         email: extra.email || '',
         apelidos: Array.isArray(extra.apelidos) ? extra.apelidos : [],
+        codigosTurma: Array.isArray(extra.codigosTurma) ? extra.codigosTurma.slice(0, 2) : [],
         cargoFuncao: extra.cargoFuncao || '',
         foraDaListaCanonica: Boolean(extra.foraDaListaCanonica),
         quarentenaMotivo: extra.quarentenaMotivo || ''
@@ -1051,7 +1052,7 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
   });
   (tabs.DB08 || []).slice(1).forEach(function (r) {
     if (!r[0]) return;
-    var rawMembros = stripSiapeGas_(String(r[4] || ''));
+    var rawMembros = String(r[4] || '').trim();
     var rawDts = String(r[1] || '').trim();
     var metaDts = parseEpigrafeDtsMetaGas_(rawDts);
     state.dtsPublicacoes.push({
@@ -1285,6 +1286,7 @@ function writeSingleDomainTab_(ss, s, dbKey, locale, now) {
         nivel: d.nivel || '',
         email: d.email || '',
         apelidos: Array.isArray(d.apelidos) ? d.apelidos : [],
+        codigosTurma: Array.isArray(d.codigosTurma) ? d.codigosTurma.slice(0, 2) : [],
         cargoFuncao: d.cargoFuncao || '',
         foraDaListaCanonica: Boolean(d.foraDaListaCanonica),
         quarentenaMotivo: d.quarentenaMotivo || ''
@@ -2340,6 +2342,157 @@ function normFuncionalVencimentoGas_(raw, nivelAtual) {
   return 'EM ANDAMENTO';
 }
 
+function parsePlenariasSheetTabsGas_(rawTabs, aliasMap, docMap) {
+  var result = {};
+  var summaryCols = {
+    'PRESENÇAS': true, 'PRESENCAS': true, 'PRESENCA': true,
+    'FALTAS': true, 'FALTA': true,
+    'JUSTIFICADA': true, 'JUSTIFICADAS': true,
+    'AUSENCIA JUSTIFICADA': true, 'AUSÊNCIA JUSTIFICADA': true,
+    'FALTAS TOTAIS': true,
+    'OBSERVACAO': true, 'OBSERVAÇÃO': true, 'OBS': true,
+    'TOTAL': true,
+    'FREQ': true, 'FREQUENCIA': true, 'FREQUÊNCIA': true
+  };
+  var isSummaryDocRow = function (up) {
+    return /^(PRESEN[ÇC]AS?|FALTAS|AUS[ÊE]NCIA\s+JUSTIFICADA|FALTAS\s+TOTAIS|TOTAL|LEGENDA)\b/.test(up);
+  };
+  var detectMotivoCell = function (val) {
+    var up = String(val || '').trim().toUpperCase();
+    if (up === 'APOSENTADORIA') return 'Aposentadoria';
+    if (up === 'REMOÇÃO' || up === 'REMOCAO') return 'Remoção';
+    if (up === 'FIM DE CONTRATO') return 'Fim de Contrato';
+    return '';
+  };
+
+  var tabNames = Object.keys(rawTabs || {});
+  for (var t = 0; t < tabNames.length; t++) {
+    var tabName = tabNames[t];
+    var rows = rawTabs[tabName] || [];
+    if (rows.length < 2) continue;
+
+    var headerIdx = -1;
+    for (var hi = 0; hi < Math.min(10, rows.length); hi++) {
+      var c0 = normAlphaGas_((rows[hi] && rows[hi][0]) || '');
+      if (c0 === 'docente' || c0.indexOf('docente ') === 0 || c0.indexOf('professor') !== -1 || c0 === 'nome') {
+        headerIdx = hi;
+        break;
+      }
+    }
+    if (headerIdx < 0) continue;
+
+    var header = rows[headerIdx] || [];
+    var datas = [];
+    var dateCols = [];
+    var ymTab = String(tabName || '').trim().match(/\b(20\d{2})\b/);
+    var yearMatch = ymTab ? ymTab[1] : '';
+
+    for (var c = 1; c < header.length; c++) {
+      var label = String(header[c] || '').replace(/\s+/g, ' ').trim();
+      if (!label) continue;
+      var up = label.toUpperCase();
+      if (summaryCols[up]) break;
+      if (!yearMatch) {
+        var yCol = label.match(/\b(20\d{2})\b/);
+        if (yCol) yearMatch = yCol[1];
+      }
+      datas.push(label);
+      dateCols.push({ label: label, col: c });
+    }
+    if (dateCols.length === 0) continue;
+
+    var anoKey = yearMatch || String(new Date().getFullYear());
+    var docentes = [];
+    var seenDoc = {};
+    var substituto = false;
+
+    for (var r = headerIdx + 1; r < rows.length; r++) {
+      var row = rows[r] || [];
+      var rawNome = String(row[0] || '').trim();
+      if (!rawNome) continue;
+      var upNome = rawNome.toUpperCase();
+      if (isSummaryDocRow(upNome)) continue;
+      if (/^SUBSTITUT[OA]S?\b/.test(upNome)) {
+        substituto = true;
+        continue;
+      }
+      var cleaned = stripSiapeSuffixGas_(rawNome);
+      if (!cleaned) continue;
+      var canonical = canonicalDocNameGas_(cleaned, aliasMap, docMap) || capitalizarPtBrGas_(cleaned);
+      var dedupKey = (substituto ? 'S' : 'E') + '|' + normAlphaGas_(canonical);
+      if (seenDoc[dedupKey]) continue;
+      seenDoc[dedupKey] = true;
+
+      var presencas = {};
+      var motivoInativacao = '';
+      var inativoDesdeData = '';
+      for (var dci = 0; dci < dateCols.length; dci++) {
+        var dc = dateCols[dci];
+        var cellVal = String(row[dc.col] || '').trim();
+        if (cellVal) {
+          presencas[dc.label] = cellVal;
+          var motivoFound = detectMotivoCell(cellVal);
+          if (motivoFound && !motivoInativacao) {
+            motivoInativacao = motivoFound;
+            inativoDesdeData = dc.label;
+          }
+        }
+      }
+      var entry = {
+        nome: canonical,
+        substituto: substituto,
+        presencas: presencas
+      };
+      if (motivoInativacao) {
+        entry.motivoInativacao = motivoInativacao;
+        entry.inativoDesdeData = inativoDesdeData;
+      }
+      docentes.push(entry);
+    }
+
+    if (docentes.length === 0) continue;
+
+    var existing = result[anoKey];
+    if (existing) {
+      var dateSeen = {};
+      var mergedDatas = [];
+      existing.datas.concat(datas).forEach(function (dt) {
+        if (!dateSeen[dt]) { dateSeen[dt] = true; mergedDatas.push(dt); }
+      });
+      var byKey = {};
+      var orderKeys = [];
+      existing.docentes.concat(docentes).forEach(function (d) {
+        var k = (d.substituto ? 'S' : 'E') + '|' + normAlphaGas_(d.nome);
+        if (!byKey[k]) {
+          byKey[k] = d;
+          orderKeys.push(k);
+        } else {
+          byKey[k] = {
+            nome: byKey[k].nome,
+            substituto: byKey[k].substituto,
+            inativoEm: d.inativoEm || byKey[k].inativoEm || '',
+            inativoDesdeData: d.inativoDesdeData || byKey[k].inativoDesdeData || '',
+            motivoInativacao: d.motivoInativacao || byKey[k].motivoInativacao || '',
+            presencas: Object.assign({}, byKey[k].presencas || {}, d.presencas || {})
+          };
+        }
+      });
+      result[anoKey] = {
+        ano: anoKey,
+        datas: mergedDatas,
+        docentes: orderKeys.map(function (k) { return byKey[k]; })
+      };
+    } else {
+      result[anoKey] = {
+        ano: anoKey,
+        datas: datas,
+        docentes: docentes
+      };
+    }
+  }
+  return result;
+}
+
 function parseEpigrafeDtsMetaGas_(dtsStr) {
   var s = String(dtsStr || '').trim();
   var numMatch = s.match(/(?:n[º°o]?\s*)(\d{1,4})/i) || s.match(/\b(\d{1,4})\s*\/\s*\d{4}\b/);
@@ -3013,7 +3166,7 @@ function syncExternalSheetsTo12Dbs_() {
           var dtsStr = cDts >= 0 ? String(dr[cDts] || '').trim() : '';
           var assStr = cAss >= 0 ? String(dr[cAss] || '').trim() : '';
           if (!dtsStr && !assStr) continue;
-          var memClean = stripSiapeGas_(cMem >= 0 ? String(dr[cMem] || '').trim() : '');
+          var memClean = cMem >= 0 ? String(dr[cMem] || '').trim() : '';
           var metaD = parseEpigrafeDtsMetaGas_(dtsStr);
           dList.push({
             id: 'DTS-WS-' + (di + 1),
@@ -3305,7 +3458,81 @@ function syncExternalSheetsTo12Dbs_() {
   if (ids.plenariasId) {
     try {
       var plSs = safeOpen(ids.plenariasId);
-      report.push({ key: 'plenariasId', label: 'Plenárias Departamentais', ok: true, rowsRead: 0, detail: 'Conectada (' + plSs.getSheets().length + ' abas)', source: plSs.getName(), url: plSs.getUrl() });
+      var plSheets = plSs.getSheets();
+      var plRawTabs = {};
+      for (var psi = 0; psi < plSheets.length; psi++) {
+        var plSh = plSheets[psi];
+        var plTabName = plSh.getName();
+        if (plTabName === 'Plenarias_Mestre_Sync') continue;
+        plRawTabs[plTabName] = plSh.getDataRange().getDisplayValues();
+      }
+      var parsedPlen = parsePlenariasSheetTabsGas_(plRawTabs, aliasMap, docMap);
+      var parsedYears = Object.keys(parsedPlen);
+      var totalPlenDocRows = 0;
+      var totalPlenDates = 0;
+      if (parsedYears.length > 0) {
+        var mergedPlen = Object.assign({}, state.plenarias || {});
+        parsedYears.forEach(function (yrKey) {
+          var incomingPlen = parsedPlen[yrKey];
+          totalPlenDocRows += incomingPlen.docentes.length;
+          totalPlenDates += incomingPlen.datas.length;
+          var prevYear = (state.plenarias || {})[yrKey];
+          if (!prevYear) {
+            mergedPlen[yrKey] = incomingPlen;
+          } else {
+            var prevByDoc = {};
+            (prevYear.docentes || []).forEach(function (pd) {
+              var pk = normAlphaGas_(pd.nome);
+              if (pk && !prevByDoc[pk]) prevByDoc[pk] = pd;
+            });
+            var mergedDocs = incomingPlen.docentes.map(function (pd) {
+              var pKey = normAlphaGas_(pd.nome);
+              var prevDoc = prevByDoc[pKey];
+              if (!prevDoc) return pd;
+              return {
+                nome: pd.nome,
+                substituto: pd.substituto,
+                inativoEm: pd.inativoEm || prevDoc.inativoEm || '',
+                inativoDesdeData: pd.inativoDesdeData || prevDoc.inativoDesdeData || '',
+                motivoInativacao: pd.motivoInativacao || prevDoc.motivoInativacao || '',
+                presencas: Object.assign({}, prevDoc.presencas || {}, pd.presencas || {})
+              };
+            });
+            var incomingKeys = {};
+            incomingPlen.datas.forEach(function (dt) { incomingKeys[dt] = true; });
+            (prevYear.datas || []).forEach(function (dt) {
+              if (!incomingKeys[dt]) { incomingPlen.datas.push(dt); incomingKeys[dt] = true; }
+            });
+            mergedPlen[yrKey] = {
+              ano: incomingPlen.ano,
+              datas: incomingPlen.datas,
+              docentes: mergedDocs
+            };
+          }
+        });
+        state.plenarias = mergedPlen;
+        dirtyDbs.DB09 = true;
+        importedSummaries.push('Plenárias (' + parsedYears.length + ' ano(s), ' + totalPlenDocRows + ' reg.)');
+        report.push({
+          key: 'plenariasId',
+          label: 'Plenárias Departamentais',
+          ok: true,
+          rowsRead: totalPlenDocRows,
+          detail: parsedYears.length + ' ano(s) · ' + totalPlenDates + ' reunião(ões)',
+          source: plSs.getName(),
+          url: plSs.getUrl()
+        });
+      } else {
+        report.push({
+          key: 'plenariasId',
+          label: 'Plenárias Departamentais',
+          ok: true,
+          rowsRead: 0,
+          detail: 'Conectada (' + plSheets.length + ' abas, sem cabeçalho Docente/datas)',
+          source: plSs.getName(),
+          url: plSs.getUrl()
+        });
+      }
     } catch (err) {
       report.push({ key: 'plenariasId', label: 'Plenárias Departamentais', ok: false, detail: String(err) });
     }

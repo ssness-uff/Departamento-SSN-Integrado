@@ -26,6 +26,7 @@ export interface DocenteRegistro {
   vinculo: 'efetivo' | 'substituto';
   depto: string;
   siape?: string;
+  codigosTurma?: string[];
   cargoGestao?: 'nenhum' | 'chefia' | 'direcao' | 'coordenacao';
   cargoDescricao?: string;
   chMaximaCustom?: number;
@@ -113,6 +114,9 @@ export interface EnsalamentoParams {
   folgaPercentual: number; // 10..15, default 15
   limiteOfertaCheia: number; // default 65
   limiteExtrasPercentual: number; // default 10
+  sizingMode?: 'folga' | 'comparecimento';
+  comparecimentoPercentual?: number; // default 85
+  extrasPosComparecimentoPercentual?: number; // 5..10, default 10
   ingressantesSemestreAnterior?: number;
   overridesPrevisao?: Record<string, number>;
 }
@@ -568,6 +572,7 @@ export type GedocEspecieId =
 
 export interface GedocListItem {
   nome: string;
+  siape?: string;
   cargo?: string;
   ausente?: boolean;
   motivoAusencia?: string;

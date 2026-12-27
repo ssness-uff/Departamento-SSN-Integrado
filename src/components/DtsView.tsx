@@ -158,11 +158,43 @@ export const DtsView: React.FC<DtsViewProps> = ({
 
   const dtsAvisos = useMemo(() => detectarAvisosComissao(dtsForm.membros), [dtsForm.membros]);
 
+  const formatMembrosParaExibicao = (rawMembros: string): string => {
+    if (!canViewSiapeInDts) return stripSiapeFromText(rawMembros);
+    return (rawMembros || '')
+      .split(/\r?\n/)
+      .map((line) => {
+        const trimmed = line.trim();
+        if (!trimmed || /\bsiape\b/i.test(trimmed)) return trimmed;
+        const baseName = trimmed.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*[-–]\s*$/, '').trim().toLowerCase();
+        const docMatch = state.docentes.find((doc) => doc.nome.trim().toLowerCase() === baseName);
+        if (docMatch?.siape) {
+          const roleMatch = trimmed.match(/\(([^)]*)\)\s*$/);
+          return roleMatch
+            ? `${docMatch.nome} - SIAPE ${docMatch.siape} (${roleMatch[1]})`
+            : `${docMatch.nome} - SIAPE ${docMatch.siape}`;
+        }
+        const mndMatch = (state.membrosNaoDocentes || []).find(
+          (m) => m.nome.trim().toLowerCase() === baseName
+        );
+        if (mndMatch?.siape) {
+          const roleMatch = trimmed.match(/\(([^)]*)\)\s*$/);
+          return roleMatch
+            ? `${mndMatch.nome} - SIAPE ${mndMatch.siape} (${roleMatch[1]})`
+            : `${mndMatch.nome} - SIAPE ${mndMatch.siape}`;
+        }
+        return trimmed;
+      })
+      .filter(Boolean)
+      .join('\n');
+  };
+
   const handleSaveDts = (e: React.FormEvent) => {
     e.preventDefault();
     if (!dtsForm.assunto.trim()) return;
     const epigrafe = dtsForm.dts.trim() || formatDtsEpigrafe(dtsForm.numero, dtsForm.data);
-    const cleanMembros = stripSiapeFromText(dtsForm.membros);
+    const savedMembros = canViewSiapeInDts
+      ? formatMembrosParaExibicao(dtsForm.membros)
+      : stripSiapeFromText(dtsForm.membros);
     onCommitState((prev) => {
       const list = prev.dtsPublicacoes || [];
       if (editingDtsId) {
@@ -177,7 +209,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                   data: dtsForm.data,
                   assunto: dtsForm.assunto.trim(),
                   interessado: dtsForm.interessado.trim(),
-                  membros: cleanMembros,
+                  membros: savedMembros,
                   controle: dtsForm.controle,
                 }
               : item
@@ -195,7 +227,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
         data: dtsForm.data,
         assunto: dtsForm.assunto.trim(),
         interessado: dtsForm.interessado.trim(),
-        membros: cleanMembros,
+        membros: savedMembros,
         controle: dtsForm.controle,
         tipo: 'comissao',
         ordemRegistro: maxOrdem + 1,
@@ -212,15 +244,15 @@ export const DtsView: React.FC<DtsViewProps> = ({
   };
 
   const handlePrepararNoGedoc = (d: DtsPublicacaoRegistro) => {
-    const membrosLimpos = stripSiapeFromText(d.membros);
+    const membrosFormatados = formatMembrosParaExibicao(d.membros);
     const corpo = [
       `O CHEFE DO DEPARTAMENTO DE SERVIÇO SOCIAL DE NITERÓI (SSN/ESS/UFF), no uso de suas atribuições regimentais,`,
       '',
       'RESOLVE:',
       '',
       `Art. 1º ${d.assunto}`,
-      membrosLimpos
-        ? `\nComposição:\n${membrosLimpos
+      membrosFormatados
+        ? `\nComposição:\n${membrosFormatados
             .split('\n')
             .filter(Boolean)
             .map((m) => `- ${m}`)
@@ -245,7 +277,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
         data: d.data || new Date().toISOString().slice(0, 10),
         assunto: d.assunto,
         interessado: d.interessado,
-        membros: membrosLimpos,
+        membros: membrosFormatados,
         corpo,
       },
     });
@@ -530,7 +562,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                   <td className="py-3 pr-3 text-[var(--ink-1)] max-w-xs">{d.assunto}</td>
                   <td className="py-3 pr-3 text-[var(--ink-1)]">{d.interessado}</td>
                   <td className="py-3 pr-3 text-[11px] whitespace-pre-line text-[var(--ink-1)]">
-                    {stripSiapeFromText(d.membros) || '—'}
+                    {formatMembrosParaExibicao(d.membros) || '—'}
                   </td>
                   <td className="py-3 pr-3">
                     <select
@@ -591,7 +623,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                             dts: d.dts,
                             assunto: d.assunto,
                             interessado: d.interessado,
-                            membros: stripSiapeFromText(d.membros),
+                            membros: formatMembrosParaExibicao(d.membros),
                             controle: d.controle,
                           });
                           setDtsModalOpen(true);
@@ -762,7 +794,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
               <div className="flex items-center justify-between">
                 <label className="font-semibold">
                   {canViewSiapeInDts
-                    ? 'Membros da Comissão (1 por linha · SIAPE visível apenas na criação/edição da DTS)'
+                    ? 'Membros da Comissão (1 por linha · SIAPE exibido e impresso nas DTSs)'
                     : 'Membros da Comissão (1 por linha · SIAPE oculto neste perfil de acesso)'}
                 </label>
                 <button
@@ -814,7 +846,11 @@ export const DtsView: React.FC<DtsViewProps> = ({
                   type="button"
                   onClick={() => {
                     if (!comissaoDocenteSel.trim()) return;
-                    const line = `${comissaoDocenteSel.trim()} (${comissaoPapelSel})`;
+                    const siapeSuffix =
+                      canViewSiapeInDts && selectedDocenteComissaoSiape
+                        ? ` - SIAPE ${selectedDocenteComissaoSiape}`
+                        : '';
+                    const line = `${comissaoDocenteSel.trim()}${siapeSuffix} (${comissaoPapelSel})`;
                     setDtsForm((f) => ({
                       ...f,
                       membros: f.membros.trim() ? `${f.membros.trim()}\n${line}` : line,
@@ -861,9 +897,9 @@ export const DtsView: React.FC<DtsViewProps> = ({
                     onClick={() =>
                       setDtsForm((f) => ({
                         ...f,
-                        membros: `${f.membros ? `${f.membros}\n` : ''}${m.nome} (${m.categoria}${
-                          m.orgao ? ` · ${m.orgao}` : ''
-                        })`,
+                        membros: `${f.membros ? `${f.membros}\n` : ''}${m.nome}${
+                          canViewSiapeInDts && m.siape ? ` - SIAPE ${m.siape}` : ''
+                        } (${m.categoria}${m.orgao ? ` · ${m.orgao}` : ''})`,
                       }))
                     }
                     className="px-2 py-1 rounded-md border border-[var(--hairline)] bg-[var(--paper-1)] text-[11px] hover:bg-[var(--paper-2)] cursor-pointer text-left"
@@ -929,9 +965,9 @@ export const DtsView: React.FC<DtsViewProps> = ({
                     }));
                     setDtsForm((f) => ({
                       ...f,
-                      membros: `${f.membros ? `${f.membros}\n` : ''}${novoNaoDocente.nome.trim()} (${
-                        novoNaoDocente.categoria
-                      })`,
+                      membros: `${f.membros ? `${f.membros}\n` : ''}${novoNaoDocente.nome.trim()}${
+                        canViewSiapeInDts && cleanSiape ? ` - SIAPE ${cleanSiape}` : ''
+                      } (${novoNaoDocente.categoria})`,
                     }));
                     setNovoNaoDocente({ nome: '', categoria: 'Aluno', orgao: '', siape: '' });
                   }}
@@ -976,7 +1012,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                   Pré-visualização A4 Paisagem · Controle de DTSs & Comissões ({dtsPrintMode.toUpperCase()})
                 </h3>
                 <p className="text-[11px] text-[#DCE9DC]">
-                  Zero PII (SIAPE/CPF removidos) · {dtsParaImpressao.length} registro(s) selecionado(s)
+                  {canViewSiapeInDts ? 'SIAPE exibido e impresso nas DTSs e comissões' : 'SIAPE oculto neste perfil'} · {dtsParaImpressao.length} registro(s) selecionado(s)
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1040,7 +1076,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                         <td>{d.assunto}</td>
                         <td>{d.interessado}</td>
                         <td style={{ whiteSpace: 'pre-line' }}>
-                          {stripSiapeFromText(d.membros) || '—'}
+                          {formatMembrosParaExibicao(d.membros) || '—'}
                         </td>
                         <td>{d.controle}</td>
                       </tr>

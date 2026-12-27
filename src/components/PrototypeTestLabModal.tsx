@@ -43,8 +43,12 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
 
   const checks = useMemo(() => runPrototypeIntegrityChecks(state), [state]);
   const conflicts = useMemo(
-    () => computeGradeConflicts(state.alocacoesGrade.filter((a) => a.semestre === state.semestreAtivo)),
-    [state.alocacoesGrade, state.semestreAtivo]
+    () =>
+      computeGradeConflicts(
+        state.alocacoesGrade.filter((a) => a.semestre === state.semestreAtivo),
+        state.docenteAliasMap
+      ),
+    [state.alocacoesGrade, state.semestreAtivo, state.docenteAliasMap]
   );
 
   if (!open) return null;
@@ -128,10 +132,10 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
                 Auditoria Automática de Regras ({passedCount}/{checks.length} aprovadas)
               </span>
               <span className="rounded px-2 py-0.5 text-[11px] font-semibold bg-[var(--brand-soft)] text-[var(--accent-text)] tabular-nums">
-                Choques em {state.semestreAtivo}:{' '}
-                {conflicts.conflitosDocente.length +
-                  conflicts.conflitosSala.length +
-                  conflicts.conflitosPeriodo.length}
+                Choques em {state.semestreAtivo}: {conflicts.uniquePairsCount}{' '}
+                <span className="font-normal opacity-85">
+                  (S {conflicts.byTipoCounts.sala} · D {conflicts.byTipoCounts.docente} · P {conflicts.byTipoCounts.periodo})
+                </span>
               </span>
             </div>
 

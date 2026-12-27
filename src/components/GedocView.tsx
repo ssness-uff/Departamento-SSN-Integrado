@@ -168,6 +168,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
   const [cargoSignatario, setCargoSignatario] = useState(
     'Chefe do Departamento de Serviço Social de Niterói (SSN/ESS/UFF)'
   );
+  const [siapeSignatarioManual, setSiapeSignatarioManual] = useState('');
   const [seiRef, setSeiRef] = useState('23069.170368/2025-83');
 
   // Listas Acadêmicas (LA-1 / LA-2 / LA-3)
@@ -203,14 +204,23 @@ export const GedocView: React.FC<GedocViewProps> = ({
   const signatarioLimpo = useMemo(() => stripAcademicTitles(signatario), [signatario]);
 
   const signatarioSiape = useMemo(() => {
-    if (especie !== 'dts') return '';
-    const match = state.docentes.find(
+    const manual = siapeSignatarioManual.trim();
+    if (manual) return manual;
+    const targetLower = signatarioLimpo.toLowerCase();
+    const rawLower = signatario.trim().toLowerCase();
+    const matchDoc = state.docentes.find(
       (d) =>
-        d.nome.toLowerCase() === signatarioLimpo.toLowerCase() ||
-        d.nome.toLowerCase() === signatario.trim().toLowerCase()
+        d.nome.toLowerCase() === targetLower ||
+        d.nome.toLowerCase() === rawLower
     );
-    return match?.siape || '';
-  }, [especie, state.docentes, signatarioLimpo, signatario]);
+    if (matchDoc?.siape) return matchDoc.siape;
+    const matchMnd = (state.membrosNaoDocentes || []).find(
+      (m) =>
+        m.nome.toLowerCase() === targetLower ||
+        m.nome.toLowerCase() === rawLower
+    );
+    return matchMnd?.siape || '';
+  }, [siapeSignatarioManual, state.docentes, state.membrosNaoDocentes, signatarioLimpo, signatario]);
 
   const dtsClauses = useMemo(() => buildDtsClauses(corpo), [corpo]);
 
@@ -263,11 +273,13 @@ export const GedocView: React.FC<GedocViewProps> = ({
     if (isListMode) {
       const lines = itensLista.map(
         (it, i) =>
-          `${i + 1}. ${it.nome}${it.cargo ? ` (${it.cargo})` : ''}${
+          `${i + 1}. ${it.nome}${it.siape ? ` - SIAPE ${it.siape}` : ''}${it.cargo ? ` (${it.cargo})` : ''}${
             it.ausente ? ` [AUSENTE${it.motivoAusencia ? `: ${it.motivoAusencia}` : ''}]` : ' · Assinatura: __________________'
           }`
       );
-      return `${header}\n${lines.join('\n')}\n\n${signatarioLimpo.toUpperCase()}\n${cargoSignatario}`;
+      return `${header}\n${lines.join('\n')}\n\n${signatarioLimpo.toUpperCase()}\n${cargoSignatario}${
+        signatarioSiape ? `\nSIAPE ${signatarioSiape}` : ''
+      }`;
     }
 
     return [
@@ -280,6 +292,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
       '',
       signatarioLimpo.toUpperCase(),
       cargoSignatario,
+      ...(signatarioSiape ? [`SIAPE ${signatarioSiape}`] : []),
     ]
       .filter((x) => x !== undefined)
       .join('\n');
@@ -390,7 +403,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
         ${!isListMode ? `<div>${escapeHtml(vocativo)}</div><div class="body-text">${escapeHtml(corpo).replace(/\n/g, '<br/>')}</div><div class="fecho">${escapeHtml(fecho)}</div>` : `<pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(fullPlainText)}</pre>`}
       `;
 
-    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${safeDocTitle}</title><style>@page{size:A4 ${orientacao};margin:2cm 1.5cm 2cm 3cm;}body{font-family:Calibri,Roboto,Arial,sans-serif;font-size:12pt;line-height:1.35;color:#111D13;max-width:210mm;margin:0 auto;padding:2cm 1.5cm 2cm 3cm;box-sizing:border-box;}.classif{text-align:right;font-size:9.5pt;color:#525252;margin-bottom:6px;}.timbre{text-align:center;font-family:Calibri,Roboto,sans-serif;font-size:12pt;line-height:1.15;padding-bottom:10px;margin-bottom:18px;border-bottom:1px solid #d4d4d4;}.timbre-main{font-weight:700;text-transform:uppercase;letter-spacing:0.04em;}.timbre-sub{font-weight:600;font-size:11pt;text-transform:uppercase;}.epigrafe{text-align:center;text-transform:uppercase;margin-bottom:12px;}.sei-ref{font-size:10.5pt;color:#404040;margin-bottom:12px;}.sei-ref.center{text-align:center;}.ementa{margin-left:auto;width:9cm;max-width:100%;text-align:justify;font-size:11.5pt;line-height:1.25;margin-bottom:16px;}.recuo{text-indent:2.5cm;text-align:justify;margin:0 0 8px 0;}.resolve{font-weight:700;text-transform:uppercase;margin:12px 0;}.meta-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}.specie-num{font-weight:700;font-size:13pt;}.assunto,.dest{margin-bottom:10px;}.body-text{text-align:justify;margin-top:12px;}.fecho{margin-top:18px;}.sig{margin-top:38px;text-align:center;line-height:1.25;}.sig-name{text-transform:uppercase;}</style></head><body><div class="classif">Classificação Documental: Público</div><div class="timbre"><img src="${brasaoSrc}" width="64" height="64" alt="Brasão de Armas da República Federativa do Brasil" style="display:block;margin:0 auto 6px auto;object-fit:contain;" /><div class="timbre-main">MINISTÉRIO DA EDUCAÇÃO</div><div class="timbre-main">UNIVERSIDADE FEDERAL FLUMINENSE</div>${timbreExtra}</div>${corpoHtml}<div class="sig"><div class="sig-name">${escapeHtml(signatarioLimpo.toUpperCase())}</div><div>${escapeHtml(cargoSignatario)}</div>${isDts && signatarioSiape ? `<div>SIAPE ${escapeHtml(signatarioSiape)}</div>` : ''}</div></body></html>`;
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${safeDocTitle}</title><style>@page{size:A4 ${orientacao};margin:2cm 1.5cm 2cm 3cm;}body{font-family:Calibri,Roboto,Arial,sans-serif;font-size:12pt;line-height:1.35;color:#111D13;max-width:210mm;margin:0 auto;padding:2cm 1.5cm 2cm 3cm;box-sizing:border-box;}.classif{text-align:right;font-size:9.5pt;color:#525252;margin-bottom:6px;}.timbre{text-align:center;font-family:Calibri,Roboto,sans-serif;font-size:12pt;line-height:1.15;padding-bottom:10px;margin-bottom:18px;border-bottom:1px solid #d4d4d4;}.timbre-main{font-weight:700;text-transform:uppercase;letter-spacing:0.04em;}.timbre-sub{font-weight:600;font-size:11pt;text-transform:uppercase;}.epigrafe{text-align:center;text-transform:uppercase;margin-bottom:12px;}.sei-ref{font-size:10.5pt;color:#404040;margin-bottom:12px;}.sei-ref.center{text-align:center;}.ementa{margin-left:auto;width:9cm;max-width:100%;text-align:justify;font-size:11.5pt;line-height:1.25;margin-bottom:16px;}.recuo{text-indent:2.5cm;text-align:justify;margin:0 0 8px 0;}.resolve{font-weight:700;text-transform:uppercase;margin:12px 0;}.meta-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}.specie-num{font-weight:700;font-size:13pt;}.assunto,.dest{margin-bottom:10px;}.body-text{text-align:justify;margin-top:12px;}.fecho{margin-top:18px;}.sig{margin-top:38px;text-align:center;line-height:1.25;}.sig-name{text-transform:uppercase;}</style></head><body><div class="classif">Classificação Documental: Público</div><div class="timbre"><img src="${brasaoSrc}" width="64" height="64" alt="Brasão de Armas da República Federativa do Brasil" style="display:block;margin:0 auto 6px auto;object-fit:contain;" /><div class="timbre-main">MINISTÉRIO DA EDUCAÇÃO</div><div class="timbre-main">UNIVERSIDADE FEDERAL FLUMINENSE</div>${timbreExtra}</div>${corpoHtml}<div class="sig"><div class="sig-name">${escapeHtml(signatarioLimpo.toUpperCase())}</div><div>${escapeHtml(cargoSignatario)}</div>${signatarioSiape ? `<div>SIAPE ${escapeHtml(signatarioSiape)}</div>` : ''}</div></body></html>`;
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -406,11 +419,12 @@ export const GedocView: React.FC<GedocViewProps> = ({
       .filter((d) => d.ativo)
       .map((d) => ({
         nome: nomeVisivelDocente(d.nome),
+        siape: d.siape || undefined,
         cargo: d.vinculo === 'efetivo' ? 'Efetivo' : 'Substituto',
         ausente: false,
       }));
     setItensLista(ativos);
-    onNotify(`${ativos.length} docentes ativos do Cadastro SSN carregados na lista.`);
+    onNotify(`${ativos.length} docentes ativos do Cadastro SSN carregados na lista (com SIAPE quando disponível).`);
   };
 
   const moveItem = (idx: number, dir: -1 | 1) => {
@@ -593,6 +607,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
                             </td>
                             <td className="border border-neutral-400 px-2 py-1.5 font-medium">
                               {it.nome}
+                              {it.siape ? ` — SIAPE ${it.siape}` : ''}
                               {it.cargo ? ` (${it.cargo})` : ''}
                             </td>
                             {especie === 'lista_notas' ? (
@@ -623,7 +638,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
             {signatarioLimpo.toUpperCase()}
           </div>
           <div className="text-[11px] font-normal text-neutral-700">{cargoSignatario}</div>
-          {isDts && signatarioSiape && (
+          {signatarioSiape && (
             <div className="text-[10.5px] font-normal text-neutral-700">
               SIAPE {signatarioSiape}
             </div>
@@ -941,7 +956,7 @@ export const GedocView: React.FC<GedocViewProps> = ({
                     onClick={() => {
                       const novos = pasteNamesText
                         .split(/\r?\n/)
-                        .map((s) => nomeVisivelDocente(s.trim()))
+                        .map((s) => s.trim())
                         .filter(Boolean)
                         .map((nome) => ({ nome, cargo: 'Participante', ausente: false }));
                       if (novos.length) {
@@ -1067,19 +1082,33 @@ export const GedocView: React.FC<GedocViewProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              <div className="sm:col-span-2">
                 <label className="block font-semibold mb-1">Signatário</label>
                 <DocenteSelectField
                   value={signatario}
-                  onChange={setSignatario}
+                  onChange={(v) => {
+                    setSignatario(v);
+                    setSiapeSignatarioManual('');
+                  }}
                   docentes={state.docentes}
                   compact
                   allowCustom
+                  showSiape
                   placeholder="— Selecionar signatário —"
                 />
               </div>
               <div>
+                <label className="block font-semibold mb-1">SIAPE (exibido/impresso)</label>
+                <input
+                  type="text"
+                  value={siapeSignatarioManual || signatarioSiape}
+                  onChange={(e) => setSiapeSignatarioManual(e.target.value.replace(/\D/g, '').slice(0, 9))}
+                  placeholder="Automático ou manual"
+                  className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5 font-mono-code"
+                />
+              </div>
+              <div className="sm:col-span-3">
                 <label className="block font-semibold mb-1">Cargo / Função</label>
                 <input
                   type="text"

@@ -309,6 +309,7 @@ export interface DtsMembroParsed {
   nome: string;
   papel: string;
   rawLine: string;
+  rawWithSiape?: string;
 }
 
 export function stripSiapeFromText(text: string): string {
@@ -323,9 +324,10 @@ export function stripSiapeFromText(text: string): string {
 export function parseMembrosComissao(membrosText: string): DtsMembroParsed[] {
   return (membrosText || '')
     .split(/\r?\n|;/)
-    .map((l) => stripSiapeFromText(l.trim()))
+    .map((l) => l.trim())
     .filter(Boolean)
-    .map((line) => {
+    .map((rawWithSiape) => {
+      const line = stripSiapeFromText(rawWithSiape);
       const hasPres = /\bpresident[ea]\b/i.test(line);
       const hasSupl = /\bsuplente\b/i.test(line);
       const hasTit = /\btitular\b/i.test(line);
@@ -333,7 +335,7 @@ export function parseMembrosComissao(membrosText: string): DtsMembroParsed[] {
         .replace(/\s*[-–(]\s*(presidente|suplente|titular|membro|secret[aá]ri[oa]).*$/i, '')
         .trim();
       const papel = hasPres ? 'Presidente' : hasSupl ? 'Suplente' : hasTit ? 'Titular' : 'Membro';
-      return { nome: cleanName || line, papel, rawLine: line };
+      return { nome: cleanName || line, papel, rawLine: line, rawWithSiape };
     });
 }
 
@@ -343,7 +345,14 @@ export function sortPresidenteNoTopo(membrosText: string): string {
     const score = (p: string) => (p === 'Presidente' ? 0 : p === 'Titular' ? 1 : p === 'Membro' ? 2 : 3);
     return score(a.papel) - score(b.papel);
   });
-  return sorted.map((m) => (m.papel === 'Membro' ? m.nome : `${m.nome} (${m.papel})`)).join('\n');
+  return sorted
+    .map((m) => {
+      if (m.rawWithSiape && /siape/i.test(m.rawWithSiape)) {
+        return m.rawWithSiape;
+      }
+      return m.papel === 'Membro' ? m.nome : `${m.nome} (${m.papel})`;
+    })
+    .join('\n');
 }
 
 export function detectarAvisosComissao(membrosText: string): string[] {
@@ -377,7 +386,7 @@ export function filterDtsRegistros(
   return lista.filter((d) => {
     if (controleFilter !== 'TODOS' && d.controle !== controleFilter) return false;
     if (!q) return true;
-    const hay = chaveNormalizada(`${d.dts} ${d.assunto} ${d.interessado} ${stripSiapeFromText(d.membros)}`);
+    const hay = chaveNormalizada(`${d.dts} ${d.assunto} ${d.interessado} ${d.membros}`);
     return hay.includes(q);
   });
 }

@@ -107,7 +107,7 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
           />
         )}
 
-      {/* Modulação Espaço Avançado (limite rígido 60 · sem cadeiras extras) */}
+      {/* Modulação Espaço Avançado: 20 com mesas / 60 sem mesas (cadeiras pretas) */}
       {espacoAvancado && (
         <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -115,22 +115,27 @@ export const EnsalamentoInfraTab: React.FC<EnsalamentoInfraTabProps> = ({
               Modulação do Espaço Avançado (Anexo ESS · Código AV)
             </div>
             <div className="text-xs text-[var(--ink-2)]">
-              20 cadeiras brancas com mesa · 60 cadeiras pretas (limite rígido). Evitar uso · sem cadeiras extras.
+              20 lugares com mesas · 60 lugares sem mesas (apenas cadeiras pretas). Evitar uso · sem cadeiras extras.
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            {([20, 60] as const).map((mod) => (
+          <div className="ssn-segmented" role="radiogroup" aria-label="Modulação do Espaço Avançado">
+            {([
+              { mod: 20 as const, label: '20 com mesas' },
+              { mod: 60 as const, label: '60 sem mesas (cadeiras pretas)' },
+            ]).map(({ mod, label }) => (
               <button
                 key={mod}
                 type="button"
+                role="radio"
+                aria-checked={Math.min(60, espacoAvancado.modulacaoEspacoAvancado ?? 60) === mod}
                 onClick={() => onUpdateEspacoAvancado(mod)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer tabular-nums ssn-btn-press ${
+                className={`ssn-segmented-btn px-3 py-1.5 text-xs font-semibold cursor-pointer tabular-nums whitespace-nowrap ${
                   Math.min(60, espacoAvancado.modulacaoEspacoAvancado ?? 60) === mod
-                    ? 'bg-[var(--brand)] text-white border-[var(--brand)]'
-                    : 'bg-[var(--paper-0)] text-[var(--ink-1)] border-[var(--hairline)] hover:bg-[var(--paper-2)]'
+                    ? 'is-active'
+                    : 'text-[var(--ink-1)] hover:text-[var(--ink-0)]'
                 }`}
               >
-                {mod} lugares{mod === 60 ? ' (máx.)' : ''}
+                {label}
               </button>
             ))}
           </div>

@@ -49,7 +49,7 @@ export const AlocacaoEditModal: React.FC<{
   const isNew = !initialAlocacao;
   const baseDraft: AlocacaoGrade = useMemo(() => {
     if (initialAlocacao) return { ...initialAlocacao };
-    const firstSala = preset?.salaId || state.salas[0]?.id || 'SALA-201';
+    const firstSala = preset?.salaId || 'SEM-SALA';
     const turno = preset?.turno || 'Tarde';
     return {
       id: `AL-${Date.now()}`,
@@ -58,7 +58,7 @@ export const AlocacaoEditModal: React.FC<{
       docenteNome: state.docentes[0]?.nome || '',
       disciplinaCodigo: 'SSN00291',
       disciplinaNome: 'Fundamentos Históricos e Teórico-Metodológicos do Serviço Social I-A',
-      turma: 'A1',
+      turma: '',
       dia: preset?.dia || 'Seg',
       horario: preset?.horario || (turno === 'Noite' ? '18-22' : '14-18'),
       turno,
@@ -99,6 +99,15 @@ export const AlocacaoEditModal: React.FC<{
     }
     return out.slice(0, 14);
   }, [state.respostasFormulario, semestre]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -141,14 +150,6 @@ export const AlocacaoEditModal: React.FC<{
     setDraft((prev) => ({ ...prev, turma: code, isOptativa: true, periodoCodigo: 'OP' }));
   };
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
 
   return (
     <div
@@ -293,6 +294,9 @@ export const AlocacaoEditModal: React.FC<{
                 onChange={(e) => setDraft({ ...draft, salaId: e.target.value })}
                 className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 text-xs"
               >
+                <option value="SEM-SALA">
+                  Sala Virtual (Em espera — sem sala definida)
+                </option>
                 {state.salas.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.codigo} — {s.nome} ({s.modulacaoEspacoAvancado ?? s.capacidade} lug.)
@@ -318,17 +322,25 @@ export const AlocacaoEditModal: React.FC<{
                 </select>
               </div>
               <div>
-                <label className="block font-semibold text-[var(--ink-1)] mb-1">Horário</label>
-                <input
+                <label className="block font-semibold text-[var(--ink-1)] mb-1">Bloco / Horário</label>
+                <select
                   aria-label="Horário da aula"
                   value={draft.horario}
                   onChange={(e) => {
                     const hor = e.target.value;
                     const turno: TurnoType = /^1[89]|^2[0-3]/.test(hor) ? 'Noite' : 'Tarde';
-                    setDraft({ ...draft, horario: hor, turno });
+                    const ch = hor === '14-16' || hor === '16-18' || hor === '18-20' || hor === '20-22' ? 2 : 4;
+                    setDraft({ ...draft, horario: hor, turno, chSemanal: ch });
                   }}
-                  className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-2 text-xs"
-                />
+                  className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-2 text-xs font-mono-code"
+                >
+                  {['14-16', '16-18', '14-18', '18-20', '20-22', '18-22'].map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                  {!['14-16', '16-18', '14-18', '18-20', '20-22', '18-22'].includes(draft.horario) && (
+                    <option value={draft.horario}>{draft.horario}</option>
+                  )}
+                </select>
               </div>
               <div>
                 <label className="block font-semibold text-[var(--ink-1)] mb-1">Alunos Prev.</label>

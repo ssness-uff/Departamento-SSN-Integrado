@@ -2568,27 +2568,45 @@ export default function App() {
             </select>
           </div>
 
-          {/* Main Navigation Links */}
-          <nav aria-label="Navegação principal" className="px-3 space-y-0.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isOn = activeModule === item.id;
+          {/* Main Navigation Links agrupados por tema */}
+          <nav aria-label="Navegação principal" className="px-3 space-y-3">
+            {([
+              { group: 'Visão & Planejamento', ids: ['overview', 'planejamento', 'mapa-form'] },
+              { group: 'Colegiado & Docentes', ids: ['plenarias', 'colegiado', 'dts', 'concursos'] },
+              { group: 'Administrativo & Apoio', ids: ['gedoc', 'sei-scdp', 'patrimonio'] },
+              { group: 'Integrações', ids: ['workspace', 'sistemas-uff'] },
+            ] as const).map(({ group, ids }) => {
+              const items = ids
+                .map((id) => navItems.find((n) => n.id === id))
+                .filter((x): x is (typeof navItems)[number] => Boolean(x));
+              if (items.length === 0) return null;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveModule(item.id);
-                    setMobileNavOpen(false);
-                  }}
-                  aria-current={isOn ? 'page' : undefined}
-                  className={`nav-item w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold cursor-pointer ${
-                    isOn ? 'on' : ''
-                  }`}
-                >
-                  <Icon className="nav-item-icon w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </button>
+                <div key={group} className="space-y-0.5">
+                  <div className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-[0.09em] text-[var(--rail-muted)] opacity-80">
+                    {group}
+                  </div>
+                  {items.map((item) => {
+                    const Icon = item.icon;
+                    const isOn = activeModule === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveModule(item.id);
+                          setMobileNavOpen(false);
+                        }}
+                        aria-current={isOn ? 'page' : undefined}
+                        className={`nav-item w-full flex items-center gap-3 px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                          isOn ? 'on' : ''
+                        }`}
+                      >
+                        <Icon className="nav-item-icon w-4 h-4 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               );
             })}
           </nav>

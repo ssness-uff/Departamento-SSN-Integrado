@@ -1019,19 +1019,40 @@ function isSala3xxGas_(cod) {
   return /^3\d{2}$/.test(normSalaCodGas_(cod));
 }
 
-function calcComFolgaGas_(base, folgaPct, codigo) {
+function sanitizePlainTextGas_(val) {
+  var s = String(val === null || val === undefined ? '' : val);
+  return s.replace(/<[^>]*>/g, '').trim();
+}
+
+function calcComFolgaGas_(base, params, codigo) {
   var b = Math.max(0, Number(base) || 0);
   if (b <= 15 || SSN_ENSALAMENTO_SEM_FOLGA_[String(codigo || '').toUpperCase()]) {
     return b;
   }
-  var pct = Math.min(15, Math.max(10, Number(folgaPct) || 15));
-  return Math.ceil(b * (1 + pct / 100));
+  var p = (params && typeof params === 'object') ? params : { folgaPercentual: params };
+  var mode = String(p.sizingMode || 'folga');
+  var teto = Number(p.limiteOfertaCheia) || 65;
+  if (mode === 'comparecimento') {
+    var compPct = Math.min(100, Math.max(50, Number(p.comparecimentoPercentual) || 85));
+    var extrasPct = Math.min(10, Math.max(5, Number(p.extrasPosComparecimentoPercentual) || 10));
+    return Math.min(teto, Math.ceil(b * (compPct / 100) * (1 + extrasPct / 100)));
+  }
+  var pct = Math.min(15, Math.max(10, Number(p.folgaPercentual) || 15));
+  return Math.min(teto, Math.ceil(b * (1 + pct / 100)));
+}
+
+function isPlaceholderDocBroadGas_(nome) {
+  if (typeof isPlaceholderDocGas_ === 'function' && isPlaceholderDocGas_(nome)) return true;
+  var n = String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  return !n || n === 'a definir' || n === 'a confirmar' || n === 'sem docente' ||
+    n === 'todos os docentes' || n === 'docente a definir' || n === 'equipe' ||
+    n.indexOf('oriunda do concurso') !== -1 || n.indexOf('oriundo do concurso') !== -1 ||
+    n.indexOf('professor substituto') !== -1;
 }
 
 function validateEnsalamentoBatchGas(alocacoesJson, paramsJson) {
   var list = typeof alocacoesJson === 'string' ? safeJsonParseGas_(alocacoesJson, []) : (alocacoesJson || []);
   var params = typeof paramsJson === 'string' ? safeJsonParseGas_(paramsJson, {}) : (paramsJson || {});
-  var folga = Math.min(15, Math.max(10, Number(params.folgaPercentual) || 15));
   var bloqueadas = [];
   var apertos = [];
   var extras = [];
@@ -1046,9 +1067,10 @@ function validateEnsalamentoBatchGas(alocacoesJson, paramsJson) {
   for (var i = 0; i < list.length; i++) {
     var a = list[i];
     if (!a) continue;
-    var cod = String(a.disciplinaCodigo || '').toUpperCase().trim();
-    var dia = String(a.dia || '').trim();
+    var cod = sanitizePlainTextGas_(a.disciplinaCodigo).toUpperCase();
+    var dia = sanitizePlainTextGas_(a.dia);
     var salaCod = normSalaCodGas_(a.salaId || a.sala);
+    var docNomeClean = sanitizePlainTextGas_(a.docenteNome);
     var slots = expandHorarioSlotsGas_(a.horario);
 
     if (SSN_ENSALAMENTO_EXCLUDED_[cod]) {
@@ -1062,10 +1084,10 @@ function validateEnsalamentoBatchGas(alocacoesJson, paramsJson) {
     if (typeof cap === 'number') {
       var isAv = salaCod === 'AV';
       var base = Math.max(Number(a.previsaoBase || a.alunosPrevistos || 0), Number(a.alunosInscritosReais || 0));
-      var comFolga = calcComFolgaGas_(base, folga, cod);
+      var comFolga = calcComFolgaGas_(base, params, cod);
       var max10 = isAv ? 60 : Math.floor(cap * 1.1);
       if (isAv && (base > 60 || comFolga > 60)) {
-        bloqueadas.push({ id: a.id || '', codigo: cod, sala: salaCod, motivo: 'AV possui limite rígido de 60 lugares sem cadeiras extras.' });
+        bloqueadas.push({ id: a.id || '', codigo: cod, sala: salaCod, motivo: 'AV possui limite rígido de 60 lugares sem cadeiras extras (20 c/ mesas ou 60 cadeiras pretas).' });
       } else if (max10 < base) {
         bloqueadas.push({ id: a.id || '', codigo: cod, sala: salaCod, motivo: 'Capacidade +10% (' + max10 + ') menor que base (' + base + ').' });
       } else if (max10 < comFolga) {
@@ -1085,11 +1107,11 @@ function validateEnsalamentoBatchGas(alocacoesJson, paramsJson) {
           occRoom[rKey] = cod;
         }
       }
-      if (!isPlaceholderDocGas_(a.docenteNome) && !a.isEvento) {
-        var dk = normEnsalDocKeyGas_(a.docenteNome);
+      if (!isPlaceholderDocBroadGas_(docNomeClean) && !a.isEvento) {
+        var dk = normEnsalDocKeyGas_(docNomeClean);
         var dKey = dia + '|' + sh + '|' + dk;
         if (occDoc[dKey]) {
-          conflitosDocente.push({ key: dKey, docente: a.docenteNome, a: occDoc[dKey], b: cod });
+          conflitosDocente.push({ key: dKey, docente: docNomeClean, a: occDoc[dKey], b: cod });
         } else {
           occDoc[dKey] = cod;
         }
@@ -1116,7 +1138,7 @@ function validateEnsalamentoBatchGas(alocacoesJson, paramsJson) {
   };
 }
 
-function commitEnsalamentoSugestoesGas(alocacoesJson, paramsJson) {
+function commitEnsalamentoSugestoesGas(alocacoesJson, paramsJson, expectedTotalGrade) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -1151,6 +1173,16 @@ function commitEnsalamentoSugestoesGas(alocacoesJson, paramsJson) {
       return { ok: false, error: 'Falha ao ler banco atual antes de gravar DB03.' };
     }
 
+    var existentes = Array.isArray(currentState.alocacoesGrade) ? currentState.alocacoesGrade : [];
+    // Aviso de edição simultânea quando expectedTotalGrade é informado
+    if (typeof expectedTotalGrade === 'number' && expectedTotalGrade >= 0 && existentes.length !== expectedTotalGrade) {
+      return {
+        ok: false,
+        conflict: true,
+        error: 'Edição simultânea detectada: a grade em DB03 foi modificada (' + existentes.length + ' itens vs. ' + expectedTotalGrade + ' esperados). Recarregue antes de gravar.'
+      };
+    }
+
     // Salva Cloud Undo snapshot antes de sobrescrever DB03
     if (typeof saveCloudUndoSnapshot_ === 'function') {
       saveCloudUndoSnapshot_(
@@ -1161,7 +1193,6 @@ function commitEnsalamentoSugestoesGas(alocacoesJson, paramsJson) {
       );
     }
 
-    var existentes = Array.isArray(currentState.alocacoesGrade) ? currentState.alocacoesGrade : [];
     var existingById = {};
     for (var ei = 0; ei < existentes.length; ei++) {
       if (existentes[ei] && existentes[ei].id) existingById[existentes[ei].id] = true;
@@ -1169,8 +1200,14 @@ function commitEnsalamentoSugestoesGas(alocacoesJson, paramsJson) {
 
     var adicionadas = 0;
     for (var ii = 0; ii < incoming.length; ii++) {
-      var rec = Object.assign({}, incoming[ii], { isSugestao: false });
-      if (!rec.id || existingById[rec.id]) continue;
+      var raw = incoming[ii];
+      if (!raw || !raw.id || existingById[raw.id]) continue;
+      var rec = Object.assign({}, raw, {
+        disciplinaNome: sanitizePlainTextGas_(raw.disciplinaNome),
+        docenteNome: sanitizePlainTextGas_(raw.docenteNome),
+        observacaoEnsalamento: sanitizePlainTextGas_(raw.observacaoEnsalamento),
+        isSugestao: false
+      });
       existentes.push(rec);
       existingById[rec.id] = true;
       adicionadas++;

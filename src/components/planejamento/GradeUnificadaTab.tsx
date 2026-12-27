@@ -4,10 +4,13 @@ import {
   ArrowLeftRight,
   Check,
   CheckCheck,
+  Inbox,
   Info,
+  Move,
   Plus,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   AlocacaoGrade,
@@ -21,10 +24,17 @@ import { avaliarCapacidadeAlocacao } from '../../domain/integration';
 import {
   avaliarCapacidadeEnsalamento2027,
   DEFAULT_ENSALAMENTO_PARAMS,
+  expandHorarioSlots,
+  isDocentePlaceholder,
+  isEspacoAvancado,
   isSalaTerceiroAndar,
   validarLoteEnsalamento,
 } from '../../domain/ensalamento2027';
 import { chaveNormalizada, toCodCurto } from '../../domain/normalization';
+import { canonicalizarNomeCadastro } from '../../domain/unification';
+
+const FIXED_BLOCKS = ['14-16', '16-18', '14-18', '18-20', '20-22', '18-22'] as const;
+type DropTone = 'pref' | 'free' | 'conflict' | 'blocked';
 
 interface GradeUnificadaTabProps {
   state: UnifiedOperationsState;
@@ -45,7 +55,14 @@ interface GradeUnificadaTabProps {
   onDescartarSugestao?: (id: string) => void;
   onDescartarTodasSugestoes?: () => void;
   onAplicarAlivio?: (alocacao: AlocacaoGrade) => void;
-  onMoverAlocacao?: (id: string, isSugestao: boolean, salaDestinoId: string, diaDestino: DiaSemana) => void;
+  onMoverAlocacao?: (
+    id: string,
+    isSugestao: boolean,
+    salaDestinoId: string,
+    diaDestino: DiaSemana,
+    horarioDestino?: string
+  ) => void;
+  onDeleteAlocacao?: (id: string, isSugestao: boolean) => void;
 }
 
 const DIAS_GRADE: Array<{ dia: DiaSemana; label: string }> = [
@@ -78,11 +95,30 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
   onDescartarTodasSugestoes,
   onAplicarAlivio,
   onMoverAlocacao,
+  onDeleteAlocacao,
 }) => {
   const [openAtencaoSalaId, setOpenAtencaoSalaId] = useState<string | null>(null);
   const [previewFilter, setPreviewFilter] = useState<PreviewFilterMode>('todas');
   const [dragItem, setDragItem] = useState<{ id: string; isSugestao: boolean } | null>(null);
   const [hoverCellKey, setHoverCellKey] = useState<string | null>(null);
+  const [hoverVirtual, setHoverVirtual] = useState(false);
+  const [virtualModalOpen, setVirtualModalOpen] = useState(false);
+  const [moveTargetItem, setMoveTargetItem] = useState<AlocacaoGrade | null>(null);
+  const [moveSalaId, setMoveSalaId] = useState<string>('');
+  const [moveDia, setMoveDia] = useState<DiaSemana>('Ter');
+  const [moveHorario, setMoveHorario] = useState<string>('18-22');
+
+  React.useEffect(() => {
+    if (!virtualModalOpen && !moveTargetItem) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setVirtualModalOpen(false);
+        setMoveTargetItem(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [virtualModalOpen, moveTargetItem]);
 
   const params = ensalamentoParams || state.ensalamentoParams || DEFAULT_ENSALAMENTO_PARAMS;
 
@@ -169,9 +205,147 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
   const defaultTurno: TurnoType = turnoView === 'Noturno' ? 'Noite' : 'Tarde';
   const defaultHorario = turnoView === 'Noturno' ? '18-22' : '14-18';
 
-  const isDropValid = (sala: SalaRegistro, dia: DiaSemana) => {
-    if ((sala.somenteTerca || isSalaTerceiroAndar(sala.codigo)) && dia !== 'Ter') return false;
-    return true;
+  const docentePrefMap = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const r of state.respostasFormulario.filter((x) => x.semestre === semestre)) {
+      const docKey = chaveNormalizada(canonicalizarNomeCadastro(r.docenteNome, state.docenteAliasMap));
+      if (!docKey) continue;
+      for (const d of r.disciplinasSelecionadas) {
+        const key = `${docKey}|${toCodCurto(d.codigo)}`;
+        const set = map.get(key) || new Set<string>();
+        if (d.diaPreferido) set.add(d.diaPreferido);
+        map.set(key, set);
+      }
+    }
+    return map;
+  }, [state.respostasFormulario, state.docenteAliasMap, semestre]);
+
+  const evaluateDropTarget = (
+    item: AlocacaoGrade,
+    sala: SalaRegistro,
+    dia: DiaSemana,
+    horarioOverride?: string
+  ): { tone: DropTone; reason: string } => {
+    const hor = horarioOverride || item.horario;
+    if ((sala.somenteTerca || isSalaTerceiroAndar(sala.codigo)) && dia !== 'Ter') {
+      return { tone: 'blocked', reason: `Sala ${sala.codigo} (3º andar) disponível apenas na terça` };
+    }
+    const base = item.previsaoBase ?? item.alunosPrevistos;
+    const isAv = isEspacoAvancado(sala);
+    const maxCap = isAv
+      ? Math.min(60, sala.modulacaoEspacoAvancado ?? 60)
+      : Math.floor(sala.capacidade * (1 + (params.limiteExtrasPercentual ?? 10) / 100));
+    if (!item.isEvento && base > maxCap) {
+      return { tone: 'blocked', reason: `Não cabe: ${base} alunos > máx. ${maxCap} (${sala.codigo})` };
+    }
+
+    const slots = expandHorarioSlots(hor);
+    const docKey = isDocentePlaceholder(item.docenteNome)
+      ? ''
+      : chaveNormalizada(canonicalizarNomeCadastro(item.docenteNome, state.docenteAliasMap));
+
+    const hasRoomConflict = combinedItems.some(
+      (other) =>
+        other.id !== item.id &&
+        other.salaId === sala.id &&
+        other.dia === dia &&
+        expandHorarioSlots(other.horario).some((sh) => slots.includes(sh))
+    );
+    const hasDocConflict =
+      Boolean(docKey) &&
+      !item.isEvento &&
+      combinedItems.some((other) => {
+        if (other.id === item.id || other.dia !== dia || other.isEvento) return false;
+        if (isDocentePlaceholder(other.docenteNome)) return false;
+        const ok = chaveNormalizada(canonicalizarNomeCadastro(other.docenteNome, state.docenteAliasMap));
+        return ok === docKey && expandHorarioSlots(other.horario).some((sh) => slots.includes(sh));
+      });
+    if (hasRoomConflict || hasDocConflict) {
+      return {
+        tone: 'conflict',
+        reason: hasRoomConflict
+          ? `Conflito de sala em ${sala.codigo} (${dia} ${hor}) — permitido com aviso`
+          : `Conflito de horário docente (${dia} ${hor}) — permitido com aviso`,
+      };
+    }
+
+    const prefDays = docKey
+      ? docentePrefMap.get(`${docKey}|${toCodCurto(item.disciplinaCodigo)}`)
+      : undefined;
+    if (prefDays && prefDays.has(dia)) {
+      return { tone: 'pref', reason: `Preferência do docente (${dia})` };
+    }
+    return { tone: 'free', reason: 'Livre fora da preferência informada' };
+  };
+
+  const activeDragObj = useMemo(
+    () => (dragItem ? combinedItems.find((x) => x.id === dragItem.id) || null : null),
+    [dragItem, combinedItems]
+  );
+
+  const findBestFreeRoom = (
+    item: AlocacaoGrade,
+    excludedSlotKeys?: Set<string>
+  ): { sala: SalaRegistro; dia: DiaSemana; horario: string; tone: DropTone } | null => {
+    const base = item.previsaoBase ?? item.alunosPrevistos;
+    const elegiveis = state.salas
+      .filter((s) => !s.foraEnsalamento20271)
+      .sort((a, b) => {
+        const avA = isEspacoAvancado(a) ? 1 : 0;
+        const avB = isEspacoAvancado(b) ? 1 : 0;
+        if (avA !== avB) return avA - avB; // evitar AV até o final
+        return a.capacidade - b.capacidade; // menor sala que comporte
+      });
+
+    const prefDiaOrder: DiaSemana[] = [
+      item.dia,
+      ...DIAS_GRADE.map((d) => d.dia).filter((d) => d !== item.dia),
+    ];
+
+    let bestFallback: { sala: SalaRegistro; dia: DiaSemana; horario: string; tone: DropTone } | null = null;
+    for (const dia of prefDiaOrder) {
+      for (const sala of elegiveis) {
+        const slotKey = `${sala.id}|${dia}|${item.horario}`;
+        if (excludedSlotKeys?.has(slotKey)) continue;
+        const ev = evaluateDropTarget(item, sala, dia, item.horario);
+        if (ev.tone === 'pref') {
+          const cap = isEspacoAvancado(sala) ? Math.min(60, sala.modulacaoEspacoAvancado ?? 60) : sala.capacidade;
+          if (cap >= base || !bestFallback) {
+            return { sala, dia, horario: item.horario, tone: 'pref' };
+          }
+        }
+        if (ev.tone === 'free' && !bestFallback) {
+          bestFallback = { sala, dia, horario: item.horario, tone: 'free' };
+        }
+      }
+    }
+    return bestFallback;
+  };
+
+  const handleAutoDistribuirSalaVirtual = () => {
+    if (!onMoverAlocacao) return;
+    const usedSlots = new Set<string>();
+    for (const it of semSalaItems) {
+      const match = findBestFreeRoom(it, usedSlots);
+      if (match) {
+        usedSlots.add(`${match.sala.id}|${match.dia}|${match.horario}`);
+        onMoverAlocacao(it.id, Boolean(it.isSugestao), match.sala.id, match.dia, match.horario);
+      }
+    }
+  };
+
+  const openClickMoveModal = (item: AlocacaoGrade) => {
+    setMoveTargetItem(item);
+    if (!item.salaId || item.salaId === 'SEM-SALA') {
+      const best = findBestFreeRoom(item);
+      setMoveSalaId(best?.sala.id || 'SEM-SALA');
+      setMoveDia(best?.dia || item.dia);
+      setMoveHorario(best?.horario || item.horario);
+      return;
+    }
+    setMoveSalaId(item.salaId);
+    setMoveDia(item.dia);
+    setMoveHorario(item.horario);
   };
 
   return (
@@ -200,7 +374,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
               <button
                 type="button"
                 onClick={onAceitarTodasSugestoes}
-                className="ssn-btn-press inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                className="ssn-btn-press ssn-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>Aceitar todas</span>
@@ -210,7 +384,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
               <button
                 type="button"
                 onClick={onDescartarTodasSugestoes}
-                className="ssn-btn-press inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white dark:bg-red-950/50 text-red-700 dark:text-red-200 px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                className="ssn-btn-press ssn-btn-danger inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Descartar prévia</span>
@@ -227,13 +401,13 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
             Grade Unificada · {semestre}
           </h3>
           <p className="text-xs text-[var(--ink-2)]">
-            Arraste cartões para mover de sala/dia · 3xx apenas terça · AV teto rígido 60 · +10% cadeiras extras
+            Arraste ou clique em “Mover” (duração fixa) · verde pref. · amarelo livre · vermelho conflito · cinza bloqueado
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Segmented Turno */}
-          <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-0.5">
+          <div className="ssn-segmented" role="radiogroup" aria-label="Filtrar turno da Grade">
             {([
               { id: 'Vespertino', label: 'Tarde' },
               { id: 'Noturno', label: 'Noite' },
@@ -242,11 +416,13 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
               <button
                 key={t.id}
                 type="button"
+                role="radio"
+                aria-checked={turnoView === t.id}
                 onClick={() => onTurnoViewChange(t.id)}
-                className={`ssn-btn-press px-2.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer whitespace-nowrap ${
+                className={`ssn-segmented-btn px-2.5 py-1 text-xs font-semibold cursor-pointer whitespace-nowrap ${
                   turnoView === t.id
-                    ? 'bg-[var(--brand)] text-white'
-                    : 'text-[var(--ink-1)] hover:bg-[var(--paper-2)]'
+                    ? 'is-active'
+                    : 'text-[var(--ink-1)] hover:text-[var(--ink-0)]'
                 }`}
               >
                 {t.label}
@@ -267,23 +443,50 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
             <button
               type="button"
               onClick={onCarregarSugestoes20271}
-              className="ssn-btn-press inline-flex items-center gap-1.5 rounded-lg border border-[var(--gold)] bg-[var(--gold-soft)] text-[#111D13] dark:text-[#FBF0CC] px-3 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--gold-ink)]" />
               <span>Prévia 2027.1 (73)</span>
             </button>
           )}
 
           <button
             type="button"
-            onClick={() => onNewAlocacao({ turno: defaultTurno, horario: defaultHorario })}
-            className="ssn-btn-press inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-2)] text-white px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+            onClick={() => setVirtualModalOpen(true)}
+            className={`ssn-btn-press inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap tabular-nums ${
+              semSalaItems.length > 0
+                ? 'border-[var(--gold)] bg-[var(--gold-soft)] text-[#111D13] dark:text-[#FBF0CC]'
+                : 'border-[var(--hairline-strong)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--paper-2)]'
+            }`}
+            title="Abrir Sala Virtual de Espera (turmas sem sala definida)"
+          >
+            <Inbox className="w-3.5 h-3.5" />
+            <span>Sala Virtual ({semSalaItems.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNewAlocacao({ salaId: 'SEM-SALA', turno: defaultTurno, horario: defaultHorario })}
+            className="ssn-btn-press ssn-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Nova Alocação</span>
           </button>
         </div>
       </div>
+
+      {/* Legenda de cores ativa durante o arraste */}
+      {activeDragObj && (
+        <div className="px-4 sm:px-5 py-2 border-b border-[var(--hairline)] bg-[var(--paper-0)] flex flex-wrap items-center gap-3 text-[11px] font-semibold">
+          <span className="text-[var(--ink-0)]">
+            Movendo: <span className="font-mono-code">{activeDragObj.disciplinaCodigo}</span> ({activeDragObj.horario})
+          </span>
+          <span className="text-[#2E6B4F]">■ Preferência</span>
+          <span className="text-[#9A710B]">■ Livre</span>
+          <span className="text-[#DC2626]">■ Conflito (com aviso)</span>
+          <span className="text-[#64748B]">■ Não cabe / Bloqueado</span>
+        </div>
+      )}
 
       {/* Filtro rápido de prévia/alertas */}
       {sugestoesPreview.length > 0 && (
@@ -313,38 +516,154 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
         </div>
       )}
 
-      {/* Pendências Sem Sala */}
-      {semSalaItems.length > 0 && (
-        <div className="px-4 sm:px-5 py-3 border-b border-red-200 bg-red-50/70 dark:bg-red-950/30 dark:border-red-800 space-y-1.5">
-          <div className="text-xs font-bold text-red-800 dark:text-red-200">
-            Turmas “Sem sala” ({semSalaItems.length}) — revise manualmente
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {semSalaItems.map((it) => (
-              <div
-                key={it.id}
-                className="rounded-lg border border-red-300 dark:border-red-700 bg-[var(--paper-1)] px-3 py-2 text-xs flex items-start justify-between gap-2"
+      {/* Sala Virtual de Espera (Drop target + Mini Painel) */}
+      {(semSalaItems.length > 0 || Boolean(activeDragObj)) && (
+        <div
+          onDragOver={(e) => {
+            if (!dragItem || !onMoverAlocacao) return;
+            e.preventDefault();
+            setHoverVirtual(true);
+          }}
+          onDragLeave={() => setHoverVirtual(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setHoverVirtual(false);
+            if (!dragItem || !onMoverAlocacao) return;
+            onMoverAlocacao(
+              dragItem.id,
+              dragItem.isSugestao,
+              'SEM-SALA',
+              activeDragObj?.dia || 'Seg',
+              activeDragObj?.horario
+            );
+            setDragItem(null);
+          }}
+          className={`px-4 sm:px-5 py-3 border-b transition-colors space-y-2 ${
+            hoverVirtual
+              ? 'border-[var(--gold)] bg-[var(--gold-soft)]/90'
+              : semSalaItems.length > 0
+              ? 'border-[var(--gold)]/60 bg-[var(--gold-soft)]/45 dark:bg-[var(--gold)]/10'
+              : 'border-dashed border-[var(--hairline-strong)] bg-[var(--paper-0)]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold text-[#111D13] dark:text-[#FBF0CC] flex items-center gap-1.5">
+              <Inbox className="w-4 h-4 text-[var(--gold-ink)]" />
+              <span>
+                Sala Virtual · Em espera ({semSalaItems.length})
+              </span>
+              <span className="font-normal text-[var(--ink-2)] hidden sm:inline">
+                — {activeDragObj ? 'solte aqui para retirar da sala e eliminar choque' : 'arraste para a grade ou resolva pelo popup'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {semSalaItems.length > 0 && onMoverAlocacao && (
+                <button
+                  type="button"
+                  onClick={handleAutoDistribuirSalaVirtual}
+                  className="ssn-btn-press ssn-btn-primary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Distribuir livres</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setVirtualModalOpen(true)}
+                className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
               >
-                <div>
-                  <div className="font-semibold text-[var(--ink-0)]">
-                    {it.disciplinaCodigo} · {it.dia} {it.horario} · {it.docenteNome}
-                  </div>
-                  <div className="text-[11px] text-red-700 dark:text-red-300">
-                    {it.motivoSemSala || 'Nenhuma sala comporta esta turma no horário'}
-                  </div>
-                </div>
-                {onDescartarSugestao && it.isSugestao && (
-                  <button
-                    type="button"
-                    onClick={() => onDescartarSugestao(it.id)}
-                    className="text-[11px] underline text-[var(--ink-2)] cursor-pointer shrink-0"
-                  >
-                    Remover
-                  </button>
-                )}
-              </div>
-            ))}
+                <span>Resolver em Popup</span>
+              </button>
+            </div>
           </div>
+
+          {semSalaItems.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {semSalaItems.slice(0, 8).map((it) => {
+                const best = findBestFreeRoom(it);
+                return (
+                  <div
+                    key={it.id}
+                    draggable={Boolean(onMoverAlocacao)}
+                    onDragStart={() =>
+                      setDragItem({ id: it.id, isSugestao: Boolean(it.isSugestao) })
+                    }
+                    onDragEnd={() => {
+                      setDragItem(null);
+                      setHoverCellKey(null);
+                    }}
+                    className="min-w-[230px] max-w-[260px] shrink-0 rounded-lg border border-dashed border-[var(--gold)] bg-[var(--paper-1)] px-2.5 py-2 text-xs space-y-1 cursor-grab active:cursor-grabbing"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-mono-code font-bold text-[11px] text-[var(--ink-0)] truncate">
+                        {it.disciplinaCodigo}{it.turma ? ` ${it.turma}` : ''}
+                      </span>
+                      <span className="text-[10.5px] font-semibold text-[var(--ink-2)] shrink-0">
+                        {it.dia} {it.horario}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[var(--ink-1)] truncate">
+                      {it.docenteNome || 'A definir'} · {it.previsaoBase ?? it.alunosPrevistos} al.
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-1 border-t border-[var(--hairline)]">
+                      {best && onMoverAlocacao && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onMoverAlocacao(
+                              it.id,
+                              Boolean(it.isSugestao),
+                              best.sala.id,
+                              best.dia,
+                              best.horario
+                            )
+                          }
+                          className="ssn-btn-press ssn-btn-primary rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer"
+                          title={`Alocar na sala livre ${best.sala.codigo} (${best.dia} ${best.horario})`}
+                        >
+                          → {best.sala.codigo}
+                        </button>
+                      )}
+                      {onMoverAlocacao && (
+                        <button
+                          type="button"
+                          onClick={() => openClickMoveModal(it)}
+                          className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[var(--ink-2)] hover:text-[var(--brand)] cursor-pointer"
+                        >
+                          <Move className="w-2.5 h-2.5" />
+                          <span>Alocar</span>
+                        </button>
+                      )}
+                      {(onDeleteAlocacao || (onDescartarSugestao && it.isSugestao)) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (onDeleteAlocacao) onDeleteAlocacao(it.id, Boolean(it.isSugestao));
+                            else if (onDescartarSugestao && it.isSugestao) onDescartarSugestao(it.id);
+                          }}
+                          aria-label={`Excluir ${it.disciplinaCodigo} da Sala Virtual`}
+                          title="Excluir turma (Ctrl+Z desfaz)"
+                          className="ml-auto rounded p-0.5 text-[var(--ink-2)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {semSalaItems.length > 8 && (
+                <button
+                  type="button"
+                  onClick={() => setVirtualModalOpen(true)}
+                  className="min-w-[110px] shrink-0 rounded-lg border border-dashed border-[var(--gold)] bg-[var(--paper-1)]/80 hover:bg-[var(--paper-1)] px-3 py-2 text-xs font-semibold text-[var(--ink-1)] cursor-pointer"
+                >
+                  +{semSalaItems.length - 8} em espera
+                  <div className="text-[10px] font-normal text-[var(--ink-2)]">Ver todas</div>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -421,13 +740,27 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                     const items = salaAlocs
                       .filter((a) => a.dia === dia)
                       .sort((a, b) => a.horario.localeCompare(b.horario));
-                    const dropOk = isDropValid(sala, dia);
+                    const dropEval = activeDragObj ? evaluateDropTarget(activeDragObj, sala, dia) : null;
+                    const dropOk = dropEval ? dropEval.tone !== 'blocked' : true;
                     const isHover = hoverCellKey === cellKey;
                     const bloqueada3xx = isTerceiro && dia !== 'Ter';
+                    const dropClass =
+                      dropEval && isHover
+                        ? dropEval.tone === 'pref'
+                          ? 'ssn-drop-pref'
+                          : dropEval.tone === 'free'
+                          ? 'ssn-drop-free'
+                          : dropEval.tone === 'conflict'
+                          ? 'ssn-drop-conflict'
+                          : 'ssn-drop-blocked'
+                        : dropEval && dropEval.tone === 'pref'
+                        ? 'ssn-drop-pref opacity-90'
+                        : '';
 
                     return (
                       <td
                         key={cellKey}
+                        title={dropEval && isHover ? dropEval.reason : undefined}
                         onDragOver={(e) => {
                           if (!dragItem) return;
                           e.preventDefault();
@@ -449,13 +782,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                         }}
                         className={`p-1.5 border-r border-[var(--hairline)] last:border-r-0 transition-colors ${
                           bloqueada3xx ? 'bg-[var(--paper-2)]/40' : ''
-                        } ${
-                          dragItem && isHover
-                            ? dropOk
-                              ? 'ssn-drop-target-valid'
-                              : 'ssn-drop-target-invalid'
-                            : ''
-                        }`}
+                        } ${dropClass}`}
                       >
                         <div className="space-y-1.5">
                           {items.map((item) => {
@@ -590,41 +917,58 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                                   )}
                                 </div>
 
-                                {/* Ações diretas nos cartões de sugestão tracejada */}
-                                {isSug && (
-                                  <div className="mt-1.5 pt-1.5 border-t border-[var(--hairline)] flex flex-wrap items-center gap-1.5">
-                                    {onAceitarSugestao && (
-                                      <button
-                                        type="button"
-                                        onClick={() => onAceitarSugestao(item.id)}
-                                        className="ssn-btn-press inline-flex items-center gap-0.5 rounded bg-[var(--brand)] text-white px-2 py-0.5 text-[10px] font-semibold cursor-pointer"
-                                      >
-                                        <Check className="w-2.5 h-2.5" />
-                                        Aceitar
-                                      </button>
-                                    )}
-                                    {item.alivioSugerido && onAplicarAlivio && (
-                                      <button
-                                        type="button"
-                                        onClick={() => onAplicarAlivio(item)}
-                                        title={item.alivioSugerido.descricao}
-                                        className="ssn-btn-press inline-flex items-center gap-0.5 rounded border border-[var(--gold)] bg-[var(--gold-soft)] text-[#111D13] px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer"
-                                      >
-                                        <ArrowLeftRight className="w-2.5 h-2.5" />
-                                        Alívio → {item.alivioSugerido.salaDestinoCodigo}
-                                      </button>
-                                    )}
-                                    {onDescartarSugestao && (
-                                      <button
-                                        type="button"
-                                        onClick={() => onDescartarSugestao(item.id)}
-                                        className="text-[10px] text-[var(--ink-2)] hover:text-red-600 underline cursor-pointer ml-auto"
-                                      >
-                                        Descartar
-                                      </button>
-                                    )}
-                                  </div>
-                                )}
+                                {/* Ações diretas: Mover por clique + aceitar/alívio/descartar em sugestões */}
+                                <div className="mt-1.5 pt-1.5 border-t border-[var(--hairline)] flex flex-wrap items-center gap-1.5">
+                                  {isSug && onAceitarSugestao && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onAceitarSugestao(item.id)}
+                                      className="ssn-btn-press ssn-btn-primary inline-flex items-center gap-0.5 rounded px-2 py-0.5 text-[10px] font-semibold cursor-pointer"
+                                    >
+                                      <Check className="w-2.5 h-2.5" />
+                                      Aceitar
+                                    </button>
+                                  )}
+                                  {isSug && item.alivioSugerido && onAplicarAlivio && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onAplicarAlivio(item)}
+                                      title={item.alivioSugerido.descricao}
+                                      className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer"
+                                    >
+                                      <ArrowLeftRight className="w-2.5 h-2.5" />
+                                      Alívio → {item.alivioSugerido.salaDestinoCodigo}
+                                    </button>
+                                  )}
+                                  {onMoverAlocacao && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openClickMoveModal(item)}
+                                      className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[var(--ink-2)] hover:text-[var(--brand)] cursor-pointer"
+                                      title="Mover esta turma por clique (sem arrastar)"
+                                    >
+                                      <Move className="w-2.5 h-2.5" />
+                                      Mover
+                                    </button>
+                                  )}
+                                  {(onDeleteAlocacao || (isSug && onDescartarSugestao)) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (onDeleteAlocacao) {
+                                          onDeleteAlocacao(item.id, isSug);
+                                        } else if (isSug && onDescartarSugestao) {
+                                          onDescartarSugestao(item.id);
+                                        }
+                                      }}
+                                      aria-label={`Excluir ${item.disciplinaCodigo}${item.turma ? ` ${item.turma}` : ''}`}
+                                      title={isSug ? 'Descartar sugestão' : 'Excluir da grade (Desfazer Ctrl+Z)'}
+                                      className="ml-auto inline-flex items-center justify-center rounded p-1 text-[var(--ink-2)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             );
                           })}
@@ -680,6 +1024,308 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
           </tfoot>
         </table>
       </div>
+
+      {/* Modal acessível para mover turma por clique (alternativa ao arrastar) */}
+      {moveTargetItem && onMoverAlocacao && (() => {
+        const isDestVirtual = !moveSalaId || moveSalaId === 'SEM-SALA';
+        const destSala = isDestVirtual
+          ? null
+          : state.salas.find((s) => s.id === moveSalaId) || null;
+        const previewEval = isDestVirtual
+          ? {
+              tone: 'free' as DropTone,
+              reason: 'Enviar para a Sala Virtual (remove conflito de sala até definir alocação)',
+            }
+          : destSala
+          ? evaluateDropTarget(moveTargetItem, destSala, moveDia, moveHorario)
+          : { tone: 'blocked' as DropTone, reason: 'Selecione uma sala válida' };
+        const toneBadge =
+          previewEval.tone === 'pref'
+            ? 'bg-emerald-100 text-emerald-900 border-emerald-400'
+            : previewEval.tone === 'free'
+            ? 'bg-amber-100 text-amber-900 border-amber-400'
+            : previewEval.tone === 'conflict'
+            ? 'bg-red-100 text-red-900 border-red-400'
+            : 'bg-slate-200 text-slate-800 border-slate-400';
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mover turma na Grade Unificada"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            onClick={() => setMoveTargetItem(null)}
+          >
+            <div
+              className="ssn-menu-pop w-full max-w-md rounded-2xl border border-[var(--line-2)] bg-[var(--layer-raised)] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 bg-[var(--brand-2)] text-white flex items-center justify-between">
+                <span className="font-serif-editorial text-sm font-bold">
+                  Mover {moveTargetItem.disciplinaCodigo} · {moveTargetItem.docenteNome}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMoveTargetItem(null)}
+                  aria-label="Fechar"
+                  className="p-1 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-[var(--ink-1)] mb-1">Sala de destino</label>
+                  <select
+                    value={moveSalaId}
+                    onChange={(e) => setMoveSalaId(e.target.value)}
+                    className="w-full rounded-lg border border-[var(--line-2)] bg-[var(--paper-0)] px-3 py-2 text-xs"
+                  >
+                    <option value="SEM-SALA">
+                      Sala Virtual (Em espera — sem sala definida)
+                    </option>
+                    {state.salas
+                      .filter((s) => !s.foraEnsalamento20271)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.codigo} — {s.nome} ({isEspacoAvancado(s) ? Math.min(60, s.modulacaoEspacoAvancado ?? 60) : s.capacidade} lug.{s.somenteTerca || isSalaTerceiroAndar(s.codigo) ? ' · só terça' : ''})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[var(--ink-1)] mb-1">Dia</label>
+                  <div className="ssn-segmented w-full justify-between">
+                    {DIAS_GRADE.map(({ dia }) => (
+                      <button
+                        key={dia}
+                        type="button"
+                        onClick={() => setMoveDia(dia)}
+                        className={`ssn-segmented-btn flex-1 py-1.5 text-xs font-semibold cursor-pointer ${
+                          moveDia === dia ? 'is-active' : 'text-[var(--ink-2)]'
+                        }`}
+                      >
+                        {dia}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[var(--ink-1)] mb-1">Bloco fixo</label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {FIXED_BLOCKS.map((blk) => (
+                      <button
+                        key={blk}
+                        type="button"
+                        onClick={() => setMoveHorario(blk)}
+                        className={`ssn-btn-press rounded-lg border py-1.5 font-mono-code text-xs font-semibold cursor-pointer ${
+                          moveHorario === blk
+                            ? 'border-[var(--brand)] bg-[var(--brand)] text-white'
+                            : 'border-[var(--line-1)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--paper-2)]'
+                        }`}
+                      >
+                        {blk}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className={`rounded-lg border px-3 py-2 font-semibold ${toneBadge}`}>
+                  {previewEval.reason}
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-[var(--hairline)]">
+                  <button
+                    type="button"
+                    onClick={() => setMoveTargetItem(null)}
+                    className="ssn-btn-secondary ssn-btn-press rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={previewEval.tone === 'blocked'}
+                    onClick={() => {
+                      onMoverAlocacao(
+                        moveTargetItem.id,
+                        Boolean(moveTargetItem.isSugestao),
+                        moveSalaId,
+                        moveDia,
+                        moveHorario
+                      );
+                      setMoveTargetItem(null);
+                    }}
+                    className="ssn-btn-primary ssn-btn-press rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-45"
+                  >
+                    {previewEval.tone === 'conflict' ? 'Mover mesmo assim' : 'Confirmar movimento'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+      {/* Popup da Sala Virtual de Espera (alocação em lote sem cair na Sala 201) */}
+      {virtualModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sala Virtual de Espera"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setVirtualModalOpen(false)}
+        >
+          <div
+            className="ssn-menu-pop w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl border border-[var(--line-2)] bg-[var(--layer-raised)] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 bg-[var(--brand-2)] text-white flex items-center justify-between gap-2">
+              <div>
+                <h3 className="font-serif-editorial text-base font-bold flex items-center gap-2">
+                  <Inbox className="w-4 h-4 text-[var(--gold)]" />
+                  <span>Sala Virtual de Espera ({semSalaItems.length}) · {semestre}</span>
+                </h3>
+                <p className="text-[11px] text-[#C2DBC9]">
+                  Turmas sem sala ficam aqui — nunca mais caem automaticamente na Sala 201.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVirtualModalOpen(false)}
+                aria-label="Fechar Sala Virtual"
+                className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-2.5 border-b border-[var(--hairline)] bg-[var(--paper-0)] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="text-[var(--ink-2)]">
+                Aloque uma a uma com verificação de choque ou clique em <strong>Distribuir livres</strong>.
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVirtualModalOpen(false);
+                    onNewAlocacao({ salaId: 'SEM-SALA', turno: defaultTurno, horario: defaultHorario });
+                  }}
+                  className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Nova na Sala Virtual</span>
+                </button>
+                {semSalaItems.length > 0 && onMoverAlocacao && (
+                  <button
+                    type="button"
+                    onClick={handleAutoDistribuirSalaVirtual}
+                    className="ssn-btn-press ssn-btn-primary inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Distribuir livres</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-2.5 text-xs">
+              {semSalaItems.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[var(--hairline-strong)] bg-[var(--paper-0)] p-8 text-center space-y-2">
+                  <div className="font-semibold text-[var(--ink-0)]">
+                    Nenhuma turma aguardando sala em {semestre}
+                  </div>
+                  <p className="text-[var(--ink-2)]">
+                    Sempre que uma demanda do formulário ou planilha vier sem sala, ou quando você retirar uma turma com choque de uma sala física, ela aparecerá aqui para alocação segura.
+                  </p>
+                </div>
+              ) : (
+                semSalaItems.map((it) => {
+                  const best = findBestFreeRoom(it);
+                  return (
+                    <div
+                      key={it.id}
+                      className="rounded-xl border border-[var(--hairline-strong)] bg-[var(--paper-0)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[var(--ink-0)] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="font-mono-code">
+                            {it.disciplinaCodigo}{it.turma ? ` ${it.turma}` : ''}
+                          </span>
+                          <span className="text-[11px] font-semibold text-[var(--ink-2)]">
+                            {it.dia} · {it.horario} ({it.previsaoBase ?? it.alunosPrevistos} al.)
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[var(--ink-1)] truncate">
+                          {it.disciplinaNome}
+                        </div>
+                        <div className="text-[11px] text-[var(--ink-2)]">
+                          {it.docenteNome || 'A definir'}
+                          {best ? (
+                            <span className="ml-2 text-emerald-700 dark:text-emerald-300 font-semibold">
+                              · Sugestão livre: Sala {best.sala.codigo} ({best.dia} {best.horario})
+                            </span>
+                          ) : (
+                            <span className="ml-2 text-amber-700 dark:text-amber-300 font-semibold">
+                              · Sem sala livre no horário — escolha manualmente
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {best && onMoverAlocacao && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onMoverAlocacao(
+                                it.id,
+                                Boolean(it.isSugestao),
+                                best.sala.id,
+                                best.dia,
+                                best.horario
+                              )
+                            }
+                            className="ssn-btn-press ssn-btn-primary rounded-lg px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Aplicar Sala {best.sala.codigo}
+                          </button>
+                        )}
+                        {onMoverAlocacao && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVirtualModalOpen(false);
+                              openClickMoveModal(it);
+                            }}
+                            className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+                          >
+                            <Move className="w-3 h-3" />
+                            <span>Escolher...</span>
+                          </button>
+                        )}
+                        {(onDeleteAlocacao || (onDescartarSugestao && it.isSugestao)) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (onDeleteAlocacao) onDeleteAlocacao(it.id, Boolean(it.isSugestao));
+                              else if (onDescartarSugestao && it.isSugestao) onDescartarSugestao(it.id);
+                            }}
+                            aria-label={`Excluir ${it.disciplinaCodigo}`}
+                            title="Excluir turma (Ctrl+Z desfaz)"
+                            className="ssn-btn-press rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/40 dark:border-red-800 dark:text-red-300 p-1.5 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

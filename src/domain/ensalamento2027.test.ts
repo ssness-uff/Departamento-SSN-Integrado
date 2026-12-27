@@ -5,12 +5,15 @@ import {
   avaliarCapacidadeEnsalamento2027,
   buildSugestoes20271,
   calcComFolga,
+  computeDocenteHistoricoHighlights,
   computeRoomHeatmap,
+  DEFAULT_ENSALAMENTO_PARAMS,
   distribuirTurmasAutomaticamente,
   isCodigoExcluidoEnsalamento,
   parseHistoricoTurmasCsv,
   validarLoteEnsalamento,
 } from './ensalamento2027';
+import { applyFormularioSubmission, computeGradeConflicts } from './integration';
 
 test('buildSugestoes20271 gera exatamente 73 sugestões sem conflitos nem códigos excluídos', () => {
   const sugestoes = buildSugestoes20271(INITIAL_STATE);
@@ -203,3 +206,181 @@ test('distribuirTurmasAutomaticamente preserva alocações manuais fixas e evita
   assert.notEqual(sugestoes[0].salaId, 'SALA-AV');
   assert.equal(sugestoes[0].isSugestao, true);
 });
+
+test('calcComFolga suporta seletor folga (15%) vs comparecimento (85% + 10% extras) e <=15 sem margem', () => {
+  const folga = calcComFolga(40, 'SSN00298', {
+    ...DEFAULT_ENSALAMENTO_PARAMS,
+    sizingMode: 'folga',
+    folgaPercentual: 15,
+  });
+  assert.equal(folga.comFolga, 46);
+  assert.equal(folga.semFolga, false);
+  assert.equal(folga.formulaLabel, 'folga +15%');
+
+  const comp = calcComFolga(40, 'SSN00298', {
+    ...DEFAULT_ENSALAMENTO_PARAMS,
+    sizingMode: 'comparecimento',
+    comparecimentoPercentual: 85,
+    extrasPosComparecimentoPercentual: 10,
+  });
+  assert.equal(comp.comFolga, 38); // Math.ceil(40 * 0.85 * 1.10) = Math.ceil(37.4)
+  assert.equal(comp.semFolga, false);
+  assert.equal(comp.formulaLabel, '85% comp. + 10% extras');
+
+  const pequena = calcComFolga(12, 'SSN00317', {
+    ...DEFAULT_ENSALAMENTO_PARAMS,
+    sizingMode: 'comparecimento',
+    comparecimentoPercentual: 85,
+    extrasPosComparecimentoPercentual: 10,
+  });
+  assert.equal(pequena.comFolga, 12);
+  assert.equal(pequena.semFolga, true);
+});
+
+test('computeGradeConflicts ignora placeholders/eventos/SEM-SALA, canonicaliza aliases e reduz INITIAL_STATE 2027.1 para 2 pares reais', () => {
+  const sintetico = [
+    {
+      id: 'P1',
+      semestre: '2027.1',
+      docenteId: '',
+      docenteNome: 'A definir',
+      disciplinaCodigo: 'SSN00291',
+      disciplinaNome: 'Fund I',
+      turma: '',
+      dia: 'Seg' as const,
+      horario: '18-22',
+      turno: 'Noite' as const,
+      chSemanal: 4 as const,
+      salaId: 'SEM-SALA',
+      alunosPrevistos: 40,
+      isOptativa: false,
+    },
+    {
+      id: 'P2',
+      semestre: '2027.1',
+      docenteId: '',
+      docenteNome: 'Profa. oriunda do concurso',
+      disciplinaCodigo: 'SSN00292',
+      disciplinaNome: 'Fund II',
+      turma: '',
+      dia: 'Seg' as const,
+      horario: '18-22',
+      turno: 'Noite' as const,
+      chSemanal: 4 as const,
+      salaId: 'SEM-SALA',
+      alunosPrevistos: 40,
+      isOptativa: false,
+    },
+    {
+      id: 'P3',
+      semestre: '2027.1',
+      docenteId: '',
+      docenteNome: 'Todos os docentes',
+      disciplinaCodigo: 'EVENTO',
+      disciplinaNome: 'Plenária',
+      turma: '',
+      dia: 'Seg' as const,
+      horario: '18-22',
+      turno: 'Noite' as const,
+      chSemanal: 4 as const,
+      salaId: 'SEM-SALA',
+      alunosPrevistos: 50,
+      isOptativa: false,
+      isEvento: true,
+    },
+    {
+      id: 'A1',
+      semestre: '2027.1',
+      docenteId: '',
+      docenteNome: 'Carol Vazquez',
+      disciplinaCodigo: 'SSN00298',
+      disciplinaNome: 'Política Social',
+      turma: '',
+      dia: 'Qua' as const,
+      horario: '14-18',
+      turno: 'Tarde' as const,
+      chSemanal: 4 as const,
+      salaId: 'SALA-201',
+      alunosPrevistos: 40,
+      isOptativa: false,
+    },
+    {
+      id: 'A2',
+      semestre: '2027.1',
+      docenteId: '',
+      docenteNome: 'Ana Carolina Brandão Vazquez',
+      disciplinaCodigo: 'SSN00306',
+      disciplinaNome: 'Pensamento Social',
+      turma: '',
+      dia: 'Qua' as const,
+      horario: '14-18',
+      turno: 'Tarde' as const,
+      chSemanal: 4 as const,
+      salaId: 'SALA-203',
+      alunosPrevistos: 40,
+      isOptativa: false,
+    },
+  ];
+  const resSint = computeGradeConflicts(sintetico, INITIAL_STATE.docenteAliasMap);
+  assert.equal(resSint.uniquePairsCount, 1);
+  assert.deepEqual(resSint.byTipoCounts, { sala: 0, docente: 1, periodo: 0 });
+
+  const grade271 = INITIAL_STATE.alocacoesGrade.filter((a) => a.semestre === '2027.1');
+  const resInitial = computeGradeConflicts(grade271, INITIAL_STATE.docenteAliasMap);
+  assert.equal(resInitial.uniquePairsCount, 2);
+  assert.deepEqual(resInitial.byTipoCounts, { sala: 1, docente: 1, periodo: 0 });
+
+  const sugestoes = buildSugestoes20271(INITIAL_STATE);
+  const resSug = computeGradeConflicts(sugestoes, INITIAL_STATE.docenteAliasMap);
+  assert.equal(resSug.uniquePairsCount, 0);
+  assert.deepEqual(resSug.byTipoCounts, { sala: 0, docente: 0, periodo: 0 });
+});
+
+test('applyFormularioSubmission cria demanda com SEM-SALA, sem código de turma fictício e nota de volume .2 vs .1', () => {
+  const next1 = applyFormularioSubmission(INITIAL_STATE, {
+    semestre: '2027.1',
+    docenteId: 'DOC-001',
+    docenteNome: 'Adriana Ramos',
+    isSubstituto: false,
+    disciplinasSelecionadas: [
+      { codigo: 'SSN00291', nome: 'Fundamentos I', turno: 'Tarde', diaPreferido: 'Seg', horarioPreferido: '14:00–18:00' },
+    ],
+    interesseOptativa: false,
+    observacoes: 'Teste 2027.1',
+    origem: 'formulario-publico',
+  });
+  const added1 = next1.alocacoesGrade.find((a) => !INITIAL_STATE.alocacoesGrade.some((o) => o.id === a.id));
+  assert.ok(added1);
+  assert.equal(added1!.salaId, 'SEM-SALA');
+  assert.equal(added1!.turma, '');
+  assert.equal(added1!.alunosPrevistos, 48);
+
+  const next2 = applyFormularioSubmission(INITIAL_STATE, {
+    semestre: '2027.2',
+    docenteId: 'DOC-001',
+    docenteNome: 'Adriana Ramos',
+    isSubstituto: false,
+    disciplinasSelecionadas: [
+      { codigo: 'SSN00291', nome: 'Fundamentos I', turno: 'Noite', diaPreferido: 'Ter', horarioPreferido: '18:00–22:00' },
+    ],
+    interesseOptativa: false,
+    observacoes: 'Teste 2027.2',
+    origem: 'formulario-publico',
+  });
+  const added2 = next2.alocacoesGrade.find((a) => !INITIAL_STATE.alocacoesGrade.some((o) => o.id === a.id));
+  assert.ok(added2);
+  assert.equal(added2!.salaId, 'SEM-SALA');
+  assert.equal(added2!.turma, '');
+  assert.equal(added2!.alunosPrevistos, 58);
+});
+
+test('computeDocenteHistoricoHighlights retorna apenas avisos informativos sem mutar o estado', () => {
+  const beforeLen = INITIAL_STATE.alocacoesGrade.length;
+  const beforeSnapshot = JSON.stringify(INITIAL_STATE.alocacoesGrade.slice(0, 5));
+  const highlights = computeDocenteHistoricoHighlights(INITIAL_STATE, '2027.1');
+  assert.ok(highlights.length > 0);
+  assert.ok(highlights.every((h) => h.tipo === 'repeticao' || h.tipo === 'novo_pedido'));
+  assert.equal(INITIAL_STATE.alocacoesGrade.length, beforeLen);
+  assert.equal(JSON.stringify(INITIAL_STATE.alocacoesGrade.slice(0, 5)), beforeSnapshot);
+});
+

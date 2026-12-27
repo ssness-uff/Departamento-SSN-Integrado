@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -10,6 +10,7 @@ import {
   GitMerge,
   Grid,
   ListOrdered,
+  MoreHorizontal,
   Printer,
   RefreshCw,
   Sparkles,
@@ -38,6 +39,7 @@ import {
   avaliarCapacidadeEnsalamento2027,
   buildSugestoes20271,
   calcComFolga,
+  computeDocenteHistoricoHighlights,
   DEFAULT_ENSALAMENTO_PARAMS,
   DemandaDistribuicao,
   distribuirTurmasAutomaticamente,
@@ -50,6 +52,7 @@ import {
   aggregateSemestreLacunas,
   computeGradeConflicts,
   computeSugestoesAlocacaoGrade,
+  gerarCodigoTurmaOptativa,
   isAfastamentoAtivoInSemestre,
   moveFilaOptativa,
   replicateSemestreGrade,
@@ -142,6 +145,10 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
   const [sugestoesExpanded, setSugestoesExpanded] = useState(false);
   const [dismissedSugestaoIds, setDismissedSugestaoIds] = useState<string[]>([]);
   const [turmaRuleOpen, setTurmaRuleOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [historicoOpen, setHistoricoOpen] = useState(false);
+  const [previewBaseCount, setPreviewBaseCount] = useState<number | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [turnoView, setTurnoView] = useState<'Vespertino' | 'Noturno' | 'Todos'>(() =>
     turnoFilter === 'Noite' ? 'Noturno' : turnoFilter === 'Tarde' ? 'Vespertino' : 'Vespertino'
@@ -157,6 +164,24 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
     if (turnoFilter === 'Noite') setTurnoView('Noturno');
     else if (turnoFilter === 'Tarde') setTurnoView('Vespertino');
   }, [turnoFilter]);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [moreMenuOpen]);
 
   // Sort state for Lista Editável (also respected in Print Preview)
   const [listaSortCol, setListaSortCol] = useState<
@@ -208,6 +233,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
   const handleCarregarSugestoes20271 = () => {
     const built = buildSugestoes20271(state, ensalamentoParams);
     setSugestoesPreview(built);
+    setPreviewBaseCount(state.alocacoesGrade.filter((a) => a.semestre === sem).length);
     setPreviewNotice(
       `Prévia carregada com ${built.length} sugestões tracejadas de 2027.1 (nenhuma alocação manual foi sobrescrita).`
     );
@@ -268,6 +294,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
       ensalamentoParams
     );
     setSugestoesPreview(geradas);
+    setPreviewBaseCount(state.alocacoesGrade.filter((a) => a.semestre === sem).length);
     const semSalaCount = geradas.filter((g) => g.sugestaoStatus === 'sem_sala').length;
     setPreviewNotice(
       `Distribuição automática gerada: ${geradas.length} turma(s) em prévia (${semSalaCount} sem sala). Revise antes de aceitar.`
@@ -294,6 +321,12 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
   };
 
   const handleAceitarTodasSugestoes = () => {
+    const currentSemCount = state.alocacoesGrade.filter((a) => a.semestre === sem).length;
+    if (previewBaseCount !== null && currentSemCount !== previewBaseCount) {
+      setPreviewNotice(
+        'Aviso de edição simultânea: a grade foi alterada enquanto a prévia estava aberta. Revise os conflitos antes de salvar no Sheets.'
+      );
+    }
     const aceitaveis = sugestoesPreview.filter(
       (s) => s.sugestaoStatus !== 'sem_sala' && s.sugestaoStatus !== 'bloqueado' && s.salaId !== 'SEM-SALA'
     );
@@ -311,7 +344,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
     }, `${aceitaveis.length} sugestão(ões) confirmada(s) na Grade (use Ctrl+Z para desfazer).`);
     const acceptedIds = new Set(aceitaveis.map((a) => a.id));
     setSugestoesPreview((prev) => prev.filter((s) => !acceptedIds.has(s.id)));
-    setPreviewNotice(null);
+    setPreviewBaseCount(null);
   };
 
   const handleDescartarSugestao = (id: string) => {
@@ -362,13 +395,18 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
     id: string,
     isSugestao: boolean,
     salaDestinoId: string,
-    diaDestino: DiaSemana
+    diaDestino: DiaSemana,
+    horarioDestino?: string
   ) => {
-    const salaDestino = state.salas.find(
-      (s) => s.id === salaDestinoId || s.codigo === salaDestinoId
-    );
-    if (!salaDestino) return;
+    const isVirtual = !salaDestinoId || salaDestinoId === 'SEM-SALA';
+    const salaDestino = isVirtual
+      ? null
+      : state.salas.find(
+          (s) => s.id === salaDestinoId || s.codigo === salaDestinoId
+        );
+    if (!isVirtual && !salaDestino) return;
     if (
+      salaDestino &&
       (salaDestino.somenteTerca || isSalaTerceiroAndar(salaDestino.codigo)) &&
       diaDestino !== 'Ter'
     ) {
@@ -377,24 +415,63 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
       );
       return;
     }
+    const targetSalaId = isVirtual ? 'SEM-SALA' : salaDestino!.id;
+    const nextTurno: TurnoType | undefined = horarioDestino
+      ? /^1[89]|^2[0-3]/.test(horarioDestino)
+        ? 'Noite'
+        : 'Tarde'
+      : undefined;
     if (isSugestao) {
       setSugestoesPreview((prev) =>
         prev.map((card) =>
           card.id === id
-            ? recomputeCardStatus({ ...card, dia: diaDestino }, salaDestino.id)
+            ? recomputeCardStatus(
+                {
+                  ...card,
+                  dia: diaDestino,
+                  ...(horarioDestino ? { horario: horarioDestino, turno: nextTurno || card.turno } : {}),
+                },
+                targetSalaId
+              )
             : card
         )
       );
+      if (isVirtual) {
+        setPreviewNotice('Sugestão enviada para a Sala Virtual (em espera) para evitar choques.');
+      }
       return;
     }
     onCommitState(
       (prev) => ({
         ...prev,
         alocacoesGrade: prev.alocacoesGrade.map((a) =>
-          a.id === id ? { ...a, salaId: salaDestino.id, dia: diaDestino } : a
+          a.id === id
+            ? {
+                ...a,
+                salaId: targetSalaId,
+                dia: diaDestino,
+                ...(horarioDestino ? { horario: horarioDestino, turno: nextTurno || a.turno } : {}),
+              }
+            : a
         ),
       }),
-      `Turma movida para Sala ${salaDestino.codigo} (${diaDestino}).`
+      isVirtual
+        ? `Turma enviada para a Sala Virtual (${diaDestino}${horarioDestino ? ` ${horarioDestino}` : ''}).`
+        : `Turma movida para Sala ${salaDestino!.codigo} (${diaDestino}${horarioDestino ? ` ${horarioDestino}` : ''}).`
+    );
+  };
+
+  const handleDeleteAlocacaoGrade = (id: string, isSugestao: boolean) => {
+    if (isSugestao) {
+      handleDescartarSugestao(id);
+      return;
+    }
+    onCommitState(
+      (prev) => ({
+        ...prev,
+        alocacoesGrade: prev.alocacoesGrade.filter((a) => a.id !== id),
+      }),
+      'Turma excluída da Grade Unificada. Use Desfazer (Ctrl+Z) se precisar restaurar.'
     );
   };
 
@@ -467,12 +544,20 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
   }, [state.alocacoesGrade, sem, docenteFilter, turnoFilter]);
 
   const conflicts = useMemo(
-    () => computeGradeConflicts(state.alocacoesGrade.filter((a) => a.semestre === sem)),
-    [state.alocacoesGrade, sem]
+    () =>
+      computeGradeConflicts(
+        state.alocacoesGrade.filter((a) => a.semestre === sem),
+        state.docenteAliasMap
+      ),
+    [state.alocacoesGrade, sem, state.docenteAliasMap]
   );
   const conflictingIdSet = useMemo(
     () => new Set(conflicts.conflictingIds),
     [conflicts.conflictingIds]
+  );
+  const historicoHighlights = useMemo(
+    () => computeDocenteHistoricoHighlights(state, sem),
+    [state, sem]
   );
 
   const demandasMapaCount = useMemo(
@@ -567,10 +652,11 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
     ? allTabs
     : allTabs.filter((t) => t.id !== 'cadastros');
 
-  const totalChoques =
-    conflicts.conflitosDocente.length +
-    conflicts.conflitosSala.length +
-    conflicts.conflitosPeriodo.length;
+  const primaryTabs = tabs.slice(0, 5);
+  const overflowTabs = tabs.slice(5);
+  const activeOverflowTab = overflowTabs.find((t) => t.id === subTab);
+
+  const totalChoques = conflicts.uniquePairsCount;
 
   return (
     <div className="space-y-4">
@@ -602,8 +688,13 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             >
               {totalChoques}
             </span>
-            <span className="text-[11px] text-[var(--ink-2)]">
+            <span className="text-[11px] text-[var(--ink-2)] tabular-nums text-right">
               {conflictingIdSet.size} card(s)
+              {totalChoques > 0 && (
+                <span className="block text-[10px]">
+                  S {conflicts.byTipoCounts.sala} · D {conflicts.byTipoCounts.docente} · P {conflicts.byTipoCounts.periodo}
+                </span>
+              )}
             </span>
           </div>
         </div>
@@ -637,14 +728,14 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
         </div>
       </div>
 
-      {/* Sub-navigation + Print Preview Action */}
+      {/* Sub-navigation: 5 abas principais + "Mais" dropdown */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"
           aria-label="Abas de Planejamento e Salas"
-          className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--paper-1)] border border-[var(--hairline)]"
+          className="ssn-segmented flex-wrap"
         >
-          {tabs.map((t) => {
+          {primaryTabs.map((t) => {
             const Icon = t.icon;
             const active = subTab === t.id;
             return (
@@ -654,10 +745,10 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSubTab(t.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                className={`ssn-segmented-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[var(--brand)] text-white'
-                    : 'text-[var(--ink-2)] hover:text-[var(--ink-0)] hover:bg-[var(--paper-0)]'
+                    ? 'is-active'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -665,14 +756,63 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
               </button>
             );
           })}
+
+          {overflowTabs.length > 0 && (
+            <div className="relative" ref={moreMenuRef}>
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={moreMenuOpen}
+                onClick={() => setMoreMenuOpen((o) => !o)}
+                className={`ssn-segmented-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  activeOverflowTab
+                    ? 'is-active'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
+                }`}
+              >
+                <MoreHorizontal className="w-3.5 h-3.5" />
+                <span>{activeOverflowTab ? activeOverflowTab.label : 'Mais'}</span>
+                <ChevronDown className={`w-3 h-3 transition-transform duration-150 ${moreMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {moreMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute left-0 top-full mt-1.5 z-40 min-w-[210px] rounded-xl border border-[var(--line-2)] bg-[var(--layer-raised)] p-1 ssn-menu-pop"
+                >
+                  {overflowTabs.map((t) => {
+                    const Icon = t.icon;
+                    const active = subTab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setSubTab(t.id);
+                          setMoreMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer text-left transition-colors ${
+                          active
+                            ? 'bg-[var(--brand-soft)] text-[var(--brand-2)] dark:text-white'
+                            : 'text-[var(--ink-1)] hover:bg-[var(--paper-2)] hover:text-[var(--ink-0)]'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${
-              lastSyncAt
-                ? 'bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand-soft)] dark:text-[var(--accent-text)]'
-                : 'bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:bg-[var(--gold)]/15 dark:text-[var(--gold-ink)]'
+            className={`text-[11px] font-semibold px-1 ${
+              lastSyncAt ? 'text-[var(--accent-text)]' : 'text-[var(--gold-ink)]'
             }`}
           >
             {lastSyncAt ? 'Sincronizado Sheets' : 'Base Local'}
@@ -682,7 +822,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             <button
               type="button"
               onClick={onGoogleSignIn}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer whitespace-nowrap"
+              className="ssn-btn-press ssn-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
             >
               <ArrowDownToLine className="w-3.5 h-3.5" />
               <span>Conectar &amp; Receber Planejamento</span>
@@ -694,7 +834,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                   type="button"
                   onClick={onPullFromSheets}
                   disabled={isSyncingSheets}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg disabled:opacity-60 cursor-pointer whitespace-nowrap"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-spin' : ''}`} />
                   <span>{isSyncingSheets ? 'Recebendo...' : 'Receber Planilhas'}</span>
@@ -704,7 +844,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                 <button
                   type="button"
                   onClick={onRequestPushPlanejamento}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer whitespace-nowrap"
+                  className="ssn-btn-press ssn-btn-save inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>Salvar Grade &amp; Fila no Sheets</span>
@@ -913,6 +1053,44 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             </div>
           )}
 
+          {historicoHighlights.length > 0 && (
+            <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setHistoricoOpen((o) => !o)}
+                className="w-full px-4 py-2 flex items-center justify-between gap-2 text-left text-xs hover:bg-[var(--paper-0)] cursor-pointer"
+              >
+                <span className="font-semibold text-[var(--ink-0)]">
+                  Destaques Históricos (apenas informativo — sem troca automática) ·{' '}
+                  <span className="text-[var(--ink-2)] font-normal tabular-nums">
+                    {historicoHighlights.filter((h) => h.tipo === 'repeticao').length} repetição(ões) ·{' '}
+                    {historicoHighlights.filter((h) => h.tipo === 'novo_pedido').length} novo(s) pedido(s)
+                  </span>
+                </span>
+                {historicoOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-2)] shrink-0" />
+                )}
+              </button>
+              {historicoOpen && (
+                <div className="border-t border-[var(--hairline)] px-4 py-2.5 space-y-1.5 text-xs max-h-48 overflow-y-auto">
+                  {historicoHighlights.map((h, i) => (
+                    <div key={`${h.docenteNome}-${h.tipo}-${i}`} className="flex items-start justify-between gap-3">
+                      <div>
+                        <strong className="text-[var(--ink-0)]">{h.docenteNome}</strong>{' '}
+                        <span className="text-[var(--ink-2)]">· {h.detalhe}</span>
+                      </div>
+                      <span className={`text-[10.5px] font-semibold shrink-0 ${h.tipo === 'novo_pedido' ? 'text-[var(--brand)]' : 'text-[var(--gold-ink)]'}`}>
+                        {h.tipo === 'novo_pedido' ? 'Novo pedido' : 'Repetição'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {previewNotice && (
             <div
               role="status"
@@ -953,6 +1131,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             onDescartarTodasSugestoes={handleDescartarTodasSugestoes}
             onAplicarAlivio={handleAplicarAlivio}
             onMoverAlocacao={handleMoverAlocacao}
+            onDeleteAlocacao={handleDeleteAlocacaoGrade}
           />
         </div>
       )}
@@ -1140,6 +1319,17 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           onAddFilaItem={(docenteNome) =>
             onCommitState((prev) => {
               const doc = prev.docentes.find((d) => d.nome === docenteNome);
+              const usedCodes = [
+                ...prev.alocacoesGrade.filter((a) => a.semestre === sem).map((a) => a.turma),
+                ...prev.filaOptativas.filter((f) => f.turmaCodigo).map((f) => f.turmaCodigo as string),
+              ];
+              const fallbackDoc: DocenteRegistro = doc || {
+                id: `DOC-${Date.now()}`,
+                nome: docenteNome,
+                vinculo: 'efetivo',
+                depto: 'SSN',
+                ativo: true,
+              };
               return {
                 ...prev,
                 filaOptativas: [
@@ -1147,13 +1337,13 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                   {
                     id: `FIL-${Date.now()}`,
                     ordem: prev.filaOptativas.length + 1,
-                    docenteId: doc?.id || `DOC-${Date.now()}`,
+                    docenteId: fallbackDoc.id,
                     docenteNome,
                     disciplinaCodigo: 'SSN00281',
                     disciplinaNome: 'Tópicos Variáveis em Fundamentos do Serviço Social',
                     turnoPreferencial: 'Tarde',
                     semestreAlvo: sem,
-                    turmaCodigo: `${docenteNome.charAt(0).toUpperCase()}1`,
+                    turmaCodigo: gerarCodigoTurmaOptativa(fallbackDoc, usedCodes),
                     historicoPrioridade: 'Inclusão manual no departamento',
                     observacao: '',
                     status: 'na_fila',
