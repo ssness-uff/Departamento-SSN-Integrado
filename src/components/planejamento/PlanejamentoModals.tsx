@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  CalendarCheck2,
   Copy,
   Plus,
   Printer,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -187,7 +187,7 @@ export const AlocacaoEditModal: React.FC<{
           {demandasMapa.length > 0 && (
             <div className="rounded-xl border border-[var(--gold)]/40 bg-[var(--gold-soft)] p-3">
               <div className="font-semibold text-[#111D13] dark:text-[#F7ECC8] flex items-center gap-1.5 mb-2">
-                <Sparkles className="w-3.5 h-3.5 text-[#D4A017]" />
+                <CalendarCheck2 className="w-3.5 h-3.5 text-[var(--gold-ink)]" />
                 <span>Puxar Demanda do Mapa ({semestre}) — clique para preencher:</span>
               </div>
               <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">

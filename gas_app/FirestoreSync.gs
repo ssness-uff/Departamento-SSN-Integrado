@@ -191,6 +191,8 @@ function estimateUtf8BytesGas_(obj) {
 }
 
 function testFirestoreConnectivityGas() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   try {
     var url = getFirestoreBaseUrl_() + '/test/connection';
     var resp = UrlFetchApp.fetch(url, {
@@ -228,6 +230,8 @@ function testFirestoreConnectivityGas() {
 }
 
 function pullFromFirestoreGas() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   try {
     var headers = getFirestoreAuthHeader_();
     var base = getFirestoreBaseUrl_();
@@ -297,6 +301,8 @@ function pullFromFirestoreGas() {
 }
 
 function pushToFirestoreGas(stateJsonOrObj, domainIdsJsonOrArr) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   try {
     var st =
       typeof stateJsonOrObj === 'string' && stateJsonOrObj.trim()
@@ -409,6 +415,8 @@ function pushToFirestoreGas(stateJsonOrObj, domainIdsJsonOrArr) {
  *   3. Retorna diagnóstico consolidado para a interface.
  */
 function syncTridirectionalGas() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var sheetRes = syncExternalSheetsTo12Dbs_();
   var dbState = dbReadAll12Databases(true, false).state || {};
   var fsRes = pushToFirestoreGas(dbState);

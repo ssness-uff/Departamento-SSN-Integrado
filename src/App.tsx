@@ -177,71 +177,17 @@ import { PatrimonioView } from './components/PatrimonioView';
 import { SistemasUffView } from './components/SistemasUffView';
 import { DesignVariantSwitcher } from './components/shared/DesignVariantSwitcher';
 import { FlexiblePrintModal } from './components/shared/FlexiblePrintModal';
+import {
+  MODULES_WITH_GLOBAL_FILTER,
+  STORAGE_KEY,
+  ToastMessage,
+  VALID_MODULES,
+  getInitialActiveModule,
+  getInitialRouteMode,
+  getIsRespondentUrl,
+} from './components/app/appNavigation';
 
-const STORAGE_KEY = 'ssn_operacoes_state_v2';
 
-const VALID_MODULES: ReadonlySet<ModuloHubId> = new Set<ModuloHubId>([
-  'overview',
-  'planejamento',
-  'mapa-form',
-  'sei-scdp',
-  'dts',
-  'plenarias',
-  'concursos',
-  'colegiado',
-  'gedoc',
-  'patrimonio',
-  'sistemas-uff',
-  'workspace',
-]);
-
-const MODULES_WITH_GLOBAL_FILTER: ReadonlySet<ModuloHubId> = new Set<ModuloHubId>([
-  'planejamento',
-  'mapa-form',
-  'sei-scdp',
-  'dts',
-  'plenarias',
-  'colegiado',
-]);
-
-function getInitialActiveModule(): ModuloHubId {
-  if (typeof window !== 'undefined' && window.__SSN_GAS_MODULE__ && VALID_MODULES.has(window.__SSN_GAS_MODULE__)) {
-    return window.__SSN_GAS_MODULE__;
-  }
-  try {
-    const mod = new URLSearchParams(window.location.search).get('modulo') as ModuloHubId | null;
-    if (mod && VALID_MODULES.has(mod)) return mod;
-  } catch {
-    // Fallback seguro
-  }
-  return 'overview';
-}
-
-interface ToastMessage {
-  id: string;
-  text: string;
-  canUndo?: boolean;
-}
-
-function getInitialRouteMode(): RouteMode {
-  if (typeof window !== 'undefined' && window.__SSN_GAS_MODE__) {
-    return window.__SSN_GAS_MODE__;
-  }
-  const params = new URLSearchParams(window.location.search);
-  const mode = params.get('mode');
-  const perfil = params.get('perfil');
-  if (mode === 'form' || perfil === 'respondente') return 'form';
-  if (mode === 'gestao-manual') return 'gestao-manual';
-  return 'hub';
-}
-
-function getIsRespondentUrl(): boolean {
-  if (typeof window !== 'undefined' && window.__SSN_GAS_ROLE__ === 'docente_respondente') {
-    return true;
-  }
-  const params = new URLSearchParams(window.location.search);
-  return params.get('perfil') === 'respondente';
-}
 
 function loadPersistedState(): UnifiedOperationsState {
   try {
@@ -1007,8 +953,8 @@ export default function App() {
   );
 
   const cmdItems = useMemo(
-    () => buildCommandSearchIndex(stateWithLivingManuals),
-    [stateWithLivingManuals]
+    () => (cmdOpen ? buildCommandSearchIndex(stateWithLivingManuals) : []),
+    [cmdOpen, stateWithLivingManuals]
   );
 
   // Google Sign-In / Sign-Out
@@ -2540,7 +2486,7 @@ export default function App() {
 
       {/* Adaptable Left Rail (Botânico UFF / Papel Oficial / Grade Técnica) */}
       <aside
-        className={`botanical-rail fixed inset-y-0 left-0 z-50 w-64 shrink-0 flex flex-col justify-between transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:translate-x-0 ${
+        className={`botanical-rail fixed inset-y-0 left-0 z-50 w-64 shrink-0 flex flex-col justify-between transition-transform duration-200 ease-[var(--ease-drawer)] lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -2911,14 +2857,15 @@ export default function App() {
                 <span
                   className="ssn-sync-track-fill"
                   style={{
-                    width:
+                    transform: `scaleX(${
                       isSyncingSheets || isBackgroundSaving || isCloudSyncing
-                        ? '65%'
+                        ? 0.65
                         : pendingSyncCount > 0
-                        ? '35%'
+                        ? 0.35
                         : lastSyncAt
-                        ? '100%'
-                        : '18%',
+                        ? 1
+                        : 0.18
+                    })`,
                   }}
                 />
               </span>
@@ -2952,12 +2899,16 @@ export default function App() {
               disabled={isSyncingSheets}
               aria-label="Dashboard para Planilhas"
               title="Enviar dados do Dashboard e Planilha Mestre de volta para as planilhas vinculadas (com confirmação)"
-              className="ssn-btn-press inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[var(--radius-control)] border border-[var(--gold)] bg-[var(--gold-soft)] text-[var(--ink-0)] hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className={`ssn-btn-press inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold rounded-[var(--radius-control)] cursor-pointer whitespace-nowrap shrink-0 ${
+                pendingSyncCount > 0
+                  ? 'ssn-btn-save'
+                  : 'ssn-btn-secondary border-[var(--gold)]/70'
+              }`}
             >
               <ArrowUpFromLine className="w-3.5 h-3.5" />
               <span>Dashboard → Planilha</span>
               {pendingSyncCount > 0 && (
-                <span className="font-mono-code text-[10px] px-1.5 py-0.2 rounded bg-[var(--gold)] text-[#111D13] font-bold tabular-nums">
+                <span className="font-mono-code text-[10px] px-1.5 py-0.5 leading-none rounded bg-[#111D13]/15 text-[#111D13] font-bold tabular-nums">
                   {pendingSyncCount}
                 </span>
               )}

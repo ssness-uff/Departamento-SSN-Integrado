@@ -327,13 +327,13 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
         compression: 'DEFLATE',
         compressionOptions: { level: 9 },
       });
-      triggerZipBlobDownload(blob, 'antigravity_migracao_ssn.zip');
-      onNotify('Pacote antigravity_migracao_ssn.zip (Prompt Hydrogen + Docs + Firestore) baixado com sucesso.');
+      triggerZipBlobDownload(blob, 'documentacao_tecnica_ssn.zip');
+      onNotify('Pacote de documentação técnica baixado com sucesso.');
     } catch (err) {
       onNotify(
         err instanceof Error
           ? `Falha ao gerar ZIP: ${err.message}`
-          : 'Falha ao gerar o arquivo ZIP dos documentos Antigravity.'
+          : 'Falha ao gerar o arquivo ZIP da documentação.'
       );
     }
   };
@@ -738,13 +738,13 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                   <Database className="w-3.5 h-3.5" />
-                  <span>Banco de Dados Relacional Único · Zero Perda de Dados · Zero-PII</span>
+                  <span>Base Integrada do Departamento · Proteção de Dados</span>
                 </div>
                 <h3 className="font-serif-editorial text-lg font-semibold text-[var(--ink-0)]">
                   Planilha Google Mestre do Projeto ({MASTER_SHEET_TABS.length} Abas &amp; {SYSTEM_DECISIONS_CATALOG.length} Regras de Sistema)
                 </h3>
                 <p className="text-xs text-[var(--ink-2)] max-w-3xl">
-                  Consolida todas as abas, decisões arquiteturais, chaves RBAC (SHA-256), aliases/exclusões, cadastros mestres, grade, Mapa, SEI, SCDP, DTS, Plenárias, Concursos (8 fases / 55 itens), GEDOC (18 espécies) e Patrimônio (Sala 516 / Chefia) em uma única Planilha Google integrável via Apps Script (<code className="font-mono-code">MasterCode.gs</code>) e pronta como backup integral ou base de novos projetos.
+                  Reúne todas as abas operacionais, perfis de acesso, cadastros unificados, grade, Mapa, SEI, SCDP, DTS, Plenárias, Concursos, GEDOC e Patrimônio em uma única Planilha Google pronta para backup integral e uso no Apps Script (<code className="font-mono-code">MasterCode.gs</code>).
                 </p>
               </div>
 
@@ -771,7 +771,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Docs Antigravity (.zip)</span>
+                  <span>Documentação Técnica (.zip)</span>
                 </button>
                 <button
                   type="button"
@@ -779,7 +779,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:opacity-90 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Web App GAS 12 Bancos (.zip)</span>
+                  <span>Web App Apps Script (.zip)</span>
                 </button>
               </div>
             </div>
@@ -942,7 +942,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
               </div>
               <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-1)]">
                 <li>
-                  <strong>Zero-PII na leitura do Mapa e Ementas:</strong> colunas <code>SIAPE</code>, <code>Email</code> e <code>CPF</code> são bloqueadas na importação do Mapa, mantendo apenas nomes canônicos e respostas operacionais.
+                  <strong>Proteção de dados pessoais no Mapa e Ementas:</strong> colunas <code>SIAPE</code>, <code>Email</code> e <code>CPF</code> são bloqueadas na importação do Mapa, mantendo apenas nomes canônicos e respostas operacionais.
                 </li>
                 <li>
                   <strong>Extração automática de IDs:</strong> você pode colar o link completo do Google Sheets, Google Docs ou Pasta do Google Drive — a plataforma extrai o ID oficial automaticamente e abre sempre no tipo correto.

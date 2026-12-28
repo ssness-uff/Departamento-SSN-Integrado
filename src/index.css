@@ -17,7 +17,7 @@
   --ink-0: #0C1A10;
   --ink-1: #1B2A1E;
   --ink-2: #46584A;
-  --ink-3: #6B7A6E;
+  --ink-3: #526356;
   --line-1: #D9E3D3;
   --line-2: #B9C7B2;
   --brand: #2E6B4F;
@@ -87,7 +87,7 @@
   --ink-0: #EEF4EC;
   --ink-1: #C8D6CA;
   --ink-2: #98AC9C;
-  --ink-3: #7A8F7E;
+  --ink-3: #95AA99;
   --line-1: rgba(169, 199, 139, 0.14);
   --line-2: rgba(169, 199, 139, 0.28);
   --brand: #4A9A73;
@@ -110,7 +110,7 @@
   --ink-0: #18201C;
   --ink-1: #2F3834;
   --ink-2: #58605B;
-  --ink-3: #6E7570;
+  --ink-3: #5A615C;
   --line-1: rgba(24, 32, 28, 0.14);
   --line-2: rgba(24, 32, 28, 0.28);
   --brand: #234336;
@@ -163,7 +163,7 @@
   --ink-0: #F2EFE7;
   --ink-1: #D4CFC3;
   --ink-2: #A5A195;
-  --ink-3: #8A867B;
+  --ink-3: #A6A296;
   --line-1: rgba(242, 239, 231, 0.13);
   --line-2: rgba(242, 239, 231, 0.24);
   --brand: #325C4B;
@@ -188,7 +188,7 @@
   --ink-0: #0F172A;
   --ink-1: #334155;
   --ink-2: #5B6779;
-  --ink-3: #718096;
+  --ink-3: #546173;
   --line-1: #E2E6EC;
   --line-2: #CBD5E1;
   --brand: #1F5137;
@@ -241,7 +241,7 @@
   --ink-0: #F1F5F9;
   --ink-1: #CBD5E1;
   --ink-2: #94A3B8;
-  --ink-3: #76889F;
+  --ink-3: #8EA2B8;
   --line-1: rgba(148, 163, 184, 0.16);
   --line-2: rgba(148, 163, 184, 0.28);
   --brand: #4A9A73;
@@ -285,7 +285,6 @@
 
   h1, h2, .font-serif-editorial {
     font-family: var(--font-display);
-    font-weight: 800;
     text-wrap: balance;
     letter-spacing: -0.02em;
   }
@@ -312,6 +311,21 @@
     outline: 2px solid var(--brand);
     outline-offset: 2px;
   }
+}
+
+/* Tipografia oficial "Do Casarão à Grade": Barlow ExtraBold (800) nos títulos principais */
+h1, h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-wrap: balance;
+  letter-spacing: -0.025em;
+}
+
+.ssn-timetable-cell {
+  border-right: 1px solid var(--line-1);
+}
+.ssn-timetable-cell:last-child {
+  border-right: 0;
 }
 
 /* Mandatory Tab Anatomy & Consistent Chrome Helpers */
@@ -629,18 +643,32 @@
 }
 
 .ssn-btn-press {
-  transition: transform 140ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  transition: transform 150ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), opacity 160ms var(--ease-out);
 }
 .ssn-btn-press:active:not(:disabled) {
-  transform: scale(0.98) translateY(0.5px);
+  transform: scale(0.97) translateY(0.5px);
+}
+.ssn-btn-press:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.ssn-btn-press:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
-/* Hierarquia estrita de botões: 1 verde primário por área · ouro só p/ salvar · vermelho só erro/exclusão */
+/* Hierarquia estrita de 5 botões:
+   1. primary   — 1 verde principal por área
+   2. save      — dourado exclusivamente para gravar/sincronizar
+   3. secondary — contorno fino em superfície neutra
+   4. ghost     — discreto sem borda para ações auxiliares
+   5. danger    — vermelho sóbrio com confirmação explícita */
 .ssn-btn-primary {
   background-color: var(--brand);
   color: #FFFFFF;
   border: 1px solid var(--brand-2);
-  box-shadow: var(--btn-highlight), 0 1px 2px rgba(12, 26, 16, 0.14);
 }
 .ssn-btn-primary:hover:not(:disabled) {
   background-color: var(--brand-2);
@@ -653,24 +681,44 @@
   background-color: var(--gold);
   color: #111D13;
   border: 1px solid #B68810;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(12, 26, 16, 0.12);
 }
 .ssn-btn-save:hover:not(:disabled) {
-  filter: brightness(0.95);
+  filter: brightness(0.94);
 }
 .ssn-btn-save:active:not(:disabled) {
   box-shadow: var(--shadow-pressed);
+}
+[data-theme="dark"] .ssn-btn-save {
+  background-color: var(--gold);
+  color: #0C1A10;
+  border-color: #E8C56E;
 }
 
 .ssn-btn-secondary {
   background-color: var(--layer-raised);
   color: var(--ink-0);
   border: 1px solid var(--line-2);
-  box-shadow: 0 1px 1px rgba(12, 26, 16, 0.04);
 }
 .ssn-btn-secondary:hover:not(:disabled) {
   background-color: var(--layer-inset);
   border-color: var(--brand);
+}
+.ssn-btn-secondary:active:not(:disabled) {
+  box-shadow: var(--shadow-pressed);
+}
+
+.ssn-btn-ghost {
+  background-color: transparent;
+  color: var(--ink-1);
+  border: 1px solid transparent;
+}
+.ssn-btn-ghost:hover:not(:disabled) {
+  background-color: var(--layer-inset);
+  color: var(--ink-0);
+}
+.ssn-btn-ghost:active:not(:disabled) {
+  background-color: var(--layer-pressed);
+  box-shadow: var(--shadow-pressed);
 }
 
 .ssn-btn-danger {
@@ -681,9 +729,54 @@
 .ssn-btn-danger:hover:not(:disabled) {
   background-color: #991B1B;
 }
+.ssn-btn-danger:active:not(:disabled) {
+  box-shadow: var(--shadow-pressed);
+}
 
-/* Segmented controls (camada inset + item ativo elevado) */
+/* Chave acessível Sim / Não */
+.ssn-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 38px;
+  height: 22px;
+  padding: 2px;
+  border-radius: 9999px;
+  border: 1px solid var(--line-2);
+  background-color: var(--layer-inset);
+  box-shadow: var(--shadow-inset);
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ssn-switch[aria-checked="true"] {
+  background-color: var(--brand);
+  border-color: var(--brand-2);
+}
+.ssn-switch:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.ssn-switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ssn-switch-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(12, 26, 16, 0.25);
+  transform: translateX(0);
+  transition: transform 160ms var(--ease-out);
+}
+.ssn-switch[aria-checked="true"] .ssn-switch-thumb {
+  transform: translateX(16px);
+}
+
+/* Segmented controls (camada inset + item ativo elevado com indicador deslizante) */
 .ssn-segmented {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -693,17 +786,47 @@
   background-color: var(--layer-inset);
   box-shadow: var(--shadow-inset);
 }
+.ssn-segmented-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-control);
+  background-color: var(--layer-raised);
+  box-shadow: var(--shadow-raised);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 180ms var(--ease-out), width 180ms var(--ease-out), opacity 150ms var(--ease-out);
+  will-change: transform;
+}
+[data-theme="dark"] .ssn-segmented-thumb {
+  background-color: var(--brand);
+}
 .ssn-segmented-btn {
   border-radius: var(--radius-control);
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), transform 140ms var(--ease-out);
+  transition: color 160ms var(--ease-out), transform 150ms var(--ease-out);
+}
+.ssn-segmented-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.ssn-segmented-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
 }
 .ssn-segmented-btn.is-active {
   background-color: var(--layer-raised);
   color: var(--brand-2);
   box-shadow: var(--shadow-raised);
 }
+.ssn-segmented.has-slider .ssn-segmented-btn.is-active {
+  background-color: transparent;
+  box-shadow: none;
+}
 [data-theme="dark"] .ssn-segmented-btn.is-active {
   background-color: var(--brand);
+  color: #FFFFFF;
+}
+[data-theme="dark"] .ssn-segmented.has-slider .ssn-segmented-btn.is-active {
+  background-color: transparent;
   color: #FFFFFF;
 }
 
@@ -734,9 +857,11 @@
   overflow: hidden;
 }
 .ssn-sync-track-fill {
+  width: 100%;
   height: 100%;
+  transform-origin: left center;
   background: var(--gold);
-  transition: width 220ms var(--ease-out), background-color 180ms var(--ease-out);
+  transition: transform 220ms var(--ease-out), background-color 180ms var(--ease-out);
 }
 .ssn-sync-node {
   width: 7px;
@@ -819,6 +944,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .ssn-skeleton::after {
+    display: none !important;
   }
 }
 

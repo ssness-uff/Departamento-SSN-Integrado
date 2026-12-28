@@ -1,0 +1,152 @@
+Seja um mestre em UI/UX/IX e em Gestão de Banco de dados.
+Faça mehorias em todo o sistema, mostrarei o que desejo, evolua a plataforma e traga os códigs para que eu possa copiar e colar diretamente no apps Scripts.
+
+Aumente um pouco, de forma proporcional, o tamanho das letras e use a tipografia oficial da UFF: Barlow ExtraBold e Barlow Medium
+
+Quando clicarem no link do Formulário de Planejamento, abar uma outra aba/página do navegador
+Sobre o Formulário, quando estiver ativo pelo link, não pelo sistema, não impeça o preenchimento e o envio. 
+
+Sobre os perfis, libere o perfil de Banca Temporária apenas para o peíodo do Concurso/Seleção, liberando o perfil via preenchimento dos parâmetros do certame, incluindo o nome do docente e o email a ser liberado (conta Id.Uff). A confirmação/validação do certame com os dados dos docentes com sua chave (email) deve mostrar uma caixa de mensagem de liberação do perfil na tela. O link do sistema, quando enviado para este docente abrirá apenas para o perfil de Banca. Proceda da mesma forma para membro da Comissão de Planejamento.
+Os membros e chefias do Departamento terão acesso liver a todos os perfis. Serão Liberados mais 7 perfis, no máximo, para a comissão de planejamento.
+
+As abas laterais devem manter-se paradas quando a tema rola para baixo em algum item. Os movimentos são da página, as abas ficxam fixas.
+
+Na aba Plenárias SSN, em Presença em Plenárias, leia as planilhas  e explique o motivo da leitura estar sendo incompleta. Faça a integração, melhore a integração. Anexarei imagens do sistema e da planilha para explicar o que digo.
+https://docs.google.com/spreadsheets/d/1OUztnEGkDcigKOD9utlm-Wn3lan36QrzxIjbNAxe5Zg/edit?gid=651360169#gid=651360169
+
+Organize de maneira correta, na aba Google Workspace, os links das planilhas/htmls de Apps Scripts:
+'Acompanhamento Funcional — Promoção/Progressão', link:'https://script.google.com/macros/s/AKfycbz480BkE8YNXIRKhUxm0VmKl7Rf5mtpxrZxgKCeR4U8_pNd-DyQRxSSbG9-CesxMHA/exec' },
+'Controle de Publicações de DTSs e Comissões', link:'https://script.google.com/a/macros/id.uff.br/s/AKfycbyDJFk9hfyC7jpjhzvYgZH53a7DhB46oU7gFu3yo3PyRsvdEeG1yerLJ88U9u0Ey0Tc/exec' },
+'Livro de Presenças em Plenária Departamental', link:'https://script.google.com/a/macros/id.uff.br/s/AKfycby-VIr76aDGJhnvKyGLqvQrTcA-nwLrJHCREwcHybuI-uto2XEI0NOrm7YN14ddgyA/exec' },
+'Acompanhamento SEI SSN', link:'https://script.google.com/macros/s/AKfycbwTTWizk4SbZvzvsW3gsxb_-AkU1GGgmaVIgGrvcJ_peDOf7L0nsEF3mLVQ0UBXzA4/exec' },
+'Controle SCDP', link:'https://script.google.com/macros/s/AKfycbxhf9zwpyozMSjp7g2S6rK3s1N3rzAhBaZYnPCHVvpBuWANMMcKdn7TlUfpuG8D9to/exec' },
+'Controle de Ementas', link:'https://script.google.com/macros/s/AKfycbz1D8Mnath8Wm7Vcz__thArFCmn3X3BtuwxmKOo9Rf0hQ42Hb-XuDtGN_mEvZOebk0/exec' },
+'Painel de Planejamento SSN', link:'https://script.google.com/a/macros/id.uff.br/s/AKfycbzWrJpNp0e2QtSLN6UI-Ckg_nTNcmpTrErDLVozKv2gBK662AMRxs7nBGnbfsE2cE1N/exec' },
+'Formulário de Planejamento Docente', link:'https://script.google.com/macros/s/AKfycbzjlIP-6zA95m1himIWUD-W1KZ8y3ZIr_P40Xg4IHxvl7Q4086JQMaxt0f9R9A4bfs/exec' },
+'Área de Trabalho Interno SSN', link:'https://drive.google.com/drive/home' },
+'Gerador de Documentos Oficiais e Publicações SSN', link:'https://script.google.com/a/macros/id.uff.br/s/AKfycbyCOk-xYLGXGnl0q-3amyGBhLhv7gDxKv9hm08sUnLVOTmHeCr8cqqy5tlMJtP9gmk/exec' },
+'Preparação para Plenárias', link:'https://script.google.com/a/macros/id.uff.br/s/AKfycbwWWph7k-YFvtm_f2XK7_IOwXm7QsFHsiREQtABOBSprTsUbYe4neLsgekLmlZvSHA/exec' },
+'Gestão Patrimonial Integrada', link:'https://script.google.com/a/macros/id.uff.br/s/AKfycbwHdaQ5iXTI6ty717XfILHQAd46l96bqrIR5-v9tu5KxBRko-cU26pp-OhT9h-aOEQ_/exec' },
+'Checklist/Manual de Concursos e Seleções Docentes', link:'https://script.google.com/a/macros/id.uff.br/s/AKfycbyazuoYa6eDacIIAhxhrxvH0c9HbrXyZJJ3btB6oIQqXGE9q42JdOMLj8KSuOZG6G0/exec' },
+'Caixa de Mensagens do Departamento', link:'https://mail.google.com/a/id.uff.br/' },
+'Mapa de Produção Docente', link:'https://script.google.com/a/macros/id.uff.br/s/AKfycbzjlIP-6zA95m1himIWUD-W1KZ8y3ZIr_P40Xg4IHxvl7Q4086JQMaxt0f9R9A4bfs/exec?page=dashboard' },
+
+Na Aba Sistemas Uff, Insira os links e utilitários faltantes:
+  { cat:'sistemas', fa:'fa-newspaper', titulo:'Boletim de Serviços UFF', freq:'Contínuo',
+    desc:'Publicação oficial de atos e serviços da UFF.',
+    status:'on', link:'https://boletimdeservico.uff.br/' },
+  { cat:'sistemas', fa:'fa-screwdriver-wrench', titulo:'CITSmart', freq:'Contínuo',
+    desc:'Sistema de abertura e acompanhamento de chamados de suporte/TI.',
+    status:'on', link:'https://citsmart.uff.br/citsmart/webmvc/login' },
+  { cat:'sistemas', fa:'fa-id-card', titulo:'STI-Id.UFF', freq:'Contínuo',
+    desc:'Portal de identidade institucional da UFF (autenticação e serviços).',
+    status:'on', link:'https://app.uff.br/iduff/' },
+  { cat:'sistemas', fa:'fa-calendar-days', titulo:'Quadro de Horários', freq:'Semestral',
+    desc:'Grade de horários das disciplinas ofertadas pelo departamento.',
+    status:'on', link:'https://app.uff.br/graduacao/quadrodehorarios' },
+  { cat:'sistemas', fa:'fa-desktop', titulo:'Petrvs — PGD', freq:'Contínuo',
+    desc:'Sistema institucional de Programa de Gestão (PGD) e teletrabalho.',
+    status:'on', link:'https://uff.pgd.gestao.gov.br/login' },
+  { cat:'sistemas', fa:'fa-folder-open', titulo:'Processos SEI', freq:'Contínuo',
+    desc:'Acompanhamento dos processos SEI em tramitação no departamento.',
+    status:'on', link:'https://sip.uff.br/sip/login.php?sigla_orgao_sistema=UFF&sigla_sistema=SEI' },
+  { cat:'sistemas', fa:'fa-suitcase-rolling', titulo:'Sistema SCDP', freq:'Contínuo',
+    desc:'Sistema de Concessão de Diárias e Passagens.',
+    status:'on', link:'https://www2.scdp.gov.br/novoscdp/home.xhtml' },
+  { cat:'sistemas', fa:'fa-bullseye', titulo:'Sistema RAD', freq:'Contínuo',
+    desc:'Sistema operador do Relatório anual de atividades do corpo docente do departamento.',
+    status:'on', link:'https://app.uff.br/rad/' },
+  { cat:'sistemas', fa:'fa-chart-simple', titulo:'SisAd (Avaliações)', freq:'Anual',
+    desc:'Sistema de avaliações institucionais (SisAd).',
+    status:'on', link:'https://app.uff.br/sisad/avaliacoes/minhas_avaliacoes' },
+  { cat:'sistemas', fa:'fa-bullhorn', titulo:'CPD — Concursos e Seleções', freq:'Contínuo',
+    desc:'Sistema de concursos e seleções docentes (CPD).',
+    status:'on', link:'https://app.uff.br/cpd/home.cpd' },
+  { cat:'sistemas', fa:'fa-receipt', titulo:'Sistema FEC', freq:'Contínuo',
+    desc:'Sistema FEC utilizado pelo departamento.',
+    status:'on', link:'https://app.somosfec.org.br/concursos_cpd/usuarios/sign_in' },
+  { cat:'sistemas', fa:'fa-stopwatch', titulo:'Velti — Ponto', freq:'Contínuo',
+    desc:'Sistema de registro eletrônico de ponto.',
+    status:'on', link:'https://app.uff.br/ponto/workspace.jsf' }
+
+Na aba DTS e Comissões, quando for construir uma nova DTS, em + Nova DTS, traga o editor para a parte de cima da html. Revise e acerte o posicionamento das caixas de diálogo/popups do sistema.
+
+Na aba Ementas & Carreira Funcional SSN, faça a integração/sicronização com as respostas do planejamento, onde estarão descritos/visiveis apenas os docentes e disciplinas do planejamento para o semestre.
+Em Carreira funcional, integre co as respostas do formulário, criando um alerta editável, onde seja possível a escolha pela opção correta. Onde se vê "Vencida Mais Antiga Luci Faria Pinheiro (01/2020)" Crie um contador com o número de previsões de vencimento para o ano corrente. Coloque a ista de nomes em ordem alfabética na html/sistema.
+
+Na aba Patrimônio e Compras, em Bens Patrimoniais, reformule a lista suspensa da coluna "Conservação" para Em Uso, Para Manutenção, Obsoleto, Inutilizado. Em Lista de Compras, ajuste a lista suspensa para apenas "Unidade" e "Caixa/Pacote.
+
+Desenvolva melhor o Acesso do Gestor, Dashboad Gestores. Traga sugestões de melhorias, utilidades e visualizações do que se pede e de como se gere o sistema. Faça perguntas para que eu possa entender como trabalhar esta ferramenta.
+
+Na aba Planejamento e Salas, os docentes são ligados aos códigos das turmas. Em anexo uma listagem de exemplo com 2026.2. Existem regras específicas para isso, como a letra inicial do primeiro nome e a utilização das letras S e X para os docentes subistitutos.
+Em Afastamentos, mostre a lista completa dos afastamentos, faça a integração. Sobre as informações doformulário, separe apenas como possibilidade para o ano referido (no caso do formulário atual, 2028, a aplicação/integração de quem respondeu positivamente a possibilidade de afastamento, seja por pós-doc/qualificação ou especialização.
+Em Grade Unificada, dê a opção de poder excluir a sugestão em choque, tirando automaticamente da grade unifidada/planejamento, deixando mais livre a grade. está confus com diversas sugestões para uma mesma sala. Dê sugestões de uma melhor distribuição.
+
+Na aba Concursos e Seleções, as decrições/instruções das etapas estão vazias. A copia não foi perfeita. reproduza do AI Studio para Apps Scripts em 1:1.
+
+Em Google Workspace, aprofunde os manuais vivos e as expliccações decorrentes em cada aba interna/módulo. Evolua os manuais.
+
+Seja um mestre em UI/UX/IX e em Gestão de Banco de dados.
+Faça mehorias em todo o sistema, mostrarei o que desejo, evolua a plataforma e traga os códigs para que eu possa copiar e colar diretamente no apps Scripts.
+
+Estamos tratando da evolução do sistema, aplique as evoluções, revise linha por linha de código e siga também as instruções de auditoria abaixo ao final das modificações. Analize os erro sde código e pergunte se nos testes algo estiver se sentido ou com erro.
+
+Auditoria e Revisão de Código reduzir artificialidade, evoluição do sistema
+
+1. Faça uma auditoria e liste cada sinal de "cara de IA" na tela; Revise como o agente mantenha o contexto de todos os arquivos em busca de falhas de segurança, bugs de lógica e oportunidades de refatoração
+2. Tire uma direção do seu produto, não da moda; reduza a artificialidade
+3. Inspecione e aplique os ajustes: Utilize a visualização de código em abas para conferir as alterações sugeridas pelo agente e reverta para versões anteriores pelo histórico integrado caso algo quebre.
+4. Corrija em 9 passadas, como um designer: espaçamento, cor, ícones, texto, tipografia, layout, detalhes, visuais e movimento
+5. Atue como um mestre, especialista em UI/UX/IX e analise, evolua e o sistema, tendo como foco a aplicação/operação via Apps Scripts.
+6. Deixe este sistema 150x mais rapido, eficaz e eficiente nas respostas e nos relacionamentos entre planilhas, docs, apps scripts individuais, o apps sscripts do sistema e a planilha mestra/mãe 
+7. Teste o sistema como usuário por 50x e repare os erros quando possível
+8. Traga sugestões de como deixar este projeto 250x mais ambicioso
+9. Reescreva estes códigos com a metade das linhas sem erros, aperfeiçoe
+10. Traga os códigos para que eu possa copiar e colar diretamente em apps scripts
+
+
+Faça um projeto limpo, seguro, funcional. Refine, Analise, mapeie, construia algo profissional e moderno.
+Retire todos os erros de código e teste falhas de execução.
+Traga sugestões de adaptações e melhorias. Faça perguntas sobre como e onde evoluir.
+
+
+
+
+https://pin.it/4huYoEsr0
+https://pin.it/9ZhGwmgSj
+https://pin.it/ff434YhPX
+https://github.com/emilkowalski/skills
+
+
+Utilize estes designs como referencias para botões e transsições na montagem da inteface. Não esqueça da identidade visual.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

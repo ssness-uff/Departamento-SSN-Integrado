@@ -1,0 +1,69 @@
+REDESENHO VISUAL DO SISTEMA DEPARTAMENTO SSN (ESS/UFF)
+Google Apps Script, uso principal em computador.
+
+OBJETIVO
+Interface moderna, limpa e de alta usabilidade, com padrão de grandes sistemas
+de gestão e a identidade do departamento. Mude só aparência e interação:
+preserve funções, regras, dados, permissões, nomes, "Salvar no Sheets",
+"Desfazer", modelos oficiais e brasão. Mostre o plano antes de editar e
+trabalhe numa cópia.
+
+IDENTIDADE
+Verde #1B4332 e #2E6B4F, dourado #D4A019, fundo creme claro. Barlow ExtraBold
+nos títulos, Barlow Medium no texto (base 15-16 px). Logos anexas. Arco do
+casarão na aba ativa, com discrição.
+
+PADRÕES DE GRANDES SISTEMAS (usar a ideia, não copiar a marca)
+- SAP Fiori: tela inicial por perfil, mostrando só o que a pessoa precisa fazer.
+- Salesforce Lightning: cabeçalho de registro com os dados principais e ações.
+- Microsoft Fluent: barra de comandos única; ações extras em "Mais".
+- Oracle Redwood: muito respiro e linguagem simples.
+- Workday: tarefas e aprovações numa caixa de pendências.
+- ServiceNow: processos com etapa atual, responsável e prazo visíveis.
+- Atlassian: selos de status padronizados e edição sem sair da lista.
+
+ESTRUTURA
+- Menu lateral fixo, recolhível, agrupado: Visão geral, Acadêmico,
+  Administrativo, Acessos.
+- Topo: trilha de navegação, busca global (Ctrl+K), pendências e perfil.
+- Cada tela: título, uma ação principal, filtros e conteúdo.
+- Painel: indicadores com contexto, "Minhas pendências" com prazo e prioridade,
+  atividade recente e estado da sincronização.
+- Sistemas UFF e Google Workspace: grade de atalhos com ícone, nome, uma linha
+  de descrição, busca e favoritos.
+
+COMPONENTES
+- Botões: principal, gravação (dourado, com contagem), secundário, discreto e
+  perigo. Estados: hover, pressionado, foco, carregando e desativado.
+- Campos com rótulo, ajuda e erro; busca em listas longas; controle segmentado;
+  chave para sim/não.
+- Tabelas: cabeçalho fixo, densidade compacta ou confortável, ordenar, filtrar,
+  selecionar em lote e paginação.
+- Etapas numeradas para Concursos e tramitação de processos.
+- Janelas de confirmação, avisos com "Desfazer", linhas de carregamento e telas
+  vazias que dizem o próximo passo.
+
+MOVIMENTO
+150 a 250 ms, ease-out, só transform e opacidade. Indicador de aba desliza,
+painel lateral entra, botão afunda ao clicar. Sem quique nem cascata; respeitar
+"reduzir movimento".
+
+COMO USAR AS IMAGENS
+- Painel escuro azul: menu organizado, atalhos em grade e tarefas com
+  prioridade. No tema escuro, usar verdes, não azul.
+- Guias de componentes: estados, chaves, etapas, avisos e telas vazias.
+- Quadro verde e bege: cabeçalho escuro e detalhes dourados.
+- Componentes em verde: chaves, controles e barras de progresso.
+- Vision Pro: apenas o respiro e os cantos suaves.
+Não copiar: degradês, objetos 3D, fotos, funil, rosca, medidores e frases de
+efeito.
+
+QUALIDADE
+Contraste mínimo 4,5:1, uso completo por teclado, alvos de clique de 40 px,
+impressão A4 e tela a partir de 1280 px, com versão simples no celular.
+
+ENTREGA
+1) Tokens de cor, tipografia e espaçamento, com uma tela de exemplo para
+aprovar. 2) Componentes. 3) Menu e Painel. 4) Demais telas. 5) Teste de usar
+cinco tarefas reais. Em cada etapa: arquivos para colar, como testar e como
+voltar.

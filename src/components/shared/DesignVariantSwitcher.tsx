@@ -56,7 +56,7 @@ export const DesignVariantSwitcher: React.FC<DesignVariantSwitcherProps> = ({
         <div
           role="listbox"
           aria-label="Comparar três versões visuais"
-          className="animate-modal-settle fixed sm:absolute right-3 sm:right-0 top-14 sm:top-full sm:mt-2 z-50 w-[min(320px,calc(100vw-24px))] rounded-[var(--radius-card)] border border-[var(--hairline-strong)] bg-[var(--paper-1)] shadow-xl p-2"
+          className="ssn-menu-pop fixed sm:absolute right-3 sm:right-0 top-14 sm:top-full sm:mt-2 z-50 w-[min(320px,calc(100vw-24px))] rounded-[var(--radius-card)] border border-[var(--hairline-strong)] bg-[var(--paper-1)] shadow-xl p-2"
         >
           <div className="px-2.5 pt-1.5 pb-2 border-b border-[var(--hairline)]">
             <div className="text-xs font-semibold text-[var(--ink-0)]">

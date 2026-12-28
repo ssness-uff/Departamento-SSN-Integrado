@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { DisciplinaCatalogo, DocenteRegistro } from '../../domain/types';
 import { chaveNormalizada, isDisciplinaOcultaTcc, toCodCompleto } from '../../domain/normalization';
@@ -61,8 +61,11 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
   const [coDocentePick, setCoDocentePick] = useState<string>('');
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const baseId = useId();
   const [activeIdx, setActiveIdx] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     if (!trimmedVal) return;
@@ -119,12 +122,19 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
     setActiveIdx(0);
   }, [search, open]);
 
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const el = listRef.current.querySelector(`[data-option-idx="${activeIdx}"]`) as HTMLElement | null;
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }, [activeIdx, open]);
+
   const inputPad = compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-sm';
 
   const commitPick = (picked: string) => {
     onChange(picked);
     setOpen(false);
     setSearch('');
+    requestAnimationFrame(() => triggerRef.current?.focus());
   };
 
   const handleComboKeyDown = (e: React.KeyboardEvent) => {
@@ -136,10 +146,12 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
     if (!open) return;
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       setOpen(false);
+      requestAnimationFrame(() => triggerRef.current?.focus());
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIdx((i) => Math.min(options.length - 1, i + 1));
+      setActiveIdx((i) => Math.min(Math.max(0, options.length - 1), i + 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIdx((i) => Math.max(0, i - 1));
@@ -161,10 +173,13 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
       {!manualMode ? (
         <div className="space-y-1.5 relative">
           <button
+            ref={triggerRef}
             type="button"
             disabled={disabled}
             aria-haspopup="listbox"
             aria-expanded={open}
+            aria-controls={open ? `${baseId}-list` : undefined}
+            aria-activedescendant={open && options[activeIdx] ? `${baseId}-opt-${activeIdx}` : undefined}
             onClick={() => setOpen((o) => !o)}
             onKeyDown={handleComboKeyDown}
             className={`w-full flex items-center justify-between gap-2 rounded-lg border border-[var(--line-2)] bg-[var(--layer-raised)] text-left text-[var(--ink-0)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/40 cursor-pointer disabled:opacity-60 ssn-btn-press ${inputPad}`}
@@ -187,6 +202,8 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
                   onKeyDown={handleComboKeyDown}
                   placeholder="Filtrar docente (↑/↓ Enter Esc)..."
                   aria-label="Filtrar docente"
+                  aria-controls={`${baseId}-list`}
+                  aria-activedescendant={options[activeIdx] ? `${baseId}-opt-${activeIdx}` : undefined}
                   className="w-full bg-transparent text-xs text-[var(--ink-0)] outline-none"
                 />
                 {search && (
@@ -200,7 +217,7 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
                   </button>
                 )}
               </div>
-              <ul role="listbox" className="max-h-56 overflow-y-auto py-1 text-xs">
+              <ul id={`${baseId}-list`} ref={listRef} role="listbox" className="max-h-56 overflow-y-auto py-1 text-xs">
                 {options.length === 0 && (
                   <li className="px-3 py-2 text-[var(--ink-2)]">Nenhum docente encontrado.</li>
                 )}
@@ -216,11 +233,13 @@ export const DocenteSelectField: React.FC<DocenteSelectFieldProps> = ({
                         </li>
                       )}
                       <li
+                        id={`${baseId}-opt-${idx}`}
+                        data-option-idx={idx}
                         role="option"
                         aria-selected={isSel}
                         onMouseEnter={() => setActiveIdx(idx)}
                         onClick={() => commitPick(opt.value)}
-                        className={`px-3 py-1.5 cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                        className={`px-3 py-1.5 cursor-pointer flex items-center justify-between gap-2 ${
                           isAct
                             ? 'bg-[var(--brand-soft)] text-[var(--brand-2)] dark:text-white'
                             : isSel
@@ -349,10 +368,13 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
   label = 'Disciplina / Atividade (Código — Nome)',
   className = '',
 }) => {
+  const baseId = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const visiveis = useMemo(() => {
     const base = hideTcc
@@ -372,6 +394,12 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
   useEffect(() => {
     setActiveIdx(0);
   }, [search, open]);
+
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const el = listRef.current.querySelector(`[data-option-idx="${activeIdx}"]`) as HTMLElement | null;
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }, [activeIdx, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -399,10 +427,12 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
     if (!open) return;
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       setOpen(false);
+      requestAnimationFrame(() => triggerRef.current?.focus());
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIdx((i) => Math.min(filtered.length - 1, i + 1));
+      setActiveIdx((i) => Math.min(Math.max(0, filtered.length - 1), i + 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIdx((i) => Math.max(0, i - 1));
@@ -412,6 +442,7 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
       onSelectDisciplina(found.codigo, found.nome, found);
       setOpen(false);
       setSearch('');
+      requestAnimationFrame(() => triggerRef.current?.focus());
     }
   };
 
@@ -424,9 +455,12 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
       )}
       <div className="relative">
         <button
+          ref={triggerRef}
           type="button"
           aria-haspopup="listbox"
           aria-expanded={open}
+          aria-controls={open ? `${baseId}-list` : undefined}
+          aria-activedescendant={open && filtered[activeIdx] ? `${baseId}-opt-${activeIdx}` : undefined}
           onClick={() => setOpen((o) => !o)}
           onKeyDown={handleKeyDown}
           className={`w-full flex items-center justify-between gap-2 rounded-lg border border-[var(--line-2)] bg-[var(--layer-raised)] text-left text-[var(--ink-0)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/40 cursor-pointer ssn-btn-press ${inputPad}`}
@@ -453,6 +487,8 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
                 onKeyDown={handleKeyDown}
                 placeholder="Buscar código ou nome (↑/↓ Enter Esc)..."
                 aria-label="Filtrar disciplina"
+                aria-controls={`${baseId}-list`}
+                aria-activedescendant={filtered[activeIdx] ? `${baseId}-opt-${activeIdx}` : undefined}
                 className="w-full bg-transparent text-xs text-[var(--ink-0)] outline-none"
               />
               {search && (
@@ -466,7 +502,7 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
                 </button>
               )}
             </div>
-            <ul role="listbox" className="max-h-56 overflow-y-auto py-1 text-xs">
+            <ul id={`${baseId}-list`} ref={listRef} role="listbox" className="max-h-56 overflow-y-auto py-1 text-xs">
               {filtered.length === 0 && (
                 <li className="px-3 py-2 text-[var(--ink-2)]">Nenhuma disciplina encontrada.</li>
               )}
@@ -475,6 +511,8 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
                 const isAct = idx === activeIdx;
                 return (
                   <li
+                    id={`${baseId}-opt-${idx}`}
+                    data-option-idx={idx}
                     key={d.codigo}
                     role="option"
                     aria-selected={isSel}
@@ -483,8 +521,9 @@ export const DisciplinaAutocompleteField: React.FC<DisciplinaAutocompleteFieldPr
                       onSelectDisciplina(d.codigo, d.nome, d);
                       setOpen(false);
                       setSearch('');
+                      requestAnimationFrame(() => triggerRef.current?.focus());
                     }}
-                    className={`px-3 py-1.5 cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                    className={`px-3 py-1.5 cursor-pointer flex items-center justify-between gap-2 ${
                       isAct
                         ? 'bg-[var(--brand-soft)] text-[var(--brand-2)] dark:text-white'
                         : isSel

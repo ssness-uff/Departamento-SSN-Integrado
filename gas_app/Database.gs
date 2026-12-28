@@ -9,23 +9,40 @@
 // - Conectores externos via SpreadsheetApp.openById(), DocumentApp e DriveApp
 // ============================================================================
 
+var __ssnMasterSsMemo_ = null;
+var __ssnMasterSsMemoId_ = '';
+
 function getMasterSpreadsheet_() {
+  if (__ssnMasterSsMemo_) return __ssnMasterSsMemo_;
   if (typeof SSN_BOOTSTRAP_CONFIG !== 'undefined' && SSN_BOOTSTRAP_CONFIG.MASTER_SHEET_ID) {
     try {
-      return SpreadsheetApp.openById(SSN_BOOTSTRAP_CONFIG.MASTER_SHEET_ID);
+      __ssnMasterSsMemo_ = SpreadsheetApp.openById(SSN_BOOTSTRAP_CONFIG.MASTER_SHEET_ID);
+      __ssnMasterSsMemoId_ = SSN_BOOTSTRAP_CONFIG.MASTER_SHEET_ID;
+      return __ssnMasterSsMemo_;
     } catch (e) { Logger.log('Aviso openById MASTER_SHEET_ID: ' + e); }
   }
   try {
     var savedId = PropertiesService.getScriptProperties().getProperty('SSN_MASTER_SPREADSHEET_ID');
     if (savedId) {
-      return SpreadsheetApp.openById(savedId);
+      __ssnMasterSsMemo_ = SpreadsheetApp.openById(savedId);
+      __ssnMasterSsMemoId_ = savedId;
+      return __ssnMasterSsMemo_;
     }
   } catch (e2) { Logger.log('Aviso openById SSN_MASTER_SPREADSHEET_ID: ' + e2); }
   try {
     var active = SpreadsheetApp.getActiveSpreadsheet();
-    if (active) return active;
+    if (active) {
+      __ssnMasterSsMemo_ = active;
+      __ssnMasterSsMemoId_ = active.getId ? active.getId() : '';
+      return __ssnMasterSsMemo_;
+    }
   } catch (e3) { Logger.log('Aviso getActiveSpreadsheet: ' + e3); }
   return null;
+}
+
+function resetMasterSpreadsheetMemo_() {
+  __ssnMasterSsMemo_ = null;
+  __ssnMasterSsMemoId_ = '';
 }
 
 function getOrCreateMasterSpreadsheet_() {
@@ -634,8 +651,10 @@ function dbDelete(dbKeyOrName, recordId, logicalOnly) {
     for (var i = 0; i < ids.length; i++) {
       if (String(ids[i][0] || '').trim() === pk) {
         if (logicalOnly && spec.key === 'DB07') {
-          sh.getRange(i + 2, 13, 1, 1).setValue('SIM');
-          sh.getRange(i + 2, 17, 1, 1).setValue(new Date().toISOString());
+          var rowSlice07 = sh.getRange(i + 2, 13, 1, 5).getValues();
+          rowSlice07[0][0] = 'SIM';
+          rowSlice07[0][4] = new Date().toISOString();
+          sh.getRange(i + 2, 13, 1, 5).setValues(rowSlice07);
           SpreadsheetApp.flush();
           invalidateBootCache_();
           return { ok: true, mode: 'logical_archive', id: pk };
@@ -1226,9 +1245,68 @@ function hydrateUnifiedStateFrom12Dbs_(tabs, runtimeCfg) {
 // GRAVAÇÃO DELTA & COMPLETA EM LOTE NOS 12 BANCOS (getValues/setValues + LockService)
 // ---------------------------------------------------------------------------
 
-function writeSingleDomainTab_(ss, s, dbKey, locale, now) {
+var SSN_DB_HASH_PROP_KEY = 'SSN_DB_HASH_MAP_V1';
+var SSN_DB_HASH_CACHE_PREFIX = 'SSN_DBH_V1_';
+
+function computeRowsHashGas_(dbKey, matrixRows) {
+  var hash = 2166136261;
+  var totalLen = 0;
+  var startIdx = 1; // Ignora cabeçalho fixo
+  var sKey = String(dbKey || '');
+  for (var k = 0; k < sKey.length; k++) {
+    hash ^= sKey.charCodeAt(k);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  for (var r = startIdx; r < matrixRows.length; r++) {
+    var row = matrixRows[r];
+    // Exclui as duas últimas colunas voláteis de timestamp (created_at / updated_at)
+    var endCol = Math.max(0, row.length - 2);
+    for (var c = 0; c < endCol; c++) {
+      var cell = String(row[c] === null || row[c] === undefined ? '' : row[c]);
+      totalLen += cell.length;
+      for (var i = 0; i < cell.length; i++) {
+        hash ^= cell.charCodeAt(i);
+        hash = Math.imul(hash, 16777619) >>> 0;
+      }
+      hash ^= 31;
+      hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    hash ^= 10;
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return ('00000000' + (hash >>> 0).toString(16)).slice(-8) + '_' + (matrixRows.length - 1) + '_' + totalLen;
+}
+
+function readDomainHashMap_() {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty(SSN_DB_HASH_PROP_KEY);
+    var parsed = safeJsonParseGas_(raw, {});
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writeDomainHashMap_(hashMap) {
+  try {
+    var safe = hashMap && typeof hashMap === 'object' ? hashMap : {};
+    PropertiesService.getScriptProperties().setProperty(SSN_DB_HASH_PROP_KEY, JSON.stringify(safe));
+    var cache = CacheService.getScriptCache();
+    var entries = {};
+    Object.keys(safe).forEach(function (k) {
+      entries[SSN_DB_HASH_CACHE_PREFIX + k] = String(safe[k]);
+    });
+    if (Object.keys(entries).length > 0) {
+      cache.putAll(entries, SSN_BOOT_CACHE_TTL_SEC);
+    }
+  } catch (e) {
+    Logger.log('Aviso salvar SSN_DB_HASH_MAP_V1: ' + e);
+  }
+}
+
+function writeSingleDomainTab_(ss, s, dbKey, locale, now, opts) {
   var spec = getDbSpecByKeyOrName_(dbKey);
-  if (!spec) return 0;
+  if (!spec) return { count: 0, written: false, hash: '' };
   var sh = ensureSheetForSpec_(ss, spec);
   var rows = [];
 
@@ -1451,14 +1529,28 @@ function writeSingleDomainTab_(ss, s, dbKey, locale, now) {
     }
     matrix.push(out);
   }
+  var nextHash = computeRowsHashGas_(dbKey, matrix);
+  var skipIfUnchanged = !opts || opts.skipIfUnchanged !== false;
+  var prevHash = opts && opts.prevHashes ? opts.prevHashes[dbKey] : '';
+  if (skipIfUnchanged && prevHash && prevHash === nextHash && sh.getLastRow() >= matrix.length) {
+    return { count: matrix.length - 1, written: false, hash: nextHash };
+  }
   sh.clearContents();
   sh.getRange(1, 1, matrix.length, spec.columns.length).setValues(matrix);
-  return matrix.length - 1;
+  return { count: matrix.length - 1, written: true, hash: nextHash };
 }
 
-function dbSyncDomains(stateObj, dirtyDbKeys) {
+function dbSyncDomains(stateObj, dirtyDbKeys, opts) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(28000);
+  try {
+    lock.waitLock(28000);
+  } catch (lockErr) {
+    return {
+      ok: false,
+      busy: true,
+      error: 'A Planilha Mestre está sendo gravada por outra pessoa agora. Aguarde alguns segundos e tente novamente.'
+    };
+  }
   try {
     var ss = getMasterSpreadsheet_();
     if (!ss) throw new Error('Planilha Mestre indisponível.');
@@ -1483,18 +1575,60 @@ function dbSyncDomains(stateObj, dirtyDbKeys) {
       targetKeys = SSN_12_DATABASES_SCHEMA.map(function (d) { return d.key; });
     }
 
+    var hashMap = readDomainHashMap_();
+    var options = opts && typeof opts === 'object' ? opts : {};
+
+    // Checagem otimista de edição simultânea (opcional via opts.expectedHashes)
+    if (options.expectedHashes && typeof options.expectedHashes === 'object') {
+      var conflictedDbs = [];
+      targetKeys.forEach(function (dbKey) {
+        var expected = options.expectedHashes[dbKey];
+        var current = hashMap[dbKey];
+        if (expected && current && expected !== current) {
+          conflictedDbs.push(dbKey);
+        }
+      });
+      if (conflictedDbs.length > 0) {
+        return {
+          ok: false,
+          conflict: true,
+          conflictedDbs: conflictedDbs,
+          hashes: hashMap,
+          error: 'Edição simultânea detectada em ' + conflictedDbs.join(', ') + '. Recarregue os dados antes de salvar novamente.'
+        };
+      }
+    }
+
     var counts = {};
+    var syncedDbs = [];
+    var skippedDbs = [];
+    var writeOpts = {
+      prevHashes: hashMap,
+      skipIfUnchanged: options.force !== true
+    };
     targetKeys.forEach(function (dbKey) {
-      counts[dbKey] = writeSingleDomainTab_(ss, s, dbKey, locale, now);
+      var res = writeSingleDomainTab_(ss, s, dbKey, locale, now, writeOpts);
+      counts[dbKey] = res.count;
+      if (res.hash) hashMap[dbKey] = res.hash;
+      if (res.written) {
+        syncedDbs.push(dbKey);
+      } else {
+        skippedDbs.push(dbKey);
+      }
     });
 
-    SpreadsheetApp.flush();
-    invalidateBootCache_();
+    if (syncedDbs.length > 0) {
+      writeDomainHashMap_(hashMap);
+      SpreadsheetApp.flush();
+      invalidateBootCache_();
+    }
     return {
       ok: true,
       mode: targetKeys.length < SSN_12_DATABASES_SCHEMA.length ? 'delta' : 'full',
-      syncedDbs: targetKeys,
+      syncedDbs: syncedDbs,
+      skippedDbs: skippedDbs,
       counts: counts,
+      hashes: hashMap,
       savedAt: now
     };
   } finally {
@@ -2407,7 +2541,7 @@ function parseAfastamentosSheetTabsGas_(rawTabs, aliasMap, docMap) {
   };
 
   Object.keys(rawTabs || {}).forEach(function (tabName) {
-    if (normAlphaGas_(tabName).indexOf('mestresync') !== -1) return;
+    if (/mestre[_\s-]*sync/i.test(String(tabName || ''))) return;
     var rows = rawTabs[tabName] || [];
     if (rows.length < 2) return;
     var headerIdx = -1;
@@ -2538,7 +2672,7 @@ function parseSeiSheetMatrixGas_(rows) {
 function parseScdpSheetTabsGas_(rawTabs, aliasMap, docMap) {
   var preferred = ['ATG1', 'Processos', 'Afastamentos', 'Processos Docentes'];
   var entries = Object.keys(rawTabs || {}).filter(function (k) {
-    return normAlphaGas_(k).indexOf('mestresync') === -1;
+    return !/mestre[_\s-]*sync/i.test(String(k || ''));
   });
   var ordered = entries.filter(function (k) {
     return preferred.some(function (p) { return normAlphaGas_(k) === normAlphaGas_(p); });
@@ -4125,8 +4259,9 @@ function createCertameDossierInDrive_(certameInput) {
           var det = safeJsonParseGas_(m10[r][13], {});
           det.driveFolderUrl = folderUrl;
           det.dossieDocUrl = docUrl;
-          sh10.getRange(r + 1, 14, 1, 1).setValue(JSON.stringify(det));
-          sh10.getRange(r + 1, 16, 1, 1).setValue(new Date().toISOString());
+          m10[r][13] = JSON.stringify(det);
+          m10[r][15] = new Date().toISOString();
+          sh10.getRange(r + 1, 14, 1, 3).setValues([[m10[r][13], m10[r][14], m10[r][15]]]);
           break;
         }
       }
@@ -4215,8 +4350,9 @@ function createPlenariaDossierInDrive_(prepInput) {
         var m09 = sh09.getDataRange().getValues();
         for (var r = 1; r < m09.length; r++) {
           if (m09[r][0] === prep.id && m09[r][1] === 'PLENARIA_PREP') {
-            sh09.getRange(r + 1, 9, 1, 1).setValue(JSON.stringify({ driveFolderUrl: folderUrl, pautaDocUrl: docUrl }));
-            sh09.getRange(r + 1, 13, 1, 1).setValue(new Date().toISOString());
+            m09[r][8] = JSON.stringify({ driveFolderUrl: folderUrl, pautaDocUrl: docUrl });
+            m09[r][12] = new Date().toISOString();
+            sh09.getRange(r + 1, 9, 1, 5).setValues([[m09[r][8], m09[r][9], m09[r][10], m09[r][11], m09[r][12]]]);
             break;
           }
         }

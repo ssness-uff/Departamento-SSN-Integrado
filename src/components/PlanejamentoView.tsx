@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowDownToLine,
   Calendar,
+  CalendarCheck2,
   ChevronDown,
   ChevronUp,
   Columns,
@@ -13,7 +14,6 @@ import {
   MoreHorizontal,
   Printer,
   RefreshCw,
-  Sparkles,
   Table,
   UploadCloud,
   Users,
@@ -729,11 +729,11 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
       </div>
 
       {/* Sub-navigation: 5 abas principais + "Mais" dropdown */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
         <div
           role="tablist"
           aria-label="Abas de Planejamento e Salas"
-          className="ssn-segmented flex-wrap"
+          className="ssn-segmented flex-wrap xl:flex-nowrap shrink-0"
         >
           {primaryTabs.map((t) => {
             const Icon = t.icon;
@@ -745,13 +745,13 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSubTab(t.id)}
-                className={`ssn-segmented-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                className={`ssn-segmented-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'is-active'
                     : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{t.label}</span>
               </button>
             );
@@ -809,9 +809,9 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap xl:flex-nowrap items-center justify-end gap-1.5 min-w-0">
           <span
-            className={`text-[11px] font-semibold px-1 ${
+            className={`hidden 2xl:inline text-[11px] font-semibold px-1 whitespace-nowrap shrink-0 ${
               lastSyncAt ? 'text-[var(--accent-text)]' : 'text-[var(--gold-ink)]'
             }`}
           >
@@ -822,9 +822,9 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             <button
               type="button"
               onClick={onGoogleSignIn}
-              className="ssn-btn-press ssn-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+              className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap shrink-0"
             >
-              <ArrowDownToLine className="w-3.5 h-3.5" />
+              <ArrowDownToLine className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               <span>Conectar &amp; Receber Planejamento</span>
             </button>
           ) : (
@@ -834,7 +834,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                   type="button"
                   onClick={onPullFromSheets}
                   disabled={isSyncingSheets}
-                  className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-spin' : ''}`} />
                   <span>{isSyncingSheets ? 'Recebendo...' : 'Receber Planilhas'}</span>
@@ -844,7 +844,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                 <button
                   type="button"
                   onClick={onRequestPushPlanejamento}
-                  className="ssn-btn-press ssn-btn-save inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
+                  className="ssn-btn-press ssn-btn-save inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>Salvar Grade &amp; Fila no Sheets</span>
@@ -856,7 +856,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           <button
             type="button"
             onClick={() => setUnifNomesOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+            className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
           >
             <GitMerge className="w-3.5 h-3.5 text-[var(--accent-text)]" />
             <span>
@@ -867,7 +867,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           <button
             type="button"
             onClick={() => setPrintModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+            className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap shrink-0"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Imprimir Grade / A4</span>
@@ -951,7 +951,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
                   onClick={() => setSugestoesExpanded((e) => !e)}
                   className="inline-flex items-center gap-2 text-left cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4 text-[var(--gold-ink)] dark:text-[var(--gold-ink)] shrink-0" />
+                  <CalendarCheck2 className="w-4 h-4 text-[var(--gold-ink)] shrink-0" />
                   <div>
                     <div className="text-xs font-bold text-[#111D13] dark:text-[#F7ECC8]">
                       Sugestões Preditivas da Grade ({sugestoesGrade.length} demanda(s) ativa(s) em {sem})

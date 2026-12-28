@@ -6,11 +6,13 @@ import {
   buildSugestoes20271,
   calcComFolga,
   computeDocenteHistoricoHighlights,
+  computeResumoCriticoGrade,
   computeRoomHeatmap,
   DEFAULT_ENSALAMENTO_PARAMS,
   distribuirTurmasAutomaticamente,
   isCodigoExcluidoEnsalamento,
   parseHistoricoTurmasCsv,
+  sugerirSalasAlivio,
   validarLoteEnsalamento,
 } from './ensalamento2027';
 import { applyFormularioSubmission, computeGradeConflicts } from './integration';
@@ -384,3 +386,66 @@ test('computeDocenteHistoricoHighlights retorna apenas avisos informativos sem m
   assert.equal(JSON.stringify(INITIAL_STATE.alocacoesGrade.slice(0, 5)), beforeSnapshot);
 });
 
+test('deficitFolga, sugerirSalasAlivio e computeResumoCriticoGrade destacam APERTO e evitam choques', () => {
+  // Sala 201 (51 lug., max10 = 56): base 55 / folga 64 => APERTO com déficit de 8
+  const avAperto = avaliarCapacidadeEnsalamento2027(
+    { salaId: 'SALA-201', disciplinaCodigo: 'SSN00298', dia: 'Qui', alunosPrevistos: 55 },
+    INITIAL_STATE.salas,
+    { folgaPercentual: 15 }
+  );
+  assert.equal(avAperto.status, 'aperto');
+  assert.equal(avAperto.deficitFolga, 8);
+  assert.equal(avAperto.folgaRestante, -8);
+  assert.equal(avAperto.severidadeRank, 2);
+
+  // Turma confirmada em APERTO na Quinta 18-22 na 201; 207 ocupada no mesmo horário não pode ser sugerida
+  const turmaAperto = {
+    id: 'AL-APERTO-1',
+    semestre: '2027.1',
+    docenteId: 'DOC-001',
+    docenteNome: 'Docente Teste',
+    disciplinaCodigo: 'SSN00321',
+    disciplinaNome: 'Universidade e produção do conhecimento',
+    turma: 'A1',
+    dia: 'Qui' as const,
+    horario: '18-22',
+    turno: 'Noite' as const,
+    chSemanal: 4 as const,
+    salaId: 'SALA-201',
+    alunosPrevistos: 55,
+    isOptativa: false,
+  };
+  const ocupando207 = {
+    ...turmaAperto,
+    id: 'AL-OCUPA-207',
+    docenteId: 'DOC-002',
+    docenteNome: 'Outro Docente',
+    disciplinaCodigo: 'SSN00298',
+    salaId: 'SALA-207',
+    alunosPrevistos: 50,
+  };
+
+  const alivios = sugerirSalasAlivio(
+    turmaAperto,
+    [turmaAperto, ocupando207],
+    INITIAL_STATE.salas,
+    { folgaPercentual: 15 },
+    5
+  );
+  assert.ok(alivios.length > 0);
+  // Não pode sugerir sala ocupada (207) nem sala 3xx fora de terça-feira
+  assert.equal(alivios.some((s) => s.salaId === 'SALA-207'), false);
+  assert.equal(alivios.some((s) => /^3\d{2}$/.test(s.salaCodigo)), false);
+  // Deve ordenar por melhor score (sem bloqueio)
+  for (let i = 1; i < alivios.length; i++) {
+    assert.ok(alivios[i - 1].score >= alivios[i].score);
+  }
+
+  // Resumo crítico agrega déficit máximo e turmas em choque
+  const val = validarLoteEnsalamento([turmaAperto, ocupando207], INITIAL_STATE, { folgaPercentual: 15 });
+  const resumo = computeResumoCriticoGrade(val, new Set(['AL-APERTO-1']));
+  assert.equal(resumo.aperto, 1);
+  assert.equal(resumo.maiorDeficitFolga, 8);
+  assert.equal(resumo.choquesTurmas, 1);
+  assert.ok(resumo.turmasComAlerta >= 1);
+});

@@ -6,9 +6,9 @@ import {
   CheckCheck,
   Inbox,
   Info,
+  LayoutGrid,
   Move,
   Plus,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -22,16 +22,18 @@ import {
 } from '../../domain/types';
 import { avaliarCapacidadeAlocacao } from '../../domain/integration';
 import {
-  avaliarCapacidadeEnsalamento2027,
+  computeResumoCriticoGrade,
   DEFAULT_ENSALAMENTO_PARAMS,
   expandHorarioSlots,
   isDocentePlaceholder,
   isEspacoAvancado,
   isSalaTerceiroAndar,
+  sugerirSalasAlivio,
   validarLoteEnsalamento,
 } from '../../domain/ensalamento2027';
 import { chaveNormalizada, toCodCurto } from '../../domain/normalization';
 import { canonicalizarNomeCadastro } from '../../domain/unification';
+import { Button, SegmentedControl } from '../shared/Controls';
 
 const FIXED_BLOCKS = ['14-16', '16-18', '14-18', '18-20', '20-22', '18-22'] as const;
 type DropTone = 'pref' | 'free' | 'conflict' | 'blocked';
@@ -73,7 +75,7 @@ const DIAS_GRADE: Array<{ dia: DiaSemana; label: string }> = [
   { dia: 'Sex', label: '6ª FEIRA' },
 ];
 
-type PreviewFilterMode = 'todas' | 'sugestoes' | 'alertas' | 'sem_sala';
+type PreviewFilterMode = 'todas' | 'sugestoes' | 'aperto' | 'choques' | 'alertas' | 'sem_sala';
 
 export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
   state,
@@ -133,6 +135,22 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
     [combinedItems, state, params]
   );
 
+  const allConflictingIds = useMemo(() => {
+    const ids = new Set<string>(conflictingIds);
+    for (const c of validacaoLote.roomConflicts) {
+      for (const id of c.ids) ids.add(id);
+    }
+    for (const c of validacaoLote.docConflicts) {
+      for (const id of c.ids) ids.add(id);
+    }
+    return ids;
+  }, [conflictingIds, validacaoLote.roomConflicts, validacaoLote.docConflicts]);
+
+  const resumoCritico = useMemo(
+    () => computeResumoCriticoGrade(validacaoLote, allConflictingIds),
+    [validacaoLote, allConflictingIds]
+  );
+
   const demandaMapaPorCodigo = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const r of state.respostasFormulario.filter((x) => x.semestre === semestre)) {
@@ -152,10 +170,15 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
     return combinedItems.filter((a) => {
       if (previewFilter === 'sugestoes' && !a.isSugestao) return false;
       if (previewFilter === 'sem_sala' && a.salaId && a.salaId !== 'SEM-SALA') return false;
+      if (previewFilter === 'aperto') {
+        const av = validacaoLote.byIdStatus.get(a.id);
+        if (!av || (av.status !== 'aperto' && av.status !== 'bloqueado')) return false;
+      }
+      if (previewFilter === 'choques' && !allConflictingIds.has(a.id)) return false;
       if (previewFilter === 'alertas') {
         const av = validacaoLote.byIdStatus.get(a.id);
         const hasIssue =
-          conflictingIds.has(a.id) ||
+          allConflictingIds.has(a.id) ||
           (av && av.status !== 'ok') ||
           (a.alertasValidacao && a.alertasValidacao.some((m) => /APERTO|BLOQUEAR|inativo|cadeira|Divergência/i.test(m)));
         if (!hasIssue) return false;
@@ -176,7 +199,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
       }
       return true;
     });
-  }, [combinedItems, previewFilter, turnoView, searchQuery, state.salas, validacaoLote, conflictingIds]);
+    }, [combinedItems, previewFilter, turnoView, searchQuery, state.salas, validacaoLote, allConflictingIds]);
 
   const semSalaItems = useMemo(
     () => combinedItems.filter((a) => !a.salaId || a.salaId === 'SEM-SALA'),
@@ -189,7 +212,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
     return [...state.salas]
       .filter((s) => {
         if (!q) {
-          if (previewFilter === 'sugestoes' || previewFilter === 'alertas') {
+          if (previewFilter === 'sugestoes' || previewFilter === 'alertas' || previewFilter === 'aperto' || previewFilter === 'choques') {
             return activeIds.has(s.id);
           }
           return (
@@ -396,7 +419,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
 
       {/* Header Bar */}
       <div className="p-4 sm:px-5 border-b border-[var(--hairline)] flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h3 className="font-serif-editorial text-lg font-semibold text-[var(--ink-0)]">
             Grade Unificada · {semestre}
           </h3>
@@ -405,73 +428,58 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
           {/* Segmented Turno */}
-          <div className="ssn-segmented" role="radiogroup" aria-label="Filtrar turno da Grade">
-            {([
+          <SegmentedControl
+            ariaLabel="Filtrar turno da Grade"
+            value={turnoView}
+            onChange={onTurnoViewChange}
+            options={[
               { id: 'Vespertino', label: 'Tarde' },
               { id: 'Noturno', label: 'Noite' },
               { id: 'Todos', label: 'Todos' },
-            ] as const).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="radio"
-                aria-checked={turnoView === t.id}
-                onClick={() => onTurnoViewChange(t.id)}
-                className={`ssn-segmented-btn px-2.5 py-1 text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                  turnoView === t.id
-                    ? 'is-active'
-                    : 'text-[var(--ink-1)] hover:text-[var(--ink-0)]'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+            ]}
+          />
 
           <input
             type="search"
             aria-label="Filtrar disciplina, sala ou docente"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Filtrar disciplina, sala ou docente..."
-            className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 text-xs text-[var(--ink-0)] w-48 sm:w-56"
+            placeholder="Filtrar sala ou docente..."
+            className="h-9 rounded-lg border border-[var(--line-2)] bg-[var(--paper-0)] px-3 text-xs text-[var(--ink-0)] w-44 focus-visible:outline-2 focus-visible:outline-[var(--brand)] focus-visible:outline-offset-1"
           />
 
           {onCarregarSugestoes20271 && sugestoesPreview.length === 0 && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
               onClick={onCarregarSugestoes20271}
-              className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              leftIcon={<LayoutGrid className="w-3.5 h-3.5 text-[var(--gold-ink)]" />}
             >
-              <Sparkles className="w-3.5 h-3.5 text-[var(--gold-ink)]" />
-              <span>Prévia 2027.1 (73)</span>
-            </button>
+              Prévia 2027.1 (73)
+            </Button>
           )}
 
-          <button
-            type="button"
+          <Button
+            variant={semSalaItems.length > 0 ? 'save' : 'secondary'}
+            size="md"
             onClick={() => setVirtualModalOpen(true)}
-            className={`ssn-btn-press inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap tabular-nums ${
-              semSalaItems.length > 0
-                ? 'border-[var(--gold)] bg-[var(--gold-soft)] text-[#111D13] dark:text-[#FBF0CC]'
-                : 'border-[var(--hairline-strong)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--paper-2)]'
-            }`}
+            leftIcon={<Inbox className="w-3.5 h-3.5" />}
             title="Abrir Sala Virtual de Espera (turmas sem sala definida)"
+            className="tabular-nums"
           >
-            <Inbox className="w-3.5 h-3.5" />
-            <span>Sala Virtual ({semSalaItems.length})</span>
-          </button>
+            {`Sala Virtual (${semSalaItems.length})`}
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="md"
             onClick={() => onNewAlocacao({ salaId: 'SEM-SALA', turno: defaultTurno, horario: defaultHorario })}
-            className="ssn-btn-press ssn-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap"
+            leftIcon={<Plus className="w-3.5 h-3.5" />}
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Nova Alocação</span>
-          </button>
+            Nova Alocação
+          </Button>
         </div>
       </div>
 
@@ -488,31 +496,66 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
         </div>
       )}
 
-      {/* Filtro rápido de prévia/alertas */}
-      {sugestoesPreview.length > 0 && (
-        <div className="px-4 sm:px-5 py-2 border-b border-[var(--hairline)] bg-[var(--paper-0)] flex flex-wrap items-center gap-1.5 text-xs">
-          {([
-            { id: 'todas', label: `Todas (${combinedItems.length})` },
-            { id: 'sugestoes', label: `Só sugestões (${sugestoesPreview.length})` },
-            {
-              id: 'alertas',
-              label: `Alertas / APERTO (${validacaoLote.aperto + validacaoLote.extras + validacaoLote.bloqueado})`,
-            },
-            { id: 'sem_sala', label: `Sem sala (${semSalaItems.length})` },
-          ] as const).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setPreviewFilter(f.id)}
-              className={`ssn-btn-press rounded-md px-2.5 py-1 text-[11px] font-semibold border cursor-pointer tabular-nums ${
-                previewFilter === f.id
-                  ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]'
-                  : 'border-[var(--hairline)] bg-[var(--paper-1)] text-[var(--ink-1)] hover:bg-[var(--paper-2)]'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+      {/* Filtro rápido de prévia, APERTO e conflitos */}
+      {(sugestoesPreview.length > 0 || resumoCritico.turmasComAlerta > 0) && (
+        <div className="px-4 sm:px-5 py-2 border-b border-[var(--hairline)] bg-[var(--paper-0)] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtros rápidos da Grade">
+            {([
+              { id: 'todas' as const, label: `Todas (${combinedItems.length})`, show: true, tone: 'neutral' as const },
+              { id: 'sugestoes' as const, label: `Só sugestões (${sugestoesPreview.length})`, show: sugestoesPreview.length > 0, tone: 'neutral' as const },
+              {
+                id: 'aperto' as const,
+                label: `APERTO / Bloqueio (${resumoCritico.aperto + resumoCritico.bloqueado})`,
+                show: resumoCritico.aperto + resumoCritico.bloqueado > 0,
+                tone: 'warning' as const,
+              },
+              {
+                id: 'choques' as const,
+                label: `Choques (${resumoCritico.choquesSala + resumoCritico.choquesDocente})`,
+                show: resumoCritico.choquesSala + resumoCritico.choquesDocente > 0,
+                tone: 'danger' as const,
+              },
+              {
+                id: 'alertas' as const,
+                label: `Todos os alertas (${resumoCritico.turmasComAlerta})`,
+                show: resumoCritico.turmasComAlerta > 0,
+                tone: 'neutral' as const,
+              },
+              { id: 'sem_sala' as const, label: `Sem sala (${semSalaItems.length})`, show: semSalaItems.length > 0, tone: 'warning' as const },
+            ]).filter((f) => f.show).map((f) => {
+              const isActive = previewFilter === f.id;
+              const activeCls =
+                f.tone === 'danger'
+                  ? 'border-red-700 bg-red-700 text-white dark:bg-red-800 dark:border-red-600'
+                  : f.tone === 'warning'
+                  ? 'border-amber-700 bg-amber-700 text-white dark:bg-amber-600 dark:border-amber-500'
+                  : 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-2)] dark:text-[#A9D9C0]';
+              const idleCls =
+                f.tone === 'danger'
+                  ? 'border-[var(--line-1)] bg-[var(--paper-1)] text-red-700 dark:text-red-300 hover:bg-[var(--paper-2)] hover:border-red-400/60'
+                  : f.tone === 'warning'
+                  ? 'border-[var(--line-1)] bg-[var(--paper-1)] text-amber-800 dark:text-amber-300 hover:bg-[var(--paper-2)] hover:border-amber-500/60'
+                  : 'border-[var(--line-1)] bg-[var(--paper-1)] text-[var(--ink-1)] hover:bg-[var(--paper-2)] hover:border-[var(--line-2)]';
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setPreviewFilter(f.id)}
+                  className={`ssn-btn-press rounded-md px-2.5 py-1 text-[11px] font-semibold border cursor-pointer whitespace-nowrap tabular-nums ${
+                    isActive ? activeCls : idleCls
+                  }`}
+                >
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+          {resumoCritico.maiorDeficitFolga > 0 && (
+            <span className="text-[11px] text-amber-900 dark:text-amber-200 font-medium tabular-nums">
+              Maior déficit de folga: {resumoCritico.maiorDeficitFolga} lug.
+            </span>
+          )}
         </div>
       )}
 
@@ -563,7 +606,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                   onClick={handleAutoDistribuirSalaVirtual}
                   className="ssn-btn-press ssn-btn-primary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
                 >
-                  <Sparkles className="w-3 h-3" />
+                  <LayoutGrid className="w-3 h-3" />
                   <span>Distribuir livres</span>
                 </button>
               )}
@@ -667,18 +710,18 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
         </div>
       )}
 
-      {/* Unified Matrix Table */}
+      {/* Unified Matrix Table — quadro de horários impresso */}
       <div className="max-h-[68vh] overflow-auto">
         <table className="w-full table-fixed border-collapse text-left text-xs tabular-nums min-w-[920px]">
           <thead className="sticky top-0 z-20">
-            <tr className="bg-[var(--brand-2)] text-white">
-              <th className="py-3 px-2.5 font-semibold uppercase tracking-wide text-[11px] w-[11%] border-r border-white/15">
+            <tr className="bg-[var(--brand-2)] text-white border-b-2 border-[var(--gold)]">
+              <th className="py-3 px-2.5 font-extrabold uppercase tracking-wider text-[11px] w-[11%] border-r border-white/20">
                 Sala / Cap.
               </th>
               {DIAS_GRADE.map((d) => (
                 <th
                   key={d.dia}
-                  className="py-3 px-2.5 font-semibold uppercase tracking-wide text-[11px] w-[17.8%] border-r border-white/15 last:border-r-0"
+                  className="py-3 px-2.5 font-extrabold uppercase tracking-wider text-[11px] w-[17.8%] border-r border-white/20 last:border-r-0"
                 >
                   {d.label}
                 </th>
@@ -686,7 +729,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-[var(--hairline)]">
+          <tbody className="divide-y divide-[var(--line-2)]">
             {salasRows.map((sala) => {
               const isAV = sala.codigo.toUpperCase() === 'AV';
               const capEfetiva = isAV ? 60 : sala.capacidade;
@@ -697,8 +740,8 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
 
               return (
                 <tr key={sala.id} className="align-top hover:bg-[var(--paper-0)]/50">
-                  <td className="p-3 border-r border-[var(--hairline)] bg-[var(--paper-1)]">
-                    <div className="font-bold text-sm text-[var(--ink-0)]">{sala.codigo}</div>
+                  <td className="p-3 ssn-timetable-cell bg-[var(--paper-2)]/40">
+                    <div className="font-mono-code font-bold text-sm text-[var(--ink-0)]">{sala.codigo}</div>
                     <div className="text-[11px] text-[var(--ink-2)]">
                       {capEfetiva} lug.{!isAV ? ` (máx. ${maxExtras})` : ' rígido'}
                     </div>
@@ -780,7 +823,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                           onMoverAlocacao(dragItem.id, dragItem.isSugestao, sala.id, dia);
                           setDragItem(null);
                         }}
-                        className={`p-1.5 border-r border-[var(--hairline)] last:border-r-0 transition-colors ${
+                        className={`p-1.5 ssn-timetable-cell transition-colors ${
                           bloqueada3xx ? 'bg-[var(--paper-2)]/40' : ''
                         } ${dropClass}`}
                       >
@@ -788,14 +831,16 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                           {items.map((item) => {
                             const isEv = item.isEvento || item.periodoCodigo === 'EV';
                             const isSug = Boolean(item.isSugestao);
-                            const isConf = conflictingIds.has(item.id);
+                            const isConf = allConflictingIds.has(item.id);
                             const avalLeg = avaliarCapacidadeAlocacao(item, state.salas);
-                            const aval27 = isSug
-                              ? avaliarCapacidadeEnsalamento2027(item, state.salas, params)
-                              : null;
-                            const isAperto = aval27?.status === 'aperto';
-                            const isBloq = aval27?.status === 'bloqueado';
-                            const isExtras = aval27?.status === 'extras';
+                            const aval27 = validacaoLote.byIdStatus.get(item.id) || null;
+                            const isAperto = !isEv && aval27?.status === 'aperto';
+                            const isBloq = !isEv && aval27?.status === 'bloqueado';
+                            const isExtras = !isEv && aval27?.status === 'extras';
+                            const alivioAoVivo =
+                              !item.alivioSugerido && !isEv && (isAperto || isBloq || isConf)
+                                ? sugerirSalasAlivio(item, combinedItems, state.salas, params, 1)[0] || null
+                                : null;
                             const isInativo = (item.alertasValidacao || []).some((m) =>
                               /Docente inativo/i.test(m)
                             );
@@ -812,9 +857,9 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                               demandaMapaPorCodigo.get(toCodCurto(item.disciplinaCodigo)) || [];
 
                             const cardTone = isConf || isBloq || isInativo
-                              ? 'border-red-500 bg-red-50/85 dark:bg-red-950/40'
+                              ? 'border-red-600 bg-red-50/90 dark:bg-red-950/45'
                               : isAperto
-                              ? 'border-amber-600 bg-amber-50/90 dark:bg-amber-950/35'
+                              ? 'border-amber-600 bg-amber-50/95 dark:bg-amber-950/40 ring-1 ring-amber-500/35'
                               : isEv
                               ? 'border-[var(--gold)] bg-[var(--gold-soft)]/80 dark:bg-[var(--gold)]/15'
                               : isSug
@@ -846,7 +891,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                                       {item.disciplinaCodigo}
                                       {item.turma ? ` ${item.turma}` : ''}
                                     </span>
-                                    <span className="font-semibold text-[10.5px] text-[var(--ink-2)] shrink-0">
+                                    <span className="font-mono-code font-bold text-[10.5px] text-[var(--ink-0)] tabular-nums shrink-0">
                                       {item.horario}
                                     </span>
                                   </div>
@@ -884,22 +929,22 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                                     </span>
                                   )}
                                   {isBloq && (
-                                    <span className="rounded bg-red-700 text-white px-1.5 py-0.5">
-                                      BLOQUEAR
+                                    <span className="rounded bg-red-700 text-white px-1.5 py-0.5 tabular-nums">
+                                      BLOQUEAR{aval27 && aval27.deficitFolga > 0 ? ` · -${aval27.deficitFolga} lug.` : ''}
                                     </span>
                                   )}
                                   {isAperto && (
-                                    <span className="rounded bg-amber-600 text-white px-1.5 py-0.5">
-                                      APERTO
+                                    <span className="rounded bg-amber-700 text-white px-1.5 py-0.5 tabular-nums">
+                                      APERTO{aval27 && aval27.deficitFolga > 0 ? ` · faltam ${aval27.deficitFolga}` : ''}
                                     </span>
                                   )}
                                   {isExtras && aval27 && (
-                                    <span className="rounded bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200 px-1.5 py-0.5">
+                                    <span className="rounded bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200 px-1.5 py-0.5 tabular-nums">
                                       +{aval27.cadeirasExtrasNecessarias} cad.
                                     </span>
                                   )}
-                                  {!isSug && avalLeg.excesso > 0 && (
-                                    <span className="rounded bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200 px-1.5 py-0.5">
+                                  {!isSug && !isAperto && !isBloq && !isExtras && avalLeg.excesso > 0 && (
+                                    <span className="rounded bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200 px-1.5 py-0.5 tabular-nums">
                                       +{avalLeg.excesso} lug.
                                     </span>
                                   )}
@@ -938,6 +983,25 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                                     >
                                       <ArrowLeftRight className="w-2.5 h-2.5" />
                                       Alívio → {item.alivioSugerido.salaDestinoCodigo}
+                                    </button>
+                                  )}
+                                  {!item.alivioSugerido && alivioAoVivo && onMoverAlocacao && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onMoverAlocacao(
+                                          item.id,
+                                          isSug,
+                                          alivioAoVivo.salaId,
+                                          item.dia,
+                                          item.horario
+                                        )
+                                      }
+                                      title={`${alivioAoVivo.motivo} (reversível com Ctrl+Z)`}
+                                      className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer"
+                                    >
+                                      <ArrowLeftRight className="w-2.5 h-2.5" />
+                                      Alívio → {alivioAoVivo.salaCodigo}
                                     </button>
                                   )}
                                   {onMoverAlocacao && (
@@ -1222,7 +1286,7 @@ export const GradeUnificadaTab: React.FC<GradeUnificadaTabProps> = ({
                     onClick={handleAutoDistribuirSalaVirtual}
                     className="ssn-btn-press ssn-btn-primary inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <LayoutGrid className="w-3.5 h-3.5" />
                     <span>Distribuir livres</span>
                   </button>
                 )}

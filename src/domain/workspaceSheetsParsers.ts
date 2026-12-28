@@ -388,7 +388,7 @@ export function parseAfastamentosSheetTabs(
 
   for (const [tabName, rows] of Object.entries(rawTabs || {})) {
     if (!rows || rows.length < 2) continue;
-    if (chaveNormalizada(tabName).includes('mestresync')) continue;
+    if (/mestre[_\s-]*sync/i.test(tabName)) continue;
 
     let headerIdx = -1;
     for (let i = 0; i < Math.min(5, rows.length); i++) {

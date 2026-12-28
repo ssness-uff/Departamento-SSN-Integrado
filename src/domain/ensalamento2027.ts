@@ -132,6 +132,9 @@ export interface AvaliacaoEnsalamento2027 {
   previsaoBase: number;
   previsaoComFolga: number;
   cadeirasExtrasNecessarias: number;
+  deficitFolga: number;
+  folgaRestante: number;
+  severidadeRank: number;
   semFolga: boolean;
   alerta65: boolean;
   avisos: string[];
@@ -164,6 +167,9 @@ export function avaliarCapacidadeEnsalamento2027(
       previsaoBase: base,
       previsaoComFolga: comFolga,
       cadeirasExtrasNecessarias: 0,
+      deficitFolga: comFolga,
+      folgaRestante: -comFolga,
+      severidadeRank: 1,
       semFolga,
       alerta65: false,
       avisos: ['Sem sala atribuída'],
@@ -182,6 +188,9 @@ export function avaliarCapacidadeEnsalamento2027(
       previsaoBase: base,
       previsaoComFolga: comFolga,
       cadeirasExtrasNecessarias: 0,
+      deficitFolga: comFolga,
+      folgaRestante: -comFolga,
+      severidadeRank: 1,
       semFolga,
       alerta65: false,
       avisos: [`Sala não encontrada: ${aloc.salaId}`],
@@ -247,6 +256,15 @@ export function avaliarCapacidadeEnsalamento2027(
     bloqueado = true;
   }
 
+  const deficitFolga = status === 'aperto' || status === 'bloqueado'
+    ? Math.max(0, comFolga - capMaxExtras)
+    : 0;
+  const folgaRestante = capMaxExtras - comFolga;
+  const severidadeRank =
+    status === 'bloqueado' ? 0 :
+    status === 'aperto' ? 2 :
+    status === 'extras' ? 3 : 4;
+
   return {
     status,
     capacidadeBase: capBase,
@@ -254,10 +272,175 @@ export function avaliarCapacidadeEnsalamento2027(
     previsaoBase: base,
     previsaoComFolga: comFolga,
     cadeirasExtrasNecessarias: extrasNecessarias,
+    deficitFolga,
+    folgaRestante,
+    severidadeRank,
     semFolga,
     alerta65,
     avisos,
     bloqueado,
+  };
+}
+
+export interface SugestaoSalaAlivio {
+  salaId: string;
+  salaCodigo: string;
+  capacidadeBase: number;
+  capacidadeMaxExtras: number;
+  statusDestino: SugestaoEnsalamentoStatus;
+  folgaRestante: number;
+  deficitFolga: number;
+  melhoraStatus: boolean;
+  temAr: boolean;
+  microfone: SalaRegistro['microfone'];
+  avisos: string[];
+  score: number;
+  motivo: string;
+}
+
+/**
+ * Ranqueia até 3 salas físicas livres no mesmo dia/horário para aliviar
+ * turmas em situação de APERTO, BLOQUEADO, CHOQUE ou SEM-SALA.
+ */
+export function sugerirSalasAlivio(
+  aloc: AlocacaoGrade,
+  todasAlocacoes: AlocacaoGrade[],
+  salas: SalaRegistro[],
+  params: Partial<EnsalamentoParams> = {},
+  limite = 3
+): SugestaoSalaAlivio[] {
+  const atualAval = avaliarCapacidadeEnsalamento2027(aloc, salas, params);
+  const targetSlots = new Set(expandHorarioSlots(aloc.horario));
+  const occupiedRoomIds = new Set<string>();
+
+  for (const other of todasAlocacoes) {
+    if (other.id === aloc.id) continue;
+    if (other.semestre !== aloc.semestre) continue;
+    if (other.dia !== aloc.dia) continue;
+    if (!other.salaId || other.salaId === 'SEM-SALA') continue;
+    const otherSlots = expandHorarioSlots(other.horario);
+    if (otherSlots.some((sh) => targetSlots.has(sh))) {
+      occupiedRoomIds.add(other.salaId);
+    }
+  }
+
+  const out: SugestaoSalaAlivio[] = [];
+  for (const sala of salas) {
+    if (sala.foraEnsalamento20271) continue;
+    if (sala.id === aloc.salaId) continue;
+    if (occupiedRoomIds.has(sala.id)) continue;
+    if ((sala.somenteTerca || isSalaTerceiroAndar(sala.codigo)) && aloc.dia !== 'Ter') continue;
+
+    const candAval = avaliarCapacidadeEnsalamento2027(
+      { ...aloc, salaId: sala.id },
+      salas,
+      params
+    );
+    if (candAval.bloqueado) continue;
+
+    const melhoraStatus = candAval.severidadeRank > atualAval.severidadeRank;
+    const reduzDeficit = candAval.deficitFolga < atualAval.deficitFolga;
+    const saiDoChoque = ocupadaNoSlot(aloc, todasAlocacoes);
+
+    if (!melhoraStatus && !reduzDeficit && !saiDoChoque) continue;
+
+    const isAV = isEspacoAvancado(sala);
+    let score = 0;
+    if (candAval.status === 'ok') score += 1000;
+    else if (candAval.status === 'extras') score += 700;
+    else if (candAval.status === 'aperto') score += 350;
+    if (isAV) score -= 220;
+    if (sala.arCondicionado) score += 25;
+    if (candAval.previsaoComFolga >= 45) {
+      if (sala.microfone === 'sim') score += 20;
+      else if (sala.microfone === 'nao') score -= 25;
+    }
+    // Prefere menor desperdício de lugares sem sacrificar a folga
+    const desperdicio = Math.max(0, candAval.capacidadeBase - candAval.previsaoComFolga);
+    score -= desperdicio;
+    score -= candAval.deficitFolga * 20;
+
+    const partes: string[] = [];
+    if (candAval.status === 'ok') {
+      partes.push(`Cabe com folga (${candAval.capacidadeBase}/${candAval.capacidadeMaxExtras} lug.)`);
+    } else if (candAval.status === 'extras') {
+      partes.push(`+${candAval.cadeirasExtrasNecessarias} cad. (máx. ${candAval.capacidadeMaxExtras})`);
+    } else {
+      partes.push(`Reduz aperto (faltam ${candAval.deficitFolga} lug.)`);
+    }
+    if (sala.arCondicionado) partes.push('AC');
+    if (isAV) partes.push('Esp. Avançado');
+    else if (candAval.previsaoComFolga >= 45 && sala.microfone === 'nao_confirmado') partes.push('mic. a confirmar');
+
+    out.push({
+      salaId: sala.id,
+      salaCodigo: sala.codigo,
+      capacidadeBase: candAval.capacidadeBase,
+      capacidadeMaxExtras: candAval.capacidadeMaxExtras,
+      statusDestino: candAval.status,
+      folgaRestante: candAval.folgaRestante,
+      deficitFolga: candAval.deficitFolga,
+      melhoraStatus,
+      temAr: Boolean(sala.arCondicionado),
+      microfone: sala.microfone,
+      avisos: candAval.avisos,
+      score,
+      motivo: partes.join(' · '),
+    });
+  }
+
+  return out.sort((a, b) => b.score - a.score).slice(0, Math.max(1, limite));
+}
+
+function ocupadaNoSlot(aloc: AlocacaoGrade, todas: AlocacaoGrade[]): boolean {
+  if (!aloc.salaId || aloc.salaId === 'SEM-SALA') return true;
+  const slots = new Set(expandHorarioSlots(aloc.horario));
+  return todas.some(
+    (other) =>
+      other.id !== aloc.id &&
+      other.semestre === aloc.semestre &&
+      other.dia === aloc.dia &&
+      other.salaId === aloc.salaId &&
+      expandHorarioSlots(other.horario).some((sh) => slots.has(sh))
+  );
+}
+
+export interface ResumoCriticoGrade {
+  total: number;
+  bloqueado: number;
+  aperto: number;
+  extras: number;
+  semSala: number;
+  choquesTurmas: number;
+  choquesSala: number;
+  choquesDocente: number;
+  maiorDeficitFolga: number;
+  turmasComAlerta: number;
+}
+
+export function computeResumoCriticoGrade(
+  validacao: ValidacaoLoteResult,
+  conflictingIds: Set<string>
+): ResumoCriticoGrade {
+  let maiorDeficitFolga = 0;
+  let turmasComAlerta = 0;
+  for (const [id, av] of validacao.byIdStatus.entries()) {
+    if (av.deficitFolga > maiorDeficitFolga) maiorDeficitFolga = av.deficitFolga;
+    if (av.status !== 'ok' || conflictingIds.has(id)) {
+      turmasComAlerta++;
+    }
+  }
+  return {
+    total: validacao.total,
+    bloqueado: validacao.bloqueado,
+    aperto: validacao.aperto,
+    extras: validacao.extras,
+    semSala: validacao.semSala,
+    choquesTurmas: conflictingIds.size,
+    choquesSala: validacao.roomConflicts.length,
+    choquesDocente: validacao.docConflicts.length,
+    maiorDeficitFolga,
+    turmasComAlerta,
   };
 }
 

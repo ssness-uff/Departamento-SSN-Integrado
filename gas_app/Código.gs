@@ -172,6 +172,15 @@ function executarTesteFirestoreUi() {
   );
 }
 
+function escapeHtmlGas_(val) {
+  return String(val === null || val === undefined ? '' : val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function getSessionContext() {
   var email = '';
   try {
@@ -184,15 +193,126 @@ function getSessionContext() {
   var isMasterAdmin = (rt.adminEmails || []).some(function (a) {
     return String(a || '').toLowerCase().trim() === lowerEmail && lowerEmail !== '';
   });
+  var roleInfo = (lowerEmail && typeof evaluateGoogleLoginRole_ === 'function')
+    ? evaluateGoogleLoginRole_(lowerEmail)
+    : { role: 'docente_respondente', label: 'Visitante / Formulário Público', allowedCertameIds: [] };
   return {
     email: email,
+    isAuthenticated: Boolean(lowerEmail),
     isInstitutional: /@id\.uff\.br$/i.test(email),
     isMasterAdmin: isMasterAdmin,
-    adminEmails: rt.adminEmails || [],
+    role: isMasterAdmin ? 'departamento' : (roleInfo.role || 'docente_respondente'),
+    roleLabel: isMasterAdmin ? 'Departamento SSN (Acesso Pleno)' : (roleInfo.label || 'Docente Respondente'),
+    allowedCertameIds: isMasterAdmin ? ['*'] : (roleInfo.allowedCertameIds || []),
     semestreAtivo: rt.semestreAtivo || SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO,
     qtdOptativasPlanejada: Number(rt.qtdOptativasPlanejada) || 7,
     webAppUrl: getSafeWebAppUrl_(),
     timestamp: new Date().toISOString()
+  };
+}
+
+/**
+ * Guarda central fail-closed de autorização no servidor Apps Script.
+ * Sem e-mail verificado, apenas o formulário público (submitFormularioDocente) pode operar.
+ */
+function requireRoleGas_(allowedRoles, opts) {
+  var sess = getSessionContext();
+  var allowed = Array.isArray(allowedRoles) && allowedRoles.length ? allowedRoles : ['departamento'];
+  var email = String(sess.email || '').toLowerCase().trim();
+
+  if (!email) {
+    if (opts && opts.allowOwnerEditor) {
+      var eff = '';
+      try { eff = Session.getEffectiveUser().getEmail() || ''; } catch (e) { eff = ''; }
+      if (eff) {
+        var rtEff = typeof getRuntimeConfig_ === 'function' ? getRuntimeConfig_() : {};
+        var isEffAdmin = (rtEff.adminEmails || []).some(function (a) {
+          return String(a || '').toLowerCase().trim() === eff.toLowerCase().trim();
+        });
+        if (isEffAdmin && allowed.indexOf('departamento') !== -1) {
+          return { ok: true, session: sess, email: eff.toLowerCase().trim(), role: 'departamento', viaEditor: true };
+        }
+      }
+    }
+    return {
+      ok: false,
+      forbidden: true,
+      error: 'Acesso restrito: entre com sua conta institucional @id.uff.br autorizada para continuar.'
+    };
+  }
+
+  var role = sess.isMasterAdmin ? 'departamento' : String(sess.role || 'docente_respondente');
+  if (allowed.indexOf(role) === -1 && !(sess.isMasterAdmin && allowed.indexOf('departamento') !== -1)) {
+    return {
+      ok: false,
+      forbidden: true,
+      error: 'Permissão insuficiente para o perfil "' + (sess.roleLabel || role) + '".'
+    };
+  }
+  return { ok: true, session: sess, email: email, role: role };
+}
+
+function isAllowedWebhookToken_(suppliedToken) {
+  var supplied = String(suppliedToken || '').trim();
+  var expected = PropertiesService.getScriptProperties().getProperty('SSN_WEBHOOK_TOKEN') || '';
+  return Boolean(expected && supplied && constantTimeEquals_(supplied, expected));
+}
+
+function getAllowedDbKeysForRole_(role) {
+  if (role === 'departamento') return null; // acesso pleno DB01..DB12
+  if (role === 'comissao_planejamento') return ['DB03', 'DB05'];
+  if (role === 'banca_temporaria') return ['DB09', 'DB10'];
+  return [];
+}
+
+function getReadableDbKeysForRole_(role) {
+  if (role === 'departamento') return null;
+  if (role === 'comissao_planejamento') return ['DB01', 'DB02', 'DB03', 'DB05', 'DB12'];
+  if (role === 'banca_temporaria') return ['DB01', 'DB09', 'DB10', 'DB12'];
+  return [];
+}
+
+function getPublicFormCatalogGas_() {
+  var rt = typeof getRuntimeConfig_ === 'function'
+    ? getRuntimeConfig_()
+    : { semestreAtivo: SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO, qtdOptativasPlanejada: SSN_BOOTSTRAP_CONFIG.QTD_OPTATIVAS_PLANEJADA };
+  var full = null;
+  try {
+    full = dbReadAll12Databases(false, false);
+  } catch (e) {
+    Logger.log('Aviso getPublicFormCatalogGas_: ' + e);
+  }
+  var st = (full && full.state) ? full.state : {};
+  var docentesPublicos = (Array.isArray(st.docentes) ? st.docentes : [])
+    .filter(function (d) { return d && d.ativo !== false && d.nome; })
+    .map(function (d) { return { id: String(d.id || ''), nome: String(d.nome || ''), ativo: true }; });
+  var discPublicas = (Array.isArray(st.disciplinasCatalogo) ? st.disciplinasCatalogo : [])
+    .filter(function (d) { return d && d.codigo; });
+  return {
+    ok: true,
+    publicOnly: true,
+    semestreAtivo: rt.semestreAtivo || st.semestreAtivo || SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO,
+    state: {
+      semestreAtivo: rt.semestreAtivo || st.semestreAtivo || SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO,
+      qtdOptativasPlanejada: Number(rt.qtdOptativasPlanejada) || 7,
+      docentes: docentesPublicos,
+      disciplinasCatalogo: discPublicas,
+      salas: [],
+      alocacoesGrade: [],
+      respostasFormulario: [],
+      sei: [],
+      scdp: [],
+      afastamentos: [],
+      dts: [],
+      plenarias: [],
+      concursos: [],
+      gedoc: [],
+      patrimonio: [],
+      compras: [],
+      ementas: [],
+      funcional: [],
+      checklists: []
+    }
   };
 }
 
@@ -222,20 +342,23 @@ function doGet(e) {
       var rtStatus = typeof getRuntimeConfig_ === 'function' ? getRuntimeConfig_() : { semestreAtivo: SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO };
       return jsonOut_({
         ok: true,
-        service: 'Departamento SSN Integrado — Web App 12 Bancos',
-        semestreAtivo: rtStatus.semestreAtivo,
-        databases: SSN_12_DATABASES_SCHEMA.map(function (d) { return d.tabName; }),
-        audit: auditar12BancosDeDados()
+        service: 'Departamento SSN Integrado',
+        semestreAtivo: rtStatus.semestreAtivo
       });
     }
-    if (action === 'snapshot') {
-      return jsonOut_(dbReadAll12Databases(params.refresh === '1' || params.refresh === 'true', true));
-    }
-    if (action === 'exportStateJson') {
-      var expSupplied = String(params.token || '').trim();
-      var expExpected = PropertiesService.getScriptProperties().getProperty('SSN_WEBHOOK_TOKEN') || '';
-      if (!expExpected || !constantTimeEquals_(expSupplied, expExpected)) {
-        return jsonOut_({ ok: false, error: 'Token inválido ou não configurado em ScriptProperties (SSN_WEBHOOK_TOKEN).' });
+    if (action === 'snapshot' || action === 'exportStateJson' || action === 'db') {
+      if (!isAllowedWebhookToken_(params.token)) {
+        return jsonOut_({
+          ok: false,
+          forbidden: true,
+          error: 'Acesso negado: informe um token de integração válido (SSN_WEBHOOK_TOKEN).'
+        });
+      }
+      if (action === 'db' && params.key) {
+        return jsonOut_(dbRead(String(params.key), {}));
+      }
+      if (action === 'snapshot') {
+        return jsonOut_(dbReadAll12Databases(params.refresh === '1' || params.refresh === 'true', true));
       }
       var fullSnap = dbReadAll12Databases(true, false);
       return jsonOut_({
@@ -244,9 +367,6 @@ function doGet(e) {
         state: fullSnap.state || {},
         spreadsheetId: fullSnap.spreadsheetId || ''
       });
-    }
-    if (action === 'db' && params.key) {
-      return jsonOut_(dbRead(params.key, {}));
     }
 
     var mode = params.mode
@@ -262,12 +382,21 @@ function doGet(e) {
     var initialModule = String(params.modulo || 'overview').replace(/[^a-z0-9_-]/gi, '') || 'overview';
 
     var forceRefresh = params.refresh === '1' || params.refresh === 'true';
+    var sessCtx = getSessionContext();
+    var isPublicForm = mode === 'form';
+    var canReadFull = !isPublicForm && Boolean(sessCtx.isAuthenticated) &&
+      (sessCtx.isMasterAdmin || sessCtx.role === 'comissao_planejamento' || sessCtx.role === 'banca_temporaria');
+
     var tmpl = HtmlService.createTemplateFromFile('Index');
     tmpl.INITIAL_MODE = mode;
-    tmpl.INITIAL_ROLE = role;
+    tmpl.INITIAL_ROLE = isPublicForm ? 'docente_respondente' : (canReadFull ? sessCtx.role : 'docente_respondente');
     tmpl.INITIAL_MODULE = initialModule;
-    tmpl.SESSION_JSON = safeJsonForHtml_(getSessionContext());
-    tmpl.BOOTSTRAP_JSON = safeJsonForHtml_(dbReadAll12Databases(forceRefresh, false));
+    tmpl.SESSION_JSON = safeJsonForHtml_(sessCtx);
+    tmpl.BOOTSTRAP_JSON = safeJsonForHtml_(
+      isPublicForm
+        ? getPublicFormCatalogGas_()
+        : (canReadFull ? dbReadAll12Databases(forceRefresh, false) : getPublicFormCatalogGas_())
+    );
 
     return tmpl.evaluate()
       .setTitle('Departamento SSN Integrado · UFF / ESS')
@@ -275,67 +404,81 @@ function doGet(e) {
       .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   } catch (err) {
     return HtmlService.createHtmlOutput(
-      '<h3>Erro ao carregar Departamento SSN Integrado</h3><p>' + String(err) + '</p>' +
-      '<p>Verifique se executou <code>inicializarBancosDeDados()</code> no editor do Apps Script.</p>'
+      '<h3>Erro ao carregar Departamento SSN Integrado</h3><p>' + escapeHtmlGas_(err) + '</p>' +
+      '<p>Verifique a configuração inicial no editor do Apps Script.</p>'
     );
   }
 }
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(25000);
+  if (!lock.tryLock(25000)) {
+    return jsonOut_({ ok: false, busy: true, error: 'Sistema ocupado por outra gravação. Tente novamente em instantes.' });
+  }
   try {
-    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var rawContents = (e && e.postData && e.postData.contents) ? String(e.postData.contents) : '{}';
+    if (rawContents.length > 900000) {
+      return jsonOut_({ ok: false, error: 'Payload acima do limite permitido (900 KB).' });
+    }
+    var body = JSON.parse(rawContents);
     var action = String(body.action || 'ping');
 
     if (action === 'ping') return jsonOut_({ ok: true, pong: new Date().toISOString() });
+
+    // Formulário público: única rota de escrita aberta sem token (apenas cria submissão)
+    if (action === 'submitFormularioDocente') {
+      return jsonOut_(submitFormularioDocente(body.data || {}));
+    }
+
+    // Demais ações exigem token de integração válido (fail-closed)
+    var supplied = String((body && body.token) || (e && e.parameter && e.parameter.token) || '').trim();
+    if (!isAllowedWebhookToken_(supplied)) {
+      return jsonOut_({
+        ok: false,
+        forbidden: true,
+        error: 'Acesso negado: token de integração inválido ou não configurado em ScriptProperties (SSN_WEBHOOK_TOKEN).'
+      });
+    }
+
     if (action === 'create') return jsonOut_(dbCreate(body.dbKey, body.record));
     if (action === 'read') return jsonOut_(dbRead(body.dbKey, body.filter));
     if (action === 'update') return jsonOut_(dbUpdate(body.dbKey, body.id, body.patch));
     if (action === 'delete') return jsonOut_(dbDelete(body.dbKey, body.id, Boolean(body.logicalOnly)));
-    if (action === 'submitFormularioDocente') return jsonOut_(submitFormularioDocente(body.data || {}));
-    if (action === 'syncDomains') return jsonOut_(dbSyncDomains(body.state || {}, body.dirtyDbs || []));
+    if (action === 'syncDomains') return jsonOut_(dbSyncDomains(body.state || {}, body.dirtyDbs || [], body.opts || {}));
     if (action === 'syncFullState') return jsonOut_(dbSyncFullState(body.state || {}));
-
-    // Rotas autenticadas via Webhook Token (AS-01..AS-13 & AI Studio -> Planilha Mestre)
-    if (action === 'webhook_sync' || action === 'webhook_ingest' || action === 'importStateFromAiStudio') {
-      var supplied = String((body && body.token) || (e && e.parameter && e.parameter.token) || '').trim();
-      var expected = PropertiesService.getScriptProperties().getProperty('SSN_WEBHOOK_TOKEN') || '';
-      if (!expected || !constantTimeEquals_(supplied, expected)) {
-        return jsonOut_({ ok: false, error: 'Token de webhook inválido ou não configurado em ScriptProperties (SSN_WEBHOOK_TOKEN).' });
+    if (action === 'importStateFromAiStudio') {
+      if (!body.state || typeof body.state !== 'object') {
+        return jsonOut_({ ok: false, error: 'Payload "state" ausente ou inválido.' });
       }
-      if (action === 'importStateFromAiStudio') {
-        if (!body.state || typeof body.state !== 'object') {
-          return jsonOut_({ ok: false, error: 'Payload "state" ausente ou inválido.' });
-        }
-        var impRes = dbSyncFullState(body.state);
-        if (typeof invalidateBootCache_ === 'function') invalidateBootCache_();
-        return jsonOut_({
-          ok: true,
-          action: 'importStateFromAiStudio',
-          importedAt: new Date().toISOString(),
-          result: impRes
-        });
-      }
-      if (action === 'webhook_sync') {
-        var sRes = syncExternalSheetsTo12Dbs_();
-        return jsonOut_({
-          ok: true,
-          semestreAtivo: sRes.semestreAtivo,
-          importedSummaries: sRes.importedSummaries,
-          skippedTestRows: sRes.skippedTestRows,
-          syncedDbs: sRes.syncedDbs,
-          syncedAt: sRes.syncedAt
-        });
-      }
+      var impRes = dbSyncFullState(body.state);
+      if (typeof invalidateBootCache_ === 'function') invalidateBootCache_();
+      return jsonOut_({
+        ok: true,
+        action: 'importStateFromAiStudio',
+        importedAt: new Date().toISOString(),
+        result: impRes
+      });
+    }
+    if (action === 'webhook_sync') {
+      var sRes = syncExternalSheetsTo12Dbs_();
+      return jsonOut_({
+        ok: true,
+        semestreAtivo: sRes.semestreAtivo,
+        importedSummaries: sRes.importedSummaries,
+        skippedTestRows: sRes.skippedTestRows,
+        syncedDbs: sRes.syncedDbs,
+        syncedAt: sRes.syncedAt
+      });
+    }
+    if (action === 'webhook_ingest') {
       return jsonOut_(ingestWebhookRecordZeroPii_(body));
     }
 
-    return jsonOut_({ ok: false, error: 'Ação desconhecida: ' + action });
+    return jsonOut_({ ok: false, error: 'Ação desconhecida: ' + sanitizePlainTextGas_(action) });
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err) });
   } finally {
-    lock.releaseLock();
+    try { lock.releaseLock(); } catch (eRel) { Logger.log('releaseLock aviso doPost: ' + eRel); }
   }
 }
 
@@ -344,39 +487,79 @@ function doPost(e) {
 // ---------------------------------------------------------------------------
 
 function getBootstrapData(forceRefresh) {
+  var sess = getSessionContext();
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento', 'banca_temporaria']);
+  if (!auth.ok) {
+    return {
+      ok: true,
+      restricted: true,
+      session: sess,
+      database: getPublicFormCatalogGas_(),
+      audit: null
+    };
+  }
   return {
     ok: true,
-    session: getSessionContext(),
+    session: sess,
     database: dbReadAll12Databases(Boolean(forceRefresh), false),
-    audit: auditar12BancosDeDados()
+    audit: auth.role === 'departamento' ? auditar12BancosDeDados() : null
   };
 }
 
 function saveDirtyDomainsTo12Dbs(stateJsonOrObj, dirtyDbKeys) {
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento', 'banca_temporaria']);
+  if (!auth.ok) return auth;
   var obj = typeof stateJsonOrObj === 'string' ? JSON.parse(stateJsonOrObj) : stateJsonOrObj;
   var keys = typeof dirtyDbKeys === 'string' ? JSON.parse(dirtyDbKeys) : dirtyDbKeys;
+  var allowed = getAllowedDbKeysForRole_(auth.role);
+  if (allowed !== null) {
+    var denied = (Array.isArray(keys) ? keys : []).filter(function (k) { return allowed.indexOf(String(k)) === -1; });
+    if (denied.length > 0) {
+      return { ok: false, forbidden: true, error: 'Perfil sem permissão para gravar em: ' + denied.join(', ') };
+    }
+  }
   return dbSyncDomains(obj, keys);
 }
 
 function saveFullStateTo12Dbs(stateJsonOrObj) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var obj = typeof stateJsonOrObj === 'string' ? JSON.parse(stateJsonOrObj) : stateJsonOrObj;
   return dbSyncFullState(obj);
 }
 
 function getRuntimeConfigFromGas() {
-  return { ok: true, runtimeConfig: getRuntimeConfig_() };
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento', 'banca_temporaria']);
+  if (!auth.ok) return auth;
+  var cfg = getRuntimeConfig_();
+  if (auth.role !== 'departamento') {
+    return {
+      ok: true,
+      runtimeConfig: {
+        semestreAtivo: cfg.semestreAtivo,
+        qtdOptativasPlanejada: cfg.qtdOptativasPlanejada
+      }
+    };
+  }
+  return { ok: true, runtimeConfig: cfg };
 }
 
 function saveRuntimeConfigToGas(patchJsonOrObj) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var patch = typeof patchJsonOrObj === 'string' ? JSON.parse(patchJsonOrObj) : patchJsonOrObj;
   return saveRuntimeConfig_(patch);
 }
 
 function resetRuntimeConfigFromGas() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   return resetRuntimeConfigToDefaults_();
 }
 
 function createCertameDossierFromGas(certameJsonOrId) {
+  var auth = requireRoleGas_(['departamento', 'banca_temporaria']);
+  if (!auth.ok) return auth;
   var arg = typeof certameJsonOrId === 'string' && certameJsonOrId.charAt(0) === '{'
     ? JSON.parse(certameJsonOrId)
     : certameJsonOrId;
@@ -384,6 +567,8 @@ function createCertameDossierFromGas(certameJsonOrId) {
 }
 
 function createPlenariaDossierFromGas(prepJsonOrId) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var arg = typeof prepJsonOrId === 'string' && prepJsonOrId.charAt(0) === '{'
     ? JSON.parse(prepJsonOrId)
     : prepJsonOrId;
@@ -391,18 +576,38 @@ function createPlenariaDossierFromGas(prepJsonOrId) {
 }
 
 function crudCreateRecord(dbKey, recordObj) {
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento', 'banca_temporaria']);
+  if (!auth.ok) return auth;
+  var allowed = getAllowedDbKeysForRole_(auth.role);
+  if (allowed !== null && allowed.indexOf(String(dbKey)) === -1) {
+    return { ok: false, forbidden: true, error: 'Perfil sem permissão para criar registros em ' + dbKey + '.' };
+  }
   return dbCreate(dbKey, recordObj);
 }
 
 function crudReadTable(dbKey, filterObj) {
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento', 'banca_temporaria']);
+  if (!auth.ok) return auth;
+  var readable = getReadableDbKeysForRole_(auth.role);
+  if (readable !== null && readable.indexOf(String(dbKey)) === -1) {
+    return { ok: false, forbidden: true, error: 'Perfil sem permissão para ler ' + dbKey + '.' };
+  }
   return dbRead(dbKey, filterObj);
 }
 
 function crudUpdateRecord(dbKey, recordId, patchObj) {
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento', 'banca_temporaria']);
+  if (!auth.ok) return auth;
+  var allowed = getAllowedDbKeysForRole_(auth.role);
+  if (allowed !== null && allowed.indexOf(String(dbKey)) === -1) {
+    return { ok: false, forbidden: true, error: 'Perfil sem permissão para atualizar ' + dbKey + '.' };
+  }
   return dbUpdate(dbKey, recordId, patchObj);
 }
 
 function crudDeleteRecord(dbKey, recordId, logicalOnly) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   return dbDelete(dbKey, recordId, Boolean(logicalOnly));
 }
 
@@ -667,25 +872,29 @@ function submitFormularioDocente(payload) {
 }
 
 function toggleChecklistItem(id, concluido, actor) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var res = dbUpdate('DB12', id, {
     concluido_ativa_status: concluido ? 'SIM' : 'NAO',
     execucoes_ou_formula: concluido ? '1' : '0',
-    responsavel_ou_url: actor || 'Gestor SSN'
+    responsavel_ou_url: auth.email || actor || 'Gestor SSN'
   });
   return res;
 }
 
 function addChecklistItemFromGas(itemObj) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var item = itemObj || {};
   var rec = dbCreate('DB12', {
     id: item.id || generateUniqueRecordId_('CHK'),
     tipo_registro: 'CHECKLIST',
-    titulo_ou_chave: String(item.titulo || item.titulo_ou_chave || 'Nova tarefa operacional').trim(),
-    setor_ou_categoria: String(item.setor || item.setor_ou_categoria || 'Secretaria').trim(),
+    titulo_ou_chave: sanitizePlainTextGas_(item.titulo || item.titulo_ou_chave || 'Nova tarefa operacional'),
+    setor_ou_categoria: sanitizePlainTextGas_(item.setor || item.setor_ou_categoria || 'Secretaria'),
     concluido_ativa_status: item.concluido ? 'SIM' : 'NAO',
     execucoes_ou_formula: item.concluido ? '1' : '0',
-    responsavel_ou_url: String(item.responsavel || 'Gestor SSN'),
-    detalhe_ou_descricao: String(item.periodicidade || item.detalhe_ou_descricao || 'Semestral'),
+    responsavel_ou_url: auth.email || 'Gestor SSN',
+    detalhe_ou_descricao: sanitizePlainTextGas_(item.periodicidade || item.detalhe_ou_descricao || 'Semestral'),
     ordem_ou_prioridade: Number(item.ordem || 99)
   });
   if (typeof invalidateBootCache_ === 'function') invalidateBootCache_();
@@ -693,49 +902,73 @@ function addChecklistItemFromGas(itemObj) {
 }
 
 function syncLinkedSheetsToMaster() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var res = syncExternalSheetsTo12Dbs_();
   if (typeof invalidateBootCache_ === 'function') invalidateBootCache_();
   return res;
 }
 
 function pushMasterToLinkedSheets() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var res = push12DbsToExternalSheets_();
   if (typeof invalidateBootCache_ === 'function') invalidateBootCache_();
   return res;
 }
 
 function exportDocumentToGoogleDocs(title, bodyText, especie, meta) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   return exportGoogleDocInternal_(title, bodyText, especie, meta);
 }
 
 function readGoogleDocFromGas(docId) {
+  var auth = requireRoleGas_(['departamento', 'banca_temporaria']);
+  if (!auth.ok) return auth;
   return readGoogleDocInternal_(docId);
 }
 
 function appendGoogleDocFromGas(docId, text) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   return appendGoogleDocInternal_(docId, text);
 }
 
 function listDriveFilesFromGas(query) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   return listDriveFilesInternal_(query);
 }
 
 function createDriveBackupFromGas() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   return createDriveBackupInternal_();
 }
 
 function runSetupFromUi() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   return inicializarBancosDeDados();
 }
 
 function runAuditFromUi() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   return auditar12BancosDeDados();
 }
 
 function pingAppsScriptEndpoint(execUrl) {
-  if (!execUrl) return { ok: false, error: 'URL vazia' };
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
+  var raw = String(execUrl || '').trim();
+  if (!raw) return { ok: false, error: 'URL vazia' };
+  if (!/^https:\/\/(script\.google\.com|script\.googleusercontent\.com)\//i.test(raw)) {
+    return { ok: false, error: 'Endereço não permitido: informe um endpoint oficial script.google.com.' };
+  }
   try {
-    var resp = UrlFetchApp.fetch(execUrl + (execUrl.indexOf('?') === -1 ? '?action=status' : '&action=status'), {
+    var resp = UrlFetchApp.fetch(raw + (raw.indexOf('?') === -1 ? '?action=status' : '&action=status'), {
       method: 'get',
       muteHttpExceptions: true,
       followRedirects: true
@@ -743,7 +976,7 @@ function pingAppsScriptEndpoint(execUrl) {
     return {
       ok: resp.getResponseCode() >= 200 && resp.getResponseCode() < 400,
       statusCode: resp.getResponseCode(),
-      snippet: String(resp.getContentText() || '').slice(0, 220)
+      snippet: sanitizePlainTextGas_(String(resp.getContentText() || '')).slice(0, 220)
     };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -755,6 +988,8 @@ function pingAppsScriptEndpoint(execUrl) {
  * Para habilitar: Configurações do Projeto > Propriedades do script > GEMINI_API_KEY
  */
 function chamarGeminiOpcional(promptText) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   if (!key) {
     return {
@@ -807,7 +1042,8 @@ function getOrCreateWebhookToken_(rotate) {
 }
 
 function getWebhookStatusFromGas(includeSecret) {
-  var sess = getSessionContext();
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var props = PropertiesService.getScriptProperties();
   var tok = props.getProperty('SSN_WEBHOOK_TOKEN') || '';
   var masked = tok ? (tok.slice(0, 6) + '••••••••' + tok.slice(-4)) : '';
@@ -815,17 +1051,15 @@ function getWebhookStatusFromGas(includeSecret) {
     ok: true,
     configured: Boolean(tok),
     maskedToken: masked,
-    token: (includeSecret && sess.isMasterAdmin && tok) ? tok : '',
+    token: (includeSecret && auth.role === 'departamento' && tok) ? tok : '',
     webAppUrl: getSafeWebAppUrl_(),
-    isMasterAdmin: sess.isMasterAdmin
+    isMasterAdmin: auth.role === 'departamento'
   };
 }
 
 function rotateWebhookTokenFromGas() {
-  var sess = getSessionContext();
-  if (!sess.isMasterAdmin) {
-    return { ok: false, error: 'Apenas administradores da chefia/secretaria podem gerar ou rotacionar o token do webhook.' };
-  }
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var tok = getOrCreateWebhookToken_(true);
   return {
     ok: true,
@@ -837,6 +1071,8 @@ function rotateWebhookTokenFromGas() {
 }
 
 function getAutoSyncTriggerStatus() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var triggers = ScriptApp.getProjectTriggers();
   var matched = triggers.filter(function (t) {
     return t.getHandlerFunction() === 'syncLinkedSheetsToMaster';
@@ -853,6 +1089,8 @@ function getAutoSyncTriggerStatus() {
 }
 
 function configureAutoSyncTrigger(intervalMinutes) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var mins = Number(intervalMinutes) || 0;
   var triggers = ScriptApp.getProjectTriggers();
   triggers.forEach(function (t) {
@@ -896,10 +1134,14 @@ function desativarSyncAutomaticoUi() {
 }
 
 function checkLinkedSheetsConnectivity() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   return checkLinkedSheetsConnectivity_();
 }
 
 function createMissingLinkedSheetsFromGas(keysJsonOrArr) {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var keys = typeof keysJsonOrArr === 'string' ? JSON.parse(keysJsonOrArr) : keysJsonOrArr;
   return createMissingLinkedSheets_(keys);
 }
@@ -909,17 +1151,15 @@ function createMissingLinkedSheetsFromGas(keysJsonOrArr) {
 // ============================================================================
 
 function configurarAdminsScriptProperties(adminEmailsInput, comissaoEmailsInput) {
-  var sess = getSessionContext();
-  if (sess.email && !sess.isMasterAdmin) {
-    return { ok: false, error: 'Apenas contas da Chefia/Departamento podem alterar ScriptProperties de administradores.' };
-  }
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   var admins = parseEmailListProp_(Array.isArray(adminEmailsInput) ? adminEmailsInput.join(',') : adminEmailsInput, 5);
   var comissao = parseEmailListProp_(Array.isArray(comissaoEmailsInput) ? comissaoEmailsInput.join(',') : comissaoEmailsInput, 7)
     .filter(function (e) { return admins.indexOf(e) === -1; });
   persistDedicatedAdminProps_(admins, comissao);
   var res = saveRuntimeConfig_({ adminEmails: admins, comissaoEmails: comissao });
   logAccessAudit_({
-    email: sess.email || 'editor_gas',
+    email: auth.email || 'editor_gas',
     role: 'departamento',
     action: 'ADMIN_PROPS_UPDATE',
     target: 'ScriptProperties',
@@ -929,30 +1169,38 @@ function configurarAdminsScriptProperties(adminEmailsInput, comissaoEmailsInput)
 }
 
 function saveCloudUndoSnapshot(label, dirtyDbsJsonOrArr, stateJson) {
-  var sess = getSessionContext();
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento']);
+  if (!auth.ok) return auth;
   var dirty = Array.isArray(dirtyDbsJsonOrArr)
     ? dirtyDbsJsonOrArr
     : (typeof dirtyDbsJsonOrArr === 'string' ? safeJsonParseGas_(dirtyDbsJsonOrArr, []) : []);
-  return saveCloudUndoSnapshot_(label, sess.email || 'sessao_local', dirty, stateJson);
+  return saveCloudUndoSnapshot_(label, auth.email, dirty, stateJson);
 }
 
 function listCloudUndoSnapshots() {
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento']);
+  if (!auth.ok) return auth;
   return listCloudUndoSnapshots_();
 }
 
 function restoreCloudUndoSnapshot(undoId) {
-  var sess = getSessionContext();
-  return restoreCloudUndoSnapshot_(undoId, sess.email || 'sessao_local');
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento']);
+  if (!auth.ok) return auth;
+  return restoreCloudUndoSnapshot_(undoId, auth.email);
 }
 
 function logAccessAuditEvent(payloadJsonOrObj) {
-  var sess = getSessionContext();
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento', 'banca_temporaria']);
+  if (!auth.ok) return auth;
   var p = typeof payloadJsonOrObj === 'string' ? safeJsonParseGas_(payloadJsonOrObj, {}) : (payloadJsonOrObj || {});
-  p.email = sess.email || p.email || 'sessao_local';
+  p.email = auth.email;
+  p.role = auth.role;
   return logAccessAudit_(p);
 }
 
 function getAccessAuditReport() {
+  var auth = requireRoleGas_(['departamento']);
+  if (!auth.ok) return auth;
   return getAccessAuditSummary_();
 }
 
@@ -1091,7 +1339,16 @@ function validateEnsalamentoBatchGas(alocacoesJson, paramsJson) {
       } else if (max10 < base) {
         bloqueadas.push({ id: a.id || '', codigo: cod, sala: salaCod, motivo: 'Capacidade +10% (' + max10 + ') menor que base (' + base + ').' });
       } else if (max10 < comFolga) {
-        apertos.push({ id: a.id || '', codigo: cod, sala: salaCod, base: base, comFolga: comFolga, cap: cap, max10: max10 });
+        apertos.push({
+          id: a.id || '',
+          codigo: cod,
+          sala: salaCod,
+          base: base,
+          comFolga: comFolga,
+          cap: cap,
+          max10: max10,
+          deficitFolga: Math.max(0, comFolga - max10)
+        });
       } else if (comFolga > cap) {
         extras.push({ id: a.id || '', codigo: cod, sala: salaCod, extras: comFolga - cap });
       }
@@ -1139,20 +1396,14 @@ function validateEnsalamentoBatchGas(alocacoesJson, paramsJson) {
 }
 
 function commitEnsalamentoSugestoesGas(alocacoesJson, paramsJson, expectedTotalGrade) {
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento']);
+  if (!auth.ok) return auth;
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (!lock.tryLock(20000)) {
+    return { ok: false, busy: true, error: 'Outra gravação está em andamento na Planilha Mestre. Tente novamente em instantes.' };
+  }
   try {
-    var sess = getSessionContext();
-    var rt = typeof getRuntimeConfig_ === 'function' ? getRuntimeConfig_() : {};
-    var lowerEmail = String(sess.email || '').toLowerCase().trim();
-    var comissaoList = (rt.comissaoEmails || []).map(function (e) { return String(e || '').toLowerCase().trim(); });
-    var canWrite = !lowerEmail || sess.isMasterAdmin || comissaoList.indexOf(lowerEmail) !== -1;
-    if (!canWrite) {
-      return {
-        ok: false,
-        error: 'Permissão negada: apenas Chefia/Departamento ou Comissão de Planejamento podem gravar lotes de ensalamento.'
-      };
-    }
+    var sess = auth.session;
 
     var incoming = typeof alocacoesJson === 'string' ? safeJsonParseGas_(alocacoesJson, []) : (alocacoesJson || []);
     if (!Array.isArray(incoming) || incoming.length === 0) {

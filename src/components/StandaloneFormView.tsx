@@ -35,6 +35,27 @@ import {
 } from '../domain/integration';
 import { chaveNormalizada, isSemestreSegundo } from '../domain/normalization';
 import { executeElementPrint } from '../utils/printSheet';
+import {
+  CARGO_FUNCAO_OPTIONS,
+  CARGO_OPTIONS,
+  CARGOS_COM_ESPECIFICACAO,
+  CARGOS_PRO_REITORIA,
+  CRITERIO_COMISSAO_LBL,
+  DIAS_PREF_OPTS,
+  ExtensaoDraft,
+  NIVEL_OPTIONS,
+  OPT_NUCLEOS,
+  OPT_TURNOS,
+  ORI_ATUAL,
+  ORI_QTD,
+  PesquisaDraft,
+  TIPOS_EXT,
+  createEmptyExtensao,
+  createEmptyPesquisa,
+  emailInstitucionalValido,
+  mapQtdBolsista,
+  parseOrientandosCount,
+} from './form/formOptions';
 
 interface StandaloneFormViewProps {
   state: UnifiedOperationsState;
@@ -45,163 +66,6 @@ interface StandaloneFormViewProps {
   cloudUserEmail?: string | null;
   isAuthLoading?: boolean;
   onGoogleSignIn?: () => void;
-}
-
-interface PesquisaDraft {
-  tipoPesquisa: 'Grupo' | 'Projeto Isolado';
-  nucleo: string;
-  pesq: string[];
-  externos: string;
-  linhas: string;
-  possuiBolsistas: '' | 'Sim' | 'Não';
-  qtdBolsistas: '' | '1' | '2' | '3 ou mais';
-  tipoBolsa: string;
-  nomesBolsistas: string;
-  possuiNaoBolsistas: '' | 'Sim' | 'Não';
-  qtdNaoBolsistas: '' | '1' | '2' | '3 ou mais';
-}
-
-interface ExtensaoDraft {
-  tipo: '' | 'Curso' | 'Programa' | 'Projeto';
-  titulo: string;
-  coordenacao: string[];
-  externos: string;
-  periodo: string;
-  possuiBolsistas: '' | 'Sim' | 'Não';
-  tipoBolsa: string;
-}
-
-const NIVEL_OPTIONS = [
-  'Substituto',
-  'Assistente I',
-  'Adjunto I',
-  'Adjunto II',
-  'Adjunto III',
-  'Adjunto IV',
-  'Associado I',
-  'Associado II',
-  'Associado III',
-  'Associado IV',
-  'Titular',
-];
-
-const CARGO_OPTIONS = [
-  'Não exercendo cargo',
-  'Direção ESS',
-  'Vice-Direção ESS',
-  'Chefia de Departamento SSN',
-  'Subchefia de Departamento SSN',
-  'Coordenação de Curso ESS',
-  'Subcoordenação de Curso ESS',
-  'Coordenação de Estágio',
-  'Coordenação de Extensão',
-  'Coordenação de Pós-Graduação',
-  'Vice-Coordenação de Pós-Graduação',
-  'Na Proad (Administração)',
-  'Na Proaes (Assuntos Estudantis)',
-  'Na Proex (Extensão)',
-  'Na Progepe (Gestão de Pessoas)',
-  'Na Prograd (Graduação)',
-  'Na Proppi (Pesquisa, Pós-graduação e Inovação)',
-  'Na Proplan (Planejamento)',
-  'Na Reitoria (Eleito ou Indicado para...)',
-  'Outro Cargo UFF limitante de hora em Sala de Aula',
-];
-
-const CARGOS_PRO_REITORIA = [
-  'Na Proad (Administração)',
-  'Na Proaes (Assuntos Estudantis)',
-  'Na Proex (Extensão)',
-  'Na Progepe (Gestão de Pessoas)',
-  'Na Prograd (Graduação)',
-  'Na Proppi (Pesquisa, Pós-graduação e Inovação)',
-  'Na Proplan (Planejamento)',
-];
-
-const CARGOS_COM_ESPECIFICACAO = [
-  'Na Reitoria (Eleito ou Indicado para...)',
-  'Outro Cargo UFF limitante de hora em Sala de Aula',
-];
-
-const CARGO_FUNCAO_OPTIONS = [
-  'Pró-Reitor(a)',
-  'Pró-Reitor(a) adjunto(a)',
-  'Coordenador(a)',
-  'Secretária(o) Administrativa(o)',
-];
-
-const DIAS_PREF_OPTS = [
-  'Seg',
-  'Ter',
-  'Qua',
-  'Qui',
-  'Sex',
-  'A critério da Comissão de Planejamento',
-] as const;
-const CRITERIO_COMISSAO_LBL = 'A critério da Comissão de Planejamento';
-
-const OPT_NUCLEOS = [
-  'Não tenho interesse.',
-  'Vida Social e Formação Social Brasileira.',
-  'Políticas Sociais e Serviço Social.',
-  'Serviço Social, geração e classes sociais.',
-  'Fundamentos do Serviço Social.',
-  'Outro (adicionar opção)',
-];
-
-const OPT_TURNOS = [
-  'Vespertino',
-  'Noturno',
-  'A critério da Comissão de Planejamento',
-] as const;
-const ORI_QTD = ['Nenhum', '1', '2', '3'] as const;
-const ORI_ATUAL = ['Nenhum', '1', '2', '3', '4', '5', 'Mais de 5'] as const;
-const TIPOS_EXT: Array<'Curso' | 'Programa' | 'Projeto'> = ['Curso', 'Programa', 'Projeto'];
-
-const createEmptyPesquisa = (): PesquisaDraft => ({
-  tipoPesquisa: 'Grupo',
-  nucleo: '',
-  pesq: [],
-  externos: '',
-  linhas: '',
-  possuiBolsistas: '',
-  qtdBolsistas: '',
-  tipoBolsa: '',
-  nomesBolsistas: '',
-  possuiNaoBolsistas: '',
-  qtdNaoBolsistas: '',
-});
-
-const createEmptyExtensao = (periodo: string): ExtensaoDraft => ({
-  tipo: '',
-  titulo: '',
-  coordenacao: [''],
-  externos: '',
-  periodo,
-  possuiBolsistas: '',
-  tipoBolsa: '',
-});
-
-function emailInstitucionalValido(em: string): boolean {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return false;
-  const dom = em.split('@')[1].toLowerCase();
-  return ['uff.br', 'id.uff.br'].some(
-    (d) => dom === d || dom.slice(-(d.length + 1)) === `.${d}`
-  );
-}
-
-function mapQtdBolsista(q: '' | '1' | '2' | '3 ou mais'): '0' | '1' | '2' | '3+' {
-  if (q === '1') return '1';
-  if (q === '2') return '2';
-  if (q === '3 ou mais') return '3+';
-  return '0';
-}
-
-function parseOrientandosCount(val: string): number {
-  if (!val || val === 'Nenhum') return 0;
-  if (val === 'Mais de 5') return 6;
-  const n = Number(val);
-  return Number.isFinite(n) ? n : 0;
 }
 
 export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
@@ -973,8 +837,8 @@ export const StandaloneFormView: React.FC<StandaloneFormViewProps> = ({
           <div className="flex items-center gap-3 min-w-[200px]">
             <div className="flex-1 h-1.5 rounded-full bg-[var(--paper-2)] overflow-hidden">
               <div
-                className="h-full bg-[var(--brand)] transition-all duration-200"
-                style={{ width: `${progressPct}%` }}
+                className="h-full w-full origin-left bg-[var(--brand)] transition-transform duration-200 ease-[var(--ease-out)]"
+                style={{ transform: `scaleX(${Math.max(0, Math.min(100, progressPct)) / 100})` }}
               />
             </div>
             <span className="font-mono-code text-xs font-semibold text-[#153827] dark:text-[var(--accent-text)] tabular-nums">

@@ -353,8 +353,8 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
             className="w-28 h-2 rounded-full bg-[var(--paper-2)] overflow-hidden"
           >
             <div
-              className="h-full bg-[var(--brand)] transition-all"
-              style={{ width: `${statsCertame.pct}%` }}
+              className="h-full w-full origin-left bg-[var(--brand)] transition-transform duration-200 ease-[var(--ease-out)]"
+              style={{ transform: `scaleX(${Math.max(0, Math.min(100, statsCertame.pct)) / 100})` }}
             />
           </div>
           <span className="font-semibold tabular-nums text-[var(--accent-text)] dark:text-[var(--accent-text)]">

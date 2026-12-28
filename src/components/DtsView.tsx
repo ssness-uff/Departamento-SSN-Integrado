@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDownToLine,
@@ -31,6 +31,7 @@ import { upsertDtsFromCrossDraft } from '../domain/integration';
 import { executeElementPrint } from '../utils/printSheet';
 import { safeJsonParse } from '../utils/security';
 import { DocenteSelectField } from './shared/EntityPickers';
+import { Button, SegmentedControl } from './shared/Controls';
 
 interface DtsViewProps {
   state: UnifiedOperationsState;
@@ -117,6 +118,25 @@ export const DtsView: React.FC<DtsViewProps> = ({
       // ignore
     }
   }, []);
+
+  const modalTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeDtsModal = () => {
+    setDtsModalOpen(false);
+    requestAnimationFrame(() => modalTriggerRef.current?.focus());
+  };
+
+  useEffect(() => {
+    if (!dtsModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeDtsModal();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [dtsModalOpen]);
 
   useEffect(() => {
     if (!dtsModalOpen) return;
@@ -425,56 +445,54 @@ export const DtsView: React.FC<DtsViewProps> = ({
             value={dtsSearch}
             onChange={(e) => setDtsSearch(e.target.value)}
             placeholder="Filtrar por DTS, assunto, interessado ou membro..."
-            className="flex-1 min-w-[200px] rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5 text-xs"
+            className="flex-1 min-w-[200px] h-9 rounded-lg border border-[var(--line-2)] bg-[var(--paper-0)] px-3 text-xs text-[var(--ink-0)] focus-visible:outline-2 focus-visible:outline-[var(--brand)] focus-visible:outline-offset-1"
           />
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--paper-0)] border border-[var(--hairline)]">
-            {(['TODOS', 'EM CONSTRUÇÃO', 'ENVIADA', 'PUBLICADA'] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setDtsControleFilter(st)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer ${
-                  dtsControleFilter === st ? 'bg-[var(--brand)] text-white' : 'text-[var(--ink-2)]'
-                }`}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            ariaLabel="Filtrar DTS por situação"
+            value={dtsControleFilter}
+            onChange={setDtsControleFilter}
+            className="flex-wrap"
+            options={[
+              { id: 'TODOS', label: 'TODOS' },
+              { id: 'EM CONSTRUÇÃO', label: 'EM CONSTRUÇÃO' },
+              { id: 'ENVIADA', label: 'ENVIADA' },
+              { id: 'PUBLICADA', label: 'PUBLICADA' },
+            ]}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {!hasGoogleToken && onGoogleSignIn ? (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
               onClick={onGoogleSignIn}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
+              leftIcon={<ArrowDownToLine className="w-3.5 h-3.5 text-[var(--accent-text)]" />}
             >
-              <ArrowDownToLine className="w-3.5 h-3.5" />
-              <span>Conectar &amp; Ler DTS</span>
-            </button>
+              Conectar &amp; Ler DTS
+            </Button>
           ) : (
             <>
               {onPullFromSheets && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="md"
+                  loading={isSyncingSheets}
                   onClick={onPullFromSheets}
-                  disabled={isSyncingSheets}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] disabled:opacity-60 cursor-pointer"
+                  leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-spin' : ''}`} />
-                  <span>{isSyncingSheets ? 'Lendo...' : 'Receber DTS'}</span>
-                </button>
+                  {isSyncingSheets ? 'Lendo...' : 'Receber DTS'}
+                </Button>
               )}
               {onRequestPushDts && (
-                <button
-                  type="button"
+                <Button
+                  variant="save"
+                  size="md"
                   onClick={onRequestPushDts}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
+                  leftIcon={<UploadCloud className="w-3.5 h-3.5" />}
                 >
-                  <UploadCloud className="w-3.5 h-3.5" />
-                  <span>Salvar DTS no Sheets</span>
-                </button>
+                  Salvar DTS no Sheets
+                </Button>
               )}
             </>
           )}
@@ -482,51 +500,51 @@ export const DtsView: React.FC<DtsViewProps> = ({
             aria-label="Ordenar DTS por"
             value={dtsSortBy}
             onChange={(e) => setDtsSortBy(e.target.value as typeof dtsSortBy)}
-            className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 text-xs font-medium"
+            className="h-9 rounded-lg border border-[var(--line-2)] bg-[var(--paper-0)] px-2.5 text-xs font-medium text-[var(--ink-0)]"
           >
             <option value="planilha">Ordenar: Planilha (Últimas no topo)</option>
             <option value="data_numero">Ordenar: Data e Nº</option>
             <option value="data">Ordenar: Data</option>
             <option value="numero">Ordenar: Número DTS</option>
           </select>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="md"
             onClick={() => setDtsSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
             aria-label="Alternar ordem crescente ou decrescente das DTS"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+            leftIcon={<ArrowUpDown className="w-3.5 h-3.5 text-[var(--accent-text)]" />}
           >
-            <ArrowUpDown className="w-3.5 h-3.5 text-[var(--accent-text)]" />
-            <span>
-              {dtsSortBy === 'planilha'
-                ? dtsSortDir === 'desc'
-                  ? '↓ Últimas inseridas'
-                  : '↑ Ordem da planilha'
-                : dtsSortDir === 'desc'
-                ? '↓ Recentes'
-                : '↑ Antigas'}
-            </span>
-          </button>
+            {dtsSortBy === 'planilha'
+              ? dtsSortDir === 'desc'
+                ? '↓ Últimas inseridas'
+                : '↑ Ordem da planilha'
+              : dtsSortDir === 'desc'
+              ? '↓ Recentes'
+              : '↑ Antigas'}
+          </Button>
           <select
             aria-label="Escopo de impressão de DTSs"
             value={dtsPrintMode}
             onChange={(e) => setDtsPrintMode(e.target.value as typeof dtsPrintMode)}
-            className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 text-xs"
+            className="h-9 rounded-lg border border-[var(--line-2)] bg-[var(--paper-0)] px-2.5 text-xs text-[var(--ink-0)]"
           >
             <option value="todas">Imprimir: Todas</option>
             <option value="ano">Imprimir: Ano Corrente</option>
             <option value="docente">Imprimir: Filtro Atual</option>
           </select>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="md"
             onClick={() => setPrintPreviewOpen(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] cursor-pointer"
+            leftIcon={<Printer className="w-3.5 h-3.5" />}
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Pré-visualizar A4</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
+            Pré-visualizar A4
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            onClick={(e) => {
+              modalTriggerRef.current = e.currentTarget;
               setEditingDtsId(null);
               const today = new Date().toISOString().slice(0, 10);
               const currentYear = today.slice(0, 4);
@@ -552,21 +570,20 @@ export const DtsView: React.FC<DtsViewProps> = ({
               });
               setDtsModalOpen(true);
             }}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
+            leftIcon={<Plus className="w-3.5 h-3.5" />}
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Nova DTS</span>
-          </button>
+            Nova DTS
+          </Button>
         </div>
       </div>
 
       {/* Main DTS Table */}
-      <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[var(--hairline)] text-[var(--ink-2)]">
-                <th className="py-2 pr-3 font-semibold">
+      <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] overflow-hidden">
+        <div className="overflow-x-auto max-h-[68vh] overflow-y-auto">
+          <table className="w-full text-left text-xs tabular-nums">
+            <thead className="sticky top-0 z-10 bg-[var(--paper-2)]">
+              <tr className="border-b border-[var(--line-2)] text-[var(--ink-2)]">
+                <th className="py-2.5 pl-4 pr-3 font-semibold whitespace-nowrap">
                   <button
                     type="button"
                     onClick={() => setDtsSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
@@ -576,96 +593,110 @@ export const DtsView: React.FC<DtsViewProps> = ({
                     <span>{dtsSortDir === 'desc' ? '↓' : '↑'}</span>
                   </button>
                 </th>
-                <th className="py-2 pr-3 font-semibold">Assunto</th>
-                <th className="py-2 pr-3 font-semibold">Interessado</th>
-                <th className="py-2 pr-3 font-semibold">Composição da Comissão</th>
-                <th className="py-2 pr-3 font-semibold">Controle</th>
-                <th className="py-2 text-right font-semibold">Ações</th>
+                <th className="py-2.5 px-3 font-semibold">Assunto</th>
+                <th className="py-2.5 px-3 font-semibold">Interessado</th>
+                <th className="py-2.5 px-3 font-semibold">Composição da Comissão</th>
+                <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Controle</th>
+                <th className="py-2.5 pl-3 pr-4 text-right font-semibold whitespace-nowrap">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--hairline)]">
-              {dtsFiltradas.map((d) => (
-                <tr key={d.id} className="hover:bg-[var(--paper-0)] align-top">
-                  <td className="py-3 pr-3 font-semibold text-[var(--ink-0)] whitespace-nowrap">
-                    {d.dts}
-                  </td>
-                  <td className="py-3 pr-3 text-[var(--ink-1)] max-w-xs">{d.assunto}</td>
-                  <td className="py-3 pr-3 text-[var(--ink-1)]">{d.interessado}</td>
-                  <td className="py-3 pr-3 text-[11px] whitespace-pre-line text-[var(--ink-1)]">
-                    {formatMembrosParaExibicao(d.membros) || '—'}
-                  </td>
-                  <td className="py-3 pr-3">
-                    <select
-                      aria-label={`Status de controle da ${d.dts}`}
-                      value={d.controle}
-                      onChange={(e) => {
-                        const nextStatus = e.target.value as
-                          | 'EM CONSTRUÇÃO'
-                          | 'ENVIADA'
-                          | 'PUBLICADA';
-                        onCommitState(
-                          (prev) => ({
-                            ...prev,
-                            dtsPublicacoes: (prev.dtsPublicacoes || []).map((x) =>
-                              x.id === d.id ? { ...x, controle: nextStatus } : x
-                            ),
-                          }),
-                          `Status da ${d.dts} atualizado para ${nextStatus}.`
-                        );
-                        onNotify(`Status de ${d.dts}: ${nextStatus}.`);
-                      }}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer border border-transparent ${
-                        d.controle === 'PUBLICADA'
-                          ? 'bg-[var(--brand)] text-white'
-                          : d.controle === 'EM CONSTRUÇÃO'
-                          ? 'bg-[#DBEAFE] text-[#1E40AF] dark:bg-blue-950/60 dark:text-blue-200'
-                          : 'bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:bg-amber-950/60 dark:text-amber-300'
-                      }`}
-                    >
-                      <option value="EM CONSTRUÇÃO" className="bg-white text-[#1E40AF]">
-                        EM CONSTRUÇÃO
-                      </option>
-                      <option value="ENVIADA" className="bg-white text-[var(--gold-ink)]">
-                        ENVIADA
-                      </option>
-                      <option value="PUBLICADA" className="bg-white text-[var(--accent-text)]">
-                        PUBLICADA
-                      </option>
-                    </select>
-                  </td>
-                  <td className="py-3 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handlePrepararNoGedoc(d)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand)]/30 dark:text-[var(--accent-text)] text-xs font-semibold hover:opacity-90 cursor-pointer"
-                      >
-                        <FilePlus2 className="w-3 h-3" />
-                        <span>Preparar DTS no Gerador de Documentos</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingDtsId(d.id);
-                          setDtsForm({
-                            numero: d.numero || '01',
-                            data: d.data || new Date().toISOString().slice(0, 10),
-                            dts: d.dts,
-                            assunto: d.assunto,
-                            interessado: d.interessado,
-                            membros: formatMembrosParaExibicao(d.membros),
-                            controle: d.controle,
-                          });
-                          setDtsModalOpen(true);
-                        }}
-                        className="px-2.5 py-1 rounded-md border border-[var(--hairline)] text-xs font-semibold hover:bg-[var(--paper-2)] cursor-pointer"
-                      >
-                        Editar
-                      </button>
+              {dtsFiltradas.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-10 text-center text-xs text-[var(--ink-2)]">
+                    <div className="font-semibold text-[var(--ink-0)]">
+                      Nenhuma DTS encontrada para o filtro atual.
+                    </div>
+                    <div className="mt-1">
+                      Ajuste a busca ou o filtro de situação, ou clique em <strong>Nova DTS</strong> acima para cadastrar.
                     </div>
                   </td>
                 </tr>
-              ))}
+              ) : (
+                dtsFiltradas.map((d) => (
+                  <tr key={d.id} className="hover:bg-[var(--paper-0)] align-top transition-colors">
+                    <td className="py-3 pl-4 pr-3 font-semibold text-[var(--ink-0)] whitespace-nowrap">
+                      {d.dts}
+                    </td>
+                    <td className="py-3 px-3 text-[var(--ink-1)] max-w-xs">{d.assunto}</td>
+                    <td className="py-3 px-3 text-[var(--ink-1)]">{d.interessado}</td>
+                    <td className="py-3 px-3 text-[11px] whitespace-pre-line text-[var(--ink-1)]">
+                      {formatMembrosParaExibicao(d.membros) || '—'}
+                    </td>
+                    <td className="py-3 px-3">
+                      <select
+                        aria-label={`Status de controle da ${d.dts}`}
+                        value={d.controle}
+                        onChange={(e) => {
+                          const nextStatus = e.target.value as
+                            | 'EM CONSTRUÇÃO'
+                            | 'ENVIADA'
+                            | 'PUBLICADA';
+                          onCommitState(
+                            (prev) => ({
+                              ...prev,
+                              dtsPublicacoes: (prev.dtsPublicacoes || []).map((x) =>
+                                x.id === d.id ? { ...x, controle: nextStatus } : x
+                              ),
+                            }),
+                            `Status da ${d.dts} atualizado para ${nextStatus}.`
+                          );
+                          onNotify(`Status de ${d.dts}: ${nextStatus}.`);
+                        }}
+                        className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer border border-transparent ${
+                          d.controle === 'PUBLICADA'
+                            ? 'bg-[var(--brand)] text-white'
+                            : d.controle === 'EM CONSTRUÇÃO'
+                            ? 'bg-[#DBEAFE] text-[#1E40AF] dark:bg-blue-950/60 dark:text-blue-200'
+                            : 'bg-[var(--gold-soft)] text-[var(--gold-ink)] dark:bg-amber-950/60 dark:text-amber-300'
+                        }`}
+                      >
+                        <option value="EM CONSTRUÇÃO" className="bg-white text-[#1E40AF]">
+                          EM CONSTRUÇÃO
+                        </option>
+                        <option value="ENVIADA" className="bg-white text-[var(--gold-ink)]">
+                          ENVIADA
+                        </option>
+                        <option value="PUBLICADA" className="bg-white text-[var(--accent-text)]">
+                          PUBLICADA
+                        </option>
+                      </select>
+                    </td>
+                    <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handlePrepararNoGedoc(d)}
+                          leftIcon={<FilePlus2 className="w-3 h-3 text-[var(--accent-text)]" />}
+                        >
+                          Preparar DTS no Gerador de Documentos
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            modalTriggerRef.current = e.currentTarget;
+                            setEditingDtsId(d.id);
+                            setDtsForm({
+                              numero: d.numero || '01',
+                              data: d.data || new Date().toISOString().slice(0, 10),
+                              dts: d.dts,
+                              assunto: d.assunto,
+                              interessado: d.interessado,
+                              membros: formatMembrosParaExibicao(d.membros),
+                              controle: d.controle,
+                            });
+                            setDtsModalOpen(true);
+                          }}
+                        >
+                          Editar
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -689,9 +720,9 @@ export const DtsView: React.FC<DtsViewProps> = ({
               </h4>
               <button
                 type="button"
-                onClick={() => setDtsModalOpen(false)}
+                onClick={closeDtsModal}
                 aria-label="Fechar modal DTS"
-                className="p-1 rounded-md border border-[var(--hairline)] cursor-pointer"
+                className="ssn-btn-press ssn-btn-ghost p-1.5 rounded-md cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1008,20 +1039,13 @@ export const DtsView: React.FC<DtsViewProps> = ({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setDtsModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg border border-[var(--hairline)] cursor-pointer"
-              >
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--hairline)]">
+              <Button variant="secondary" size="md" onClick={closeDtsModal}>
                 Cancelar
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[var(--brand)] text-white font-semibold cursor-pointer"
-              >
+              </Button>
+              <Button variant="primary" size="md" type="submit">
                 Salvar DTS
-              </button>
+              </Button>
             </div>
           </form>
         </div>

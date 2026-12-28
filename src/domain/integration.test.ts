@@ -48,6 +48,7 @@ import {
   parsePlanejamentoBaseTabs,
   parsePlenariasSheetTabs,
   parseSeiSheetMatrix,
+  serializeAfastamentosToMatrix,
   serializeDtsToMatrix,
   serializeFilaOptativasMatrix,
   serializePatrimonioToMatrix,
@@ -81,6 +82,7 @@ import {
   aplicarUnificacaoNomesDocentes,
   detectarDuplicidadesDocentes,
   ensureUniqueDocentes,
+  resolverNomeDocenteCompleto,
 } from './unification';
 import {
   buildMasterSpreadsheetFormattingRequests,
@@ -2276,6 +2278,54 @@ test('Plenárias desativação por data com Fim de Contrato / Aposentadoria / Re
   assert.equal(rep.incluidos, 1);
   assert.equal(rep.nextPlenarias['2027'].docentes.length, 1);
   assert.equal(rep.nextPlenarias['2027'].docentes[0].nome, 'Adriana Ramos');
+});
+
+test('Afastamentos & Licenças equaliza nomes curtos para nomes completos e ignora Afastamentos_Mestre_Sync', () => {
+  const docentes = [
+    { nome: 'Emilie Faedo della Giustina' },
+    { nome: 'Ebe Campinha dos Santos' },
+    { nome: 'Luci Faria Pinheiro' },
+    { nome: 'Lenaura de Vasconcelos Costa Lobato' },
+    { nome: 'Tathiana Meyre da Silva Gomes' },
+    { nome: 'Joao Bosco Hora Gois' },
+    { nome: 'Maria Cristina Paulo Rodrigues' },
+  ];
+
+  assert.equal(resolverNomeDocenteCompleto('Emilie Giustina', docentes), 'Emilie Faedo della Giustina');
+  assert.equal(resolverNomeDocenteCompleto('Ebe Santos', docentes), 'Ebe Campinha dos Santos');
+  assert.equal(resolverNomeDocenteCompleto('Luci Pinheiro', docentes), 'Luci Faria Pinheiro');
+  assert.equal(resolverNomeDocenteCompleto('Lenaura Lobato', docentes), 'Lenaura de Vasconcelos Costa Lobato');
+  assert.equal(resolverNomeDocenteCompleto('Tathiana Gomes', docentes), 'Tathiana Meyre da Silva Gomes');
+  assert.equal(resolverNomeDocenteCompleto('Joao Gois', docentes), 'Joao Bosco Hora Gois');
+  assert.equal(resolverNomeDocenteCompleto('Maria Cristina Paulo', docentes), 'Maria Cristina Paulo Rodrigues');
+  assert.equal(resolverNomeDocenteCompleto('Emilie Della', docentes), 'Emilie Faedo della Giustina');
+
+  const parsed = parseAfastamentosSheetTabs(
+    {
+      Afastamentos_Mestre_Sync: [
+        ['Docente', 'Tipo', 'Início', 'Término', 'Status'],
+        ['Registro Fantasma', 'Doutorado', '01/01/2026', '31/12/2026', 'Ativo'],
+      ],
+      '2026': [
+        ['Docente', 'Tipo', 'Início', 'Término', 'Instituição', 'Status'],
+        ['Emilie Giustina', 'Pós-Doutorado', '01/03/2026', '30/11/2026', 'UERJ', 'Ativo'],
+        ['Emilie Faedo della Giustina', 'Pós-Doutorado', '01/03/2026', '30/11/2026', 'UERJ', 'Ativo'],
+        ['Luci Pinheiro', 'Licença Capacitação', '01/09/2026', '30/11/2026', 'UFF', 'Programado'],
+      ],
+    },
+    undefined,
+    docentes
+  );
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].docenteNome, 'Emilie Faedo della Giustina');
+  assert.equal(parsed[1].docenteNome, 'Luci Faria Pinheiro');
+
+  const matrix = serializeAfastamentosToMatrix(
+    [{ ...parsed[0], docenteNome: 'Emilie Giustina' }],
+    undefined,
+    docentes
+  );
+  assert.equal(matrix[1][1], 'Emilie Faedo della Giustina');
 });
 
 

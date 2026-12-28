@@ -4,7 +4,6 @@ import {
   CheckSquare,
   Copy,
   ExternalLink,
-  Flame,
   Printer,
   Square,
   Workflow,
@@ -22,6 +21,7 @@ import {
   HEATMAP_DIAS,
 } from '../domain/ensalamento2027';
 import { computeOverviewBarSeries } from '../utils/designAndPrint';
+import { Button, SegmentedControl } from './shared/Controls';
 
 interface OverviewDashboardViewProps {
   state: UnifiedOperationsState;
@@ -203,21 +203,21 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="md"
             onClick={onPrintSummary}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-semibold rounded-lg border border-[var(--line-2)] bg-[var(--paper-1)] text-[var(--ink-0)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+            leftIcon={<Printer className="w-3.5 h-3.5" />}
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Imprimir Resumo</span>
-          </button>
-          <button
-            type="button"
+            Imprimir Resumo
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
             onClick={() => onNavigateModule('planejamento')}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-semibold rounded-lg bg-[var(--brand-2)] text-white hover:bg-[var(--brand)] cursor-pointer whitespace-nowrap"
           >
-            <span>Abrir Grade Horária</span>
-          </button>
+            Abrir Grade Horária
+          </Button>
         </div>
       </div>
 
@@ -300,39 +300,39 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#3F7A2E] dark:text-[var(--accent-text)]">
+            <div className="text-xs font-semibold text-[var(--accent-text)]">
               Link Separado · Envio Docente
             </div>
             <div className="text-sm font-semibold text-[var(--ink-0)]">
               Formulário Semestral de Planejamento & Produção
             </div>
             <div className="text-xs text-[var(--ink-2)] mt-0.5">
-              Rota isolada para docentes preencherem disciplinas, pesquisa e optativas.
+              Endereço exclusivo para docentes preencherem disciplinas, pesquisa e optativas.
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => onCopyShareLink('form', 'Link do Formulário Docente')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+              leftIcon={<Copy className="w-3.5 h-3.5" />}
             >
-              <Copy className="w-3.5 h-3.5" />
-              <span>Copiar Link</span>
-            </button>
-            <button
-              type="button"
+              Copiar Link
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => onSwitchRouteMode('form')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer whitespace-nowrap"
+              leftIcon={<ExternalLink className="w-3.5 h-3.5 text-[var(--accent-text)]" />}
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Abrir Formulário</span>
-            </button>
+              Abrir Formulário
+            </Button>
           </div>
         </div>
 
         <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
+            <div className="text-xs font-semibold text-[var(--gold-ink)]">
               Link Exclusivo para Gestores · Acesso Restrito
             </div>
             <div className="text-sm font-semibold text-[var(--ink-0)]">
@@ -343,22 +343,22 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => onCopyShareLink('gestao-manual', 'Link Exclusivo de Gestores')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-1)] hover:bg-[var(--paper-2)] cursor-pointer whitespace-nowrap"
+              leftIcon={<Copy className="w-3.5 h-3.5" />}
             >
-              <Copy className="w-3.5 h-3.5" />
-              <span>Copiar Link</span>
-            </button>
-            <button
-              type="button"
+              Copiar Link
+            </Button>
+            <Button
+              variant="save"
+              size="sm"
               onClick={() => onSwitchRouteMode('gestao-manual')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer whitespace-nowrap"
+              leftIcon={<ExternalLink className="w-3.5 h-3.5" />}
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Painel Gestor</span>
-            </button>
+              Painel Gestor
+            </Button>
           </div>
         </div>
       </div>
@@ -375,34 +375,35 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
                 Até 5 pendências prioritárias reais do departamento
               </p>
             </div>
-            <span className="font-mono-code text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--gold-soft)] text-[var(--gold-ink)] tabular-nums">
-              {meuDiaItems.length}/5
+            <span className="font-mono-code text-xs font-semibold text-[var(--gold-ink)] tabular-nums">
+              {meuDiaItems.length} de 5
             </span>
           </div>
 
           {meuDiaItems.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[var(--hairline)] p-4 text-xs text-[var(--ink-2)]">
+            <div className="border-t border-dashed border-[var(--hairline)] pt-3 text-xs text-[var(--ink-2)]">
               Nenhuma pendência crítica no momento.
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
               {meuDiaItems.map((it) => {
-                const badgeCls =
+                const labelTone =
                   it.tipo === 'APERTO' || it.tipo === 'Inativo'
-                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+                    ? 'text-[var(--gold-ink)]'
                     : it.tipo === 'Alerta'
-                    ? 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200'
-                    : 'bg-[var(--brand-soft)] text-[var(--accent-text)]';
+                    ? 'text-[#B91C1C] dark:text-[#FCA5A5]'
+                    : 'text-[var(--accent-text)]';
                 return (
                   <div
                     key={it.id}
-                    className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2 flex items-center justify-between gap-2"
+                    className="py-2.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${badgeCls}`}>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className={`text-[10.5px] font-bold uppercase tracking-wide shrink-0 ${labelTone}`}>
                           {it.tipo}
                         </span>
+                        <span aria-hidden="true" className="text-[var(--ink-3)] text-[10px]">·</span>
                         <span className="text-xs font-semibold text-[var(--ink-0)] truncate">
                           {it.titulo}
                         </span>
@@ -411,13 +412,13 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
                         {it.detalhe}
                       </div>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={it.onAction}
-                      className="shrink-0 rounded-md border border-[var(--hairline)] bg-[var(--paper-1)] hover:border-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-text)] cursor-pointer ssn-btn-press"
                     >
                       {it.actionLabel}
-                    </button>
+                    </Button>
                   </div>
                 );
               })}
@@ -428,22 +429,24 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
         <div className="xl:col-span-7 rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)] inline-flex items-center gap-1.5">
-                <Flame className="w-4 h-4 text-[var(--gold)]" />
-                <span>Mapa de Calor Semanal</span>
+              <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                Mapa de Calor Semanal
               </h3>
               <p className="text-[11px] text-[var(--ink-2)]">
-                Salas × Dia/Turno ({heatmapSource.isPreview2027 ? 'prévia 2027.1 · 73 turmas' : state.semestreAtivo})
+                Salas × Dia/Turno · {heatmapSource.isPreview2027 ? 'prévia 2027.1 (73 turmas)' : state.semestreAtivo}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold tabular-nums">
-              <span className="px-2 py-0.5 rounded bg-[var(--gold-soft)] text-[var(--gold-ink)]">
-                Terça noite: {terNoiteTotal}/17 salas
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-[var(--ink-2)] tabular-nums">
+              <span>
+                Terça noite: <strong className="text-[var(--gold-ink)]">{terNoiteTotal}/17</strong> salas
               </span>
               {sala207Row && (
-                <span className="px-2 py-0.5 rounded bg-[var(--brand-soft)] text-[var(--accent-text)]">
-                  Sala 207 livre: {sala207Ociosos}/10 turnos
-                </span>
+                <>
+                  <span aria-hidden="true" className="text-[var(--ink-3)]">·</span>
+                  <span>
+                    Sala 207 livre: <strong className="text-[var(--accent-text)]">{sala207Ociosos}/10</strong> turnos
+                  </span>
+                </>
               )}
             </div>
           </div>
@@ -522,7 +525,7 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
           onClick={() => onNavigateModule('gedoc')}
           className="text-left rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5 hover:border-[var(--brand)]/50 transition-colors cursor-pointer"
         >
-          <div className="text-[11px] font-semibold text-[#3F7A2E] dark:text-[var(--accent-text)]">
+          <div className="text-[11px] font-semibold text-[var(--accent-text)]">
             Gerador de Documentos
           </div>
           <div className="mt-0.5 text-sm font-semibold text-[var(--ink-0)]">
@@ -538,7 +541,7 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
           onClick={() => onNavigateModule('patrimonio')}
           className="text-left rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5 hover:border-[var(--brand)]/50 transition-colors cursor-pointer"
         >
-          <div className="text-[11px] font-semibold text-[#3F7A2E] dark:text-[var(--accent-text)]">
+          <div className="text-[11px] font-semibold text-[var(--accent-text)]">
             Patrimônio & Compras
           </div>
           <div className="mt-0.5 text-sm font-semibold text-[var(--ink-0)]">
@@ -554,7 +557,7 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
           onClick={() => onNavigateModule('concursos')}
           className="text-left rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-3.5 hover:border-[var(--brand)]/50 transition-colors cursor-pointer"
         >
-          <div className="text-[11px] font-semibold text-[var(--gold-ink)] dark:text-[var(--gold-ink)]">
+          <div className="text-[11px] font-semibold text-[var(--gold-ink)]">
             Concursos & Seleções Docentes
           </div>
           <div className="mt-0.5 text-sm font-semibold text-[var(--ink-0)]">
@@ -582,30 +585,15 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
                     Total previsto (verde) · Concluído ou encaminhado (dourado)
                   </div>
                 </div>
-                <div className="flex items-center gap-1 p-1 rounded-[var(--radius-control)] bg-[var(--paper-0)] border border-[var(--hairline)]">
-                  <button
-                    type="button"
-                    onClick={() => setChartHorizon('semestral')}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-[var(--radius-control)] cursor-pointer transition-colors ${
-                      chartHorizon === 'semestral'
-                        ? 'bg-[var(--paper-1)] text-[var(--ink-0)] shadow-xs'
-                        : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
-                    }`}
-                  >
-                    Por frente
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChartHorizon('anual')}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-[var(--radius-control)] cursor-pointer transition-colors ${
-                      chartHorizon === 'anual'
-                        ? 'bg-[var(--paper-1)] text-[var(--ink-0)] shadow-xs'
-                        : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
-                    }`}
-                  >
-                    Por semestre
-                  </button>
-                </div>
+                <SegmentedControl<'semestral' | 'anual'>
+                  ariaLabel="Agrupamento do gráfico de andamento"
+                  value={chartHorizon}
+                  onChange={setChartHorizon}
+                  options={[
+                    { id: 'semestral', label: 'Por frente' },
+                    { id: 'anual', label: 'Por semestre' },
+                  ]}
+                />
               </div>
 
               <div className="relative grid grid-cols-6 gap-3 items-end h-48 pt-6 border-b border-[var(--hairline)] pb-2">
@@ -623,23 +611,29 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
                       className="relative z-10 flex flex-col items-center gap-1.5"
                     >
                       <div className="flex items-end gap-1.5 h-36">
-                        <div className="flex flex-col items-center gap-0.5">
-                          <span className="text-[10px] font-medium text-[var(--ink-2)] tabular-nums">
+                        <div className="relative w-3.5 h-full">
+                          <span
+                            className="absolute inset-x-0 bottom-0 flex justify-center text-[10px] font-medium text-[var(--ink-2)] tabular-nums transition-transform duration-200 ease-[var(--ease-out)]"
+                            style={{ transform: `translateY(-${hPlan + 2}px)` }}
+                          >
                             {item.planejado}
                           </span>
                           <div
-                            className="w-3.5 rounded-t bg-[var(--accent)] transition-all"
-                            style={{ height: `${hPlan}px` }}
+                            className="absolute inset-x-0 bottom-0 h-[116px] origin-bottom rounded-t bg-[var(--accent)] transition-transform duration-200 ease-[var(--ease-out)]"
+                            style={{ transform: `scaleY(${Math.max(0, Math.min(1, hPlan / 116))})` }}
                             title={`Previsto: ${item.planejado} (${item.detalhe})`}
                           />
                         </div>
-                        <div className="flex flex-col items-center gap-0.5">
-                          <span className="text-[10px] font-medium text-[var(--gold-ink)] dark:text-[var(--gold-ink)] tabular-nums">
+                        <div className="relative w-3.5 h-full">
+                          <span
+                            className="absolute inset-x-0 bottom-0 flex justify-center text-[10px] font-medium text-[var(--gold-ink)] dark:text-[var(--gold-ink)] tabular-nums transition-transform duration-200 ease-[var(--ease-out)]"
+                            style={{ transform: `translateY(-${hExec + 2}px)` }}
+                          >
                             {item.executado}
                           </span>
                           <div
-                            className="w-3.5 rounded-t bg-[var(--gold)] transition-all"
-                            style={{ height: `${hExec}px` }}
+                            className="absolute inset-x-0 bottom-0 h-[116px] origin-bottom rounded-t bg-[var(--gold)] transition-transform duration-200 ease-[var(--ease-out)]"
+                            style={{ transform: `scaleY(${Math.max(0, Math.min(1, hExec / 116))})` }}
                             title={`Concluído: ${item.executado} (${item.detalhe})`}
                           />
                         </div>
@@ -690,7 +684,7 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
                     cy="60"
                     r="44"
                     fill="none"
-                    stroke="#3F7A2E"
+                    stroke="var(--brand)"
                     strokeWidth="14"
                     strokeDasharray={`${(pctDone / 100) * 276.46} 276.46`}
                     strokeLinecap="round"
@@ -728,7 +722,7 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
           <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
-                <Workflow className="w-4 h-4 text-[#3F7A2E] dark:text-[var(--accent-text)]" />
+                <Workflow className="w-4 h-4 text-[var(--accent-text)]" />
                 <h3 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
                   Automações de Fluxos de Trabalho
                 </h3>
@@ -838,16 +832,16 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
               </button>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
               {urgentTasks.map((task) => (
                 <button
                   key={task.id}
                   type="button"
                   onClick={() => onToggleChecklist(task.id)}
-                  className="w-full text-left rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] p-3 hover:border-[var(--brand)]/50 transition-colors flex items-start gap-2.5 cursor-pointer"
+                  className="w-full text-left py-2.5 hover:bg-[var(--paper-0)]/60 transition-colors flex items-start gap-2.5 cursor-pointer px-1 -mx-1 rounded-md"
                 >
                   {task.concluido ? (
-                    <CheckSquare className="w-4 h-4 text-[#3F7A2E] dark:text-[var(--accent-text)] shrink-0 mt-0.5" />
+                    <CheckSquare className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
                   ) : (
                     <Square className="w-4 h-4 text-[var(--ink-2)] shrink-0 mt-0.5" />
                   )}
