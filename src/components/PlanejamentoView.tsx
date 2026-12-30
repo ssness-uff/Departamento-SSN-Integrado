@@ -50,6 +50,7 @@ import {
 } from '../domain/ensalamento2027';
 import {
   aggregateSemestreLacunas,
+  analisarGradeNormalizacao,
   computeGradeConflicts,
   computeSugestoesAlocacaoGrade,
   gerarCodigoTurmaOptativa,
@@ -58,7 +59,12 @@ import {
   replicateSemestreGrade,
   validarEGirarFilaOptativas,
 } from '../domain/integration';
-import { chaveNormalizada, toCodCompleto } from '../domain/normalization';
+import {
+  chaveNormalizada,
+  normalizarCodigoDisciplina,
+  normalizarNomeDisciplina,
+  toCodCompleto,
+} from '../domain/normalization';
 import {
   allocateUniqueDocenteId,
   canonicalizarNomeCadastro,
@@ -652,9 +658,30 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
     ? allTabs
     : allTabs.filter((t) => t.id !== 'cadastros');
 
-  const primaryTabs = tabs.slice(0, 5);
-  const overflowTabs = tabs.slice(5);
-  const activeOverflowTab = overflowTabs.find((t) => t.id === subTab);
+  const auditoriaGrade = useMemo(
+    () => analisarGradeNormalizacao(state.alocacoesGrade, sem),
+    [state.alocacoesGrade, sem]
+  );
+
+  const handleNormalizarDisciplinasGrade = () => {
+    onCommitState((prev) => ({
+      ...prev,
+      disciplinasCatalogo: prev.disciplinasCatalogo.map((d) => ({
+        ...d,
+        codigo: normalizarCodigoDisciplina(d.codigo),
+        nome: normalizarNomeDisciplina(d.nome),
+      })),
+      alocacoesGrade: prev.alocacoesGrade.map((a) =>
+        a.semestre === sem
+          ? {
+              ...a,
+              disciplinaCodigo: normalizarCodigoDisciplina(a.disciplinaCodigo),
+              disciplinaNome: normalizarNomeDisciplina(a.disciplinaNome),
+            }
+          : a
+      ),
+    }), `Códigos (MAIÚSCULAS) e nomes de disciplinas de ${sem} padronizados com sucesso.`);
+  };
 
   const totalChoques = conflicts.uniquePairsCount;
 
@@ -728,14 +755,14 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
         </div>
       </div>
 
-      {/* Sub-navigation: 5 abas principais + "Mais" dropdown */}
-      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
+      {/* Sub-navigation: todas as abas sempre visíveis (sem botão Mais) */}
+      <div className="flex flex-col gap-2.5">
         <div
           role="tablist"
           aria-label="Abas de Planejamento e Salas"
-          className="ssn-segmented flex-wrap xl:flex-nowrap shrink-0"
+          className="ssn-segmented flex flex-wrap w-full"
         >
-          {primaryTabs.map((t) => {
+          {tabs.map((t) => {
             const Icon = t.icon;
             const active = subTab === t.id;
             return (
@@ -756,57 +783,6 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
               </button>
             );
           })}
-
-          {overflowTabs.length > 0 && (
-            <div className="relative" ref={moreMenuRef}>
-              <button
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={moreMenuOpen}
-                onClick={() => setMoreMenuOpen((o) => !o)}
-                className={`ssn-segmented-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                  activeOverflowTab
-                    ? 'is-active'
-                    : 'text-[var(--ink-2)] hover:text-[var(--ink-0)]'
-                }`}
-              >
-                <MoreHorizontal className="w-3.5 h-3.5" />
-                <span>{activeOverflowTab ? activeOverflowTab.label : 'Mais'}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform duration-150 ${moreMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {moreMenuOpen && (
-                <div
-                  role="menu"
-                  className="absolute left-0 top-full mt-1.5 z-40 min-w-[210px] rounded-xl border border-[var(--line-2)] bg-[var(--layer-raised)] p-1 ssn-menu-pop"
-                >
-                  {overflowTabs.map((t) => {
-                    const Icon = t.icon;
-                    const active = subTab === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setSubTab(t.id);
-                          setMoreMenuOpen(false);
-                        }}
-                        className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer text-left transition-colors ${
-                          active
-                            ? 'bg-[var(--brand-soft)] text-[var(--brand-2)] dark:text-white'
-                            : 'text-[var(--ink-1)] hover:bg-[var(--paper-2)] hover:text-[var(--ink-0)]'
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         <div className="flex flex-wrap xl:flex-nowrap items-center justify-end gap-1.5 min-w-0">
@@ -899,7 +875,39 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
         </div>
       )}
 
-      {/* Active Tab Content */}
+      {/* Faixa de Hierarquia dos Dados & Auditoria de Normalização */}
+      <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--ink-1)]">
+          <span>
+            <strong className="text-[var(--ink-0)]">Hierarquia:</strong> Formulário → Mapa → Planejamento (Grade Unificada prevalece)
+          </span>
+          <span className="text-[var(--ink-2)]">
+            Regra: máx. 4 turmas/docente · código MAIÚSCULO
+          </span>
+          {auditoriaGrade.docentesAcimaLimite.length > 0 && (
+            <span className="font-semibold text-red-700 dark:text-red-400">
+              {auditoriaGrade.docentesAcimaLimite.length} docente(s) acima de 4 turmas:{' '}
+              {auditoriaGrade.docentesAcimaLimite.map((d) => `${d.docenteNome} (${d.totalTurmas})`).join(', ')}
+            </span>
+          )}
+          {auditoriaGrade.duplicatasNomes.length > 0 && (
+            <span className="font-semibold text-[var(--gold-ink)]">
+              {auditoriaGrade.duplicatasNomes.length} disciplina(s) com grafia divergente
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={handleNormalizarDisciplinasGrade}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)] hover:opacity-90 text-[var(--accent-text)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer shrink-0"
+        >
+          <RefreshCw className="w-3 h-3" />
+          <span>Normalizar nomes e códigos</span>
+        </button>
+      </div>
+
+      {/* Active Tab Content com transição suave 180-200ms ease-out (respeita prefers-reduced-motion) */}
+      <div key={subTab} className="animate-view-enter">
       {subTab === 'grade' && (
         <div className="space-y-4">
           {/* Referência compacta da regra oficial de Códigos de Turma SSN */}
@@ -1166,6 +1174,17 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           onEditAlocacao={(alocacao) =>
             setAlocModalState({ open: true, alocacao, preset: null })
           }
+          onUpdateQtdDisciplinas={(docId, qtd) =>
+            onCommitState(
+              (prev) => ({
+                ...prev,
+                docentes: prev.docentes.map((d) =>
+                  d.id === docId ? { ...d, qtdDisciplinas: Math.min(5, Math.max(0, qtd)) } : d
+                ),
+              }),
+              'Quantidade de disciplinas atualizada.'
+            )
+          }
           onToggleOcultoSemestre={(docNome) =>
             onCommitState((prev) => {
               const curList = prev.docentesOcultosSemestre?.[sem] || [];
@@ -1356,7 +1375,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
             onCommitState(
               (prev) => ({
                 ...prev,
-                qtdOptativasPlanejada: Math.min(12, Math.max(5, qtd)),
+                qtdOptativasPlanejada: Math.min(15, Math.max(5, qtd)),
               }),
               `Previsão de disciplinas optativas ajustada para ${qtd}.`
             )
@@ -1648,6 +1667,7 @@ export const PlanejamentoView: React.FC<PlanejamentoViewProps> = ({
           }}
         />
       )}
+      </div>
 
       {/* Modals */}
       <AlocacaoEditModal

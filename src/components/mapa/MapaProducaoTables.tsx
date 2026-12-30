@@ -605,7 +605,7 @@ export const MapaAbasEditaveis: React.FC<{
     toastMsg?: string
   ) => void;
   onOpenColarModal: () => void;
-  onOpenPrint: () => void;
+  onOpenPrint: (orientacaoScope?: 'com_vagas' | 'sem_vagas') => void;
 }> = ({
   tab,
   state,
@@ -795,13 +795,33 @@ export const MapaAbasEditaveis: React.FC<{
             >
               <ClipboardPaste className="w-3.5 h-3.5" /> Colar linhas
             </button>
-            <button
-              type="button"
-              onClick={onOpenPrint}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" /> Imprimir
-            </button>
+            {tab === 'orientacao' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenPrint('com_vagas')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)] text-[var(--accent-text)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Imprimir: Com interesse
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenPrint('sem_vagas')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--gold)]/60 bg-[var(--gold-soft)] text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Imprimir: Sem interesse + motivo
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenPrint()}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />{' '}
+                {tab === 'licencas' ? 'Imprimir licenças programadas' : 'Imprimir'}
+              </button>
+            )}
           </div>
         </div>
 

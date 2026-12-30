@@ -2,16 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { DiaSemana, UnifiedOperationsState } from './types';
 import {
+  compararNomeDisciplina,
   isDisciplinaOcultaGraduacao,
   isDisciplinaOcultaTcc,
   isSemestreSegundo,
+  normalizarCodigoDisciplina,
+  normalizarNomeDisciplina,
   sortAfastamentosDesc,
   stripPiiFields,
   toCodCompleto,
 } from './normalization';
 import {
   advanceSeiWorkflow,
+  analisarGradeNormalizacao,
   applyFormularioSubmission,
+  automapearEmentasNormalizadas,
   avaliarCapacidadeAlocacao,
   buildLivingManualSections,
   computeChecklistDashboardStats,
@@ -19,6 +24,7 @@ import {
   computeProjecaoStatus,
   computeSugestoesAlocacaoGrade,
   filterOptativasInteressados,
+  filtrarLicencasPossibilidades,
   gerarCodigoTurmaOptativa,
   getCargaHorariaEsperada,
   getDisciplinasGraduacaoFormulario,
@@ -640,9 +646,9 @@ test('applyFormularioSubmission completo em .1 sincroniza Orientação, Pesquisa
   assert.equal(res.mapaSugestoes?.[0]?.sugestao, 'Manter sala com som na terça à noite.');
 });
 
-test('Manuais Vivos (10 seções), Sistemas UFF e deduplicação cross-module DTS & Plenária', () => {
+test('Manuais Vivos (13 seções), Sistemas UFF e deduplicação cross-module DTS & Plenária', () => {
   const manuais = buildLivingManualSections('2027.1', INITIAL_STATE);
-  assert.equal(manuais.length, 10);
+  assert.equal(manuais.length, 13);
   assert.ok(manuais.some((m) => m.moduloDestino === 'workspace'));
   assert.ok(manuais.some((m) => m.moduloDestino === 'concursos'));
 
@@ -1439,11 +1445,11 @@ test('Concursos (8 fases/55 etapas e MV-06), ordenação DTS desc/asc, unificaç
   assert.equal(defaultCertame.fases.length, 8);
 
   const manuais = buildLivingManualSections('2027.1', INITIAL_STATE);
-  const mv06 = manuais.find((m) => m.codigo === 'MV-06');
-  assert.ok(mv06);
-  const mv06Text = mv06!.passos.join('\n');
+  const mv08 = manuais.find((m) => m.codigo === 'MV-08');
+  assert.ok(mv08);
+  const mv08Text = mv08!.passos.join('\n');
   for (let i = 1; i <= 8; i++) {
-    assert.ok(mv06Text.includes(`Fase ${i}`), `MV-06 deve documentar a Fase ${i}`);
+    assert.ok(mv08Text.includes(`Fase ${i}`), `MV-08 deve documentar a Fase ${i}`);
   }
 
   // 2. Ordenação DTS decrescente (padrão) e crescente
@@ -2326,6 +2332,144 @@ test('Afastamentos & Licenças equaliza nomes curtos para nomes completos e igno
     docentes
   );
   assert.equal(matrix[1][1], 'Emilie Faedo della Giustina');
+});
+
+test('Evoluções 1–17: normalização de disciplinas, ementas deduplicadas, licenças, >4 turmas, Sistemas UFF, 2 setores e manual 7 seções', () => {
+  // Normalização de nome/código e comparação insensível a acento/caixa/espaço
+  assert.equal(normalizarNomeDisciplina('  calculo   ii '), 'Calculo II');
+  assert.equal(
+    normalizarNomeDisciplina('FUNDAMENTOS DE SERVIÇO SOCIAL EM DEBATE'),
+    'Fundamentos de Serviço Social em Debate'
+  );
+  assert.equal(normalizarNomeDisciplina('estagio supervisionado i-b'), 'Estagio Supervisionado I-B');
+  assert.equal(normalizarCodigoDisciplina('ssn291'), 'SSN00291');
+  assert.equal(
+    compararNomeDisciplina('Cálculo  II', 'calculo ii'),
+    true
+  );
+
+  // Automapeamento normalizado de Ementas (sem duplicatas, preservando "Sim")
+  const gradeSample = [
+    {
+      id: 'G1',
+      semestre: '2027.1',
+      docenteId: 'DOC-1',
+      docenteNome: 'Adriana Ramos',
+      disciplinaCodigo: 'ssn291',
+      disciplinaNome: 'POLITICA SOCIAL i',
+      turma: 'a1',
+      dia: 'SEG' as DiaSemana,
+      horario: '14:00-16:00',
+      turno: 'Tarde' as const,
+      chSemanal: 4 as const,
+      salaId: 'SALA-516',
+      alunosPrevistos: 35,
+      isOptativa: false,
+    },
+    {
+      id: 'G2',
+      semestre: '2027.1',
+      docenteId: 'DOC-1',
+      docenteNome: 'Adriana Ramos',
+      disciplinaCodigo: 'SSN00291',
+      disciplinaNome: 'politica social  I',
+      turma: 'A1',
+      dia: 'TER' as DiaSemana,
+      horario: '14:00-16:00',
+      turno: 'Tarde' as const,
+      chSemanal: 4 as const,
+      salaId: 'SALA-516',
+      alunosPrevistos: 35,
+      isOptativa: false,
+    },
+    {
+      id: 'G3',
+      semestre: '2027.1',
+      docenteId: 'DOC-1',
+      docenteNome: 'Adriana Ramos',
+      disciplinaCodigo: 'SSN00292',
+      disciplinaNome: 'SERVIÇO SOCIAL EM DEBATE',
+      turma: 'B1',
+      dia: 'QUA' as DiaSemana,
+      horario: '14:00-16:00',
+      turno: 'Tarde' as const,
+      chSemanal: 4 as const,
+      salaId: 'SALA-516',
+      alunosPrevistos: 35,
+      isOptativa: false,
+    },
+  ];
+  const ementasExistentes = [
+    {
+      id: 'E1',
+      semestre: '2027.1',
+      coddisc: 'ssn291',
+      nomedisc: 'politica social i',
+      turma: 'a1',
+      docente: 'Adriana Ramos',
+      enviou: 'Sim' as const,
+      modelo: 'Sim' as const,
+    },
+    {
+      id: 'E2',
+      semestre: '2027.1',
+      coddisc: 'SSN00291',
+      nomedisc: 'POLITICA SOCIAL I',
+      turma: 'A1',
+      docente: 'Adriana Ramos',
+      enviou: 'Não' as const,
+      modelo: 'Não' as const,
+    },
+  ];
+  const autoMap = automapearEmentasNormalizadas(ementasExistentes, gradeSample, '2027.1');
+  assert.equal(autoMap.totalGradeUnico, 2);
+  assert.equal(autoMap.duplicatasRemovidas, 1);
+  assert.equal(autoMap.adicionadas, 1);
+  const em291 = autoMap.nextEmentas.find((e) => e.coddisc === 'SSN00291');
+  assert.ok(em291);
+  assert.equal(em291!.enviou, 'Sim');
+  assert.equal(em291!.nomedisc, 'Politica Social I');
+
+  // Filtro de licenças na aba de possibilidades (apenas capacitação / pós-doc / especialização / doutorado)
+  const filteredLic = filtrarLicencasPossibilidades([
+    { id: 'L1', semestre: '2027.1', docente: 'A', modalidade: 'Licença Capacitação', ano: '2027', especificacao: '' },
+    { id: 'L2', semestre: '2027.1', docente: 'B', modalidade: 'Pós-Doutorado', ano: '2027', especificacao: '' },
+    { id: 'L3', semestre: '2027.1', docente: 'C', modalidade: 'Não se aplica', ano: '', especificacao: '' },
+    { id: 'L4', semestre: '2027.1', docente: 'D', modalidade: 'Outra licença', ano: '2027', especificacao: 'Saúde' },
+  ]);
+  assert.deepEqual(
+    filteredLic.map((l) => l.id),
+    ['L1', 'L2']
+  );
+
+  // Detecção de nomes divergentes e docentes acima de 4 turmas
+  const gradeAcimaLimite = [
+    ...gradeSample,
+    { ...gradeSample[2], id: 'G4', disciplinaCodigo: 'SSN00293', turma: 'A1' },
+    { ...gradeSample[2], id: 'G5', disciplinaCodigo: 'SSN00294', turma: 'A1' },
+    { ...gradeSample[2], id: 'G6', disciplinaCodigo: 'SSN00295', turma: 'A1' },
+  ];
+  const analise = analisarGradeNormalizacao(gradeAcimaLimite, '2027.1');
+  assert.equal(analise.duplicatasNomes.length, 1);
+  assert.equal(analise.docentesAcimaLimite.length, 1);
+  assert.equal(analise.docentesAcimaLimite[0].totalTurmas, 6);
+
+  // Sistemas UFF uff-01..12 todos em 'Sistemas UFF' e ativos; uff-13..16 preservados
+  const uff12 = INITIAL_SISTEMAS_UFF_LINKS.slice(0, 12);
+  assert.equal(uff12.length, 12);
+  assert.ok(uff12.every((l) => l.cat === 'Sistemas UFF' && l.status === 'on'));
+  assert.ok(INITIAL_SISTEMAS_UFF_LINKS.some((l) => l.id === 'uff-15' && l.cat === 'Acadêmico & Ensino'));
+  assert.ok(INITIAL_SISTEMAS_UFF_LINKS.some((l) => l.id === 'uff-16' && l.cat === 'Gestão de Pessoas'));
+
+  // Apenas 2 setores no Painel de Gestores
+  const setores = new Set(INITIAL_STATE.checklists.map((c) => c.setor));
+  assert.deepEqual(Array.from(setores).sort(), ['Chefia Departamental', 'Secretaria SSN']);
+
+  // Manual vivo do Painel de Gestores com todas as 7 seções
+  const manuais = buildLivingManualSections('2027.1', INITIAL_STATE);
+  const manualGestores = manuais.find((m) => m.id === 'man-painel-gestores');
+  assert.ok(manualGestores);
+  assert.equal(manualGestores!.passos.length, 7);
 });
 
 

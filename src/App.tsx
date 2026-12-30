@@ -141,11 +141,16 @@ import { safeJsonParse } from './utils/security';
 import { resolveAppAsset } from './utils/assets';
 import {
   FIRESTORE_DOMAIN_TO_GAS_DBS,
+  MODULE_TO_GAS_DBS,
+  esconderSplash,
+  falhaSplash,
   gasAppendGoogleDoc,
   gasCall,
   gasCreateGoogleDoc,
   gasGetBootstrapData,
   gasListDriveFiles,
+  gasObterDadosIniciais,
+  gasObterDadosModulo,
   gasPullFromFirestore,
   gasPushMasterToLinkedSheets,
   gasPushToFirestore,
@@ -155,6 +160,8 @@ import {
   getGasBootstrapPayload,
   getGasSessionContext,
   isRunningInGas,
+  mergeGasSubsetIntoState,
+  registrarRetrySplash,
 } from './services/gasBridge';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { ConfirmMutationDialog } from './components/ConfirmMutationDialog';
@@ -177,6 +184,7 @@ import { PatrimonioView } from './components/PatrimonioView';
 import { SistemasUffView } from './components/SistemasUffView';
 import { DesignVariantSwitcher } from './components/shared/DesignVariantSwitcher';
 import { FlexiblePrintModal } from './components/shared/FlexiblePrintModal';
+import { SplashScreen } from './components/shared/SplashScreen';
 import {
   MODULES_WITH_GLOBAL_FILTER,
   STORAGE_KEY,
@@ -314,7 +322,13 @@ function loadPersistedState(): UnifiedOperationsState {
         ? parsed.patrimonioCompras
         : INITIAL_STATE.patrimonioCompras,
       sistemasUffLinks: parsed.sistemasUffLinks?.length
-        ? parsed.sistemasUffLinks
+        ? parsed.sistemasUffLinks.map((l) => {
+            const matchNum = l.id.match(/^uff-(\d{2})$/);
+            if (matchNum && Number(matchNum[1]) >= 1 && Number(matchNum[1]) <= 12) {
+              return { ...l, cat: 'Sistemas UFF', status: 'on' as const };
+            }
+            return l;
+          })
         : INITIAL_STATE.sistemasUffLinks,
       accessControl: parsed.accessControl
         ? {
@@ -349,6 +363,11 @@ export default function App() {
 
   const [state, setState] = useState<UnifiedOperationsState>(loadPersistedState);
   const [pastStates, setPastStates] = useState<UnifiedOperationsState[]>([]);
+  const [splashVisible, setSplashVisible] = useState<boolean>(true);
+  const [splashError, setSplashError] = useState<string | null>(null);
+  const [gasInitialReady, setGasInitialReady] = useState<boolean>(() => !isRunningInGas());
+  const loadedGasDbsRef = useRef<Set<string>>(new Set());
+  const loadingGasDbsRef = useRef<Set<string>>(new Set());
 
   // Global filters
   const [docenteFilter, setDocenteFilter] = useState('');
@@ -580,31 +599,215 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Firebase Google Auth listener + Cloud Firestore RBAC bootstrap (ou sessão nativa GAS)
-  useEffect(() => {
-    if (isRunningInGas()) {
-      const sess = getGasSessionContext();
+  const carregarDadosIniciaisGas = useCallback(async () => {
+    if (!isRunningInGas()) return;
+    const targetMod =
+      routeMode === 'form' || isRespondentUrl
+        ? 'form'
+        : routeMode === 'gestao-manual'
+        ? 'gestao-manual'
+        : activeModule;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    try {
+      setSplashError(null);
+      const res = await gasObterDadosIniciais(targetMod, false);
+      const rpcMs = Math.round(
+        (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0
+      );
+      if (!res || !res.ok || !res.database) {
+        throw new Error('Resposta inválida do servidor ao carregar os dados iniciais.');
+      }
+
+      const sess = res.session || getGasSessionContext();
       const email = sess?.email || '';
       setAuthUserEmail(email || 'gas-session@id.uff.br');
       setAuthUserName(email ? email.split('@')[0] : 'Sessão Apps Script');
-      setHasToken(true);
+      setHasToken(Boolean(sess?.isAuthenticated || email));
       if (sess?.isMasterAdmin || sess?.isInstitutional) {
         setManagerSessionEmail(email || 'ssn.ess@id.uff.br');
       }
-      const boot = getGasBootstrapPayload();
-      if (boot?.loadedAt) {
-        setLastSyncAt(boot.loadedAt);
+
+      const loadedDbs = Array.isArray(res.database.loadedDbs)
+        ? res.database.loadedDbs.map((k) => String(k).toUpperCase())
+        : [];
+      for (const dbKey of loadedDbs) {
+        loadedGasDbsRef.current.add(dbKey);
+      }
+
+      if (res.database.state && typeof res.database.state === 'object') {
+        const merged = mergeGasSubsetIntoState(
+          stateRef.current,
+          res.database.state as Partial<UnifiedOperationsState>,
+          loadedDbs
+        );
+        if (Array.isArray(merged.docentes)) {
+          merged.docentes = ensureUniqueDocentes(
+            merged.docentes,
+            merged.docenteAliasMap,
+            merged.docentesExcluidos
+          );
+        }
+        stateRef.current = merged;
+        setState(merged);
+        const currentPayloads = splitStateToDomainPayloads(merged);
+        const baseline: Partial<Record<SsnFirestoreDomainId, string>> = {};
+        for (const domainId of FIRESTORE_DOMAIN_IDS) {
+          baseline[domainId] = computePayloadFingerprint(currentPayloads[domainId]);
+        }
+        baselineLocalHashesRef.current = baseline;
+        domainHashesRef.current = { ...baseline };
+      }
+
+      if (res.database.loadedAt) {
+        setLastSyncAt(res.database.loadedAt);
         setSyncStatusMessage(
-          `Conectado nativamente ao Apps Script · ${boot.spreadsheetName || 'Planilha Mestre 12 Bancos'}`
+          `Conectado ao Apps Script · ${res.database.spreadsheetName || 'Planilha Mestre 12 Bancos'} (${loadedDbs.length}/12 bancos)`
         );
       }
-      const currentPayloads = splitStateToDomainPayloads(stateRef.current);
-      const baseline: Partial<Record<SsnFirestoreDomainId, string>> = {};
-      for (const domainId of FIRESTORE_DOMAIN_IDS) {
-        baseline[domainId] = computePayloadFingerprint(currentPayloads[domainId]);
+
+      if (typeof window !== 'undefined') {
+        window.__SSN_PERF__ = {
+          ...(window.__SSN_PERF__ || {}),
+          initialRpcMs: rpcMs,
+          initialServerMs: res.metrics?.serverMs ?? res.database.serverMs ?? 0,
+          initialCacheHit: Boolean(res.metrics?.cacheHit ?? res.database.fromCache),
+          initialBytes: res.metrics?.bytes ?? 0,
+          initialReadSheets: res.metrics?.readSheets ?? res.database.readSheets ?? 0,
+          initialLoadedDbs: loadedDbs,
+        };
       }
-      baselineLocalHashesRef.current = baseline;
-      domainHashesRef.current = { ...baseline };
+
+      setGasInitialReady(true);
+      setSplashVisible(false);
+      // Fecha o splash SOMENTE após o React confirmar o primeiro frame dos dados iniciais
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          esconderSplash();
+        });
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err || 'Falha ao consultar o Apps Script.');
+      setSplashError(msg);
+      falhaSplash(err);
+    }
+  }, [activeModule, isRespondentUrl, routeMode]);
+
+  // Carregamento inicial único em Apps Script (ou fechamento imediato após primeiro paint local)
+  useEffect(() => {
+    if (isRunningInGas()) {
+      registrarRetrySplash(() => {
+        void carregarDadosIniciaisGas();
+      });
+      const existingBoot = getGasBootstrapPayload();
+      if (existingBoot?.state && typeof existingBoot.state === 'object') {
+        const sess = getGasSessionContext();
+        const email = sess?.email || '';
+        setAuthUserEmail(email || 'gas-session@id.uff.br');
+        setAuthUserName(email ? email.split('@')[0] : 'Sessão Apps Script');
+        setHasToken(true);
+        if (sess?.isMasterAdmin || sess?.isInstitutional) {
+          setManagerSessionEmail(email || 'ssn.ess@id.uff.br');
+        }
+        if (existingBoot.loadedAt) {
+          setLastSyncAt(existingBoot.loadedAt);
+          setSyncStatusMessage(
+            `Conectado nativamente ao Apps Script · ${existingBoot.spreadsheetName || 'Planilha Mestre 12 Bancos'}`
+          );
+        }
+        const currentPayloads = splitStateToDomainPayloads(stateRef.current);
+        const baseline: Partial<Record<SsnFirestoreDomainId, string>> = {};
+        for (const domainId of FIRESTORE_DOMAIN_IDS) {
+          baseline[domainId] = computePayloadFingerprint(currentPayloads[domainId]);
+        }
+        baselineLocalHashesRef.current = baseline;
+        domainHashesRef.current = { ...baseline };
+        setGasInitialReady(true);
+        setSplashVisible(false);
+        window.requestAnimationFrame(() => esconderSplash());
+        return;
+      }
+      void carregarDadosIniciaisGas();
+      return;
+    }
+
+    // Fora do GAS: fecha o splash assim que a primeira tela já estiver desenhada (sem timer fixo)
+    const rafId = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        setSplashVisible(false);
+        esconderSplash();
+      });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Carregamento sob demanda dos demais bancos no GAS ao abrir abas secundárias
+  useEffect(() => {
+    if (!isRunningInGas() || !gasInitialReady || routeMode === 'form' || isRespondentUrl) return;
+    const needed = (MODULE_TO_GAS_DBS[routeMode === 'gestao-manual' ? 'gestao-manual' : activeModule] || [])
+      .filter((k) => !loadedGasDbsRef.current.has(k) && !loadingGasDbsRef.current.has(k));
+    if (needed.length === 0) return;
+
+    needed.forEach((k) => loadingGasDbsRef.current.add(k));
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    void gasObterDadosModulo(needed, false)
+      .then((res) => {
+        const rpcMs = Math.round(
+          (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0
+        );
+        if (!res?.ok || !res.database?.state) return;
+        const loaded = Array.isArray(res.database.loadedDbs)
+          ? res.database.loadedDbs.map((k) => String(k).toUpperCase())
+          : needed;
+        loaded.forEach((k) => loadedGasDbsRef.current.add(k));
+        setState((prev) => {
+          const merged = mergeGasSubsetIntoState(
+            prev,
+            res.database.state as Partial<UnifiedOperationsState>,
+            loaded
+          );
+          if (Array.isArray(merged.docentes)) {
+            merged.docentes = ensureUniqueDocentes(
+              merged.docentes,
+              merged.docenteAliasMap,
+              merged.docentesExcluidos
+            );
+          }
+          stateRef.current = merged;
+          const payloads = splitStateToDomainPayloads(merged);
+          const baseline: Partial<Record<SsnFirestoreDomainId, string>> = {};
+          for (const domainId of FIRESTORE_DOMAIN_IDS) {
+            baseline[domainId] = computePayloadFingerprint(payloads[domainId]);
+          }
+          baselineLocalHashesRef.current = baseline;
+          domainHashesRef.current = { ...baseline };
+          return merged;
+        });
+        if (typeof window !== 'undefined') {
+          const perf = window.__SSN_PERF__ || {};
+          const loads = Array.isArray(perf.moduleLoads) ? perf.moduleLoads : [];
+          loads.push({
+            module: activeModule,
+            dbs: loaded,
+            rpcMs,
+            serverMs: res.metrics?.serverMs ?? 0,
+            cacheHit: Boolean(res.metrics?.cacheHit),
+            bytes: res.metrics?.bytes ?? 0,
+          });
+          window.__SSN_PERF__ = { ...perf, moduleLoads: loads };
+        }
+      })
+      .catch(() => {
+        // Silencioso: mantemos dados já carregados e permitimos tentar de novo ao reabrir aba
+      })
+      .finally(() => {
+        needed.forEach((k) => loadingGasDbsRef.current.delete(k));
+      });
+  }, [activeModule, gasInitialReady, isRespondentUrl, routeMode]);
+
+  // Firebase Google Auth listener + Cloud Firestore RBAC bootstrap (ignorado em modo nativo GAS)
+  useEffect(() => {
+    if (isRunningInGas()) {
       return;
     }
 
@@ -2241,10 +2444,21 @@ export default function App() {
     }
   };
 
+  const reactSplashNode = (
+    <SplashScreen
+      visible={splashVisible && !isRunningInGas()}
+      errorMessage={splashError}
+      onRetry={() => {
+        void carregarDadosIniciaisGas();
+      }}
+    />
+  );
+
   // Render Separated Routes First (e visitante docente_respondente nunca acessa a Plataforma Central)
   if (routeMode === 'form' || roleCapabilities.role === 'docente_respondente' || !roleCapabilities.canAccessCentralHub) {
     return (
       <>
+        {reactSplashNode}
         <StandaloneFormView
           state={stateWithLivingManuals}
           onSubmit={handleSubmitForm}
@@ -2263,6 +2477,7 @@ export default function App() {
   if (routeMode === 'gestao-manual') {
     return (
       <>
+        {reactSplashNode}
         <ManagerManualDashboardView
           state={stateWithLivingManuals}
           userEmail={authUserEmail}
@@ -2299,6 +2514,10 @@ export default function App() {
             )
           }
           onBackToHub={switchRouteMode}
+          onNavigateToModule={(mod) => {
+            setActiveModule(mod);
+            switchRouteMode('hub');
+          }}
           onCommitState={commitState}
         />
         <ConfirmMutationDialog
@@ -2475,6 +2694,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex bg-[var(--paper-0)] text-[var(--ink-0)]">
+      {reactSplashNode}
       {/* Mobile Sidebar Backdrop */}
       {mobileNavOpen && (
         <div
@@ -2553,7 +2773,7 @@ export default function App() {
           <nav aria-label="Navegação principal" className="px-3 space-y-3">
             {([
               { group: 'Visão & Planejamento', ids: ['overview', 'planejamento', 'mapa-form'] },
-              { group: 'Colegiado & Docentes', ids: ['plenarias', 'colegiado', 'dts', 'concursos'] },
+              { group: 'Gestão docente', ids: ['plenarias', 'colegiado', 'dts', 'concursos'] },
               { group: 'Administrativo & Apoio', ids: ['gedoc', 'sei-scdp', 'patrimonio'] },
               { group: 'Integrações', ids: ['workspace', 'sistemas-uff'] },
             ] as const).map(({ group, ids }) => {
@@ -2598,15 +2818,16 @@ export default function App() {
           className="p-4 space-y-2 border-t"
           style={{ borderColor: 'var(--rail-border)' }}
         >
-          <button
-            type="button"
-            onClick={openFormInNewTab}
+          <a
+            href={buildShareUrl('form', { respondent: true })}
+            target="_blank"
+            rel="noopener noreferrer"
             className="rail-footer-secondary w-full flex items-center justify-between px-3 py-2 rounded-[var(--radius-control)] text-xs font-medium cursor-pointer transition-colors"
             title="Abrir Formulário de Planejamento em nova aba do navegador"
           >
             <span>Link do Formulário</span>
             <ExternalLink className="w-3.5 h-3.5 text-[var(--rail-muted)]" />
-          </button>
+          </a>
           <button
             type="button"
             onClick={() => switchRouteMode('gestao-manual')}

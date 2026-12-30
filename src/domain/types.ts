@@ -30,6 +30,7 @@ export interface DocenteRegistro {
   cargoGestao?: 'nenhum' | 'chefia' | 'direcao' | 'coordenacao';
   cargoDescricao?: string;
   chMaximaCustom?: number;
+  qtdDisciplinas?: number;
   ativo: boolean;
   inativoEm?: string;
   motivoInativacao?: string;
@@ -423,12 +424,7 @@ export interface AuditLogEntry {
   operacao: 'UPDATE' | 'INSERT' | 'INSERT_LOTE' | 'DELETE' | 'CONFIRM_DOCENTE' | 'VALIDATE_ALERT' | 'UNIFICAR_CADASTROS';
 }
 
-export type ChecklistSetor =
-  | 'Secretaria SSN'
-  | 'Chefia Departamental'
-  | 'Coordenação de Curso'
-  | 'Colegiado & Plenárias'
-  | 'Comissão de Ementas & Estágio';
+export type ChecklistSetor = 'Secretaria SSN' | 'Chefia Departamental';
 
 export type ChecklistPrioridade = 'critica' | 'alta' | 'media';
 
@@ -693,6 +689,10 @@ export interface ConcursoCertame {
   barema: ConcursoBaremaRow[];
   ocorrencias: ConcursoOcorrencia[];
   docMatrixChecks?: Record<string, boolean>;
+  status?: 'em_andamento' | 'finalizado';
+  finalizadoEm?: string;
+  driveFolderId?: string;
+  driveFolderUrl?: string;
   atualizadoEm: string;
 }
 

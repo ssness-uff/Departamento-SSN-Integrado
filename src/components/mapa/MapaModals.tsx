@@ -56,7 +56,7 @@ export const ColarLinhasMapaModal: React.FC<{
       role="dialog"
       aria-modal="true"
       aria-label="Colar linhas em lote no Mapa"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/55 p-4 pt-8 sm:pt-4 overflow-y-auto"
     >
       <div className="w-full max-w-2xl rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
         <div className="px-5 py-4 bg-[var(--brand-2)] text-white flex items-center justify-between">
@@ -154,7 +154,7 @@ export const BaseDocentesMapaModal: React.FC<{
       role="dialog"
       aria-modal="true"
       aria-label="Base de Docentes SSN (Zero PII)"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/55 p-4 pt-8 sm:pt-4 overflow-y-auto"
     >
       <div className="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
         <div className="px-5 py-4 bg-[var(--brand-2)] text-white flex items-center justify-between">
@@ -251,7 +251,9 @@ export const MapaPrintPreviewModal: React.FC<{
     if (open) {
       setScope(mode);
       setSelectedDocente(docenteFilter);
-      setOrientacaoFilter(initialOrientacaoFilter);
+      setOrientacaoFilter(
+        initialOrientacaoFilter === 'todos' ? 'com_vagas' : initialOrientacaoFilter
+      );
       setDossieFilter(initialDossieFilter);
     }
   }, [open, mode, docenteFilter, initialOrientacaoFilter, initialDossieFilter]);
@@ -559,9 +561,25 @@ export const MapaPrintPreviewModal: React.FC<{
         e.semestre === semestre &&
         (!selectedDocente || e.coordenacao.some((x) => docMatch(x)))
     );
-    const licencas = (state.mapaLicencas || []).filter(
-      (l) => l.semestre === semestre && docMatch(l.docente)
-    );
+    const licencas = (state.mapaLicencas || []).filter((l) => {
+      if (l.semestre !== semestre || !docMatch(l.docente)) return false;
+      const mod = String(l.modalidade || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+      if (!mod || mod === 'nao' || mod === 'nenhuma' || mod.includes('sem previsao') || mod.includes('nao pretendo') || mod.includes('nao program')) {
+        return false;
+      }
+      return (
+        mod.includes('capacita') ||
+        mod.includes('pos') ||
+        mod.includes('especializa') ||
+        mod.includes('outro') ||
+        mod.includes('doutor') ||
+        mod.length > 0
+      );
+    });
     const sugestoes = (state.mapaSugestoes || []).filter(
       (s) => s.semestre === semestre && docMatch(s.docente)
     );
@@ -946,7 +964,7 @@ export const MapaPrintPreviewModal: React.FC<{
       role="dialog"
       aria-modal="true"
       aria-label="Pré-visualização de Impressão do Mapa A4"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 p-4 pt-6 sm:pt-4 overflow-y-auto"
     >
       <div className="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl overflow-hidden">
         <div className="px-5 py-3.5 bg-[var(--brand-2)] text-white flex flex-wrap items-center justify-between gap-3">
@@ -982,9 +1000,8 @@ export const MapaPrintPreviewModal: React.FC<{
                 }
                 className="rounded-lg border border-white/25 bg-[var(--brand-2)] text-white px-2.5 py-1.5 text-xs font-semibold"
               >
-                <option value="todos">3. Orientação: Geral (3a + 3b)</option>
-                <option value="com_vagas">3a. Disponíveis para Orientação</option>
-                <option value="sem_vagas">3b. Indisponíveis &amp; Justificativas</option>
+                <option value="com_vagas">1. Apenas com interesse em orientar</option>
+                <option value="sem_vagas">2. Apenas sem interesse + justificativa</option>
               </select>
             ) : null}
 

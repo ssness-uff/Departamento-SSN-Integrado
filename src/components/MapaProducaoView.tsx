@@ -423,14 +423,15 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
                 <span>Salvar no Sheets</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => onSwitchRouteMode('form')}
+            <a
+              href="?mode=form&perfil=respondente"
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded-lg bg-[var(--gold)] hover:opacity-90 text-[#111D13] px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>Abrir Formulário</span>
-            </button>
+            </a>
             <button
               type="button"
               onClick={onCopyFormLink}
@@ -870,7 +871,14 @@ export const MapaProducaoView: React.FC<MapaProducaoViewProps> = ({
               searchQuery={searchQuery}
               onCommitState={onCommitState}
               onOpenColarModal={() => setColarModalOpen(true)}
-              onOpenPrint={() => setPrintState({ open: true, mode: 'aba-atual', reportId: 'alocacao' })}
+              onOpenPrint={(orientacaoScope) =>
+                setPrintState({
+                  open: true,
+                  mode: 'aba-atual',
+                  reportId: activeSection === 'orientacao' ? 'orientacao' : 'alocacao',
+                  orientacaoFilter: orientacaoScope || 'com_vagas',
+                })
+              }
             />
           )}
 

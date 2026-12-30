@@ -28,6 +28,7 @@ import {
 import { canonicalizarNomeCadastro } from '../domain/unification';
 import { chaveNormalizada } from '../domain/normalization';
 import {
+  automapearEmentasNormalizadas,
   gerarCodigoTurmaOptativa,
   normalizeDocenteCodigosTurma,
   syncEmentasFromGrade,
@@ -481,33 +482,17 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const res = syncEmentasFromGrade(
+                      const res = automapearEmentasNormalizadas(
                         state.ementas,
                         state.alocacoesGrade,
                         ementaSemestre,
                         state.docenteAliasMap,
                         state.disciplinasCatalogo
                       );
-                      if (res.adicionadas === 0) {
-                        onCommitState(
-                          (prev) => ({
-                            ...prev,
-                            ementas: syncEmentasFromGrade(
-                              prev.ementas,
-                              prev.alocacoesGrade,
-                              ementaSemestre,
-                              prev.docenteAliasMap,
-                              prev.disciplinasCatalogo
-                            ).nextEmentas,
-                          }),
-                          `Disciplinas de ${ementaSemestre} verificadas e nomes atualizados (nenhum novo vínculo).`
-                        );
-                        return;
-                      }
                       onCommitState(
                         (prev) => ({
                           ...prev,
-                          ementas: syncEmentasFromGrade(
+                          ementas: automapearEmentasNormalizadas(
                             prev.ementas,
                             prev.alocacoesGrade,
                             ementaSemestre,
@@ -515,12 +500,12 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                             prev.disciplinasCatalogo
                           ).nextEmentas,
                         }),
-                        `${res.adicionadas} disciplina(s)/docente(s) sincronizada(s) da Grade de ${ementaSemestre} (status entregues preservados).`
+                        `Ementas de ${ementaSemestre} normalizadas: ${res.totalGradeUnico} única(s) na Grade · ${res.duplicatasRemovidas} duplicata(s) removida(s) · ${res.adicionadas} adicionada(s).`
                       );
                     }}
                     className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)] text-[var(--accent-text)] dark:bg-[var(--brand-soft)] dark:text-[var(--accent-text)] cursor-pointer"
                   >
-                    Sincronizar Grade
+                    Auto-mapear &amp; Normalizar Grade
                   </button>
                   <button
                     type="button"
@@ -595,7 +580,14 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                   enviadas: 0,
                   conformes: 0,
                 };
-                return `${s.enviadas}/${s.total} enviadas · ${s.conformes} no modelo · ${ementasAgrupadas.length} docente(s)`;
+                const gradeUnica = automapearEmentasNormalizadas(
+                  [],
+                  state.alocacoesGrade,
+                  ementaSemestre,
+                  state.docenteAliasMap,
+                  state.disciplinasCatalogo
+                ).totalGradeUnico;
+                return `${s.enviadas}/${gradeUnica || s.total} na Grade única · ${s.conformes} no modelo · ${ementasAgrupadas.length} docente(s)`;
               })()}
             </span>
           </div>
@@ -976,7 +968,6 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                 <thead>
                   <tr className="border-b border-[var(--hairline)] text-[var(--ink-2)]">
                     <th className="py-2 pr-3 font-semibold">Docente</th>
-                    <th className="py-2 pr-3 font-semibold">Códigos (máx. 2)</th>
                     <th className="py-2 pr-3 font-semibold">Nível Atual</th>
                     <th className="py-2 pr-3 font-semibold">Próximo Nível</th>
                     <th className="py-2 pr-3 font-semibold">Última (MM/AAAA)</th>
@@ -998,82 +989,6 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                     <tr key={f.id} className="hover:bg-[var(--paper-0)]">
                       <td className="py-2 pr-3 font-medium text-[var(--ink-0)]">
                         {nomeVisivelDocente(f.nome)}
-                      </td>
-                      <td className="py-2 pr-3 whitespace-nowrap">
-                        {isEditingCodes ? (
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="text"
-                                value={editingCodeValue}
-                                onChange={(e) => {
-                                  setEditingCodeValue(e.target.value.toUpperCase());
-                                  setEditingCodeError(null);
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    saveEditingDocenteCodes(f.nome);
-                                  } else if (e.key === 'Escape') {
-                                    setEditingCodeDocKey(null);
-                                    setEditingCodeError(null);
-                                  }
-                                }}
-                                placeholder="A0, A1"
-                                className="w-24 rounded border border-[var(--brand)] bg-[var(--paper-0)] px-1.5 py-0.5 text-[11px] font-mono-code"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => suggestNextDocenteCode(f.nome)}
-                                title="Sugerir próximo código livre (0–9)"
-                                className="px-1.5 py-0.5 rounded border border-[var(--hairline)] bg-[var(--paper-2)] text-[10px] font-semibold cursor-pointer"
-                              >
-                                Auto
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => saveEditingDocenteCodes(f.nome)}
-                                aria-label="Salvar códigos"
-                                className="p-1 rounded bg-[var(--brand)] text-white cursor-pointer"
-                              >
-                                <Check className="w-3 h-3" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingCodeDocKey(null);
-                                  setEditingCodeError(null);
-                                }}
-                                aria-label="Cancelar"
-                                className="p-1 rounded border border-[var(--hairline)] cursor-pointer"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </div>
-                            {editingCodeError && (
-                              <div className="text-[10px] font-semibold text-[#B91C1C]">
-                                {editingCodeError}
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="inline-flex items-center gap-1">
-                            <span className="font-mono-code text-[11px] text-[var(--ink-1)]">
-                              {savedCodes.length > 0 ? savedCodes.join(' · ') : '—'}
-                            </span>
-                            {onCommitState && docReg && (
-                              <button
-                                type="button"
-                                onClick={() => startEditingDocenteCodes(f.nome)}
-                                title="Editar códigos de turma (máx. 2, dígito 0 a 9)"
-                                aria-label={`Editar códigos de ${nomeVisivelDocente(f.nome)}`}
-                                className="p-0.5 rounded border border-[var(--hairline)] bg-[var(--paper-0)] text-[var(--ink-2)] hover:text-[var(--ink-0)] cursor-pointer"
-                              >
-                                <Pencil className="w-3 h-3" />
-                              </button>
-                            )}
-                          </div>
-                        )}
                       </td>
                       <td className="py-2 pr-3">
                         <select
@@ -1201,7 +1116,6 @@ export const ColegiadoView: React.FC<ColegiadoViewProps> = ({
                                 <option value="Confirmado no Formulário">Confirmado no Formulário</option>
                                 <option value="Em instrução SEI">Em instrução SEI</option>
                                 <option value="Aguardando interstício">Aguardando interstício</option>
-                                <option value="Afastamento / Licença prevista">Afastamento / Licença prevista</option>
                                 <option value="Divergência a conferir">Divergência a conferir</option>
                                 <option value="Teto Titular">Teto Titular</option>
                               </select>

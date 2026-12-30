@@ -220,16 +220,15 @@ export const PrototypeTestLabModal: React.FC<PrototypeTestLabModalProps> = ({
 
             <div className="pt-2 border-t border-[var(--hairline)] flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onSwitchRouteMode('form');
-                  }}
-                  className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                <a
+                  href="?mode=form&perfil=respondente"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className="inline-flex items-center rounded-lg border border-[var(--hairline)] bg-[var(--paper-1)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   Abrir Link do Formulário (?mode=form)
-                </button>
+                </a>
                 <button
                   type="button"
                   onClick={() => {

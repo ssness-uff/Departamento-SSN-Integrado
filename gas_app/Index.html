@@ -11,24 +11,16 @@
     <?!= include('AppStyles'); ?>
   </head>
   <body>
-    <div id="root">
-      <div id="ssn-gas-boot-loader" style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F3F6F1;color:#111D13;font-family:'Barlow',system-ui,sans-serif;padding:24px;">
-        <div style="text-align:center;max-width:420px;">
-          <div style="font-family:'Barlow',system-ui,sans-serif;font-size:22px;font-weight:800;color:#0F2E12;margin-bottom:6px;letter-spacing:-0.02em;">
-            Departamento SSN Integrado
-          </div>
-          <div style="font-size:14px;font-weight:500;color:#586A5B;">
-            Carregando interface 1:1 e os 12 Bancos de Dados...
-          </div>
-        </div>
-      </div>
-    </div>
+    <?!= HtmlService.createHtmlOutputFromFile('Splash').getContent(); ?>
+    <div id="root"></div>
     <script>
       window.__SSN_GAS_MODE__ = <?!= JSON.stringify(INITIAL_MODE || 'hub') ?>;
       window.__SSN_GAS_ROLE__ = <?!= JSON.stringify(INITIAL_ROLE || 'departamento') ?>;
       window.__SSN_GAS_MODULE__ = <?!= JSON.stringify(INITIAL_MODULE || 'overview') ?>;
       window.__SSN_GAS_SESSION__ = <?!= SESSION_JSON ?>;
       window.__SSN_GAS_BOOTSTRAP__ = <?!= BOOTSTRAP_JSON ?>;
+      window.__SSN_PERF__ = window.__SSN_PERF__ || {};
+      window.__SSN_PERF__.doGetMs = <?!= Number(typeof DOGET_MS !== 'undefined' ? DOGET_MS : 0) ?>;
     </script>
     <?!= include('AppAssets'); ?>
     <?!= include('AppBundle'); ?>

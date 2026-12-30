@@ -938,6 +938,78 @@ h1, h2 {
   background: linear-gradient(90deg, transparent, rgba(169, 199, 139, 0.12), transparent);
 }
 
+/* Splash Screen Preloader Awwwards (SSN - 13 planilhas interligadas) */
+@keyframes ssnAwwNodePulse {
+  0% {
+    stroke: rgba(212, 160, 36, 0.78);
+    r: 6;
+    opacity: 1;
+  }
+  100% {
+    stroke: rgba(212, 160, 36, 0);
+    r: 16;
+    opacity: 0;
+  }
+}
+
+.ssn-aww-splash {
+  background: radial-gradient(circle at 50% 44%, #1A4A3B 0%, #113329 56%, #0B221B 100%);
+  color: #F7F6F2;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 680ms cubic-bezier(0.77, 0, 0.175, 1), opacity 240ms ease;
+}
+
+.ssn-aww-splash.is-leaving {
+  clip-path: inset(0 0 100% 0);
+  pointer-events: none;
+}
+
+.ssn-aww-line {
+  fill: none;
+  stroke: rgba(143, 189, 159, 0.34);
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 280ms ease, filter 280ms ease;
+}
+
+.ssn-aww-line.is-active {
+  stroke: #D4A024;
+  filter: drop-shadow(0 0 3px rgba(212, 160, 36, 0.5));
+}
+
+.ssn-aww-ring {
+  fill: none;
+  stroke: rgba(212, 160, 36, 0);
+  stroke-width: 1.25;
+}
+
+.ssn-aww-ring.is-pulse {
+  animation: ssnAwwNodePulse 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.ssn-aww-dot {
+  fill: rgba(143, 189, 159, 0.48);
+  transition: fill 260ms ease;
+}
+
+.ssn-aww-dot.is-active {
+  fill: #D4A024;
+}
+
+.ssn-aww-bar-fill::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #D4A024;
+  transform: translateY(-50%);
+  box-shadow: 0 0 12px rgba(212, 160, 36, 0.9);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -947,6 +1019,10 @@ h1, h2 {
   }
   .ssn-skeleton::after {
     display: none !important;
+  }
+  .ssn-aww-ring.is-pulse {
+    animation: none !important;
+    opacity: 0 !important;
   }
 }
 

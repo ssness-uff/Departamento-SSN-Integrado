@@ -36,6 +36,8 @@ import {
   isDisciplinaOcultaGraduacao,
   isDisciplinaOcultaTcc,
   isSemestreSegundo,
+  normalizarCodigoDisciplina,
+  normalizarNomeDisciplina,
   toCodCompleto,
   toCodCurto,
 } from './normalization';
@@ -560,15 +562,19 @@ export function buildLivingManualSections(
 ): LivingManualSection[] {
   const isSecond = isSemestreSegundo(semestre);
   const pendentesSei = state.sei.filter((s) => s.situacao !== 'Concluído').length;
-  const ementasPendentes = state.ementas.filter(
-    (e) => e.semestre === semestre && (e.enviou === 'Não' || e.modelo === 'Não')
+  const ementasSem = state.ementas.filter((e) => e.semestre === semestre);
+  const ementasPendentes = ementasSem.filter(
+    (e) => e.enviou === 'Não' || e.modelo === 'Não'
   ).length;
   const salasAtivas = state.salas.length;
   const alocSem = state.alocacoesGrade.filter((a) => a.semestre === semestre).length;
   const dtsCount = (state.dtsPublicacoes || []).length;
   const concCount = (state.concursosCertames || []).length;
+  const concAtivos = (state.concursosCertames || []).filter((c) => c.status !== 'finalizado').length;
   const gedocCount = (state.gedocDocumentos || []).length;
   const patPend = (state.patrimonioCompras || []).filter((c) => c.statusEntrega !== 'Completo').length;
+  const sistemasCount = (state.sistemasUffLinks || []).length;
+  const revisaoData = '2026-12-28';
 
   return [
     {
@@ -578,14 +584,15 @@ export function buildLivingManualSections(
       categoria: 'formulario',
       publicoAlvo: 'Docentes e Gestão',
       versao: `Semestre ${semestre}`,
-      atualizadoEm: '2026-12-05',
+      atualizadoEm: revisaoData,
       resumo:
-        'Explica o preenchimento do Formulário Semestral (link público separado) e a operação completa do Mapa de Produção Docente: edição inline por aba interna, pendências, alertas de agrupamento, 6 relatórios analíticos e impressão aba por aba.',
+        'Guia passo a passo para quem chega ao departamento: como o docente envia o formulário semestral (em nova aba) e como a equipe confere e imprime cada parte do Mapa de Produção.',
       passos: [
-        'Link Público em Nova Aba (?mode=form&perfil=respondente): abre fora do painel de gestão e permite preenchimento e envio livres sem exigir login prévio. O docente informa e-mail @id.uff.br, identifica-se (Efetivo ou Substituto), cargo administrativo (com dispensa automática para Chefia ou Licença) e escolhe disciplinas obrigatórias/estágios (sem TCC SSN00303–305, optativas SSN00280–282, EV ou DISPENSADO), com opção de turno "A critério da Comissão de Planejamento".',
-        'Etapas 03 a 08 do Formulário: Optativas (com modal de critérios e ordem da fila), Orientação (vagas/justificativa + temas), Pesquisa (Grupo/Núcleo vs Projeto Isolado, tipo de bolsa até 60 caracteres e até 20 bolsistas separados por "; "), Extensão, Licença (oculta em .2) e Sugestões.',
-        'No Mapa & Relatórios: use Orientação filtrando "Apenas com vagas" ou "Apenas sem vagas + justificativas", visualize temas consolidados por docente em 1 linha separados por "; ", e em Pesquisa/Extensão visualize Grupo/Núcleo acima de Projeto Isolado em ordem alfabética.',
-        'Impressão Aba por Aba: clique em Imprimir dentro de qualquer aba interna do Mapa para abrir a pré-visualização A4 exatamente daquela aba (ou alterne para Por Docente / Relatório Geral).',
+        '1. Abrir o Formulário em nova aba: todo link de formulário abre em outra guia do navegador (?mode=form&perfil=respondente), sem sair da tela de gestão. O docente preenche identificação, disciplinas, optativas, orientação, pesquisa, extensão e sugestões.',
+        '2. Regras automáticas do Formulário: disciplinas de TCC (SSN00303–305) e optativas genéricas ficam ocultas na lista regular. Quem tem cargo de chefia ou licença no próximo semestre pode usar dispensa automática.',
+        '3. Conferir no Mapa de Produção: os dados do formulário chegam aqui primeiro. A equipe pode revisar cada aba (Disciplinas, Optativas, Orientação, Pesquisa, Extensão e Licenças) e corrigir direto na tabela.',
+        '4. Impressões separadas de Orientação: escolha na hora se quer imprimir apenas quem marcou interesse em orientar OU apenas quem não tem interesse (com justificativa). Os dois grupos nunca são misturados.',
+        '5. Impressão de Programação de Licenças: ao imprimir, o sistema seleciona automaticamente só quem programou licença (capacitação, pós-doc/especialização ou outro tipo).',
       ],
       regrasSemestre2: isSecond
         ? 'Regra ativa para semestre .2: a etapa 07 (Programação de Licenças) fica oculta automaticamente no Formulário público, reduzindo o fluxo para 7 etapas.'
@@ -594,174 +601,237 @@ export function buildLivingManualSections(
       moduloDestino: 'mapa-form',
     },
     {
-      id: 'man-ensalamento',
+      id: 'man-overview',
       codigo: 'MV-02',
-      titulo: 'Planejamento, Grade Unificada & Ensalamento',
+      titulo: 'Visão Geral do Departamento (Início)',
+      categoria: 'workspace',
+      publicoAlvo: 'Docentes e Gestão',
+      versao: `v${semestre}`,
+      atualizadoEm: revisaoData,
+      resumo:
+        'Primeira tela do sistema. Reúne os números do semestre, atalhos rápidos para o trabalho diário e avisos que pedem atenção da equipe.',
+      passos: [
+        '1. Leia os indicadores no topo para ter uma foto rápida do semestre ativo: turmas alocadas, respostas recebidas, processos abertos e ementas pendentes.',
+        '2. Use os cartões clicáveis para ir direto à aba correspondente sem precisar procurar no menu lateral.',
+        '3. Na faixa de atalhos, copie o link do Formulário Docente (ou abra em nova aba) e acesse o Painel de Gestores.',
+        '4. Sempre que precisar voltar um passo, use o botão Desfazer (Ctrl+Z) no topo da página.',
+      ],
+      indicadorVivo: `${alocSem} turmas · ${pendentesSei} processos abertos`,
+      moduloDestino: 'overview',
+    },
+    {
+      id: 'man-ensalamento',
+      codigo: 'MV-03',
+      titulo: 'Planejamento e Salas (Grade Unificada)',
       categoria: 'planejamento',
       publicoAlvo: 'Docentes e Gestão',
       versao: `v${semestre}`,
-      atualizadoEm: '2026-12-23',
+      atualizadoEm: revisaoData,
       resumo:
-        'Controla a Grade Unificada (Salas × 2ª a 6ª nos turnos Vespertino e Noturno), Ensalamento e Infraestrutura, Carga Horária Docente, Lista Editável, Afastamentos (separados das intenções futuras do Formulário), Fila de Optativas (5 a 12 vagas), Projeção e Cadastros Mestres.',
+        'Explica como montar e revisar a grade de horários, alocar salas, acompanhar a carga horária, gerenciar a fila de optativas e manter o padrão de nomes e códigos.',
       passos: [
-        `Grade Unificada & Sugestões Preditivas: ${salasAtivas} salas oficiais ESS nos turnos Vespertino (14h–18h) e Noturno (18h–22h). Cada sugestão preditiva pode ser aplicada ou dispensada individualmente para manter a grade limpa, e conflitos detectados podem ser resolvidos removendo diretamente a alocação em choque.`,
-        'Regra Oficial de Códigos de Turma SSN: inicial do primeiro nome do docente + numeração sequencial (ex.: A1, A0/B5, M2). Docentes substitutos utilizam códigos com S ou X (ex.: S3, S4).',
-        'Afastamentos Oficiais vs Intenções do Formulário: os afastamentos homologados ficam na tabela principal; respostas do Formulário sobre licenças futuras (ex.: pós-doc, qualificação) aparecem em aviso separado como possibilidades de planejamento.',
-        'Fila de Optativas & Impressão A4 Paisagem: ajuste a meta de optativas (5 a 12), reordene com ↑ / ↓ ou valide na Grade para girar docentes ofertantes ao final da fila. Use Imprimir para exportar Grade, Lista ou Ensalamento em A4 paisagem.',
+        '1. Hierarquia dos dados: o Formulário alimenta o Mapa, e o Mapa alimenta o Planejamento. Dentro do Planejamento, o nome de cada docente define a Grade Unificada — e a Grade Unificada prevalece sobre o Mapa e o Formulário.',
+        '2. Padrão de nomes e códigos: códigos de disciplina ficam sempre em MAIÚSCULAS (ex.: SSN00291). Nomes de disciplina são comparados sem acentos, espaços extras ou diferença de maiúsculas, e exibidos em Título (ex.: "Cálculo II", com "de, da, do, e, em" minúsculos e algarismos romanos em maiúsculas).',
+        '3. Limites do período: nenhum docente pode ter mais de 4 turmas na Grade. A quantidade esperada de disciplinas por professor é editável de 0 a 5.',
+        `4. Abas sempre visíveis: todas as abas (Grade Unificada, Ensalamento, Docentes & CH, Lista Editável, Afastamentos, Fila de Optativas, Projeção & Pendências e Cadastros Mestres) ficam visíveis direto na barra, sem menu escondido.`,
+        '5. Fila de Optativas: o teto semestral vai de 5 a 15 disciplinas. Use as setas ↑/↓ ou gire a fila após confirmar a oferta na Grade.',
+        '6. Afastamentos (possibilidades): mostra apenas intenções do formulário voltadas para capacitação ou pós-doc (especialização), separadas dos afastamentos oficiais.',
       ],
       regrasSemestre2: isSecond
-        ? 'No 2º semestre (.2), conferir programação de licenças diretamente na sub-aba Afastamentos & Licenças (ordenação decrescente por ano).'
+        ? 'No 2º semestre (.2), revise a aba Afastamentos para planejar substituições do ano seguinte.'
         : undefined,
-      indicadorVivo: `${salasAtivas} salas ativas · ${alocSem} alocações em ${semestre}`,
+      indicadorVivo: `${salasAtivas} salas · ${alocSem} turmas · meta ${Math.min(15, Math.max(5, state.qtdOptativasPlanejada ?? 7))} optativas`,
       moduloDestino: 'planejamento',
     },
     {
       id: 'man-sei-scdp',
-      codigo: 'MV-03',
-      titulo: 'Processos SEI & SCDP (Afastamentos)',
+      codigo: 'MV-04',
+      titulo: 'Processos SEI, SCDP e Afastamentos',
       categoria: 'processos',
       publicoAlvo: 'Apenas Gestores',
       versao: 'Fluxo Integrado 2026',
-      atualizadoEm: '2026-12-05',
+      atualizadoEm: revisaoData,
       resumo:
-        'Acompanha tramitações SEI (Visto SSN, Ciência da Chefia, Ciência do Interessado, Encaminhamento), comparação de caixa SEI em lote e solicitações SCDP (PCDP).',
+        'Acompanha processos do SEI, viagens no SCDP e o histórico oficial de Afastamentos & Licenças com inclusão, edição e impressão por ano.',
       passos: [
-        'Use os botões de etapa em cada linha SEI para registrar Visto SSN, Ciência da Chefia, Ciência do Interessado e Encaminhamento com log automático.',
-        'Utilize "Importar Lote" ou "Comparar Caixa SEI" para colar números diretamente da caixa do SEI-UFF e identificar processos novos ou já encerrados.',
-        'No SCDP, sinalize "Doc. fora do padrão" para travar envios incompletos e gerar alerta cruzado automático no Painel Central.',
+        '1. Em Processos SEI, clique nos botões de etapa da linha para registrar Visto, Ciência da Chefia, Ciência do Interessado e Encaminhamento.',
+        '2. Use "Importar Lote" ou "Comparar Caixa SEI" para atualizar rapidamente vários números de processo.',
+        '3. Em SCDP, marque "Doc. fora do padrão" quando faltar assinatura ou anexo — isso cria um aviso automático para a equipe.',
+        '4. Em Afastamentos e Licenças, use "+ Adicionar afastamento" para novos registros, clique em Editar para corrigir datas/status e use "Imprimir por ano" informando o ano inicial desejado.',
       ],
-      indicadorVivo: `${pendentesSei} processos SEI abertos · ${state.scdp.filter((x) => x.docForaPadrao).length} alertas SCDP`,
+      indicadorVivo: `${pendentesSei} processos SEI abertos · ${state.afastamentos.length} afastamentos registrados`,
       moduloDestino: 'sei-scdp',
     },
     {
-      id: 'man-dts',
-      codigo: 'MV-04',
-      titulo: 'DTSs & Comissões Departamentais',
-      categoria: 'dts',
-      publicoAlvo: 'Apenas Gestores',
-      versao: 'Normativa SSN 2026',
-      atualizadoEm: '2026-12-05',
-      resumo:
-        'Gerencia Determinações de Serviço com status EM CONSTRUÇÃO, ENVIADA e PUBLICADA, seletores internos de membros e ponte direta para emissão no Gerador de Documentos.',
-      passos: [
-        'Clique em "Nova DTS" ou edite uma DTS para selecionar assunto e membros (docentes, servidores, alunos/externos). O SIAPE é exibido apenas nestes seletores internos de criação/edição e nunca nas tabelas públicas.',
-        'Alterne o controle entre EM CONSTRUÇÃO, ENVIADA e PUBLICADA diretamente na tabela ou modal.',
-        'Use "Preparar DTS no Gerador de Documentos" em qualquer linha para abrir o Gerador de Documentos já preenchido com epígrafe, assunto, interessado e lista de membros.',
-      ],
-      indicadorVivo: `${dtsCount} DTSs catalogadas`,
-      moduloDestino: 'dts',
-    },
-    {
-      id: 'man-colegiado',
+      id: 'man-plenarias',
       codigo: 'MV-05',
-      titulo: 'Plenárias SSN & Preparação de Pauta',
+      titulo: 'Plenárias e Preparação de Reuniões',
       categoria: 'colegiado',
       publicoAlvo: 'Apenas Gestores',
-      versao: 'Colegiado 2026',
-      atualizadoEm: '2026-12-23',
+      versao: 'Gestão docente 2026',
+      atualizadoEm: revisaoData,
       resumo:
-        'Reúne o controle anual de presença em Plenárias (leitura tolerante a linhas de resumo, colunas em branco, bloco de substitutos e remoção automática de sufixos SIAPE por Zero-PII) e a Preparação de Reuniões (1ª/2ª chamada, pasta Drive e ponte ao Gerador de Documentos).',
+        'Controle de presença anual nas plenárias departamentais e preparação rápida de convocação, pauta, lista de presença e ata.',
       passos: [
-        'Em Presença, edite a data diretamente no cabeçalho da coluna, exclua reuniões obsoletas com confirmação ou use "Chamada Rápida" para registrar presenças e justificadas.',
-        'Sincronização Real com a Planilha: o leitor ignora cabeçalhos de resumo (PRESENÇAS/FALTAS), pula colunas vazias sem interromper a varredura, separa automaticamente o bloco SUBSTITUTO e remove qualquer sufixo (SIAPE ...) antes de gravar.',
-        'Clique em "Preparar no Gerador de Documentos" para abrir Convocação, Pauta, Lista LA-3 ou Ata já preenchidos com os dados da reunião selecionada.',
+        '1. Escolha o ano no topo da aba Plenárias para consultar ou lançar presenças, faltas e justificativas.',
+        '2. Clique na data da coluna se precisar corrigir ou remover uma reunião antiga.',
+        '3. Na aba de Preparação, preencha os pontos de pauta e envie direto para o Gerador de Documentos.',
+        '4. Dados pessoais sensíveis (como número SIAPE) não aparecem na lista pública de presença.',
       ],
       indicadorVivo: `${Object.keys(state.plenarias).length} exercícios · ${(state.plenariaPreparacoes || []).length} reuniões preparadas`,
       moduloDestino: 'plenarias',
     },
     {
-      id: 'man-concursos',
-      codigo: 'MV-06',
-      titulo: 'Concursos & Seleções Docentes (8 Fases Cronológicas)',
-      categoria: 'concursos',
-      publicoAlvo: 'Apenas Gestores',
-      versao: 'v3.4 Completo (55 tarefas)',
-      atualizadoEm: '2026-12-06',
-      resumo:
-        'Manual cronológico das 8 fases dos Concursos e Seleções Docentes do SSN (55 tarefas nos Checklists Unificados), Matriz de 27 Documentos, Calculadora Ponderada e Barema 4/3/2/1, com explicadores normativos no topo de cada fase.',
-      passos: [
-        'Fase 1 · Pré-Certame & Instalação da Banca (5 tarefas · Chefia): emitir Portaria de Designação (Titulares/Suplentes), coletar Termos de Aceite/Não Impedimento, abrir o Processo SEI com Edital e inscritos, homologar pagamentos/isenções no PASUFF e definir salas (Escrita, Didática e Banca).',
-        'Fase 2 · Preparação Logística - Dia 0 (21 tarefas · Secretaria): sinalizar as 3 salas, montar Caixa-Arquivo do Certame e Caixa-Arquivo exclusiva da Banca, imprimir os 15 formulários/listas oficiais (LA-1, Instalação, Término, Desidentificação, Pontos, Notas, Fichas, Edital, Cronograma, Identificação de Caixas/Salas) e preparar envelopes/papéis idênticos.',
-        'Fase 3 · Prova Escrita, Sorteio de Ponto & Desidentificação (7 tarefas · Fiscal/Banca/Secretaria): identificar candidatos (doc. foto + LA-1), sortear ponto e conceder consulta, lacrar envelopes com códigos aleatórios, corrigir às cegas com Fichas de Avaliação, reidentificar e lançar no CPD, publicar lista e colher Resultado Assinado.',
-        'Fase 4 · Vista de Prova, Reconsideração e Recursos (6 tarefas · Secretaria/Banca): protocolar pedidos no E-mail oficial, receber candidatos na vista presencial, conferir lista assinada e digitalizar no Drive, elaborar Parecer Fundamentado pela Banca e notificar/atualizar notas no CPD (com botão para registrar ausência de pedidos).',
-        'Fase 5 · Avaliação de Títulos e Barema (4 tarefas · Banca/Secretaria): receber Currículo Lattes comprovado somente dos aprovados na Escrita, conferir comprovantes e justificar glosas nos Grupos I–IV (4/3/2/1), registrar Lista de Entrega de Barema e publicar notas no CPD.',
-        'Fase 6 · Prova Didática — Sorteio 24h antes & Arguição (5 tarefas · Banca/Secretaria): sortear ponto único 24h antes, sortear ordem de apresentação com 3 vias do Plano de Aula, gerar Lista de Apresentação, conduzir sessão pública (30–40 min aula + 10 min arguição) e lançar fichas individuais no CPD.',
-        'Fase 7 · Resultado Final & Classificação (3 tarefas · Secretaria/Banca): calcular médias ponderadas finais no CPD, aplicar critérios legais de desempate e lavrar Ata Final, colher assinaturas da Banca e publicar resultado nos canais oficiais.',
-        'Fase 8 · Encerramento, SEI & CPD (4 tarefas · Secretaria/Chefia): digitalizar integralmente todo o acervo em PDF, organizar a árvore cronológica do SEI com Despacho da Chefia, tramitar para DGLD/CPD visando Homologação no DOU e lacrar/etiquetar a Caixa-Arquivo na custódia do SSN.',
-      ],
-      indicadorVivo: `${concCount} certame(s) cadastrado(s)`,
-      moduloDestino: 'concursos',
-    },
-    {
-      id: 'man-gedoc',
-      codigo: 'MV-07',
-      titulo: 'Gerador de Documentos · 18 Espécies & Manual UFF',
-      categoria: 'gedoc',
-      publicoAlvo: 'Apenas Gestores',
-      versao: 'IN 26/2022 & Manual UFF',
-      atualizadoEm: '2026-12-05',
-      resumo:
-        'Emissão de 18 espécies documentais oficiais seguindo o Manual de Atos Oficiais da UFF (IN 26/2022): Brasão de Armas, Classificação Público, timbre condicional por espécie, assinatura sem barra e DTS padronizada.',
-      passos: [
-        'Selecione a espécie documental: DTSs exibem apenas MINISTÉRIO DA EDUCAÇÃO / UNIVERSIDADE FEDERAL FLUMINENSE, epígrafe centralizada sem negrito, ementa recuada à direita e preâmbulo em 2,5 cm; Ofícios/Atas/Comunicações incluem Escola de Serviço Social e Departamento de Serviço Social de Niterói.',
-        'A assinatura oficial é centralizada com nome em CAIXA ALTA sem negrito, cargo em Title Case, sem traço horizontal e sem pronome de tratamento (SIAPE exibido apenas quando aplicável em DTS).',
-        'Revise o Painel de Auditoria antes de imprimir A4, baixar HTML ou exportar para Google Docs, ou registre a DTS diretamente no Controle DTS.',
-      ],
-      indicadorVivo: `${gedocCount} documento(s) salvo(s) no acervo`,
-      moduloDestino: 'gedoc',
-    },
-    {
-      id: 'man-patrimonio',
-      codigo: 'MV-08',
-      titulo: 'Patrimônio & Compras (Salas 516 e Chefia SSN)',
-      categoria: 'patrimonio',
-      publicoAlvo: 'Apenas Gestores',
-      versao: 'Inventário SSN',
-      atualizadoEm: '2026-12-23',
-      resumo:
-        'Controla bens patrimoniais tombados nas salas 516 e Sala da Chefia SSN com os status oficiais (Em Uso, Para Manutenção, Obsoleto, Inutilizado) e pedidos de compras anuais (Unidade ou Caixa/Pacote), com envio de itens pendentes à Plenária.',
-      passos: [
-        'Filtre bens entre Sala 516 e Sala da Chefia SSN e atualize o estado de conservação (Em Uso, Para Manutenção, Obsoleto ou Inutilizado).',
-        'Na aba Pedidos de Compras, selecione a unidade oficial (Unidade ou Caixa/Pacote) e acompanhe quantidades solicitadas × recebidas.',
-        'Clique em "Enviar Pendentes à Plenária" para incluir automaticamente os itens pendentes na pauta da próxima reunião departamental.',
-      ],
-      indicadorVivo: `${(state.patrimonioBens || []).length} bens · ${patPend} compra(s) pendente(s)`,
-      moduloDestino: 'patrimonio',
-    },
-    {
       id: 'man-ementas-funcional',
-      codigo: 'MV-09',
-      titulo: 'Controle de Ementas & Carreira Funcional',
+      codigo: 'MV-06',
+      titulo: 'Ementas e Carreira Funcional',
       categoria: 'colegiado',
       publicoAlvo: 'Apenas Gestores',
-      versao: 'Normativa SSN',
-      atualizadoEm: '2026-12-23',
+      versao: 'Gestão docente 2026',
+      atualizadoEm: revisaoData,
       resumo:
-        'Sincroniza turmas e docentes diretamente da Grade de Planejamento preservando status de ementas já entregues e acompanha interstícios de progressão e promoção docente em ordem alfabética.',
+        'Acompanha o envio de ementas do semestre (sem duplicatas) e as datas de progressão funcional dos docentes.',
       passos: [
-        'Em Controle de Ementas, use "Sincronizar Grade" para importar exclusivamente as turmas/disciplinas planejadas no semestre ativo, mantendo intactos os registros já enviados.',
-        'Em Carreira Funcional, acompanhe a lista em ordem alfabética, o indicador de previsões no ano corrente e o campo editável de Alerta/Formulário integrado às respostas docentes.',
+        '1. Em Controle de Ementas, clique em "Auto-mapear & Normalizar" para puxar as disciplinas da Grade já com código em maiúsculas, nome padronizado e sem registros repetidos.',
+        '2. Cada docente mantém no máximo 2 códigos de turma vinculados na aba Ementas.',
+        '3. O indicador de ementas a entregar é calculado apenas sobre a Grade normalizada e sem duplicatas.',
+        '4. Em Carreira Funcional, confira o nível atual, a próxima progressão (MM/AAAA) e o campo de alerta/observação. A coluna de códigos e a opção "Afastamento / Licença prevista" foram removidas desta tabela para evitar poluição visual.',
       ],
       indicadorVivo: `${ementasPendentes} ementas pendentes · ${state.funcional.filter((f) => f.vencimento === 'VENCIDA').length} progressões vencidas`,
       moduloDestino: 'colegiado',
     },
     {
-      id: 'man-sistemas-workspace',
-      codigo: 'MV-10',
-      titulo: 'Sistemas UFF, Perfis RBAC & Google Workspace',
-      categoria: 'workspace',
-      publicoAlvo: 'Docentes e Gestão',
-      versao: 'Workspace API v2',
-      atualizadoEm: '2026-12-23',
+      id: 'man-dts',
+      codigo: 'MV-07',
+      titulo: 'DTSs e Comissões Departamentais',
+      categoria: 'dts',
+      publicoAlvo: 'Apenas Gestores',
+      versao: 'Normativa SSN 2026',
+      atualizadoEm: revisaoData,
       resumo:
-        'Centraliza os 16 portais institucionais da UFF (aba Sistemas UFF), a conexão OAuth com Google Drive/Sheets/Docs, os 13 endpoints Apps Script corrigidos, o controle de perfis por chave+e-mail @id.uff.br e estes Manuais Vivos.',
+        'Cadastro e acompanhamento das Determinações de Serviço (DTS) e das comissões do departamento, com ponte pronta para o Gerador de Documentos.',
       passos: [
-        'Perfis de Acesso (RBAC): Departamento/Chefia (5 contas irrestritas); Comissão de Planejamento (até 7 chaves extras vinculadas a nome + @id.uff.br); Banca Temporária (vinculada ao certame, nome + @id.uff.br e janela de datas).',
-        'Em Sistemas UFF, acesse diretamente Boletim, CITSmart, STI-Id.UFF, Quadro de Horários, Petrvs (PGD), SEI, SCDP, RAD, SisAd, CPD, FEC, Velti, Drive e Mail.',
-        'Em Google Workspace, conecte a conta @id.uff.br, sincronize planilhas com proteção anti-duplicidade e gere backups JSON/ZIP.',
+        '1. Clique em "Nova DTS" para escolher assunto e membros da comissão.',
+        '2. Atualize a situação entre EM CONSTRUÇÃO, ENVIADA e PUBLICADA direto na tabela.',
+        '3. Use "Preparar DTS no Gerador de Documentos" para gerar o texto oficial pronto para conferência e impressão.',
       ],
-      indicadorVivo: `${(state.sistemasUffLinks || []).length} portais UFF · ${state.checklists.filter((c) => !c.concluido).length} checklists abertos`,
+      indicadorVivo: `${dtsCount} DTSs catalogadas`,
+      moduloDestino: 'dts',
+    },
+    {
+      id: 'man-concursos',
+      codigo: 'MV-08',
+      titulo: 'Concursos e Seleções Docentes',
+      categoria: 'concursos',
+      publicoAlvo: 'Apenas Gestores',
+      versao: 'v3.5 (8 Fases + Drive)',
+      atualizadoEm: revisaoData,
+      resumo:
+        'Checklist completo das 8 fases de um concurso ou seleção, matriz de documentos, notas, ocorrências, pasta no Google Drive e arquivo de certames finalizados.',
+      passos: [
+        '1. Selecione ou crie um certame no topo. Cada certame percorre 8 fases cronológicas do pré-certame ao encerramento:',
+        '   Fase 1 — Abertura e Edital · Fase 2 — Inscrições e Isenções · Fase 3 — Banca Examinadora e DTS · Fase 4 — Homologação e Recursos.',
+        '   Fase 5 — Instalação e Sorteio de Pontos · Fase 6 — Provas Escrita, Didática e Títulos · Fase 7 — Notas, Ata Final e Classificação · Fase 8 — Homologação, Encerramento e Arquivo.',
+        '2. Use o botão "Criar pasta no Drive" (ou abrir pasta existente) para centralizar todos os PDFs, editais e atas do certame.',
+        '3. Quando o certame terminar, marque como "Finalizado". Use o filtro do painel para alternar entre certames em andamento e finalizados.',
+        '4. Gere Lista de Presença LA-1, DTS de Banca e Ata Final direto no Gerador de Documentos.',
+      ],
+      indicadorVivo: `${concAtivos} em andamento · ${concCount - concAtivos} finalizado(s)`,
+      moduloDestino: 'concursos',
+    },
+    {
+      id: 'man-gedoc',
+      codigo: 'MV-09',
+      titulo: 'Gerador de Documentos Oficiais',
+      categoria: 'gedoc',
+      publicoAlvo: 'Apenas Gestores',
+      versao: 'IN 26/2022 & Manual UFF',
+      atualizadoEm: revisaoData,
+      resumo:
+        'Monta 18 modelos oficiais da UFF (ofícios, atas, DTS, declarações e listas) com brasão e formatação institucional prontos para imprimir ou exportar.',
+      passos: [
+        '1. Escolha o tipo de documento. O cabeçalho oficial e o espaçamento se ajustam automaticamente ao padrão da UFF.',
+        '2. Preencha os campos da esquerda e acompanhe a prévia A4 em tempo real.',
+        '3. Revise os avisos de conferência antes de clicar em Imprimir A4, Baixar HTML ou Exportar Google Docs.',
+      ],
+      indicadorVivo: `${gedocCount} documento(s) salvo(s)`,
+      moduloDestino: 'gedoc',
+    },
+    {
+      id: 'man-patrimonio',
+      codigo: 'MV-10',
+      titulo: 'Patrimônio e Pedidos de Compras',
+      categoria: 'patrimonio',
+      publicoAlvo: 'Apenas Gestores',
+      versao: 'Inventário SSN',
+      atualizadoEm: revisaoData,
+      resumo:
+        'Registro dos bens das salas 516 e Chefia SSN e controle dos pedidos anuais de material.',
+      passos: [
+        '1. Filtre por sala para conferir o estado de cada bem (Em Uso, Para Manutenção, Obsoleto ou Inutilizado).',
+        '2. Na aba de Compras, acompanhe a quantidade pedida × recebida (em Unidade ou Caixa/Pacote).',
+        '3. Use "Enviar Pendentes à Plenária" para levar faltas e urgências para a próxima pauta.',
+      ],
+      indicadorVivo: `${(state.patrimonioBens || []).length} bens · ${patPend} compra(s) pendente(s)`,
+      moduloDestino: 'patrimonio',
+    },
+    {
+      id: 'man-sistemas-uff',
+      codigo: 'MV-11',
+      titulo: 'Sistemas UFF (Atalhos Institucionais)',
+      categoria: 'sistemas',
+      publicoAlvo: 'Docentes e Gestão',
+      versao: 'Atalhos 2026',
+      atualizadoEm: revisaoData,
+      resumo:
+        'Catálogo único com os portais mais usados pela UFF e pelo departamento. Todos abrem em nova guia para você não perder o trabalho em aberto.',
+      passos: [
+        '1. Os 12 sistemas principais da UFF (Boletim, CITSmart, STI-Id.UFF, Quadro de Horários, Petrvs, SEI, SCDP, RAD, SisAd, CPD, FEC e Velti) ficam reunidos na categoria "Sistemas UFF".',
+        '2. Clique em qualquer cartão para abrir o portal em uma nova aba do navegador.',
+        '3. Use a busca para encontrar rapidamente pelo nome ou função do portal.',
+      ],
+      indicadorVivo: `${sistemasCount} portais ativos`,
+      moduloDestino: 'sistemas-uff',
+    },
+    {
+      id: 'man-sistemas-workspace',
+      codigo: 'MV-12',
+      titulo: 'Google Workspace e Controle de Acesso',
+      categoria: 'workspace',
+      publicoAlvo: 'Apenas Gestores',
+      versao: 'Workspace API v2',
+      atualizadoEm: revisaoData,
+      resumo:
+        'Conecta a conta @id.uff.br para ler e salvar planilhas do departamento, consultar arquivos no Drive e gerenciar permissões de acesso.',
+      passos: [
+        '1. Clique em Conectar com Google para autenticar usando a conta institucional @id.uff.br (a senha/token fica só na memória do navegador).',
+        '2. Antes de gravar qualquer mudança nas planilhas, o sistema sempre mostra uma janela de confirmação.',
+        '3. Use a seção de Perfis para controlar o que cada papel (Departamento/Chefia, Comissão de Planejamento ou Banca Temporária) pode editar.',
+      ],
+      indicadorVivo: `${state.checklists.filter((c) => !c.concluido).length} tarefas pendentes`,
       moduloDestino: 'workspace',
+    },
+    {
+      id: 'man-painel-gestores',
+      codigo: 'MV-13',
+      titulo: 'Manual Vivo do Painel de Gestores',
+      categoria: 'workspace',
+      publicoAlvo: 'Apenas Gestores',
+      versao: 'Revisão 12/2026',
+      atualizadoEm: revisaoData,
+      resumo:
+        'Guia completo em 7 seções para acompanhar pendências, prazos da semana e certames em andamento dos dois setores do departamento: Secretaria SSN e Chefia Departamental.',
+      passos: [
+        'Seção 1 — Para que serve o painel e quem o usa: este painel reúne em uma única tela tudo o que precisa de atenção imediata no departamento. É usado pela Secretaria SSN e pela Chefia Departamental para acompanhar pendências, prazos próximos e concursos sem precisar abrir planilhas soltas.',
+        'Seção 2 — Como ler o resumo do topo e o que significa cada cor: os três números grandes do topo mostram Pendências abertas, Prazos desta semana e Certames em andamento. As cores funcionam como um semáforo: Verde = em dia / concluído; Amarelo = atenção / prazo próximo; Vermelho = urgente ou atrasado e precisa de ação.',
+        'Seção 3 — Passo a passo das tarefas mais comuns: (a) Ver pendências: abra o painel — os itens que exigem ação aparecem primeiro. (b) Filtrar por setor ou período: use a barra fixa no topo para escolher Secretaria SSN ou Chefia Departamental e o período desejado. (c) Abrir um item: clique no título da linha para expandir detalhes e ir direto à aba do sistema onde a tarefa é resolvida. (d) Atalhos: use os botões rápidos para Afastamentos, Orientação e Concursos. (e) Visão de leitura: ative o botão "Visão de leitura" para esconder botões de edição durante reuniões.',
+        'Seção 4 — Perguntas frequentes e erros comuns: "Por que um botão de editar sumiu?" — verifique se a "Visão de leitura" está ativa. "Não vejo uma tarefa antiga" — confira o filtro de setor e período no topo ou se ela já foi marcada como concluída. "O número de pendências não baixou" — clique para abrir o item e marque como concluído após resolver na aba correspondente.',
+        'Seção 5 — Glossário dos termos e siglas: SSN = Departamento de Serviço Social de Niterói; ESS = Escola de Serviço Social; SEI = Sistema Eletrônico de Informações (processos oficiais); SCDP = Sistema de Concessão de Diárias e Passagens (viagens); DTS = Determinação de Serviço (designação de comissões); Certame = concurso público ou seleção simplificada; Pendência = tarefa aberta que aguarda conclusão.',
+        'Seção 6 — Quem procurar em caso de dúvida e como pedir uma melhoria: para dúvidas operacionais do dia a dia, procure a Secretaria SSN (ssn.ess@id.uff.br). Para decisões, prioridades e prazos, procure a Chefia Departamental. Para pedir ajustes ou melhorias nesta tela, envie uma mensagem para ssn.ess@id.uff.br com o assunto "Melhoria no Sistema SSN" descrevendo a tela e o que deseja facilitar.',
+        `Seção 7 — Data da última revisão do manual: este manual foi revisado em ${revisaoData.split('-').reverse().join('/')}.`,
+      ],
+      indicadorVivo: `2 setores ativos · revisado em ${revisaoData.split('-').reverse().join('/')}`,
+      moduloDestino: 'overview',
     },
   ];
 }
@@ -2088,6 +2158,83 @@ export function validarEGirarFilaOptativas(
   };
 }
 
+export function filtrarLicencasPossibilidades(
+  licencas: MapaLicencaRegistro[]
+): MapaLicencaRegistro[] {
+  return (licencas || []).filter((l) => {
+    const key = chaveNormalizada(`${l.modalidade || ''} ${l.especificacao || ''}`);
+    if (!key) return false;
+    return (
+      key.includes('capacita') ||
+      key.includes('pos doc') ||
+      key.includes('posdoc') ||
+      key.includes('pos doutor') ||
+      key.includes('especializa') ||
+      key.includes('doutor')
+    );
+  });
+}
+
+export function analisarGradeNormalizacao(
+  alocacoesGrade: AlocacaoGrade[],
+  semestre: string
+): {
+  duplicatasNomes: Array<{ chave: string; variacoes: string[]; nomePadrao: string }>;
+  docentesAcimaLimite: Array<{ docenteNome: string; totalTurmas: number; codigos: string[] }>;
+} {
+  const alocSem = alocacoesGrade.filter(
+    (a) => a.semestre === semestre && !a.isEvento && String(a.periodoCodigo || '').toUpperCase() !== 'EV'
+  );
+  const nomeMap = new Map<string, Set<string>>();
+  const docMap = new Map<string, { nome: string; turmas: string[] }>();
+
+  for (const al of alocSem) {
+    const rawName = String(al.disciplinaNome || '').trim();
+    const normKey = chaveNormalizada(rawName);
+    if (normKey) {
+      const set = nomeMap.get(normKey) || new Set<string>();
+      set.add(rawName);
+      nomeMap.set(normKey, set);
+    }
+    const rawDoc = String(al.docenteNome || '').trim();
+    const docKeyCheck = chaveNormalizada(rawDoc);
+    if (!docKeyCheck || docKeyCheck === 'adefinir' || docKeyCheck === 'semdocente') continue;
+    for (const d of splitDocentesCoDocencia(rawDoc)) {
+      const dk = chaveNormalizada(d);
+      if (!dk) continue;
+      const entry = docMap.get(dk) || { nome: d, turmas: [] };
+      entry.turmas.push(`${normalizarCodigoDisciplina(al.disciplinaCodigo)} (${al.turma || 'A1'})`);
+      docMap.set(dk, entry);
+    }
+  }
+
+  const duplicatasNomes: Array<{ chave: string; variacoes: string[]; nomePadrao: string }> = [];
+  for (const [chave, vars] of nomeMap.entries()) {
+    if (vars.size > 1) {
+      const lista = Array.from(vars);
+      duplicatasNomes.push({
+        chave,
+        variacoes: lista,
+        nomePadrao: normalizarNomeDisciplina(lista[0]),
+      });
+    }
+  }
+
+  const docentesAcimaLimite: Array<{ docenteNome: string; totalTurmas: number; codigos: string[] }> = [];
+  for (const entry of docMap.values()) {
+    if (entry.turmas.length > 4) {
+      docentesAcimaLimite.push({
+        docenteNome: entry.nome,
+        totalTurmas: entry.turmas.length,
+        codigos: entry.turmas,
+      });
+    }
+  }
+  docentesAcimaLimite.sort((a, b) => b.totalTurmas - a.totalTurmas);
+
+  return { duplicatasNomes, docentesAcimaLimite };
+}
+
 export function syncEmentasFromGrade(
   ementas: EmentaRegistro[],
   alocacoesGrade: AlocacaoGrade[],
@@ -2095,63 +2242,131 @@ export function syncEmentasFromGrade(
   aliasMap?: Record<string, string>,
   disciplinasCatalogo?: Array<{ codigo: string; nome: string }>
 ): { nextEmentas: EmentaRegistro[]; adicionadas: number } {
-  if (!semestre) return { nextEmentas: ementas, adicionadas: 0 };
+  const mapped = automapearEmentasNormalizadas(
+    ementas,
+    alocacoesGrade,
+    semestre,
+    aliasMap,
+    disciplinasCatalogo
+  );
+  return {
+    nextEmentas: mapped.nextEmentas,
+    adicionadas: mapped.adicionadas,
+  };
+}
+
+export function automapearEmentasNormalizadas(
+  ementas: EmentaRegistro[],
+  alocacoesGrade: AlocacaoGrade[],
+  semestre: string,
+  aliasMap?: Record<string, string>,
+  disciplinasCatalogo?: Array<{ codigo: string; nome: string }>
+): {
+  nextEmentas: EmentaRegistro[];
+  adicionadas: number;
+  duplicatasRemovidas: number;
+  nomesNormalizados: number;
+  totalGradeUnico: number;
+} {
+  if (!semestre) {
+    return {
+      nextEmentas: ementas,
+      adicionadas: 0,
+      duplicatasRemovidas: 0,
+      nomesNormalizados: 0,
+      totalGradeUnico: 0,
+    };
+  }
 
   const catNameByCod = new Map<string, string>();
   (disciplinasCatalogo || []).forEach((d) => {
-    const c = toCodCompleto(d.codigo);
-    if (c && d.nome && d.nome.trim() && d.nome.trim().toUpperCase() !== c) {
-      catNameByCod.set(c, d.nome.trim());
+    const c = normalizarCodigoDisciplina(d.codigo);
+    const nm = normalizarNomeDisciplina(d.nome || '');
+    if (c && nm && nm.toUpperCase() !== c) {
+      catNameByCod.set(c, nm);
     }
   });
   for (const al of alocacoesGrade) {
-    const c = toCodCompleto(al.disciplinaCodigo);
-    const nm = String(al.disciplinaNome || '').trim();
+    const c = normalizarCodigoDisciplina(al.disciplinaCodigo);
+    const nm = normalizarNomeDisciplina(al.disciplinaNome || '');
     if (c && nm && nm.toUpperCase() !== c && !catNameByCod.has(c)) {
       catNameByCod.set(c, nm);
     }
   }
   const resolveNome = (cod: string, fallback?: string): string => {
-    const f = String(fallback || '').trim();
-    if (f && f.toUpperCase() !== cod && f.toUpperCase() !== toCodCompleto(f)) return f;
+    const f = normalizarNomeDisciplina(fallback || '');
+    if (f && f.toUpperCase() !== cod && normalizarCodigoDisciplina(f) !== cod) return f;
     return catNameByCod.get(cod) || f || cod;
   };
 
-  // Preenche nomes ausentes ou iguais ao código em registros já existentes
-  const hydratedEmentas = ementas.map((e) => {
-    const cod = toCodCompleto(e.coddisc);
-    const resolved = resolveNome(cod, e.nomedisc);
-    return resolved !== e.nomedisc ? { ...e, nomedisc: resolved } : e;
-  });
+  let duplicatasRemovidas = 0;
+  let nomesNormalizados = 0;
 
-  const existingKeys = new Set(
-    hydratedEmentas.map(
-      (e) =>
-        `${e.semestre}|${toCodCompleto(e.coddisc)}|${chaveNormalizada(e.turma || 'A1')}|${chaveNormalizada(
-          canonicalizarNomeCadastro(e.docente, aliasMap)
-        )}`
-    )
-  );
+  // Deduplica registros existentes do semestre alvo preservando 'Sim' e normalizando código/nome
+  const byKey = new Map<string, EmentaRegistro>();
+  const otherSemestres: EmentaRegistro[] = [];
 
+  for (const e of ementas) {
+    const cod = normalizarCodigoDisciplina(e.coddisc);
+    const turmaNorm = (e.turma || 'A1').trim().toUpperCase() || 'A1';
+    const docCanon = canonicalizarNomeCadastro(e.docente, aliasMap);
+    const nomeNorm = resolveNome(cod, e.nomedisc);
+    if (nomeNorm !== e.nomedisc || cod !== e.coddisc) {
+      nomesNormalizados += 1;
+    }
+    const cleanRec: EmentaRegistro = {
+      ...e,
+      coddisc: cod,
+      turma: turmaNorm,
+      docente: docCanon,
+      nomedisc: nomeNorm,
+    };
+    if (e.semestre !== semestre) {
+      otherSemestres.push(cleanRec);
+      continue;
+    }
+    const dedupKey = `${e.semestre}|${cod}|${chaveNormalizada(turmaNorm)}|${chaveNormalizada(docCanon)}`;
+    const prev = byKey.get(dedupKey);
+    if (!prev) {
+      byKey.set(dedupKey, cleanRec);
+    } else {
+      duplicatasRemovidas += 1;
+      byKey.set(dedupKey, {
+        ...prev,
+        enviou: prev.enviou === 'Sim' || cleanRec.enviou === 'Sim' ? 'Sim' : 'Não',
+        modelo: prev.modelo === 'Sim' || cleanRec.modelo === 'Sim' ? 'Sim' : 'Não',
+        nomedisc: prev.nomedisc && prev.nomedisc !== prev.coddisc ? prev.nomedisc : cleanRec.nomedisc,
+      });
+    }
+  }
+
+  const gradeKeys = new Set<string>();
   const additions: EmentaRegistro[] = [];
   for (const al of alocacoesGrade) {
     if (al.semestre !== semestre) continue;
     if (al.isEvento || String(al.periodoCodigo || '').trim().toUpperCase() === 'EV') continue;
-    const cod = toCodCompleto(al.disciplinaCodigo);
+    const cod = normalizarCodigoDisciplina(al.disciplinaCodigo);
     if (!cod || isDisciplinaOcultaTcc(cod)) continue;
     const rawDocName = String(al.docenteNome || '').trim();
     const normDocCheck = chaveNormalizada(rawDocName);
     if (!normDocCheck || normDocCheck === 'adefinir' || normDocCheck === 'semdocente') continue;
     const docentesSplit = splitDocentesCoDocencia(rawDocName);
     if (docentesSplit.length === 0) continue;
-    const turma = (al.turma || 'A1').trim() || 'A1';
+    const turma = (al.turma || 'A1').trim().toUpperCase() || 'A1';
 
     for (const rawDoc of docentesSplit) {
       const docenteCanon = canonicalizarNomeCadastro(rawDoc, aliasMap);
       const dedupKey = `${semestre}|${cod}|${chaveNormalizada(turma)}|${chaveNormalizada(docenteCanon)}`;
-      if (existingKeys.has(dedupKey)) continue;
-      existingKeys.add(dedupKey);
-      additions.push({
+      gradeKeys.add(dedupKey);
+      if (byKey.has(dedupKey)) {
+        const existing = byKey.get(dedupKey)!;
+        const resolvedName = resolveNome(cod, al.disciplinaNome || existing.nomedisc);
+        if (resolvedName !== existing.nomedisc) {
+          byKey.set(dedupKey, { ...existing, nomedisc: resolvedName });
+        }
+        continue;
+      }
+      const newRec: EmentaRegistro = {
         id: `EM-SYNC-${semestre.replace('.', '')}-${cod}-${chaveNormalizada(turma)}-${additions.length + 1}-${Date.now().toString().slice(-4)}`,
         semestre,
         turma,
@@ -2160,14 +2375,18 @@ export function syncEmentasFromGrade(
         nomedisc: resolveNome(cod, al.disciplinaNome),
         enviou: 'Não',
         modelo: 'Não',
-      });
+      };
+      byKey.set(dedupKey, newRec);
+      additions.push(newRec);
     }
   }
 
-  const nextEmentas = additions.length === 0 ? hydratedEmentas : [...hydratedEmentas, ...additions];
   return {
-    nextEmentas,
+    nextEmentas: [...otherSemestres, ...Array.from(byKey.values())],
     adicionadas: additions.length,
+    duplicatasRemovidas,
+    nomesNormalizados,
+    totalGradeUnico: gradeKeys.size,
   };
 }
 

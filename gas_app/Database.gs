@@ -188,11 +188,77 @@ function writeBootCache_(payload) {
   }
 }
 
+var SSN_SUBSET_CACHE_INDEX_KEY = SSN_BOOT_CACHE_PREFIX + 'SUB_INDEX';
+
+function readSubsetCache_(cacheKey) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var metaKey = SSN_BOOT_CACHE_PREFIX + 'SUB_' + cacheKey + '_META';
+    var metaRaw = cache.get(metaKey);
+    if (!metaRaw) return null;
+    var meta = JSON.parse(metaRaw);
+    if (!meta || !meta.chunks || meta.chunks <= 0) return null;
+    var keys = [];
+    for (var i = 0; i < meta.chunks; i++) {
+      keys.push(SSN_BOOT_CACHE_PREFIX + 'SUB_' + cacheKey + '_C_' + i);
+    }
+    var parts = cache.getAll(keys);
+    var joined = '';
+    for (var j = 0; j < keys.length; j++) {
+      var part = parts[keys[j]];
+      if (part === undefined || part === null) return null;
+      joined += part;
+    }
+    var parsed = JSON.parse(joined);
+    if (parsed && typeof parsed === 'object') {
+      parsed.fromCache = true;
+      return parsed;
+    }
+    return null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeSubsetCache_(cacheKey, payload) {
+  try {
+    if (!payload) return;
+    var json = JSON.stringify(payload);
+    if (json.length > 2500000) return;
+    var chunks = [];
+    for (var i = 0; i < json.length; i += SSN_BOOT_CACHE_CHUNK_SIZE) {
+      chunks.push(json.slice(i, i + SSN_BOOT_CACHE_CHUNK_SIZE));
+    }
+    var prefix = SSN_BOOT_CACHE_PREFIX + 'SUB_' + cacheKey + '_';
+    var map = {};
+    for (var k = 0; k < chunks.length; k++) {
+      map[prefix + 'C_' + k] = chunks[k];
+    }
+    map[prefix + 'META'] = JSON.stringify({
+      chunks: chunks.length,
+      len: json.length,
+      cachedAt: new Date().toISOString()
+    });
+    var cache = CacheService.getScriptCache();
+    var idxRaw = cache.get(SSN_SUBSET_CACHE_INDEX_KEY);
+    var idxList = safeJsonParseGas_(idxRaw, []);
+    if (!Array.isArray(idxList)) idxList = [];
+    if (idxList.indexOf(cacheKey) === -1) {
+      idxList.push(cacheKey);
+      if (idxList.length > 30) idxList = idxList.slice(idxList.length - 30);
+    }
+    map[SSN_SUBSET_CACHE_INDEX_KEY] = JSON.stringify(idxList);
+    cache.putAll(map, SSN_BOOT_CACHE_TTL_SEC);
+  } catch (e) {
+    Logger.log('Aviso CacheService subset write: ' + e);
+  }
+}
+
 function invalidateBootCache_() {
   try {
     var cache = CacheService.getScriptCache();
+    var keys = [SSN_BOOT_CACHE_PREFIX + 'META', SSN_SUBSET_CACHE_INDEX_KEY];
     var metaRaw = cache.get(SSN_BOOT_CACHE_PREFIX + 'META');
-    var keys = [SSN_BOOT_CACHE_PREFIX + 'META'];
     if (metaRaw) {
       var meta = safeJsonParseGas_(metaRaw, null);
       if (meta && meta.chunks) {
@@ -201,7 +267,29 @@ function invalidateBootCache_() {
         }
       }
     }
-    cache.removeAll(keys);
+    var idxRaw = cache.get(SSN_SUBSET_CACHE_INDEX_KEY);
+    var idxList = safeJsonParseGas_(idxRaw, []);
+    if (Array.isArray(idxList)) {
+      var subMetaKeys = idxList.map(function (ck) {
+        return SSN_BOOT_CACHE_PREFIX + 'SUB_' + ck + '_META';
+      });
+      var subMetas = subMetaKeys.length ? cache.getAll(subMetaKeys) : {};
+      for (var s = 0; s < idxList.length; s++) {
+        var ck = idxList[s];
+        var mKey = SSN_BOOT_CACHE_PREFIX + 'SUB_' + ck + '_META';
+        keys.push(mKey);
+        var sm = safeJsonParseGas_(subMetas[mKey], null);
+        if (sm && sm.chunks) {
+          for (var c = 0; c < sm.chunks; c++) {
+            keys.push(SSN_BOOT_CACHE_PREFIX + 'SUB_' + ck + '_C_' + c);
+          }
+        }
+      }
+    }
+    // removeAll em lotes para evitar excesso de chaves
+    for (var r = 0; r < keys.length; r += 50) {
+      cache.removeAll(keys.slice(r, r + 50));
+    }
   } catch (e) { Logger.log('Aviso cache Database.gs: ' + e); }
 }
 
@@ -675,10 +763,119 @@ function dbDelete(dbKeyOrName, recordId, logicalOnly) {
 // LEITURA & HIDRATAÇÃO UNIFICADA DOS 12 BANCOS -> ESTADO DA PLATAFORMA
 // ---------------------------------------------------------------------------
 
+function dbReadSubsetDatabases(dbKeys, forceRefresh) {
+  var t0 = new Date().getTime();
+  var normalized = [];
+  var seen = {};
+  (Array.isArray(dbKeys) ? dbKeys : []).forEach(function (k) {
+    var key = String(k || '').trim().toUpperCase();
+    if (!key || seen[key]) return;
+    if (getDbSpecByKeyOrName_(key)) {
+      seen[key] = true;
+      normalized.push(key);
+    }
+  });
+  normalized.sort();
+  if (normalized.length === 0) {
+    return {
+      ok: true,
+      fromCache: false,
+      loadedDbs: [],
+      readSheets: 0,
+      serverMs: new Date().getTime() - t0,
+      counts: {},
+      state: {},
+      loadedAt: new Date().toISOString()
+    };
+  }
+  if (normalized.length >= SSN_12_DATABASES_SCHEMA.length) {
+    var full = dbReadAll12Databases(Boolean(forceRefresh), false);
+    full.loadedDbs = SSN_12_DATABASES_SCHEMA.map(function (s) { return s.key; });
+    full.readSheets = full.fromCache ? 0 : SSN_12_DATABASES_SCHEMA.length;
+    full.serverMs = new Date().getTime() - t0;
+    return full;
+  }
+
+  var cacheKey = normalized.join('_');
+  if (!forceRefresh) {
+    var subCached = readSubsetCache_(cacheKey);
+    if (subCached && subCached.state) {
+      subCached.serverMs = new Date().getTime() - t0;
+      subCached.readSheets = 0;
+      subCached.fromCache = true;
+      return subCached;
+    }
+    // Aproveita cache completo se já estiver quente (0 leituras de planilha)
+    var fullCached = readBootCache_();
+    if (fullCached && fullCached.state) {
+      return {
+        ok: true,
+        fromCache: true,
+        cacheSource: 'full_boot',
+        spreadsheetId: fullCached.spreadsheetId || '',
+        spreadsheetName: fullCached.spreadsheetName || '',
+        spreadsheetUrl: fullCached.spreadsheetUrl || '',
+        locale: fullCached.locale || 'pt_BR',
+        loadedDbs: SSN_12_DATABASES_SCHEMA.map(function (s) { return s.key; }),
+        readSheets: 0,
+        serverMs: new Date().getTime() - t0,
+        counts: fullCached.counts || {},
+        runtimeConfig: fullCached.runtimeConfig,
+        state: fullCached.state,
+        loadedAt: fullCached.loadedAt || new Date().toISOString()
+      };
+    }
+  }
+
+  var ss = getMasterSpreadsheet_();
+  var counts = {};
+  var rawTabs = {};
+  var readSheets = 0;
+  for (var i = 0; i < normalized.length; i++) {
+    var spec = getDbSpecByKeyOrName_(normalized[i]);
+    if (!spec) continue;
+    var sh = ss ? ss.getSheetByName(spec.tabName) : null;
+    if (!sh || sh.getLastRow() === 0) {
+      rawTabs[spec.key] = [spec.columns];
+      counts[spec.key] = 0;
+    } else {
+      var vals = sh.getDataRange().getDisplayValues();
+      rawTabs[spec.key] = vals;
+      counts[spec.key] = Math.max(0, vals.length - 1);
+      readSheets++;
+    }
+  }
+
+  var rtCfg = getRuntimeConfig_();
+  var payload = {
+    ok: true,
+    fromCache: false,
+    cacheSource: 'subset',
+    spreadsheetId: ss ? ss.getId() : '',
+    spreadsheetName: ss ? ss.getName() : 'Modo Offline',
+    spreadsheetUrl: ss ? ss.getUrl() : '',
+    locale: ss ? ss.getSpreadsheetLocale() : 'pt_BR',
+    loadedDbs: normalized,
+    readSheets: readSheets,
+    counts: counts,
+    runtimeConfig: rtCfg,
+    state: hydrateUnifiedStateFrom12Dbs_(rawTabs, rtCfg),
+    loadedAt: new Date().toISOString()
+  };
+
+  writeSubsetCache_(cacheKey, payload);
+  payload.serverMs = new Date().getTime() - t0;
+  return payload;
+}
+
 function dbReadAll12Databases(forceRefresh, includeRawTabs) {
+  var t0 = new Date().getTime();
   if (!forceRefresh && !includeRawTabs) {
     var cached = readBootCache_();
     if (cached && cached.state) {
+      cached.serverMs = new Date().getTime() - t0;
+      cached.readSheets = 0;
+      cached.loadedDbs = SSN_12_DATABASES_SCHEMA.map(function (s) { return s.key; });
       return cached;
     }
   }
@@ -686,6 +883,7 @@ function dbReadAll12Databases(forceRefresh, includeRawTabs) {
   var ss = getMasterSpreadsheet_();
   var counts = {};
   var rawTabs = {};
+  var readSheets = 0;
 
   for (var i = 0; i < SSN_12_DATABASES_SCHEMA.length; i++) {
     var spec = SSN_12_DATABASES_SCHEMA[i];
@@ -697,6 +895,7 @@ function dbReadAll12Databases(forceRefresh, includeRawTabs) {
       var vals = sh.getDataRange().getDisplayValues();
       rawTabs[spec.key] = vals;
       counts[spec.key] = Math.max(0, vals.length - 1);
+      readSheets++;
     }
   }
 
@@ -704,10 +903,13 @@ function dbReadAll12Databases(forceRefresh, includeRawTabs) {
   var payload = {
     ok: true,
     fromCache: false,
+    cacheSource: 'sheets',
     spreadsheetId: ss ? ss.getId() : '',
     spreadsheetName: ss ? ss.getName() : 'Modo Offline',
     spreadsheetUrl: ss ? ss.getUrl() : '',
     locale: ss ? ss.getSpreadsheetLocale() : 'pt_BR',
+    loadedDbs: SSN_12_DATABASES_SCHEMA.map(function (s) { return s.key; }),
+    readSheets: readSheets,
     counts: counts,
     runtimeConfig: rtCfg,
     state: hydrateUnifiedStateFrom12Dbs_(rawTabs, rtCfg),
@@ -715,6 +917,7 @@ function dbReadAll12Databases(forceRefresh, includeRawTabs) {
   };
 
   writeBootCache_(payload);
+  payload.serverMs = new Date().getTime() - t0;
   if (includeRawTabs) {
     payload.tabs = rawTabs;
   }

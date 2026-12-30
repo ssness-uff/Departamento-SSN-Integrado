@@ -9,6 +9,7 @@ import {
   Plus,
   Printer,
   RefreshCw,
+  Trash2,
   UploadCloud,
   X,
 } from 'lucide-react';
@@ -82,6 +83,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
 
   const [dtsModalOpen, setDtsModalOpen] = useState(false);
   const [editingDtsId, setEditingDtsId] = useState<string | null>(null);
+  const [dtsToDelete, setDtsToDelete] = useState<DtsPublicacaoRegistro | null>(null);
   const [dtsForm, setDtsForm] = useState<{
     numero: string;
     data: string;
@@ -124,6 +126,24 @@ export const DtsView: React.FC<DtsViewProps> = ({
   const closeDtsModal = () => {
     setDtsModalOpen(false);
     requestAnimationFrame(() => modalTriggerRef.current?.focus());
+  };
+
+  const handleConfirmDeleteDts = () => {
+    if (!dtsToDelete) return;
+    const target = dtsToDelete;
+    setDtsToDelete(null);
+    if (editingDtsId === target.id) {
+      setEditingDtsId(null);
+      setDtsModalOpen(false);
+    }
+    onCommitState(
+      (prev) => ({
+        ...prev,
+        dtsPublicacoes: (prev.dtsPublicacoes || []).filter((x) => x.id !== target.id),
+      }),
+      `DTS "${target.dts}" excluída. Use Desfazer (Ctrl+Z) se precisar recuperar.`
+    );
+    onNotify(`DTS "${target.dts}" removida.`);
   };
 
   useEffect(() => {
@@ -692,6 +712,15 @@ export const DtsView: React.FC<DtsViewProps> = ({
                         >
                           Editar
                         </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          aria-label={`Excluir ${d.dts}`}
+                          onClick={() => setDtsToDelete(d)}
+                          leftIcon={<Trash2 className="w-3 h-3" />}
+                        >
+                          Excluir
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -708,13 +737,13 @@ export const DtsView: React.FC<DtsViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Cadastro de DTS ou Comissão"
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-6 sm:pt-10 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-4 sm:pt-6"
         >
           <form
             onSubmit={handleSaveDts}
-            className="w-full max-w-2xl rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-3 shadow-2xl text-xs animate-modal-settle"
+            className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] shadow-2xl text-xs animate-modal-settle overflow-hidden"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--hairline)] shrink-0">
               <h4 className="font-serif-editorial text-base font-semibold">
                 {editingDtsId ? 'Editar DTS / Comissão' : 'Nova DTS / Comissão SSN'}
               </h4>
@@ -727,6 +756,7 @@ export const DtsView: React.FC<DtsViewProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
+            <div className="flex-1 overflow-y-auto px-5 py-3 space-y-3">
 
             {hasSavedDtsDraft && !editingDtsId && (
               <div className="flex items-center justify-between rounded-lg border border-[var(--gold)]/50 bg-[var(--gold-soft)] px-3 py-1.5">
@@ -1038,16 +1068,81 @@ export const DtsView: React.FC<DtsViewProps> = ({
                 </button>
               </div>
             </div>
+            </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--hairline)]">
-              <Button variant="secondary" size="md" onClick={closeDtsModal}>
-                Cancelar
-              </Button>
-              <Button variant="primary" size="md" type="submit">
-                Salvar DTS
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-[var(--hairline)] bg-[var(--paper-1)] shrink-0">
+              <div>
+                {editingDtsId && (
+                  <Button
+                    variant="danger"
+                    size="md"
+                    leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                    onClick={() => {
+                      const current = (state.dtsPublicacoes || []).find((x) => x.id === editingDtsId);
+                      if (current) {
+                        setDtsToDelete(current);
+                      }
+                    }}
+                  >
+                    Excluir DTS
+                  </Button>
+                )}
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="secondary" size="md" onClick={closeDtsModal}>
+                  Cancelar
+                </Button>
+                <Button variant="primary" size="md" type="submit">
+                  Salvar DTS
+                </Button>
+              </div>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Confirmação de Exclusão de DTS */}
+      {dtsToDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirmar exclusão da DTS"
+          className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center bg-black/55 p-4 pt-12 sm:pt-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 shadow-2xl space-y-4 animate-modal-settle">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h4 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+                  Excluir DTS?
+                </h4>
+                <p className="text-xs text-[var(--ink-2)] mt-1 leading-relaxed">
+                  Você está prestes a remover <strong className="text-[var(--ink-0)]">{dtsToDelete.dts}</strong>
+                  {dtsToDelete.assunto ? ` (${dtsToDelete.assunto})` : ''}. Você poderá desfazer esta ação logo em seguida com <kbd className="font-mono-code">Ctrl+Z</kbd>.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar confirmação de exclusão"
+                onClick={() => setDtsToDelete(null)}
+                className="ssn-btn-press ssn-btn-ghost p-1.5 rounded-md cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--hairline)]">
+              <Button variant="secondary" size="md" onClick={() => setDtsToDelete(null)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                size="md"
+                leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                onClick={handleConfirmDeleteDts}
+              >
+                Confirmar exclusão
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 

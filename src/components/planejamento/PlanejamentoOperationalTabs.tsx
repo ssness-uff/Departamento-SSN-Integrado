@@ -24,6 +24,7 @@ import {
 import {
   computeDocentesCargaGrade,
   computeProjecaoStatus,
+  filtrarLicencasPossibilidades,
   findDocenteOptativaNaGrade,
   isAfastamentoAtivoInSemestre,
 } from '../../domain/integration';
@@ -36,8 +37,16 @@ export const DocentesCargaTab: React.FC<{
   semestre: string;
   searchQuery: string;
   onToggleOcultoSemestre: (docenteNome: string) => void;
+  onUpdateQtdDisciplinas?: (docenteId: string, qtd: number) => void;
   onEditAlocacao: (aloc: AlocacaoGrade) => void;
-}> = ({ state, semestre, searchQuery, onToggleOcultoSemestre, onEditAlocacao }) => {
+}> = ({
+  state,
+  semestre,
+  searchQuery,
+  onToggleOcultoSemestre,
+  onUpdateQtdDisciplinas,
+  onEditAlocacao,
+}) => {
   const [sortBy, setSortBy] = useState<'nome' | 'cargo' | 'ch'>('nome');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -116,6 +125,7 @@ export const DocentesCargaTab: React.FC<{
                   CH Alocada / Alvo <ArrowUpDown className="w-3 h-3" />
                 </button>
               </th>
+              <th className="py-3 px-3 font-semibold uppercase text-[11px]">Disciplinas (0–5)</th>
               <th className="py-3 px-3 font-semibold uppercase text-[11px]">Turmas & Situação</th>
               <th className="py-3 px-3 font-semibold uppercase text-[11px] text-right">Semestre</th>
             </tr>
@@ -134,13 +144,27 @@ export const DocentesCargaTab: React.FC<{
                 <td className="py-2.5 px-3 font-semibold">
                   <span
                     className={
-                      r.situacao === 'acima_limite'
+                      r.situacao === 'acima_limite' || r.turmas.length > 4
                         ? 'text-red-700 dark:text-red-400'
                         : 'text-[var(--accent-text)] dark:text-[var(--accent-text)]'
                     }
                   >
                     {r.chAlocada}h / {r.chEsperada}h
                   </span>
+                </td>
+                <td className="py-2.5 px-3">
+                  <select
+                    aria-label={`Quantidade de disciplinas de ${r.docente.nome}`}
+                    value={r.docente.qtdDisciplinas ?? Math.min(5, Math.max(0, r.turmas.length))}
+                    onChange={(e) => onUpdateQtdDisciplinas?.(r.docente.id, Number(e.target.value))}
+                    className="rounded border border-[var(--hairline)] bg-[var(--paper-0)] px-2 py-1 text-xs font-semibold tabular-nums"
+                  >
+                    {[0, 1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
                 </td>
                 <td className="py-2.5 px-3">
                   <div className="flex flex-wrap items-center gap-1">
@@ -154,6 +178,11 @@ export const DocentesCargaTab: React.FC<{
                         {t.disciplinaCodigo} ({t.turma || t.periodoCodigo}) · {t.dia} {t.horario}
                       </button>
                     ))}
+                    {r.turmas.length > 4 && (
+                      <span className="rounded bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200 px-2 py-0.5 text-[10px] font-semibold">
+                        Acima de 4 turmas
+                      </span>
+                    )}
                     {r.situacao === 'afastado' && (
                       <span className="rounded bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200 px-2 py-0.5 text-[10px] font-semibold">
                         Verificar afastamento
@@ -192,8 +221,8 @@ export const DocentesCargaTab: React.FC<{
               <td className="py-2.5 px-3 text-xs tabular-nums">
                 {rows.reduce((s, r) => s + r.chAlocada, 0)}h alocadas
               </td>
-              <td colSpan={2} className="py-2.5 px-3 text-right text-xs">
-                {rows.filter((r) => r.situacao === 'acima_limite').length} acima do limite ·{' '}
+              <td colSpan={3} className="py-2.5 px-3 text-right text-xs">
+                {rows.filter((r) => r.situacao === 'acima_limite' || r.turmas.length > 4).length} acima do limite ·{' '}
                 {rows.filter((r) => r.situacao === 'afastado').length} c/ afastamento ativo
               </td>
             </tr>
@@ -541,7 +570,10 @@ export const AfastamentosTab: React.FC<{
   }, [state.afastamentos, anoFiltro, searchQuery]);
 
   const licencasMapa = useMemo(
-    () => (state.mapaLicencas || []).filter((l) => l.semestre === semestre),
+    () =>
+      filtrarLicencasPossibilidades(
+        (state.mapaLicencas || []).filter((l) => l.semestre === semestre)
+      ),
     [state.mapaLicencas, semestre]
   );
 
@@ -552,10 +584,10 @@ export const AfastamentosTab: React.FC<{
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
               <div className="text-xs font-bold text-[#111D13] dark:text-[#F7ECC8]">
-                Possibilidades de Afastamento Futuras (Intenção do Formulário · {semestre}) · {licencasMapa.length} registro(s)
+                Possibilidades de Afastamento Futuras (Capacitação / Pós-doc · {semestre}) · {licencasMapa.length} registro(s)
               </div>
               <div className="text-[11px] text-[var(--gold-ink)]">
-                Separado da lista oficial abaixo: reúne apenas intenções declaradas no formulário (pós-doutorado, qualificação ou especialização para o ano referido).
+                Exibe apenas intenções registradas no formulário para capacitação ou pós-doc (especialização).
               </div>
             </div>
           </div>
@@ -798,7 +830,7 @@ export const FilaOptativasTab: React.FC<{
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [novoDocFila, setNovoDocFila] = useState('');
 
-  const qtdPlanejada = Math.min(12, Math.max(5, state.qtdOptativasPlanejada ?? 7));
+  const qtdPlanejada = Math.min(15, Math.max(5, state.qtdOptativasPlanejada ?? 7));
 
   const mapaOptByDoc = useMemo(() => {
     const map = new Map<string, string>();
@@ -856,7 +888,7 @@ export const FilaOptativasTab: React.FC<{
             Fila de Optativas × Departamento SSN ({qtdPlanejada} vagas planejadas)
           </h3>
           <p className="text-xs text-[var(--ink-2)]">
-            Departamento SSN &amp; Comissão decidem o quantitativo semestral (5 a 12 turmas) ·{' '}
+            Departamento SSN &amp; Comissão decidem o quantitativo semestral (5 a 15 turmas) ·{' '}
             <strong>{activeCriteriaCount} critérios ativos</strong> · validação automática contra a Grade de {semestre}
           </p>
         </div>
@@ -871,7 +903,7 @@ export const FilaOptativasTab: React.FC<{
               onChange={(e) => onSetQtdOptativas(Number(e.target.value))}
               className="bg-transparent font-bold text-[var(--accent-text)] dark:text-[var(--accent-text)] outline-none cursor-pointer disabled:opacity-60"
             >
-              {[5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+              {[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((n) => (
                 <option key={n} value={n}>
                   {n} disciplinas
                 </option>

@@ -33,7 +33,7 @@ export const INITIAL_SISTEMAS_UFF_LINKS: SistemasUffLink[] = [
   },
   {
     id: 'uff-04',
-    cat: 'Acadêmico & Ensino',
+    cat: 'Sistemas UFF',
     fa: 'fa-calendar-days',
     titulo: 'Quadro de Horários',
     freq: 'Semestral',
@@ -43,7 +43,7 @@ export const INITIAL_SISTEMAS_UFF_LINKS: SistemasUffLink[] = [
   },
   {
     id: 'uff-05',
-    cat: 'Gestão de Pessoas',
+    cat: 'Sistemas UFF',
     fa: 'fa-desktop',
     titulo: 'Petrvs — PGD',
     freq: 'Contínuo',
@@ -53,7 +53,7 @@ export const INITIAL_SISTEMAS_UFF_LINKS: SistemasUffLink[] = [
   },
   {
     id: 'uff-06',
-    cat: 'Processos & Viagens',
+    cat: 'Sistemas UFF',
     fa: 'fa-folder-open',
     titulo: 'Processos SEI',
     freq: 'Contínuo',
@@ -63,7 +63,7 @@ export const INITIAL_SISTEMAS_UFF_LINKS: SistemasUffLink[] = [
   },
   {
     id: 'uff-07',
-    cat: 'Processos & Viagens',
+    cat: 'Sistemas UFF',
     fa: 'fa-suitcase-rolling',
     titulo: 'Sistema SCDP',
     freq: 'Contínuo',
@@ -73,7 +73,7 @@ export const INITIAL_SISTEMAS_UFF_LINKS: SistemasUffLink[] = [
   },
   {
     id: 'uff-08',
-    cat: 'Acadêmico & Ensino',
+    cat: 'Sistemas UFF',
     fa: 'fa-bullseye',
     titulo: 'Sistema RAD',
     freq: 'Contínuo',
@@ -83,7 +83,7 @@ export const INITIAL_SISTEMAS_UFF_LINKS: SistemasUffLink[] = [
   },
   {
     id: 'uff-09',
-    cat: 'Gestão de Pessoas',
+    cat: 'Sistemas UFF',
     fa: 'fa-chart-simple',
     titulo: 'SisAd (Avaliações)',
     freq: 'Anual',
@@ -93,7 +93,7 @@ export const INITIAL_SISTEMAS_UFF_LINKS: SistemasUffLink[] = [
   },
   {
     id: 'uff-10',
-    cat: 'Concursos & Seleções',
+    cat: 'Sistemas UFF',
     fa: 'fa-bullhorn',
     titulo: 'CPD — Concursos e Seleções',
     freq: 'Contínuo',
@@ -103,7 +103,7 @@ export const INITIAL_SISTEMAS_UFF_LINKS: SistemasUffLink[] = [
   },
   {
     id: 'uff-11',
-    cat: 'Concursos & Seleções',
+    cat: 'Sistemas UFF',
     fa: 'fa-receipt',
     titulo: 'Sistema FEC',
     freq: 'Contínuo',
@@ -113,7 +113,7 @@ export const INITIAL_SISTEMAS_UFF_LINKS: SistemasUffLink[] = [
   },
   {
     id: 'uff-12',
-    cat: 'Gestão de Pessoas',
+    cat: 'Sistemas UFF',
     fa: 'fa-stopwatch',
     titulo: 'Velti — Ponto',
     freq: 'Contínuo',

@@ -94,7 +94,8 @@ function abrirHtmlDialog_(mode, role, title, initialModule) {
   tmpl.INITIAL_ROLE = role || 'departamento';
   tmpl.INITIAL_MODULE = initialModule || 'overview';
   tmpl.SESSION_JSON = safeJsonForHtml_(getSessionContext());
-  tmpl.BOOTSTRAP_JSON = safeJsonForHtml_(dbReadAll12Databases());
+  tmpl.BOOTSTRAP_JSON = 'null';
+  tmpl.DOGET_MS = 0;
   var output = tmpl.evaluate().setWidth(1440).setHeight(900);
   SpreadsheetApp.getUi().showModalDialog(output, title);
 }
@@ -272,17 +273,18 @@ function getReadableDbKeysForRole_(role) {
   return [];
 }
 
-function getPublicFormCatalogGas_() {
+function getPublicFormCatalogGas_(forceRefresh) {
+  var t0 = new Date().getTime();
   var rt = typeof getRuntimeConfig_ === 'function'
     ? getRuntimeConfig_()
     : { semestreAtivo: SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO, qtdOptativasPlanejada: SSN_BOOTSTRAP_CONFIG.QTD_OPTATIVAS_PLANEJADA };
-  var full = null;
+  var subset = null;
   try {
-    full = dbReadAll12Databases(false, false);
+    subset = dbReadSubsetDatabases(['DB01', 'DB02'], Boolean(forceRefresh));
   } catch (e) {
     Logger.log('Aviso getPublicFormCatalogGas_: ' + e);
   }
-  var st = (full && full.state) ? full.state : {};
+  var st = (subset && subset.state) ? subset.state : {};
   var docentesPublicos = (Array.isArray(st.docentes) ? st.docentes : [])
     .filter(function (d) { return d && d.ativo !== false && d.nome; })
     .map(function (d) { return { id: String(d.id || ''), nome: String(d.nome || ''), ativo: true }; });
@@ -291,7 +293,13 @@ function getPublicFormCatalogGas_() {
   return {
     ok: true,
     publicOnly: true,
+    fromCache: Boolean(subset && subset.fromCache),
+    readSheets: subset ? (subset.readSheets || 0) : 0,
+    loadedDbs: ['DB01', 'DB02'],
+    serverMs: new Date().getTime() - t0,
     semestreAtivo: rt.semestreAtivo || st.semestreAtivo || SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO,
+    loadedAt: new Date().toISOString(),
+    counts: subset && subset.counts ? subset.counts : {},
     state: {
       semestreAtivo: rt.semestreAtivo || st.semestreAtivo || SSN_BOOTSTRAP_CONFIG.SEMESTRE_ATIVO,
       qtdOptativasPlanejada: Number(rt.qtdOptativasPlanejada) || 7,
@@ -303,17 +311,45 @@ function getPublicFormCatalogGas_() {
       sei: [],
       scdp: [],
       afastamentos: [],
-      dts: [],
-      plenarias: [],
-      concursos: [],
-      gedoc: [],
-      patrimonio: [],
-      compras: [],
+      dtsPublicacoes: [],
+      plenariaPreparacoes: [],
+      concursosCertames: [],
+      gedocDocumentos: [],
+      patrimonioBens: [],
+      patrimonioCompras: [],
       ementas: [],
       funcional: [],
       checklists: []
     }
   };
+}
+
+function getInitialDbsForModule_(modulo, role) {
+  var mod = String(modulo || 'overview').toLowerCase().trim();
+  if (mod === 'form') return ['DB01', 'DB02'];
+  if (role === 'comissao_planejamento') {
+    if (mod === 'mapa-form') return ['DB01', 'DB02', 'DB05', 'DB06'];
+    return ['DB01', 'DB02', 'DB03', 'DB04', 'DB05'];
+  }
+  if (role === 'banca_temporaria') {
+    return ['DB01', 'DB02', 'DB09', 'DB10'];
+  }
+  var map = {
+    overview: ['DB01', 'DB02', 'DB03', 'DB06', 'DB07', 'DB09', 'DB12'],
+    planejamento: ['DB01', 'DB02', 'DB03', 'DB04', 'DB05'],
+    'mapa-form': ['DB01', 'DB02', 'DB05', 'DB06'],
+    'sei-scdp': ['DB01', 'DB02', 'DB07'],
+    dts: ['DB01', 'DB02', 'DB08'],
+    plenarias: ['DB01', 'DB02', 'DB09'],
+    colegiado: ['DB01', 'DB02', 'DB09'],
+    concursos: ['DB01', 'DB02', 'DB10'],
+    gedoc: ['DB01', 'DB02', 'DB11'],
+    patrimonio: ['DB01', 'DB02', 'DB11'],
+    'sistemas-uff': ['DB01', 'DB12'],
+    workspace: ['DB01', 'DB02', 'DB12'],
+    'gestao-manual': ['DB01', 'DB02', 'DB03', 'DB07', 'DB12']
+  };
+  return map[mod] || ['DB01', 'DB02', 'DB03', 'DB06', 'DB07', 'DB09', 'DB12'];
 }
 
 function getSafeWebAppUrl_() {
@@ -369,6 +405,7 @@ function doGet(e) {
       });
     }
 
+    var tStart = new Date().getTime();
     var mode = params.mode
       ? String(params.mode)
       : (params.page === 'form' ? 'form' : (params.page === 'dashboard' ? 'gestao-manual' : 'hub'));
@@ -381,22 +418,26 @@ function doGet(e) {
     role = String(role).replace(/[^a-z0-9_-]/gi, '') || 'departamento';
     var initialModule = String(params.modulo || 'overview').replace(/[^a-z0-9_-]/gi, '') || 'overview';
 
-    var forceRefresh = params.refresh === '1' || params.refresh === 'true';
-    var sessCtx = getSessionContext();
+    // doGet rápido: devolve APENAS a estrutura HTML, sem ler nenhuma planilha.
+    // Os dados iniciais chegam via chamada única google.script.run.obterDadosIniciais().
+    var email = '';
+    try { email = Session.getActiveUser().getEmail() || ''; } catch (eAct) { email = ''; }
+    var lowerEmail = email.toLowerCase().trim();
     var isPublicForm = mode === 'form';
-    var canReadFull = !isPublicForm && Boolean(sessCtx.isAuthenticated) &&
-      (sessCtx.isMasterAdmin || sessCtx.role === 'comissao_planejamento' || sessCtx.role === 'banca_temporaria');
+    var shellSession = {
+      email: email,
+      isAuthenticated: Boolean(lowerEmail),
+      isInstitutional: /@id\.uff\.br$/i.test(email),
+      timestamp: new Date().toISOString()
+    };
 
     var tmpl = HtmlService.createTemplateFromFile('Index');
     tmpl.INITIAL_MODE = mode;
-    tmpl.INITIAL_ROLE = isPublicForm ? 'docente_respondente' : (canReadFull ? sessCtx.role : 'docente_respondente');
+    tmpl.INITIAL_ROLE = isPublicForm ? 'docente_respondente' : role;
     tmpl.INITIAL_MODULE = initialModule;
-    tmpl.SESSION_JSON = safeJsonForHtml_(sessCtx);
-    tmpl.BOOTSTRAP_JSON = safeJsonForHtml_(
-      isPublicForm
-        ? getPublicFormCatalogGas_()
-        : (canReadFull ? dbReadAll12Databases(forceRefresh, false) : getPublicFormCatalogGas_())
-    );
+    tmpl.SESSION_JSON = safeJsonForHtml_(shellSession);
+    tmpl.BOOTSTRAP_JSON = 'null';
+    tmpl.DOGET_MS = new Date().getTime() - tStart;
 
     return tmpl.evaluate()
       .setTitle('Departamento SSN Integrado · UFF / ESS')
@@ -486,7 +527,108 @@ function doPost(e) {
 // FUNÇÕES RPC PÚBLICAS EXPOSTAS AO FRONTEND VIA google.script.run
 // ---------------------------------------------------------------------------
 
-function getBootstrapData(forceRefresh) {
+function obterDadosIniciais(moduloInicial, forceRefresh) {
+  var t0 = new Date().getTime();
+  var mod = String(moduloInicial || 'overview').replace(/[^a-z0-9_-]/gi, '') || 'overview';
+  var sess = getSessionContext();
+
+  if (mod === 'form') {
+    var formDb = getPublicFormCatalogGas_(Boolean(forceRefresh));
+    var formBytes = 0;
+    try { formBytes = JSON.stringify(formDb.state || {}).length; } catch (eB1) { formBytes = 0; }
+    return {
+      ok: true,
+      restricted: true,
+      session: sess,
+      database: formDb,
+      audit: null,
+      metrics: {
+        serverMs: new Date().getTime() - t0,
+        cacheHit: Boolean(formDb.fromCache),
+        readSheets: formDb.readSheets || 0,
+        bytes: formBytes,
+        loadedDbs: formDb.loadedDbs || ['DB01', 'DB02'],
+        mode: 'form'
+      }
+    };
+  }
+
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento', 'banca_temporaria']);
+  if (!auth.ok) {
+    var pubDb = getPublicFormCatalogGas_(Boolean(forceRefresh));
+    var pubBytes = 0;
+    try { pubBytes = JSON.stringify(pubDb.state || {}).length; } catch (eB2) { pubBytes = 0; }
+    return {
+      ok: true,
+      restricted: true,
+      session: sess,
+      database: pubDb,
+      audit: null,
+      metrics: {
+        serverMs: new Date().getTime() - t0,
+        cacheHit: Boolean(pubDb.fromCache),
+        readSheets: pubDb.readSheets || 0,
+        bytes: pubBytes,
+        loadedDbs: pubDb.loadedDbs || ['DB01', 'DB02'],
+        mode: 'public_restricted'
+      }
+    };
+  }
+
+  var targetDbs = getInitialDbsForModule_(mod, auth.role);
+  var dbPayload = dbReadSubsetDatabases(targetDbs, Boolean(forceRefresh));
+  var dbBytes = 0;
+  try { dbBytes = JSON.stringify(dbPayload.state || {}).length; } catch (eB3) { dbBytes = 0; }
+
+  return {
+    ok: true,
+    session: sess,
+    database: dbPayload,
+    audit: null,
+    metrics: {
+      serverMs: new Date().getTime() - t0,
+      cacheHit: Boolean(dbPayload.fromCache),
+      readSheets: dbPayload.readSheets || 0,
+      bytes: dbBytes,
+      loadedDbs: dbPayload.loadedDbs || targetDbs,
+      mode: mod
+    }
+  };
+}
+
+function obterDadosModulo(dbKeys, forceRefresh) {
+  var t0 = new Date().getTime();
+  var auth = requireRoleGas_(['departamento', 'comissao_planejamento', 'banca_temporaria']);
+  if (!auth.ok) return auth;
+  var reqKeys = Array.isArray(dbKeys) ? dbKeys : (typeof dbKeys === 'string' ? safeJsonParseGas_(dbKeys, []) : []);
+  var readable = getReadableDbKeysForRole_(auth.role);
+  var allowedKeys = reqKeys
+    .map(function (k) { return String(k || '').trim().toUpperCase(); })
+    .filter(function (k) { return k && (readable === null || readable.indexOf(k) !== -1); });
+  if (allowedKeys.length === 0) {
+    return {
+      ok: true,
+      database: { ok: true, fromCache: false, loadedDbs: [], readSheets: 0, state: {}, counts: {}, loadedAt: new Date().toISOString() },
+      metrics: { serverMs: new Date().getTime() - t0, cacheHit: false, readSheets: 0, bytes: 0, loadedDbs: [] }
+    };
+  }
+  var dbPayload = dbReadSubsetDatabases(allowedKeys, Boolean(forceRefresh));
+  var bytes = 0;
+  try { bytes = JSON.stringify(dbPayload.state || {}).length; } catch (eBm) { bytes = 0; }
+  return {
+    ok: true,
+    database: dbPayload,
+    metrics: {
+      serverMs: new Date().getTime() - t0,
+      cacheHit: Boolean(dbPayload.fromCache),
+      readSheets: dbPayload.readSheets || 0,
+      bytes: bytes,
+      loadedDbs: dbPayload.loadedDbs || allowedKeys
+    }
+  };
+}
+
+function getBootstrapData(forceRefresh, includeAudit) {
   var sess = getSessionContext();
   var auth = requireRoleGas_(['departamento', 'comissao_planejamento', 'banca_temporaria']);
   if (!auth.ok) {
@@ -494,7 +636,7 @@ function getBootstrapData(forceRefresh) {
       ok: true,
       restricted: true,
       session: sess,
-      database: getPublicFormCatalogGas_(),
+      database: getPublicFormCatalogGas_(Boolean(forceRefresh)),
       audit: null
     };
   }
@@ -502,7 +644,7 @@ function getBootstrapData(forceRefresh) {
     ok: true,
     session: sess,
     database: dbReadAll12Databases(Boolean(forceRefresh), false),
-    audit: auth.role === 'departamento' ? auditar12BancosDeDados() : null
+    audit: (Boolean(includeAudit) && auth.role === 'departamento') ? auditar12BancosDeDados() : null
   };
 }
 

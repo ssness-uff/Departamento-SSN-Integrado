@@ -114,6 +114,9 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
   const [papelFilter, setPapelFilter] = useState<'Todos' | ConcursoPapel>('Todos');
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
   const [confirmDeleteCertameId, setConfirmDeleteCertameId] = useState<string | null>(null);
+  const [certameStatusFilter, setCertameStatusFilter] = useState<'todos' | 'em_andamento' | 'finalizado'>('todos');
+  const [driveModalOpen, setDriveModalOpen] = useState(false);
+  const [driveUrlInput, setDriveUrlInput] = useState('');
 
   const [novoCandNome, setNovoCandNome] = useState('');
   const [novoCandInsc, setNovoCandInsc] = useState('');
@@ -360,6 +363,61 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
           <span className="font-semibold tabular-nums text-[var(--accent-text)] dark:text-[var(--accent-text)]">
             {statsCertame.pct}% ({statsCertame.concluidos}/{statsCertame.totalItens})
           </span>
+          <span
+            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+              certame.status === 'finalizado'
+                ? 'bg-[var(--brand-soft)] text-[var(--accent-text)]'
+                : 'bg-[var(--gold-soft)] text-[#111D13]'
+            }`}
+          >
+            {certame.status === 'finalizado' ? 'Finalizado' : 'Em andamento'}
+          </span>
+          {certame.driveFolderUrl ? (
+            <a
+              href={certame.driveFolderUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)] text-[var(--accent-text)] font-semibold"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>Abrir Pasta Drive</span>
+            </a>
+          ) : onCommitState ? (
+            <button
+              type="button"
+              onClick={() => {
+                setDriveUrlInput(certame.driveFolderUrl || '');
+                setDriveModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)] text-[var(--accent-text)] font-semibold cursor-pointer"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>Criar Pasta no Drive</span>
+            </button>
+          ) : null}
+          {onCommitState && (
+            <button
+              type="button"
+              onClick={() => {
+                const nextStatus = certame.status === 'finalizado' ? 'em_andamento' : 'finalizado';
+                updateCertame(
+                  (c) => ({
+                    ...c,
+                    status: nextStatus,
+                    finalizadoEm:
+                      nextStatus === 'finalizado' ? new Date().toISOString().slice(0, 10) : undefined,
+                  }),
+                  nextStatus === 'finalizado'
+                    ? `Certame ${certame.edital} marcado como finalizado.`
+                    : `Certame ${certame.edital} reaberto.`
+                );
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] font-semibold cursor-pointer"
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>{certame.status === 'finalizado' ? 'Reabrir' : 'Finalizar Certame'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setPrintPreviewOpen(true)}
@@ -370,6 +428,59 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {driveModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/50 p-4 pt-8 sm:pt-4 overflow-y-auto">
+          <div className="w-full max-w-md rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-3 shadow-xl text-xs">
+            <h4 className="font-serif-editorial text-base font-semibold text-[var(--ink-0)]">
+              Pasta do Certame no Google Drive
+            </h4>
+            <p className="text-[var(--ink-2)]">
+              Crie uma pasta chamada <strong>{certame.edital} — SSN/UFF</strong> no Google Drive e cole o link abaixo para que toda a equipe acesse direto por aqui.
+            </p>
+            <a
+              href="https://drive.google.com/drive/my-drive"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)] text-[var(--accent-text)] px-3 py-1.5 font-semibold"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>Abrir Google Drive em nova aba</span>
+            </a>
+            <input
+              type="url"
+              value={driveUrlInput}
+              onChange={(e) => setDriveUrlInput(e.target.value)}
+              placeholder="https://drive.google.com/drive/folders/..."
+              className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-3 py-2"
+            />
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDriveModalOpen(false)}
+                className="rounded-lg border border-[var(--hairline)] px-3 py-1.5 font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={!driveUrlInput.trim()}
+                onClick={() => {
+                  const clean = driveUrlInput.trim();
+                  updateCertame(
+                    (c) => ({ ...c, driveFolderUrl: clean }),
+                    `Pasta do Google Drive vinculada ao ${certame.edital}.`
+                  );
+                  setDriveModalOpen(false);
+                }}
+                className="rounded-lg bg-[var(--brand)] text-white px-4 py-1.5 font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                Salvar link da pasta
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* GRID PRINCIPAL: Sidebar esquerda (260px) + Painel Central */}
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4 items-start">
@@ -696,9 +807,37 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                   </div>
                 )}
 
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  {([
+                    ['todos', `Todos (${certames.length})`],
+                    ['em_andamento', `Em andamento (${certames.filter((c) => c.status !== 'finalizado').length})`],
+                    ['finalizado', `Finalizados (${certames.filter((c) => c.status === 'finalizado').length})`],
+                  ] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setCertameStatusFilter(key)}
+                      className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${
+                        certameStatusFilter === key
+                          ? 'bg-[var(--brand-soft)] border-[var(--brand)]/50 text-[var(--accent-text)]'
+                          : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-2)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="flex flex-wrap gap-2">
-                  {certames.map((c) => {
+                  {certames
+                    .filter((c) => {
+                      if (certameStatusFilter === 'em_andamento') return c.status !== 'finalizado';
+                      if (certameStatusFilter === 'finalizado') return c.status === 'finalizado';
+                      return true;
+                    })
+                    .map((c) => {
                     const selected = c.id === certame.id;
+                    const finalizado = c.status === 'finalizado';
                     return (
                       <div key={c.id} className="inline-flex items-center">
                         <button
@@ -707,13 +846,24 @@ export const ConcursosPanel: React.FC<ConcursosPanelProps> = ({
                             setSelectedId(c.id);
                             setConfirmDeleteCertameId(null);
                           }}
-                          className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                          className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 ${
                             selected
                               ? 'bg-[var(--brand)] border-[var(--brand)] text-white'
                               : 'bg-[var(--paper-0)] border-[var(--hairline)] text-[var(--ink-1)] hover:border-[var(--brand)]/50'
                           }`}
                         >
-                          {c.edital} · {c.modalidade === 'substituto' ? 'Substituto' : 'Efetivo'}
+                          <span>{c.edital} · {c.modalidade === 'substituto' ? 'Substituto' : 'Efetivo'}</span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded font-bold uppercase ${
+                              selected
+                                ? 'bg-white/20 text-white'
+                                : finalizado
+                                ? 'bg-[var(--brand-soft)] text-[var(--accent-text)]'
+                                : 'bg-[var(--gold-soft)] text-[#111D13]'
+                            }`}
+                          >
+                            {finalizado ? 'Finalizado' : 'Ativo'}
+                          </span>
                         </button>
                       </div>
                     );

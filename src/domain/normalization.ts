@@ -43,13 +43,22 @@ const ACRONYMS = new Set([
   'UFPE',
   'CAPES',
   'ISCTE',
-  'II-A',
   'I-A',
+  'II-A',
   'III-A',
-  'IV',
+  'I-B',
+  'II-B',
+  'III-B',
+  'I',
   'II',
   'III',
-  'I',
+  'IV',
+  'V',
+  'VI',
+  'VII',
+  'VIII',
+  'IX',
+  'X',
 ]);
 
 export const HIDDEN_TCC_CODES = new Set(['SSN00303', 'SSN00304', 'SSN00305', '303', '304', '305']);
@@ -103,6 +112,52 @@ export function capitalizarPtBr(texto: string): string {
       return lower.charAt(0).toUpperCase() + lower.slice(1);
     })
     .join(' ');
+}
+
+const DISCIPLINA_CONNECTORS = new Set(['de', 'da', 'do', 'dos', 'das', 'e', 'em']);
+const ROMAN_NUMERAL_REGEX = /^(?:X|IX|IV|V?I{0,3})(?:-[AB])?$/;
+
+export function normalizarNomeDisciplina(nome: string): string {
+  if (!nome) return '';
+  const compact = String(nome)
+    .replace(/[\u00a0\u200b-\u200d\ufeff\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!compact) return '';
+  return compact
+    .split(' ')
+    .map((word, idx) => {
+      const stripped = word.replace(/[()[\],.;:]+/g, '').toUpperCase();
+      const lower = word.toLowerCase();
+      const matchEdge = word.match(/^([(["']*)(.+?)([)\]"',.;:]*)$/);
+      const prefix = matchEdge ? matchEdge[1] : '';
+      const core = matchEdge ? matchEdge[2] : word;
+      const suffix = matchEdge ? matchEdge[3] : '';
+      const coreUpper = core.toUpperCase();
+      const coreLower = core.toLowerCase();
+      if (ACRONYMS.has(coreUpper) || (coreUpper.length > 0 && ROMAN_NUMERAL_REGEX.test(coreUpper) && /^(?:I|II|III|IV|V|VI|VII|VIII|IX|X)(?:-[AB])?$/.test(coreUpper))) {
+        return `${prefix}${coreUpper}${suffix}`;
+      }
+      if (idx > 0 && DISCIPLINA_CONNECTORS.has(coreLower)) {
+        return `${prefix}${coreLower}${suffix}`;
+      }
+      if (stripped && ACRONYMS.has(stripped)) {
+        return word.toUpperCase();
+      }
+      if (PREPOSITIONS.has(lower) && idx > 0) {
+        return lower;
+      }
+      return `${prefix}${coreLower.charAt(0).toUpperCase()}${coreLower.slice(1)}${suffix}`;
+    })
+    .join(' ');
+}
+
+export function compararNomeDisciplina(a: string, b: string): boolean {
+  return chaveNormalizada(a) === chaveNormalizada(b);
+}
+
+export function normalizarCodigoDisciplina(codigo: string): string {
+  return toCodCompleto(String(codigo || '').replace(/\s+/g, '').toUpperCase());
 }
 
 export function toCodCompleto(codigo: string): string {

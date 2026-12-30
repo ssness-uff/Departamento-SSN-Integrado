@@ -21,7 +21,12 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
-import { ScdpRegistro, SeiProcesso, UnifiedOperationsState } from '../domain/types';
+import {
+  AfastamentoRegistro,
+  ScdpRegistro,
+  SeiProcesso,
+  UnifiedOperationsState,
+} from '../domain/types';
 import { sortAfastamentosDesc } from '../domain/normalization';
 import { resolverNomeDocenteCompleto } from '../domain/unification';
 import {
@@ -118,6 +123,18 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
   >('todos');
   const [scdpModalMode, setScdpModalMode] = useState<'create' | 'edit' | 'prorrogar' | null>(null);
   const [editingScdp, setEditingScdp] = useState<ScdpRegistro | null>(null);
+  const [afastAnoInicial, setAfastAnoInicial] = useState<number>(2020);
+  const [afastModalMode, setAfastModalMode] = useState<'create' | 'edit' | null>(null);
+  const [editingAfast, setEditingAfast] = useState<AfastamentoRegistro | null>(null);
+  const [afastForm, setAfastForm] = useState<Omit<AfastamentoRegistro, 'id'>>({
+    ano: new Date().getFullYear(),
+    docenteNome: state.docentes[0]?.nome || '',
+    tipo: 'Licença Capacitação',
+    inicio: `${new Date().getFullYear()}-03-01`,
+    termino: `${new Date().getFullYear()}-06-30`,
+    instituicao: 'UFF',
+    status: 'Programado',
+  });
   const [scdpForm, setScdpForm] = useState<Omit<ScdpRegistro, 'id'>>({
     docenteNome: state.docentes[0]?.nome || '',
     tipo: 'afastamento',
@@ -300,6 +317,41 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
       `${n} nome(s) equalizado(s) para o nome completo canônico em Afastamentos & Licenças.`
     );
   };
+
+  const handleSaveAfastamento = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onCommitState || !afastForm.docenteNome.trim()) return;
+    if (afastModalMode === 'edit' && editingAfast) {
+      onCommitState(
+        (prev) => ({
+          ...prev,
+          afastamentos: prev.afastamentos.map((a) =>
+            a.id === editingAfast.id ? { ...a, ...afastForm } : a
+          ),
+        }),
+        `Afastamento de ${afastForm.docenteNome} atualizado.`
+      );
+    } else {
+      const created: AfastamentoRegistro = {
+        id: `AF-${Date.now()}`,
+        ...afastForm,
+      };
+      onCommitState(
+        (prev) => ({
+          ...prev,
+          afastamentos: [created, ...prev.afastamentos],
+        }),
+        `Afastamento de ${afastForm.docenteNome} adicionado.`
+      );
+    }
+    setAfastModalMode(null);
+    setEditingAfast(null);
+  };
+
+  const afastamentosFiltradosAno = useMemo(
+    () => afastamentosOrdenados.filter((a) => (Number(a.ano) || 0) >= afastAnoInicial),
+    [afastamentosOrdenados, afastAnoInicial]
+  );
 
   // Handlers
   const updateSeiField = (id: number, patch: Partial<SeiProcesso>, histDesc?: string) => {
@@ -1510,16 +1562,66 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                 Exibição priorizada do ano mais recente/futuro para o mais antigo, com nomes equalizados ao cadastro completo.
               </p>
             </div>
-            {canEditAfastamentos && onCommitState && afastamentosCanonicalStats.pendingCount > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {canEditAfastamentos && onCommitState && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingAfast(null);
+                    setAfastForm({
+                      ano: new Date().getFullYear(),
+                      docenteNome: state.docentes[0]?.nome || '',
+                      tipo: 'Licença Capacitação',
+                      inicio: `${new Date().getFullYear()}-03-01`,
+                      termino: `${new Date().getFullYear()}-06-30`,
+                      instituicao: 'UFF',
+                      status: 'Programado',
+                    });
+                    setAfastModalMode('create');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Adicionar afastamento</span>
+                </button>
+              )}
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5 text-xs font-semibold">
+                <span className="text-[var(--ink-2)]">A partir de:</span>
+                <input
+                  type="number"
+                  aria-label="Ano inicial para filtro e impressão de afastamentos"
+                  value={afastAnoInicial}
+                  onChange={(e) => setAfastAnoInicial(Number(e.target.value) || 2000)}
+                  min={2000}
+                  max={2100}
+                  className="w-16 bg-transparent font-bold text-[var(--ink-0)] outline-none tabular-nums"
+                />
+              </label>
               <button
                 type="button"
-                onClick={handleEqualizarAfastamentos}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-2)] cursor-pointer"
+                onClick={() =>
+                  executeElementPrint(
+                    'ssn-sei-scdp-print',
+                    `Afastamentos e Licenças SSN (a partir de ${afastAnoInicial})`,
+                    'landscape'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] cursor-pointer"
               >
-                <Check className="w-3.5 h-3.5" />
-                <span>Equalizar {afastamentosCanonicalStats.pendingCount} nome(s) completo(s)</span>
+                <Printer className="w-3.5 h-3.5" />
+                <span>Imprimir por ano ({afastamentosFiltradosAno.length})</span>
               </button>
-            )}
+              {canEditAfastamentos && onCommitState && afastamentosCanonicalStats.pendingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleEqualizarAfastamentos}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--gold)] text-[#111D13] hover:opacity-90 cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Equalizar {afastamentosCanonicalStats.pendingCount} nome(s)</span>
+                </button>
+              )}
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs tabular-nums">
@@ -1530,11 +1632,14 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                   <th className="py-2 pr-3 font-semibold">Modalidade</th>
                   <th className="py-2 pr-3 font-semibold">Vigência</th>
                   <th className="py-2 pr-3 font-semibold">Instituição</th>
-                  <th className="py-2 font-semibold">Situação</th>
+                  <th className="py-2 pr-3 font-semibold">Situação</th>
+                  {canEditAfastamentos && onCommitState && (
+                    <th className="py-2 text-right font-semibold">Ações</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--hairline)]">
-                {afastamentosOrdenados.map((a) => (
+                {afastamentosFiltradosAno.map((a) => (
                   <tr key={a.id} className="hover:bg-[var(--paper-0)]">
                     <td className="py-2.5 pr-3 font-semibold">{a.ano}</td>
                     <td className="py-2.5 pr-3 font-medium text-[var(--ink-0)]">{a.docenteNome}</td>
@@ -1543,14 +1648,185 @@ export const SeiScdpView: React.FC<SeiScdpViewProps> = ({
                       {a.inicio} → {a.termino}
                     </td>
                     <td className="py-2.5 pr-3">{a.instituicao}</td>
-                    <td className="py-2.5 font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
+                    <td className="py-2.5 pr-3 font-semibold text-[var(--accent-text)] dark:text-[var(--accent-text)]">
                       {a.status}
                     </td>
+                    {canEditAfastamentos && onCommitState && (
+                      <td className="py-2.5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingAfast(a);
+                            setAfastForm({
+                              ano: a.ano,
+                              docenteNome: a.docenteNome,
+                              tipo: a.tipo,
+                              inicio: a.inicio,
+                              termino: a.termino,
+                              instituicao: a.instituicao,
+                              status: a.status,
+                              plenaria: a.plenaria,
+                            });
+                            setAfastModalMode('edit');
+                          }}
+                          aria-label={`Editar afastamento de ${a.docenteNome}`}
+                          className="inline-flex items-center gap-1 rounded-md border border-[var(--hairline)] bg-[var(--paper-0)] hover:bg-[var(--paper-2)] px-2 py-1 text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Editar</span>
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
+                {afastamentosFiltradosAno.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={canEditAfastamentos && onCommitState ? 7 : 6}
+                      className="py-6 text-center text-xs text-[var(--ink-2)]"
+                    >
+                      Nenhum afastamento registrado a partir de {afastAnoInicial}.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* Modal: Adicionar / Editar Afastamento */}
+      {afastModalMode && (
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/50 p-4 pt-8 sm:pt-4 overflow-y-auto">
+          <form
+            onSubmit={handleSaveAfastamento}
+            className="w-full max-w-md rounded-xl border border-[var(--hairline)] bg-[var(--paper-1)] p-5 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h4 className="font-serif-editorial text-base font-semibold">
+                {afastModalMode === 'edit' ? 'Editar afastamento' : 'Novo afastamento'}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setAfastModalMode(null)}
+                aria-label="Fechar modal"
+                className="p-1 rounded-md border border-[var(--hairline)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <label className="block">
+                <span className="font-semibold block mb-1">Ano</span>
+                <input
+                  type="number"
+                  required
+                  value={afastForm.ano}
+                  onChange={(e) => setAfastForm((f) => ({ ...f, ano: Number(e.target.value) || 2026 }))}
+                  className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5"
+                />
+              </label>
+              <label className="block">
+                <span className="font-semibold block mb-1">Situação</span>
+                <select
+                  value={afastForm.status}
+                  onChange={(e) =>
+                    setAfastForm((f) => ({ ...f, status: e.target.value as AfastamentoRegistro['status'] }))
+                  }
+                  className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5"
+                >
+                  {['Programado', 'Ativo', 'Concluído', 'Cancelado'].map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="text-xs">
+              <span className="font-semibold block mb-1">Docente</span>
+              <DocenteSelectField
+                value={afastForm.docenteNome}
+                onChange={(nome) => setAfastForm((f) => ({ ...f, docenteNome: nome }))}
+                docentes={state.docentes}
+                compact
+                allowCustom
+              />
+            </div>
+            <div className="text-xs">
+              <span className="font-semibold block mb-1">Modalidade</span>
+              <select
+                value={afastForm.tipo}
+                onChange={(e) =>
+                  setAfastForm((f) => ({ ...f, tipo: e.target.value as AfastamentoRegistro['tipo'] }))
+                }
+                className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5"
+              >
+                {[
+                  'Pós-Doutorado',
+                  'Doutorado',
+                  'Capacitação',
+                  'Licença Capacitação',
+                  'Licença Prêmio',
+                  'Licença Saúde',
+                  'Licença Médica',
+                  'Licença Cônjuge',
+                  'Aposentadoria',
+                  'Missão / Evento',
+                ].map((tp) => (
+                  <option key={tp} value={tp}>
+                    {tp}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <label className="block">
+                <span className="font-semibold block mb-1">Início</span>
+                <input
+                  type="date"
+                  required
+                  value={afastForm.inicio}
+                  onChange={(e) => setAfastForm((f) => ({ ...f, inicio: e.target.value }))}
+                  className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5"
+                />
+              </label>
+              <label className="block">
+                <span className="font-semibold block mb-1">Término</span>
+                <input
+                  type="date"
+                  required
+                  value={afastForm.termino}
+                  onChange={(e) => setAfastForm((f) => ({ ...f, termino: e.target.value }))}
+                  className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5"
+                />
+              </label>
+            </div>
+            <label className="block text-xs">
+              <span className="font-semibold block mb-1">Instituição</span>
+              <input
+                type="text"
+                value={afastForm.instituicao}
+                onChange={(e) => setAfastForm((f) => ({ ...f, instituicao: e.target.value }))}
+                className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--paper-0)] px-2.5 py-1.5"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setAfastModalMode(null)}
+                className="rounded-lg border border-[var(--hairline)] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-[var(--brand)] text-white px-4 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                {afastModalMode === 'edit' ? 'Salvar alterações' : 'Adicionar'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

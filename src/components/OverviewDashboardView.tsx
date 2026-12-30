@@ -319,14 +319,15 @@ export const OverviewDashboardView: React.FC<OverviewDashboardViewProps> = ({
             >
               Copiar Link
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => onSwitchRouteMode('form')}
-              leftIcon={<ExternalLink className="w-3.5 h-3.5 text-[var(--accent-text)]" />}
+            <a
+              href="?mode=form&perfil=respondente"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ssn-btn-press ssn-btn-secondary inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-control)] text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
-              Abrir Formulário
-            </Button>
+              <ExternalLink className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+              <span>Abrir Formulário</span>
+            </a>
           </div>
         </div>
 

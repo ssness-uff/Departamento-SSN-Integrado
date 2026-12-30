@@ -58,6 +58,7 @@ import {
   WorkspaceResourceKind,
 } from '../domain/workspaceSheetsParsers';
 import { LinkedSheetSyncReportItem } from '../services/googleWorkspaceSync';
+import { GasWebAppUpdaterPanel } from './GasWebAppUpdaterPanel';
 import {
   buildSatelliteWebhookClientSnippet,
   evaluateSheetConnectivityChecklist,
@@ -346,7 +347,7 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
       }
       const blob = await resp.blob();
       triggerZipBlobDownload(blob, 'gas_app_12bancos_ssn.zip');
-      onNotify('Pacote gas_app_12bancos_ssn.zip (9 arquivos: appsscript.json, Código.gs, Setup.gs, Database.gs, FirestoreSync.gs, Index.html, AppAssets.html, AppStyles.html, AppBundle.html) baixado com sucesso.');
+      onNotify('Pacote gas_app_12bancos_ssn.zip (10 arquivos: appsscript.json, Código.gs, Setup.gs, Database.gs, FirestoreSync.gs, Splash.html, Index.html, AppAssets.html, AppStyles.html, AppBundle.html) baixado com sucesso.');
     } catch (err) {
       onNotify(
         err instanceof Error
@@ -731,6 +732,11 @@ export const WorkspaceIntegracaoView: React.FC<WorkspaceIntegracaoViewProps> = (
               )}
             </div>
           </div>
+
+          <GasWebAppUpdaterPanel
+            onNotify={onNotify}
+            onDownloadFullZip={handleDownloadGas12BancosZip}
+          />
 
           {/* Planilha Google Mestre Única (38 Abas Relacionais · Centro de Informações SSN & Apps Script) */}
           <div className="rounded-xl border-2 border-[var(--brand)]/40 bg-[var(--paper-1)] p-5 space-y-4">
